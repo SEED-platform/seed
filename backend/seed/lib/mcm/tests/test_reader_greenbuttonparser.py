@@ -4,13 +4,21 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import os
+from io import StringIO
 
+import pytest
 from django.test import TestCase
 
 from seed.lib.mcm.reader import GreenButtonParser
 
 
 class GreenButtonParserTest(TestCase):
+    def test_data_rejects_doctype(self):
+        xml = '<?xml version="1.0"?><!DOCTYPE feed [ <!ENTITY xxe SYSTEM "file:///etc/hostname"> ]><feed><entry/></feed>'
+        parser = GreenButtonParser(StringIO(xml))
+        with pytest.raises(ValueError, match="DOCTYPE"):
+            _ = parser.data
+
     def test_data_property_can_handle_electricity_wh(self):
         # Case when powerOfTenMultiplier + base unit = exact match of known unit
         filepath = os.path.dirname(os.path.abspath(__file__)) + "/test_data/greenbutton/example-GreenButton-data-electricity-wh.xml"

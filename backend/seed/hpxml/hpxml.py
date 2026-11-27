@@ -17,10 +17,13 @@ from lxml import etree, objectify
 from nameparser import parse
 from quantityfield.units import ureg
 
+from seed.utils.xml import has_doctype, secure_objectify_parser
+
 _log = logging.getLogger(__name__)
 
 here = os.path.dirname(os.path.abspath(__file__))
-hpxml_parser = objectify.makeparser(schema=etree.XMLSchema(etree.parse(os.path.join(here, "schemas", "HPXML.xsd"))))
+hpxml_schema = etree.XMLSchema(etree.parse(os.path.join(here, "schemas", "HPXML.xsd")))
+hpxml_parser = secure_objectify_parser()
 
 
 class HPXMLError(Exception):
@@ -85,6 +88,14 @@ class HPXML:
     def import_file(self, filename):
         self.filename = filename
         self.tree = objectify.parse(self.filename, parser=hpxml_parser)
+
+        if has_doctype(self.tree):
+            raise HPXMLError("XML DTD/DOCTYPE declarations are not allowed")
+
+        try:
+            hpxml_schema.assertValid(self.tree)
+        except etree.DocumentInvalid as e:
+            raise HPXMLError(str(e)) from e
 
         return True
 

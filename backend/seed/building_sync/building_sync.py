@@ -32,6 +32,7 @@ from seed.building_sync.mappings import (
     update_tree,
 )
 from seed.models.meters import Meter
+from seed.utils.xml import has_doctype, secure_xml_parser
 
 _log = logging.getLogger(__name__)
 
@@ -84,9 +85,12 @@ class BuildingSync:
             if not os.path.isfile(source):
                 raise ParsingError(f"File not found: {source}")
             with open(source, encoding=locale.getpreferredencoding(False)) as f:
-                self.element_tree = etree.parse(f)
+                self.element_tree = etree.parse(f, secure_xml_parser(remove_blank_text=True))
         else:
-            self.element_tree = etree.parse(source)
+            self.element_tree = etree.parse(source, secure_xml_parser(remove_blank_text=True))
+
+        if has_doctype(self.element_tree):
+            raise ParsingError("XML DTD/DOCTYPE declarations are not allowed")
 
         self.version = self._parse_version()
 
