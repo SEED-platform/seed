@@ -41,6 +41,17 @@ class TestBuildingFiles(TestCase):
         self.assertEqual(property_state.energy_score, 8)
         self.assertEqual(messages, {"errors": [], "warnings": []})
 
+    def test_hpxml_rejects_doctype(self):
+        filename = path.join(path.dirname(__file__), "data", "internal_entity.xml")
+        simple_uploaded_file = SimpleUploadedFile(filename, pathlib.Path(filename).read_bytes())
+
+        bf = BuildingFile.objects.create(file=simple_uploaded_file, filename=filename, file_type=BuildingFile.HPXML)
+
+        status, property_state, _property_view, messages = bf.process(self.org.id, self.org.cycles.first())
+        self.assertFalse(status)
+        self.assertIsNone(property_state)
+        self.assertIn("DOCTYPE", str(messages))
+
     def test_hpxml_export_parses_owner_name(self):
         property_state = SimpleNamespace(
             extra_data={},

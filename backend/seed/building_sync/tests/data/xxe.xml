@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE auc:BuildingSync [ <!ENTITY xxe SYSTEM "file:///etc/hostname"> ]>
+<auc:BuildingSync xmlns:auc="http://buildingsync.net/schemas/bedes-auc/2019" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <auc:Facilities>
+    <auc:Facility>
+      <auc:Sites>
+        <auc:Site>
+          <auc:Address>
+            <auc:StreetAddressDetail>
+              <auc:Simplified>
+                <auc:StreetAddress>XXE-&xxe;-MARKER</auc:StreetAddress>
+              </auc:Simplified>
+            </auc:StreetAddressDetail>
+          </auc:Address>
+        </auc:Site>
+      </auc:Sites>
+    </auc:Facility>
+  </auc:Facilities>
+</auc:BuildingSync>

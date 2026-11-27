@@ -49,6 +49,18 @@ class TestBuildingFiles(TestCase):
         self.assertEqual(property_state.extra_data.get("audit_date_type"), None)
         self.assertEqual(messages, {"errors": [], "warnings": []})
 
+    def test_buildingsync_rejects_doctype(self):
+        filename = path.join(path.dirname(__file__), "data", "xxe.xml")
+        with open(filename, "rb") as f:
+            simple_uploaded_file = SimpleUploadedFile(f.name, f.read())
+
+        bf = BuildingFile.objects.create(file=simple_uploaded_file, filename=filename, file_type=BuildingFile.BUILDINGSYNC)
+
+        status, property_state, _property_view, messages = bf.process(self.org.id, self.org.cycles.first())
+        self.assertFalse(status)
+        self.assertIsNone(property_state)
+        self.assertIn("DOCTYPE", str(messages))
+
     def test_buildingsync_constructor_diff_ns(self):
         filename = path.join(path.dirname(__file__), "data", "ex_1_different_namespace.xml")
         with open(filename, "rb") as f:
