@@ -11,12 +11,3 @@ def session_key(request):
         return {"SESSION_KEY": request.COOKIES[settings.SESSION_COOKIE_NAME]}
     except BaseException:
         return {}
-
-
-def sentry_js(request):
-    from django.conf import settings
-
-    # Exists and isn't None.
-    if hasattr(settings, "SENTRY_JS_DSN") and settings.SENTRY_JS_DSN:
-        return {"SENTRY_JS_DSN": settings.SENTRY_JS_DSN}
-    return {}

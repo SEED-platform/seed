@@ -61,7 +61,6 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.messages.context_processors.messages",
                 "config.template_context.session_key",
-                "config.template_context.sentry_js",
                 "seed.context_processors.global_vars",
             ],
         },
@@ -169,11 +168,6 @@ AWS_QUERYSTRING_AUTH = False
 # django-longer-username-and-email
 REQUIRE_UNIQUE_EMAIL = False
 
-# Create a log directory if it doesn't exist.
-# This is not used in production, but is used in dev and test
-if not os.path.exists("log"):
-    os.makedirs("log")
-
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": True,
@@ -231,9 +225,6 @@ CELERY_RESULT_EXPIRES = 86400  # 24 hours
 CELERY_TASK_COMPRESSION = "gzip"
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-
-# hmm, we are logging outside the context of the app?
-LOG_FILE = os.path.join(BASE_DIR, "../logs/py.log/")
 
 # Keep the legacy email settings until django-post-office and django-ses
 # support Django's MAILERS configuration.

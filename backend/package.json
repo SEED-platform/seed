@@ -16,7 +16,7 @@
     "node": ">=24",
     "pnpm": ">=12"
   },
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.25.1",
   "private": true,
   "dependencies": {
     "sass": "1.103.0"

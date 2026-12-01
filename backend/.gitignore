@@ -5,7 +5,6 @@ config/settings/local_untracked.py
 config/settings/local_untracked.py.dist.*
 
 media/*
-log/*.log
 
 # Ignore tmp test data
 seed/data_importer/tests/data/tmp_*

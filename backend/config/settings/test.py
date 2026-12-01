@@ -58,7 +58,7 @@ LOGGING = {
         # the name of the logger, if empty, then this is the default logger
         "": {
             "level": os.getenv("DJANGO_LOG_LEVEL", "ERROR"),
-            "handlers": ["console", "file"],
+            "handlers": ["console"],
         },
         "celery": {
             "handlers": ["console"],
