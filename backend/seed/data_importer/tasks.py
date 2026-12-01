@@ -1113,20 +1113,22 @@ def _save_sensor_readings_task(readings_tuples, data_logger_id, sensor_column_na
                 [occupied_timestamps, is_occupied_arr] = list(zip(*is_occupied_data, strict=False))
                 occupied_timestamps = [_as_local_naive_datetime(t) for t in occupied_timestamps]
 
-                reading_strings = []
+                value_placeholders = []
+                params = []
                 for timestamp, value in readings_tuples:
                     is_occupied = _is_occupied_at_timestamp(occupied_timestamps, is_occupied_arr, timestamp)
-                    reading_strings.append(f"({sensor.id}, '{timestamp}', '{value}', '{is_occupied}')")
+                    value_placeholders.append("(%s, %s, %s, %s)")
+                    params.extend([sensor.id, timestamp, value, is_occupied])
 
                 sql = (
                     f"INSERT INTO seed_sensorreading(sensor_id, timestamp, reading, is_occupied)"  # noqa: S608
-                    f" VALUES {', '.join(reading_strings)}"
+                    f" VALUES {', '.join(value_placeholders)}"
                     f" ON CONFLICT (sensor_id, timestamp)"
                     f" DO UPDATE SET reading = EXCLUDED.reading"
                     f" RETURNING reading;"
                 )
                 with connection.cursor() as cursor:
-                    cursor.execute(sql)
+                    cursor.execute(sql, params)
                     result[sensor_column_name] = {"count": len(cursor.fetchall())}
         except ProgrammingError as e:
             if "ON CONFLICT DO UPDATE command cannot affect row a second time" in str(e):
@@ -1268,20 +1270,30 @@ def _save_greenbutton_data_task(readings, meter_id, meter_usage_point_id, progre
 
     try:
         with transaction.atomic():
-            reading_strings = [
-                f"({meter_id}, '{reading['start_time'].isoformat(' ')}', '{reading['end_time'].isoformat(' ')}', {reading['reading']}, '{reading['source_unit']}', {reading['conversion_factor']})"
-                for reading in readings
-            ]
+            value_placeholders = []
+            params = []
+            for reading in readings:
+                value_placeholders.append("(%s, %s, %s, %s, %s, %s)")
+                params.extend(
+                    [
+                        meter_id,
+                        reading["start_time"].isoformat(" "),
+                        reading["end_time"].isoformat(" "),
+                        reading["reading"],
+                        reading["source_unit"],
+                        reading["conversion_factor"],
+                    ]
+                )
 
             sql = (
                 f"INSERT INTO seed_meterreading(meter_id, start_time, end_time, reading, source_unit, conversion_factor)"  # noqa: S608
-                f" VALUES {', '.join(reading_strings)}"
+                f" VALUES {', '.join(value_placeholders)}"
                 f" ON CONFLICT (meter_id, start_time, end_time)"
                 f" DO UPDATE SET reading = EXCLUDED.reading, source_unit = EXCLUDED.source_unit, conversion_factor = EXCLUDED.conversion_factor"
                 f" RETURNING reading;"
             )
             with connection.cursor() as cursor:
-                cursor.execute(sql)
+                cursor.execute(sql, params)
                 result[result_summary_key] = {"count": len(cursor.fetchall())}
     except ProgrammingError as e:
         if "ON CONFLICT DO UPDATE command cannot affect row a second time" in str(e):
@@ -1325,20 +1337,30 @@ def _save_pm_meter_usage_data_task(meter_readings, file_pk, progress_key):
 
             meter, _created = Meter.objects.get_or_create(**meter_only_details)
 
-            reading_strings = [
-                f"({meter.id}, '{reading['start_time'].isoformat(' ')}', '{reading['end_time'].isoformat(' ')}', {reading['reading']}, '{reading['source_unit']}', {reading['conversion_factor']})"
-                for reading in readings
-            ]
+            value_placeholders = []
+            params = []
+            for reading in readings:
+                value_placeholders.append("(%s, %s, %s, %s, %s, %s)")
+                params.extend(
+                    [
+                        meter.id,
+                        reading["start_time"].isoformat(" "),
+                        reading["end_time"].isoformat(" "),
+                        reading["reading"],
+                        reading["source_unit"],
+                        reading["conversion_factor"],
+                    ]
+                )
 
             sql = (
                 f"INSERT INTO seed_meterreading(meter_id, start_time, end_time, reading, source_unit, conversion_factor)"  # noqa: S608
-                f" VALUES {', '.join(reading_strings)}"
+                f" VALUES {', '.join(value_placeholders)}"
                 f" ON CONFLICT (meter_id, start_time, end_time)"
                 f" DO UPDATE SET reading = EXCLUDED.reading, source_unit = EXCLUDED.source_unit, conversion_factor = EXCLUDED.conversion_factor"
                 f" RETURNING reading;"
             )
             with connection.cursor() as cursor:
-                cursor.execute(sql)
+                cursor.execute(sql, params)
                 key = f"{meter.property_id} - {meter.source_id} - {meter.get_type_display()}"
                 result[key] = {"count": len(cursor.fetchall())}
     except ProgrammingError as e:
