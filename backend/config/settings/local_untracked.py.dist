@@ -53,22 +53,26 @@ GOOGLE_RECAPTCHA_SECRET_KEY = os.environ.get("GOOGLE_RECAPTCHA_SECRET_KEY", "6Le
 
 
 # Sentry Configuration (Optional)
+# import logging
 # import sentry_sdk
 # from sentry_sdk.integrations.django import DjangoIntegration
+# from sentry_sdk.integrations.logging import LoggingIntegration
 # sentry_sdk.init(
 #     dsn="https://<user>@<key>.ingest.sentry.io/<job>",
 #     integrations=[
 #         DjangoIntegration(),
+#         # Report logged errors as events (as sentry-sdk 2.x did by default) without sending Sentry Logs
+#         LoggingIntegration(level=None, event_level=logging.ERROR),
 #     ],
 #
 #     # Set traces_sample_rate to 1.0 to capture 100%
-#     # of transactions for performance monitoring.
+#     # of traces for performance monitoring.
 #     # We recommend adjusting this value in production.
 #     traces_sample_rate=1.0,
 #
-#     # If you wish to associate users to errors (assuming you are using
-#     # django.contrib.auth) you may enable sending PII data.
-#     send_default_pii=True
+#     # Filter the values of local variables with sensitive names (e.g., password, token, api_key, cookie) out of
+#     # stack frames, as sentry-sdk 2.x did by default
+#     data_collection={"stack_frame_variables": {"mode": "denylist", "terms": ["cookie"]}},
 # )
 
 

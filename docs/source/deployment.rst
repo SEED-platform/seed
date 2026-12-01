@@ -25,33 +25,34 @@ Monitoring
 Sentry
 ^^^^^^
 
-Sentry can monitor your webservers for any issues. To enable sentry add the following to
-your local_untracked.py files after setting up your Sentry account on sentry.io.
-
-The RAVEN_CONFIG is used for the backend and the SENTRY_JS_DSN is used for the frontend. At the moment,
-it is recommended to setup two sentry projects, one for backend and one for frontend.
+Sentry can monitor your webservers for any issues. After setting up your Sentry account on sentry.io,
+set the SENTRY_DSN environment variable on the web and celery containers for Docker deployments, or add
+the following to your local_untracked.py file otherwise.
 
 .. code-block:: python
+
+    import logging
 
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
     from sentry_sdk.integrations.celery import CeleryIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
 
     sentry_sdk.init(
         dsn="https://<user>@<key>.ingest.sentry.io/<job>",
         integrations=[
             DjangoIntegration(),
             CeleryIntegration(),
+            # Report logged errors as events (as sentry-sdk 2.x did by default) without sending Sentry Logs
+            LoggingIntegration(level=None, event_level=logging.ERROR),
         ],
 
         # Set traces_sample_rate to 1.0 to capture 100%
-        # of transactions for performance monitoring.
+        # of traces for performance monitoring.
         # We recommend adjusting this value in production.
         traces_sample_rate=1.0,
 
-        # If you wish to associate users to errors (assuming you are using
-        # django.contrib.auth) you may enable sending PII data.
-        send_default_pii=True
+        # Filter the values of local variables with sensitive names (e.g., password, token, api_key, cookie) out of
+        # stack frames, as sentry-sdk 2.x did by default
+        data_collection={"stack_frame_variables": {"mode": "denylist", "terms": ["cookie"]}},
     )
-
-    SENTRY_JS_DSN = 'https://<key>@sentry.io/<job_id>'

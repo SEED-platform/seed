@@ -141,9 +141,7 @@ This chart contains the deployment specification for the SEED web container.  Re
         - name: BSYNCR_SERVER_HOST
           value: bsyncr
         # Sentry monitoring - remove if not applicable
-        - name: SENTRY_JS_DSN
-          value: <enter-dsn>
-        - name: SENTRY_RAVEN_DSN
+        - name: SENTRY_DSN
           value: <enter-dsn>
         # Google self registration security - remove if not applicable
         - name: GOOGLE_RECAPTCHA_SITE_KEY

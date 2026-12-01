@@ -6,6 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 :description File contains settings needed to run SEED with docker
 """
 
+import logging
 import os
 
 from kombu import Exchange, Queue
@@ -31,8 +32,6 @@ OPTIONAL_ENV_VARS = [
     "AWS_SES_REGION_NAME",
     "AWS_SES_REGION_ENDPOINT",
     "SERVER_EMAIL",
-    "SENTRY_JS_DSN",
-    "SENTRY_RAVEN_DSN",
     "REDIS_PASSWORD",
     "REDIS_HOST",
     "REDIS_AWS_ELASTICACHE",
@@ -158,24 +157,27 @@ LOGGING = {
 if "default" in SECRET_KEY:
     print("WARNING: SECRET_KEY is defaulted. Makes sure to override SECRET_KEY in local_untracked or env var")
 
-if "SENTRY_RAVEN_DSN" in os.environ:
+# SENTRY_RAVEN_DSN is the deprecated name of SENTRY_DSN, from before Raven was replaced by sentry-sdk
+sentry_dsn = env_var("SENTRY_DSN") or env_var("SENTRY_RAVEN_DSN")
+if sentry_dsn:
     import sentry_sdk
     from sentry_sdk.integrations.celery import CeleryIntegration
     from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
 
     sentry_sdk.init(
-        dsn=env_var("SENTRY_RAVEN_DSN"),
+        dsn=sentry_dsn,
         integrations=[
             DjangoIntegration(),
             CeleryIntegration(),
+            # Report logged errors as events (as sentry-sdk 2.x did by default) without sending Sentry Logs
+            LoggingIntegration(level=None, event_level=logging.ERROR),
         ],
         # Set traces_sample_rate to 1.0 to capture 100%
-        # of transactions for performance monitoring.
+        # of traces for performance monitoring.
         # We recommend adjusting this value in production.
         traces_sample_rate=0.25,
-        # If you wish to associate users to errors (assuming you are using
-        # django.contrib.auth) you may enable sending PII data.
-        send_default_pii=True,
+        # Filter the values of local variables with sensitive names (e.g., password, token, api_key, cookie) out of
+        # stack frames, as sentry-sdk 2.x did by default
+        data_collection={"stack_frame_variables": {"mode": "denylist", "terms": ["cookie"]}},
     )
-
-# SENTRY_JS_DSN is directly passed through to the Sentry configuration for JS.
