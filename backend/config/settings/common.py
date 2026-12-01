@@ -316,7 +316,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "v3",
     # Filter operations by the requesting user's permissions
     "SERVE_PUBLIC": False,
-    "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
     "SERVE_INCLUDE_SCHEMA": False,
     # Always define the JWT scheme referenced by `SEEDAuthentication` (see `seed.utils.api_schema`)
     "APPEND_COMPONENTS": {"securitySchemes": {"jwtAuth": {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}}},
