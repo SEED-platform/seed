@@ -6,8 +6,9 @@ exclude = [
 ]
 
 [analysis]
-# ty does not yet support Django's generated model attributes or plugin system.
-# Faker providers and lxml submodules are also populated dynamically at runtime.
+# ty 1.0 has built-in Django support, but enabling it here still surfaces
+# hundreds of diagnostics, so Django stays replaced until those are triaged.
+# Faker providers and lxml submodules are populated dynamically at runtime.
 replace-imports-with-any = [
     "django.**",
     "faker.**",
@@ -28,40 +29,14 @@ include = [
 ]
 
 [overrides.rules]
-invalid-attribute-override = "ignore"
+incompatible-attribute-override = "ignore"
 
-# ty does not support a baseline file yet. These narrow overrides suppress only
-# the existing rule categories in affected legacy files; all other rules remain
-# active. Remove files and rules from this list as their diagnostics are fixed.
+# ty's diagnostic baselines are still a preview feature. These narrow overrides
+# suppress only the existing rule categories in affected legacy files; all other
+# rules remain active. Remove files and rules from this list as their
+# diagnostics are fixed.
 [[overrides]]
 include = [
-    "seed/building_sync/mappings.py",
-    "seed/data_importer/tests/test_equivalence_partitioner.py",
-    "seed/decorators.py",
-    "seed/lib/util.py",
-    "seed/lib/xml_mapping/mapper.py",
-    "seed/management/commands/create_test_user_json.py",
-    "seed/models/compliance_metrics.py",
-    "seed/renderers.py",
-    "seed/test_helpers/fake.py",
-    "seed/tests/test_audit_template.py",
-    "seed/tests/test_data_view_views.py",
-    "seed/tests/util.py",
-    "seed/utils/address.py",
-    "seed/utils/api.py",
-    "seed/utils/match.py",
-    "seed/utils/merge.py",
-    "seed/utils/pagination.py",
-    "seed/utils/tax_lot_properties.py",
-]
-
-[overrides.rules]
-unresolved-attribute = "ignore"
-
-[[overrides]]
-include = [
-    "seed/data_importer/tests/integration/test_demo_v2.py",
-    "seed/filters.py",
     "seed/serializers/base.py",
     "seed/serializers/celery.py",
     "seed/serializers/certification.py",
@@ -79,7 +54,7 @@ include = [
 ]
 
 [overrides.rules]
-invalid-method-override = "ignore"
+lost-keyword-for-regular-parameter = "ignore"
 
 [[overrides]]
 include = [
@@ -87,11 +62,9 @@ include = [
     "seed/data_importer/match.py",
     "seed/lib/geospatial/eeej.py",
     "seed/models/column_list_profiles.py",
-    "seed/models/data_views.py",
     "seed/tests/test_portfoliomanager.py",
     "seed/tests/test_tax_lot_property.py",
     "seed/views/v3/access_levels.py",
-    "seed/views/v3/facilities_plan_run.py",
     "seed/views/v3/tax_lot_properties.py",
     "seed/views/v3/taxlots.py",
     "seed/views/v3/users.py",
@@ -102,26 +75,46 @@ invalid-argument-type = "ignore"
 
 [[overrides]]
 include = [
+    "seed/building_sync/mappings.py",
+    "seed/lib/xml_mapping/mapper.py",
+    "seed/management/commands/create_test_user_json.py",
+    "seed/models/compliance_metrics.py",
+    "seed/renderers.py",
+    "seed/utils/match.py",
+    "seed/utils/merge.py",
+    "seed/utils/pagination.py",
+    "seed/utils/tax_lot_properties.py",
+    "seed/views/v3/inventory_groups.py",
+]
+
+[overrides.rules]
+missing-union-attribute = "ignore"
+
+[[overrides]]
+include = [
+    "seed/data_importer/tests/test_equivalence_partitioner.py",
+    "seed/decorators.py",
+    "seed/lib/util.py",
+    "seed/tests/test_audit_template.py",
+    "seed/tests/test_data_view_views.py",
+    "seed/tests/util.py",
+    "seed/utils/address.py",
+    "seed/utils/api.py",
+]
+
+[overrides.rules]
+missing-attribute = "ignore"
+
+[[overrides]]
+include = [
     "seed/models/properties.py",
     "seed/models/tax_lots.py",
     "seed/models/ubid_models.py",
-    "seed/tests/test_decorators.py",
     "seed/views/main.py",
 ]
 
 [overrides.rules]
 invalid-assignment = "ignore"
-
-[[overrides]]
-include = [
-    "seed/utils/inventory_filter.py",
-    "seed/views/v3/portfolio_manager.py",
-    "seed/views/v3/systems.py",
-]
-
-[overrides.rules]
-invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
 
 [[overrides]]
 include = [
@@ -135,91 +128,84 @@ not-subscriptable = "ignore"
 
 [[overrides]]
 include = [
-    "seed/serializers/column_list_profiles.py",
-    "seed/serializers/goals.py",
-    "seed/serializers/pint.py",
+    "seed/models/data_quality.py",
+    "seed/utils/salesforce.py",
+    "seed/views/v4/property.py",
 ]
-
-[overrides.rules]
-invalid-method-override = "ignore"
-unresolved-attribute = "ignore"
-
-[[overrides]]
-include = ["seed/models/derived_columns.py", "seed/utils/encrypt.py"]
-
-[overrides.rules]
-invalid-return-type = "ignore"
-
-[[overrides]]
-include = ["seed/utils/salesforce.py", "seed/views/v4/property.py"]
 
 [overrides.rules]
 unsupported-operator = "ignore"
 
 [[overrides]]
-include = ["seed/landing/models.py"]
+include = ["seed/data_importer/tests/integration/test_demo_v2.py", "seed/filters.py"]
 
 [overrides.rules]
-unresolved-import = "ignore"
+incompatible-method-override = "ignore"
 
 [[overrides]]
 include = ["seed/views/v3/goals.py", "seed/views/v3/property_view_labels.py"]
 
 [overrides.rules]
-call-non-callable = "ignore"
+not-callable = "ignore"
 
 [[overrides]]
-include = ["seed/utils/v4/inventory_filter.py"]
+include = ["seed/tasks.py", "seed/views/v3/elements.py"]
+
+[overrides.rules]
+unknown-argument = "ignore"
+
+[[overrides]]
+include = ["seed/utils/inventory_filter.py", "seed/views/v3/portfolio_manager.py"]
 
 [overrides.rules]
 invalid-argument-type = "ignore"
-not-iterable = "ignore"
-unresolved-attribute = "ignore"
+missing-union-attribute = "ignore"
+
+[[overrides]]
+include = ["seed/serializers/column_list_profiles.py", "seed/serializers/goals.py"]
+
+[overrides.rules]
+lost-keyword-for-regular-parameter = "ignore"
+missing-union-attribute = "ignore"
+
+[[overrides]]
+include = ["seed/landing/models.py"]
+
+[overrides.rules]
+import-not-found = "ignore"
+
+[[overrides]]
+include = ["seed/models/derived_columns.py"]
+
+[overrides.rules]
+invalid-explicit-return = "ignore"
+
+[[overrides]]
+include = ["seed/views/v3/organizations.py"]
+
+[overrides.rules]
+missing-argument = "ignore"
+
+[[overrides]]
+include = ["seed/data_importer/tests/integration/test_footprints_import.py"]
+
+[overrides.rules]
+incompatible-method-override = "ignore"
 unsupported-operator = "ignore"
-
-[[overrides]]
-include = ["seed/models/data_quality.py"]
-
-[overrides.rules]
-unresolved-attribute = "ignore"
-unsupported-operator = "ignore"
-
-[[overrides]]
-include = ["seed/views/v3/ubid.py"]
-
-[overrides.rules]
-call-non-callable = "ignore"
-invalid-argument-type = "ignore"
-
-[[overrides]]
-include = ["seed/serializers/uniformat.py"]
-
-[overrides.rules]
-invalid-assignment = "ignore"
-invalid-return-type = "ignore"
 
 [[overrides]]
 include = ["seed/serializers/elements.py"]
 
 [overrides.rules]
 invalid-argument-type = "ignore"
-invalid-method-override = "ignore"
+lost-keyword-for-regular-parameter = "ignore"
 
 [[overrides]]
-include = ["seed/management/commands/create_geojson_mock_data.py"]
-
-[overrides.rules]
-invalid-assignment = "ignore"
-not-subscriptable = "ignore"
-unresolved-attribute = "ignore"
-
-[[overrides]]
-include = ["seed/data_importer/tests/integration/test_data_import.py"]
+include = ["seed/views/v3/ubid.py"]
 
 [overrides.rules]
 invalid-argument-type = "ignore"
-not-iterable = "ignore"
-unresolved-attribute = "ignore"
+not-callable = "ignore"
 
 [[overrides]]
 include = ["seed/lib/mcm/reader.py"]
@@ -229,41 +215,6 @@ invalid-argument-type = "ignore"
 not-iterable = "ignore"
 
 [[overrides]]
-include = ["seed/data_importer/tests/integration/test_footprints_import.py"]
-
-[overrides.rules]
-invalid-method-override = "ignore"
-unsupported-operator = "ignore"
-
-[[overrides]]
-include = ["seed/building_sync/building_sync.py"]
-
-[overrides.rules]
-not-iterable = "ignore"
-unresolved-attribute = "ignore"
-
-[[overrides]]
-include = ["seed/serializers/properties.py"]
-
-[overrides.rules]
-invalid-assignment = "ignore"
-invalid-method-override = "ignore"
-unresolved-attribute = "ignore"
-
-[[overrides]]
-include = ["seed/views/v3/elements.py"]
-
-[overrides.rules]
-unknown-argument = "ignore"
-
-[[overrides]]
-include = ["seed/views/v3/inventory_groups.py"]
-
-[overrides.rules]
-invalid-assignment = "ignore"
-unresolved-attribute = "ignore"
-
-[[overrides]]
 include = ["seed/views/v3/properties.py"]
 
 [overrides.rules]
@@ -271,11 +222,18 @@ invalid-argument-type = "ignore"
 unsupported-operator = "ignore"
 
 [[overrides]]
-include = ["seed/hpxml/hpxml.py"]
+include = ["seed/serializers/uniformat.py"]
 
 [overrides.rules]
-call-non-callable = "ignore"
-unresolved-attribute = "ignore"
+invalid-assignment = "ignore"
+invalid-explicit-return = "ignore"
+
+[[overrides]]
+include = ["seed/serializers/meters.py"]
+
+[overrides.rules]
+invalid-assignment = "ignore"
+lost-keyword-for-regular-parameter = "ignore"
 
 [[overrides]]
 include = ["seed/lib/progress_data/progress_data.py"]
@@ -285,16 +243,9 @@ invalid-assignment = "ignore"
 unsupported-operator = "ignore"
 
 [[overrides]]
-include = ["seed/views/v3/organizations.py"]
-
-[overrides.rules]
-missing-argument = "ignore"
-
-[[overrides]]
 include = ["seed/data_importer/tasks.py"]
 
 [overrides.rules]
-mismatched-type-name = "ignore"
 missing-argument = "ignore"
 unknown-argument = "ignore"
 
@@ -302,27 +253,73 @@ unknown-argument = "ignore"
 include = ["seed/utils/serializers.py"]
 
 [overrides.rules]
-unresolved-attribute = "ignore"
-unresolved-import = "ignore"
+missing-attribute = "ignore"
+missing-module-member = "ignore"
 
 [[overrides]]
-include = ["seed/serializers/meters.py"]
+include = ["seed/test_helpers/fake.py"]
 
 [overrides.rules]
-invalid-assignment = "ignore"
-invalid-method-override = "ignore"
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
 
 [[overrides]]
 include = ["seed/models/building_file.py"]
 
 [overrides.rules]
+missing-union-attribute = "ignore"
 no-matching-overload = "ignore"
-unresolved-attribute = "ignore"
 
 [[overrides]]
-include = ["seed/tasks.py"]
+include = ["seed/hpxml/hpxml.py"]
+
+[overrides.rules]
+missing-union-attribute = "ignore"
+not-callable = "ignore"
+
+[[overrides]]
+include = ["seed/building_sync/building_sync.py"]
+
+[overrides.rules]
+missing-union-attribute = "ignore"
+not-iterable = "ignore"
+
+[[overrides]]
+include = ["seed/data_importer/tests/integration/test_data_import.py"]
+
+[overrides.rules]
+invalid-argument-type = "ignore"
+missing-attribute = "ignore"
+not-iterable = "ignore"
+
+[[overrides]]
+include = ["seed/utils/v4/inventory_filter.py"]
+
+[overrides.rules]
+invalid-argument-type = "ignore"
+missing-union-attribute = "ignore"
+not-iterable = "ignore"
+
+[[overrides]]
+include = ["seed/serializers/properties.py"]
 
 [overrides.rules]
 invalid-assignment = "ignore"
-missing-argument = "ignore"
-unknown-argument = "ignore"
+lost-keyword-for-regular-parameter = "ignore"
+missing-union-attribute = "ignore"
+
+[[overrides]]
+include = ["seed/management/commands/create_geojson_mock_data.py"]
+
+[overrides.rules]
+invalid-assignment = "ignore"
+missing-union-attribute = "ignore"
+not-subscriptable = "ignore"
+
+[[overrides]]
+include = ["seed/serializers/pint.py"]
+
+[overrides.rules]
+lost-keyword-for-regular-parameter = "ignore"
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
