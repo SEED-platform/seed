@@ -46,6 +46,13 @@ class ApiSchemaTests(TestCase):
         self.assertEqual(200, response.status_code)
         self.assertIn("/api/v3/properties/", response.json()["paths"])
 
+    def test_schema_denies_anonymous(self):
+        self.client.logout()
+        for name in ("schema", "schema-swagger-ui"):
+            with self.subTest(name=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(403, response.status_code)
+
     def test_list_responses_are_arrays(self):
         # These list actions return bare JSON arrays rather than paginated or enveloped results
         paths = self.client.get(reverse("schema"), {"format": "json"}).json()["paths"]

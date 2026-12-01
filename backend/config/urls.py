@@ -58,8 +58,6 @@ urlpatterns = [
     path("api/", include((api, "seed"), namespace="api")),
     path("account/login/", CustomLoginView.as_view(), name="login"),
     path("", include(two_factor_urls)),
-    # test sentry error
-    path("sentry-debug/", trigger_error),
 ]
 
 handler404 = "seed.views.main.error404"
@@ -80,6 +78,8 @@ if settings.DEBUG:
     urlpatterns += [
         # test URLs
         path("angular_js_tests/", angular_js_tests, name="angular_js_tests"),
+        # test sentry error
+        path("sentry-debug/", trigger_error),
         # admin
         path("admin/", admin.site.urls),
     ]
