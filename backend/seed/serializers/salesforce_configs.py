@@ -5,7 +5,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 from rest_framework import serializers
 
-from seed.models.salesforce_configs import SalesforceConfig
+from seed.models.salesforce_configs import SalesforceConfig, is_valid_salesforce_domain
 from seed.serializers.base import EncryptedSecretField
 
 
@@ -50,3 +50,8 @@ class SalesforceConfigSerializer(serializers.ModelSerializer):
             "update_at_minute",
             "delete_label_after_sync",
         )
+
+    def validate_domain(self, value):
+        if value and not is_valid_salesforce_domain(value):
+            raise serializers.ValidationError("Invalid Salesforce domain")
+        return value
