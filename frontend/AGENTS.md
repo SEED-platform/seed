@@ -194,6 +194,9 @@ Import order/sorting and the single-quote/no-semicolon style are eslint/prettier
   `action`/`actionIcon`/`actionText` (and `action2*`) into `<seed-page [config]="...">`, which
   renders it consistently (see `organizations/cycles/cycles.component.html`). Reuse the shared
   icon-button styles and icons for add/save/edit/delete so the look stays consistent across the site.
+- **Visual consistency:** buttons, badges, chips, labels, icons, and similar elements must match
+  how they already look elsewhere in the app. Find an existing use and reuse its component or
+  classes rather than inventing a new style.
 - **Icon sizing:** size `mat-icon` with the `icon-size-*` utility (e.g. `icon-size-4`, `icon-size-5`,
   on the spacing scale — defined in `src/styles/tailwind.css`), not raw `w-*`/`h-*` classes.
 - **Spacing:** prefer flex/grid `gap-*` between sibling elements over `space-x-*`/`space-y-*` or
@@ -245,7 +248,14 @@ pnpm test      # Karma + Jasmine (CI runs it headless)
 pnpm build     # AoT build + template typecheck
 ```
 
-All three must pass for the files you touched. For anything interactive or backend-driven (a new page,
+All three must pass for the files you touched. When the developer says the change looks good (or
+is ready to commit), run the same checks CI runs before handing off, so nothing fails once pushed:
+the three commands above plus the root pre-commit hooks on every changed file
+(`uv run --project ../backend pre-commit run --files <paths>`, including new untracked files), and
+for backend changes the quality checks in the [root guide](../AGENTS.md). Report any failures
+rather than calling the work done.
+
+For anything interactive or backend-driven (a new page,
 form, grid, drag-and-drop, filter, etc.) that isn't a pure refactor/style change, these checks are
 necessary but **not sufficient** — lint and build don't run the code and the unit tests don't hit a real backend, so none of them catches a missing ag-grid
 module registration, a wrong assumption about an API response's field names/shape, a route-param

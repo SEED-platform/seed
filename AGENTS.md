@@ -113,8 +113,7 @@ pnpm lint
 - The **legacy AngularJS app** serves `/app/` from `backend/seed/static/seed/`.
 - The **new Angular app** serves `/ng-app/` and lives in `frontend/`. Its build
   writes to `backend/collected_static/ng-app`, which Django serves in
-  development. If `frontend/MIGRATION.md` exists, read it first for migration
-  work; it is not present in every revision.
+  development.
 - Both UIs are live. Do not assume implementing an Angular page redirects users
   away from AngularJS. Do not remove or change legacy behavior during a migration
   unless explicitly requested. Shared API changes may affect both clients.
