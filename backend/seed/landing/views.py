@@ -13,6 +13,7 @@ from django.contrib import auth
 from django.contrib.auth import login
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sites.shortcuts import get_current_site
 from django.forms.forms import NON_FIELD_ERRORS
 from django.forms.utils import ErrorList
 from django.http import HttpResponseRedirect
@@ -111,10 +112,7 @@ def create_account(request):
                 user.is_active = False
                 try:
                     user.save()
-                    try:
-                        domain = request.get_host()
-                    except Exception:
-                        domain = "seed-platform.org"
+                    domain = get_current_site(request).domain
                     invite_new_user_to_seed(domain, user.email, default_token_generator.make_token(user), user.pk, user.email)
                     return redirect("landing:account_activation_sent")
                 except Exception as e:
@@ -131,6 +129,7 @@ def create_account(request):
     else:
         form = CustomCreateUserForm()
     debug = settings.DEBUG
+    recaptcha_site_key = settings.GOOGLE_RECAPTCHA_SITE_KEY
     return render(request, "landing/create_account.html", locals())
 
 
@@ -151,7 +150,7 @@ def activate(request, uidb64, token):
         login(request, user)
         return HttpResponseRedirect(settings.LOGIN_REDIRECT_URL)
     else:
-        return render(request, "account_activation_invalid.html", {"debug": settings.DEBUG})
+        return render(request, "landing/account_activation_invalid.html", {"debug": settings.DEBUG})
 
 
 class CustomLoginView(LoginView):

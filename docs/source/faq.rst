@@ -46,17 +46,15 @@ Why is the domain set to example.com?
 -------------------------------------
 
 If you see example.com in the emails that are sent from your hosted version of SEED then you will
-need to update your django sites object in the database.
+need to update your django sites object in the database. SEED builds the links in invitation,
+account activation, and password reset emails from this domain, not from the request, so these
+links don't work until it is set.
 
 .. code-block:: bash
 
-    $ ./manage.py shell
+    $ ./manage.py update_site --domain newdomain.org --name SEED
 
-    from django.contrib.sites.models import Site
-    one = Site.objects.all()[0]
-    one.domain = 'newdomain.org'
-    one.name = 'SEED'
-    one.save()
+Restart SEED afterwards, since each process caches the site.
 
 
 .. _staticfiles:

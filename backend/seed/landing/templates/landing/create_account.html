@@ -1,6 +1,5 @@
 {% extends "landing/base.html" %}
 {% load i18n %}
-{% load settings_value %}
 
 {% block js %}
   <script src="https://www.google.com/recaptcha/api.js"></script>
@@ -21,7 +20,7 @@
               {{ form.as_table }}
             </table>
             {% include "landing/_password_note.html" %}
-            <div style="padding-left: 4.5em" class="g-recaptcha" data-sitekey="{% settings_value "GOOGLE_RECAPTCHA_SITE_KEY" %}"></div>
+            <div style="padding-left: 4.5em" class="g-recaptcha" data-sitekey="{{ recaptcha_site_key }}"></div>
             <div style="padding-bottom: 2em">
               <input class="btn btn-primary" type="submit" value="{% block password_submit %}{% trans "Create my account" %}{% endblock %}">
               <a href="{% url "landing:login" %}" type="submit" class="btn btn-cancel btn-default">{% trans "Cancel" %}</a>

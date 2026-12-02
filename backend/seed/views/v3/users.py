@@ -8,6 +8,7 @@ import logging
 from django.contrib.auth import SESSION_KEY, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sites.shortcuts import get_current_site
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError
 from django.http import JsonResponse
@@ -24,7 +25,7 @@ from seed.lib.superperms.orgs.decorators import PERMS, has_perm
 from seed.lib.superperms.orgs.models import ROLE_MEMBER, ROLE_OWNER, AccessLevelInstance, Organization, OrganizationUser
 from seed.lib.superperms.orgs.permissions import get_org_or_id
 from seed.models.data_quality import Rule
-from seed.tasks import invite_to_seed
+from seed.tasks import invite_to_organization, invite_to_seed
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.utils.organizations import create_organization, org_name_conflicts_with_columns
@@ -233,9 +234,18 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
             )
 
         user, created = User.objects.get_or_create(username=username.lower())
+        # Only accounts that aren't in use get a link to set their password: emailing one for an account that is in use
+        # would let whoever obtains the link take it over
+        needs_setup = created or not user.is_active or not user.has_usable_password()
+        if needs_setup and user.has_usable_password():
+            # Clear the password, e.g., of an unverified self-registration, which anyone could have chosen. Do so before
+            # `add_member` reactivates the account, and only if it's usable, so that earlier setup links stay valid
+            user.set_unusable_password()
+            user.save()
+        added = False
 
         if not org_id:
-            org, _, _ = create_organization(user, org_name)
+            org, _, added = create_organization(user, org_name)
             access_level_instance_id = AccessLevelInstance.objects.get(organization=org, depth=1).id
             org_created = True
 
@@ -245,14 +255,13 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
 
         if not org.is_member(user):
             try:
-                org.add_member(user, access_level_instance_id, role)
+                added = org.add_member(user, access_level_instance_id, role)
             except IntegrityError as e:
                 if created:
                     user.delete()
                 return JsonResponse({"status": "error", "message": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         if created:
-            user.set_unusable_password()
             user.email = email
             user.first_name = first_name
             user.last_name = last_name
@@ -260,11 +269,11 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
                 EmailDevice.objects.create(user=user, name="default")
         user.save()
 
-        try:
-            domain = request.get_host()
-        except Exception:
-            domain = "seed-platform.org"
-        invite_to_seed(domain, user.email, default_token_generator.make_token(user), org, user.pk, first_name)
+        domain = get_current_site(request).domain
+        if needs_setup:
+            invite_to_seed(domain, user.email, default_token_generator.make_token(user), org, user.pk, first_name)
+        elif added:
+            invite_to_organization(domain, user, request.user.username, org)
 
         return JsonResponse(
             {

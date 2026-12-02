@@ -3,6 +3,8 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from django.conf import settings
+from django.template import TemplateSyntaxError
 from django.test import TestCase
 from django.urls import reverse
 from post_office.models import Email
@@ -127,6 +129,22 @@ class TestPostOfficeEmailPermissions(AccessLevelBaseTestCase):
         assert recipients == ["first_owner@example.com", "second_owner@example.com"]
         recorded = PostOfficeEmail.objects.filter(organization=self.org).exclude(pk=self.postoffice_email.pk)
         assert sorted(address for email in recorded for address in email.to) == recipients
+
+    def test_postoffice_email_templates_cannot_read_settings(self):
+        # Owners write these templates, and sent emails are returned by the API
+        content = '{% load settings_value %}{% settings_value "SECRET_KEY" %}'
+        template = PostOfficeEmailTemplate.objects.create(organization=self.org, name="template", subject="Hello", content=content)
+        state = self.property_view_factory.get_property_view(
+            state=self.property_state_factory.get_property_state(owner_email="owner@example.com")
+        ).state
+
+        self.login_as_root_owner()
+        url = reverse("api:v3:postoffice_email-list") + "?organization_id=" + str(self.org.id)
+        data = {"from_email": "dummy@example.com", "template_id": template.id, "inventory_id": [state.id], "inventory_type": "properties"}
+        with self.assertRaisesMessage(TemplateSyntaxError, "'settings_value' is not a registered tag library"):
+            self.client.post(url, data, content_type="application/json")
+
+        assert not Email.objects.filter(message__contains=settings.SECRET_KEY).exists()
 
 
 class TestPostOfficePermissions(AccessLevelBaseTestCase):

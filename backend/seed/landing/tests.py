@@ -3,11 +3,35 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
-from django.test import Client, TestCase
+from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.tokens import default_token_generator
+from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django_otp.plugins.otp_email.models import EmailDevice
 
 from seed.landing.models import SEEDUser as User
+from seed.landing.urls import ACCOUNT_LINK_PARAMS
+from seed.landing.views import activate
+
+
+class AccountActivationTest(TestCase):
+    def test_activation_route_pattern_matches_real_tokens(self):
+        user = User.objects.create_user(username="new_user@demo.com", email="new_user@demo.com")
+        link = f"{urlsafe_base64_encode(force_bytes(user.pk))}/{default_token_generator.make_token(user)}"
+
+        self.assertRegex(link, rf"^{ACCOUNT_LINK_PARAMS}$")
+
+    def test_invalid_activation_link_shows_an_error_page(self):
+        # The activation route only exists when self-registration is enabled, so call the view directly
+        request = RequestFactory().get("/activate/")
+        request.user = AnonymousUser()
+        request.session = self.client.session
+
+        response = activate(request, "MQ", "invalid-token")
+
+        self.assertEqual(response.status_code, 200)
 
 
 class UserLoginTest(TestCase):

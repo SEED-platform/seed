@@ -405,4 +405,5 @@ GREEN_ASSESSMENT_DEFAULT_VALIDITY_DURATION = None
 OTP_EMAIL_TOKEN_VALIDITY = int(os.environ.get("OTP_EMAIL_TOKEN_VALIDITY", "1800"))
 
 # Config self registration
-INCLUDE_ACCT_REG = os.environ.get("INCLUDE_ACCT_REG", "true").lower() == "true"
+# Allow self-registration. By default, users can only join by invitation
+INCLUDE_ACCT_REG = os.environ.get("INCLUDE_ACCT_REG", "false").lower() == "true"
