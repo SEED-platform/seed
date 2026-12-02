@@ -114,13 +114,12 @@ class DataLoggerViewSet(viewsets.ViewSet, OrgMixin):
 
         data = request.data
         data["property"] = property_id
-        data["is_occupied_data"] = is_occupied_data
         serializer = DataLoggerSerializer(data=data)
 
         if not serializer.is_valid():
             return JsonResponse({"status": "error", "errors": serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        serializer.save()
+        serializer.save(is_occupied_data=is_occupied_data)
 
         return JsonResponse(serializer.data)
 

@@ -1113,20 +1113,20 @@ def _save_sensor_readings_task(readings_tuples, data_logger_id, sensor_column_na
                 [occupied_timestamps, is_occupied_arr] = list(zip(*is_occupied_data, strict=False))
                 occupied_timestamps = [_as_local_naive_datetime(t) for t in occupied_timestamps]
 
-                reading_strings = []
-                for timestamp, value in readings_tuples:
-                    is_occupied = _is_occupied_at_timestamp(occupied_timestamps, is_occupied_arr, timestamp)
-                    reading_strings.append(f"({sensor.id}, '{timestamp}', '{value}', '{is_occupied}')")
+                rows = [
+                    (sensor.id, timestamp, value, _is_occupied_at_timestamp(occupied_timestamps, is_occupied_arr, timestamp))
+                    for timestamp, value in readings_tuples
+                ]
 
                 sql = (
                     f"INSERT INTO seed_sensorreading(sensor_id, timestamp, reading, is_occupied)"  # noqa: S608
-                    f" VALUES {', '.join(reading_strings)}"
-                    f" ON CONFLICT (sensor_id, timestamp)"
-                    f" DO UPDATE SET reading = EXCLUDED.reading"
-                    f" RETURNING reading;"
+                    f" VALUES {', '.join(['(%s, %s, %s, %s)'] * len(rows))}"
+                    " ON CONFLICT (sensor_id, timestamp)"
+                    " DO UPDATE SET reading = EXCLUDED.reading"
+                    " RETURNING reading;"
                 )
                 with connection.cursor() as cursor:
-                    cursor.execute(sql)
+                    cursor.execute(sql, list(chain.from_iterable(rows)))
                     result[sensor_column_name] = {"count": len(cursor.fetchall())}
         except ProgrammingError as e:
             if "ON CONFLICT DO UPDATE command cannot affect row a second time" in str(e):

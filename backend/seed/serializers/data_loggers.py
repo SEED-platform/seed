@@ -12,3 +12,4 @@ class DataLoggerSerializer(serializers.ModelSerializer):
     class Meta:
         model = DataLogger
         fields = "__all__"
+        read_only_fields = ["is_occupied_data"]
