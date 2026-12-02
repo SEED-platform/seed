@@ -841,6 +841,19 @@ class AccountsViewTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(User.objects.get(pk=self.user.pk).username, "test_user@demo.com")
 
+    def test_retrieve_foreign_user_hides_existence(self):
+        """A foreign user returns the same 404 as a missing one, so IDs cannot be enumerated."""
+        other = User.objects.create_user(username="other@demo.com", email="other@demo.com", password="test_pass")
+        missing_pk = other.pk + 10000
+
+        foreign = self.client.get(reverse_lazy("api:v3:user-detail", args=[other.pk]))
+        missing = self.client.get(reverse_lazy("api:v3:user-detail", args=[missing_pk]))
+
+        self.assertEqual(foreign.status_code, 404)
+        self.assertEqual(json.loads(foreign.content), {"status": "error", "message": f"Could not find user with pk = {other.pk}"})
+        self.assertEqual(foreign.status_code, missing.status_code)
+        self.assertEqual(json.loads(missing.content), {"status": "error", "message": f"Could not find user with pk = {missing_pk}"})
+
     def test_get_user_profile(self):
         """test for get_user_profile"""
         resp = self.client.get(

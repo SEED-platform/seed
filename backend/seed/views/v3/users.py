@@ -121,12 +121,12 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         try:
             user = User.objects.get(pk=pk)
         except ObjectDoesNotExist:
+            user = None
+        # Same 404 whether the user is missing or just not the caller, so the response
+        # cannot be used to enumerate account IDs.
+        if user is None or user != request.user:
             return False, JsonResponse(
                 {"status": "error", "message": "Could not find user with pk = " + str(pk)}, status=status.HTTP_404_NOT_FOUND
-            )
-        if user != request.user:
-            return False, JsonResponse(
-                {"status": "error", "message": "Cannot access user with pk = " + str(pk)}, status=status.HTTP_403_FORBIDDEN
             )
         return True, user
 
