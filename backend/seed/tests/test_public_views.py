@@ -8,10 +8,11 @@ from datetime import datetime
 from django.urls import reverse_lazy
 
 from seed.landing.models import SEEDUser as User
-from seed.models import Column
+from seed.models import Column, StatusLabel
 from seed.test_helpers.fake import FakeCycleFactory, FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.util import DataMappingBaseTestCase
 from seed.utils.organizations import create_organization
+from seed.utils.public import PUBLIC_HTML_CSP
 
 
 class TestPublicViews(DataMappingBaseTestCase):
@@ -160,3 +161,53 @@ class TestPublicViews(DataMappingBaseTestCase):
         response = self.client.get(url + "?taxlots=false", content_type="application/json")
         assert response.status_code == 200
         assert len(response.json()["features"]) == 2
+
+    def test_public_feed_html_escapes_user_data(self):
+        payload = "<script>alert(1)</script>"
+        self.org.name = f"Org {payload}"
+        self.org.public_feed_labels = True
+        self.org.save()
+        url = reverse_lazy("api:v3:public-organizations-feed-html", args=[self.org.id])
+
+        # the page shown while the feed is disabled includes the organization's name
+        response = self.client.get(url)
+        assert "<script" not in response.content.decode().lower()
+        assert "Org &lt;script&gt;alert(1)&lt;/script&gt;" in response.content.decode()
+        assert response.headers["Content-Security-Policy"] == PUBLIC_HTML_CSP
+
+        self.org.public_feed_enabled = True
+        self.org.save()
+        # members control column names, values, cycle names, and label names
+        Column.objects.create(
+            table_name="PropertyState", column_name=f"col {payload}", organization=self.org, is_extra_data=True, shared_field_type=1
+        )
+        cycle = self.cycle_factory.get_cycle(name=f"Cycle {payload}", start=datetime(2013, 1, 1), end=datetime(2014, 1, 1))
+        state = self.property_state_factory.get_property_state(property_name=payload, extra_data={f"col {payload}": payload})
+        view = self.property_view_factory.get_property_view(prpty=self.property_factory.get_property(), state=state, cycle=cycle)
+        view.labels.add(StatusLabel.objects.create(name=payload, super_organization=self.org))
+
+        response = self.client.get(url + f"?cycles={cycle.id}")
+
+        content = response.content.decode()
+        assert response.status_code == 200
+        assert "<script" not in content.lower()
+        assert content.count("&lt;script&gt;alert(1)&lt;/script&gt;") >= 5  # org name, value, cycle, label, and extra data
+        assert "&lt;Script&gt;Alert(1)&lt;/Script&gt;" in content  # the column header, title cased
+        # the links are still links
+        json_link = f"http://testserver/api/v3/properties/{view.id}/?organization_id={self.org.id}"
+        assert f'<a href="{json_link}" target="_blank">JSON</a>' in content
+        assert response.headers["Content-Security-Policy"] == PUBLIC_HTML_CSP
+
+    def test_public_feed_html_handles_quantities_missing_from_some_rows(self):
+        self.org.public_feed_enabled = True
+        self.org.save()
+        cycle = self.cycle_factory.get_cycle(name="Quantities", start=datetime(2014, 1, 1), end=datetime(2015, 1, 1))
+        # The most recently updated row comes first, so give it the quantity, which adds a "gross_floor_area_units" key
+        for gross_floor_area in (None, 1000):
+            state = self.property_state_factory.get_property_state(gross_floor_area=gross_floor_area)
+            self.property_view_factory.get_property_view(state=state, cycle=cycle)
+
+        response = self.client.get(reverse_lazy("api:v3:public-organizations-feed-html", args=[self.org.id]) + f"?cycles={cycle.id}")
+
+        assert response.status_code == 200
+        assert "<th>Gross Floor Area Units</th>" in response.content.decode()
