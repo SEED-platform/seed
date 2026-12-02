@@ -27,6 +27,7 @@ from django_otp.plugins.otp_email.models import EmailDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from two_factor.views.core import LoginView
@@ -302,4 +303,6 @@ class TwoFactorTokenObtainPairView(TokenObtainPairView):
     sent again with the `otp_token`.
     """
 
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "token_obtain"
     serializer_class = TwoFactorTokenObtainPairSerializer

@@ -70,6 +70,10 @@ CSRF_COOKIE_SECURE = env_var("CSRF_COOKIE_SECURE", False)
 # secure-origin and CSRF checks correctly behind reverse proxies.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# One nginx hop in production, so DRF reads the client IP it appends to
+# X-Forwarded-For for rate-limit keys rather than a client-supplied value.
+REST_FRAMEWORK["NUM_PROXIES"] = 1
+
 ALLOWED_HOSTS_ENV = env_var("ALLOWED_HOSTS")
 if ALLOWED_HOSTS_ENV:
     ALLOWED_HOSTS = ALLOWED_HOSTS_ENV.split(",")
