@@ -9,7 +9,7 @@ from django.contrib.auth import SESSION_KEY, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.contrib.sites.shortcuts import get_current_site
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
@@ -119,17 +119,10 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
     queryset = User.objects.none()
 
     def validate_request_user(self, pk, request):
-        try:
-            user = User.objects.get(pk=pk)
-        except ObjectDoesNotExist:
-            return False, JsonResponse(
-                {"status": "error", "message": "Could not find user with pk = " + str(pk)}, status=status.HTTP_404_NOT_FOUND
-            )
-        if user != request.user:
-            return False, JsonResponse(
-                {"status": "error", "message": "Cannot access user with pk = " + str(pk)}, status=status.HTTP_403_FORBIDDEN
-            )
-        return True, user
+        # Users can only access themselves, respond with 404 otherwise
+        if str(pk) != str(request.user.pk):
+            return False, JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
+        return True, User.objects.get(pk=request.user.pk)
 
     @extend_schema(
         parameters=[
@@ -234,6 +227,13 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
             )
 
         user, created = User.objects.get_or_create(username=username.lower())
+        # Inactive accounts that still belong to organizations were deactivated by a superuser (unverified self-registrations
+        # belong to none), so only superusers can reactivate them
+        if not user.is_active and not request.user.is_superuser and OrganizationUser.objects.filter(user=user).exists():
+            return JsonResponse(
+                {"status": "error", "message": "This account was deactivated. Ask a superuser to reactivate it"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         # Only accounts that aren't in use get a link to set their password: emailing one for an account that is in use
         # would let whoever obtains the link take it over
         needs_setup = created or not user.is_active or not user.has_usable_password()

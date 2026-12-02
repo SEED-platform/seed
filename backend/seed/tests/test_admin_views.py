@@ -261,6 +261,12 @@ class AdminViewsTest(TestCase):
         self.assertIn(f"{settings.PROTOCOL}://seed.test", mail.outbox[0].body)
         self.assertNotIn("attacker.example", mail.outbox[0].body)
 
+    def test_add_org_for_a_missing_user(self):
+        res = self._post_json(self.add_org_url, {"user_id": User.objects.order_by("-pk").first().pk + 1000, "organization_name": "New Org"})
+
+        self.assertEqual(res.status_code, 404)
+        self.assertFalse(Organization.objects.filter(name="New Org").exists())
+
     def test_add_existing_user_to_new_org_emails_them_without_a_signup_link(self):
         data = {"org_name": "Brand New Org", "first_name": "Test", "last_name": "User", "email": self.user.email}
         res = self._post_json(self.add_user_url, data)
@@ -396,6 +402,58 @@ class OwnerAddUserViewsTest(TestCase):
         user.refresh_from_db()
         self.assertEqual(len(mail.outbox), 2)
         self.assertTrue(default_token_generator.check_token(user, first_token))
+
+    def test_creating_an_org_for_another_user_is_rejected_whether_or_not_they_exist(self):
+        add_org_url = reverse_lazy("api:v3:organizations-list")
+        missing_id = User.objects.order_by("-pk").first().pk + 1000
+
+        responses = [
+            self._post_json(add_org_url, {"user_id": user_id, "organization_name": f"Org {user_id}"})
+            for user_id in (User.objects.get(username="other_owner@testserver").pk, missing_id)
+        ]
+
+        self.assertEqual([res.status_code for res in responses], [403, 403])
+        self.assertEqual(responses[0].json(), responses[1].json())
+        self.assertFalse(Organization.objects.filter(name__startswith="Org ").exists())
+
+    def test_reset_all_passwords_skips_superusers_and_members_of_other_orgs(self):
+        # Valid email addresses, since password reset skips invalid ones (e.g., "@testserver")
+        requester, member, elsewhere = (
+            User.objects.create_user(username=f"{name}@seed.test", email=f"{name}@seed.test", password=f"{name}_passS1")
+            for name in ("requester", "member", "elsewhere")
+        )
+        superuser = User.objects.create_superuser(username="super@seed.test", email="super@seed.test", password="super_passS1")
+        org, _, _ = create_organization(requester, "Reset Org")
+        for user in (member, elsewhere, superuser):
+            org.add_member(user, org.root.id, ROLE_OWNER)
+        self.other_org.add_member(elsewhere, self.other_org.root.id, ROLE_OWNER)
+        self.client.force_login(requester)
+
+        res = self.client.post(reverse("api:v3:organizations-reset-all-passwords", args=[org.id]))
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            res.json()["message"], "Reset 2 passwords. Skipped 2 superusers or members of other organizations, who can reset their own"
+        )
+        # Only the accounts that belong to this organization alone are reset, including the requester's
+        self.assertEqual(sorted(address for msg in mail.outbox for address in msg.to), [member.email, requester.email])
+        self.assertFalse(User.objects.get(pk=member.pk).check_password("member_passS1"))
+        self.assertTrue(User.objects.get(pk=elsewhere.pk).check_password("elsewhere_passS1"))
+        self.assertTrue(User.objects.get(pk=superuser.pk).check_password("super_passS1"))
+
+    def test_owners_cannot_reactivate_a_deactivated_account(self):
+        deactivated = User.objects.get(username="other_owner@testserver")
+        deactivated.deactivate_user()
+
+        data = {**self.new_user_data, "email": deactivated.email, "access_level_instance_id": self.org.root.id}
+        res = self._post_json(self.add_user_url + f"?organization_id={self.org.id}", data)
+
+        self.assertEqual(res.status_code, 403)
+        deactivated.refresh_from_db()
+        self.assertFalse(deactivated.is_active)
+        self.assertTrue(deactivated.check_password("other_passS1"))
+        self.assertFalse(OrganizationUser.objects.filter(organization=self.org, user=deactivated).exists())
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_rejected_invite_still_clears_an_unverified_accounts_password(self):
         User.objects.create_user(

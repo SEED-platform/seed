@@ -5,11 +5,13 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.tokens import default_token_generator
+from django.core import mail
 from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django_otp.plugins.otp_email.models import EmailDevice
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from seed.landing.models import SEEDUser as User
 from seed.landing.urls import ACCOUNT_LINK_PARAMS
@@ -54,6 +56,37 @@ class UserLoginTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="id_auth-username"')
         self.assertNotContains(response, 'name="username"')
+
+    def test_failed_login_does_not_reveal_the_account_or_allow_resending_its_token(self):
+        email_2fa = {"username": "email_2fa@demo.com", "email": "email_2fa@demo.com", "password": "test_password"}
+        EmailDevice.objects.create(user=User.objects.create_user(**email_2fa), name="default")
+        totp_2fa = {"username": "totp_2fa@demo.com", "email": "totp_2fa@demo.com", "password": "test_password"}
+        TOTPDevice.objects.create(user=User.objects.create_user(**totp_2fa), name="default")
+
+        outcomes = []
+        for username in (self.user_details["username"], email_2fa["username"], totp_2fa["username"], "nobody@demo.com"):
+            client = Client()
+            auth = {"custom_login_view-current_step": "auth", "auth-username": username, "auth-password": "wrong_password"}
+            response = client.post(reverse("login"), auth, secure=True)
+            resend = client.post(reverse("login"), {"custom_login_view-current_step": "auth", "resend_email": "1"}, secure=True)
+            outcomes.append((response.status_code, resend.status_code, "user_email" in client.session))
+
+        # Existing accounts, with and without 2FA, get the same responses as unknown usernames
+        self.assertEqual(outcomes, [(200, 200, False)] * 4)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertTrue(User.objects.get(pk=self.user.pk).prompt_2fa)
+
+    def test_resend_email_token_reaches_users_with_uppercase_emails(self):
+        # Usernames are lowercase, but emails keep their case
+        details = {"username": "upper_case@demo.com", "email": "Upper_Case@demo.com", "password": "test_password"}
+        EmailDevice.objects.create(user=User.objects.create_user(**details), name="default")
+        auth = {"custom_login_view-current_step": "auth", "auth-username": details["username"], "auth-password": details["password"]}
+        self.client.post(reverse("login"), auth, secure=True)
+        sent = len(mail.outbox)  # the token step sends the first token
+
+        self.client.post(reverse("login"), {"custom_login_view-current_step": "token", "resend_email": "1"}, secure=True)
+
+        self.assertEqual(len(mail.outbox), sent + 1)
 
     def test_two_factor_login_state_is_per_browser(self):
         """Concurrent two factor logins must not see each other's email (it used to be stored in the shared cache)"""

@@ -425,7 +425,9 @@ class AccountsViewTests(TestCase):
         resp = self.client.delete(
             reverse_lazy("api:v3:organization-users-remove", args=[self.org.id, 9999]),
         )
-        self.assertDictEqual(json.loads(resp.content), {"status": "error", "message": "user does not exist"})
+        # The same response as for an existing user who isn't a member, so that it doesn't reveal which IDs exist
+        self.assertEqual(resp.status_code, 404)
+        self.assertDictEqual(json.loads(resp.content), {"status": "error", "message": "user is not a member of the organization"})
 
     def test_remove_user_from_org_org_dne(self):
         """DNE = does not exist"""
@@ -891,6 +893,28 @@ class AccountsViewTests(TestCase):
         profile["api_key"] = User.objects.get(pk=self.user.pk).api_key
         self.assertEqual(json.loads(resp.content), profile)
 
+    def test_other_user_ids_get_the_same_response_whether_or_not_they_exist(self):
+        other = User.objects.create_user(username="other@demo.com", email="other@demo.com", password="other_pass")
+        missing_id = User.objects.order_by("-pk").first().pk + 1000
+
+        for method, url_name in (
+            ("get", "api:v3:user-detail"),
+            ("put", "api:v3:user-detail"),
+            ("post", "api:v3:user-generate-api-key"),
+            ("put", "api:v3:user-set-password"),
+        ):
+            with self.subTest(method=method, url_name=url_name):
+                responses = [
+                    self.client.generic(method.upper(), reverse_lazy(url_name, args=[pk]), "{}", content_type="application/json")
+                    for pk in (other.pk, missing_id, "abc")
+                ]
+                self.assertEqual([r.status_code for r in responses], [404] * 3)
+                self.assertEqual([r.json() for r in responses], [{"status": "error", "message": "No such resource."}] * 3)
+
+        other.refresh_from_db()
+        self.assertEqual(other.api_key, "")
+        self.assertTrue(other.check_password("other_pass"))
+
     def test_generate_api_key(self):
         """test for generate_api_key
         will pick up user.api_key when it's ready
@@ -1140,6 +1164,21 @@ class AccountsViewTests(TestCase):
         )
         self.assertEqual("success", json.loads(resp.content)["status"])
         self.assertTrue(Organization.objects.filter(name="test").exists())
+
+    def test_sub_org_owner_must_be_a_member(self):
+        outsider = User.objects.create_user(username="outsider@demo.com", email="outsider@demo.com", password="outsider_pass")
+
+        for email in (outsider.email, "nobody@demo.com"):
+            payload = {"sub_org_name": f"Sub {email}", "sub_org_owner_email": email}
+            resp = self.client.post(
+                reverse_lazy("api:v3:organizations-sub-org", args=[self.org.pk]), data=json.dumps(payload), content_type="application/json"
+            )
+            # The same response whether or not an account has the email
+            self.assertEqual(resp.status_code, 400)
+            self.assertEqual(resp.json()["message"], f"No member of this organization has the email address ({email})")
+
+        self.assertFalse(Organization.objects.filter(name__startswith="Sub ").exists())
+        self.assertFalse(OrganizationUser.objects.filter(user=outsider).exists())
 
 
 class AccountsViewAHTests(AccessLevelBaseTestCase):

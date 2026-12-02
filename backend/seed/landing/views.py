@@ -167,7 +167,8 @@ class CustomLoginView(LoginView):
 
         if "resend_email" in request.POST:
             try:
-                user = SEEDUser.objects.get(username=request.session.get("user_email"))
+                # Usernames are lowercase emails
+                user = SEEDUser.objects.get(username=(request.session.get("user_email") or "").lower())
                 devices = list(devices_for_user(user))
                 device = devices[0]
                 if isinstance(device, EmailDevice):
@@ -184,7 +185,7 @@ class CustomLoginView(LoginView):
         return response
 
     def handle_auth(self, request, response):
-        user = SEEDUser.objects.filter(username=request.POST["auth-username"]).first()
+        user = self.storage.authenticated_user or (request.user if request.user.is_authenticated else None)
 
         if not user:
             return response  # retry

@@ -29,7 +29,7 @@ export class ResetPasswordsModalComponent implements OnDestroy {
       .pipe(
         takeUntil(this._unsubscribeAll$),
         tap(() => {
-          this._snackBar.warning('All passwords have been reset.')
+          this._snackBar.warning('Passwords have been reset.')
           this.close('success')
           this._authService.signOut()
         }),
