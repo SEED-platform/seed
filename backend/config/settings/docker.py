@@ -69,6 +69,10 @@ CSRF_COOKIE_SECURE = env_var("CSRF_COOKIE_SECURE", False)
 # secure-origin and CSRF checks correctly behind reverse proxies.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# The bundled nginx is the one proxy in front of SEED, and it appends the client's address to X-Forwarded-For. Add the
+# number of other proxies (e.g., a load balancer) in front of it, or rate limits and login lockouts use their address
+REST_FRAMEWORK["NUM_PROXIES"] = int(env_var("NUM_PROXIES", "1"))
+
 ALLOWED_HOSTS_ENV = env_var("ALLOWED_HOSTS")
 if ALLOWED_HOSTS_ENV:
     ALLOWED_HOSTS = ALLOWED_HOSTS_ENV.split(",")

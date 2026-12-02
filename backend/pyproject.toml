@@ -41,6 +41,7 @@ dependencies = [
     "sentry-sdk~=3.0.1",
     # Security / 2FA
     "cryptography~=50.0.2",
+    "django-axes==9.1.0",
     "django-two-factor-auth[phonenumbers]==1.18.1",
     "qrcode[pil]==8.2",
     "pyotp==2.12.2",

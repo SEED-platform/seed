@@ -233,7 +233,9 @@ Start the web server (this also starts celery):
 .. warning::
 
     Note that nginx should receive requests on port ``80`` and pass them to Hypercorn
-    running on a different port, e.g. ``8000``.
+    running on a different port, e.g. ``8000``. Set ``NUM_PROXIES=1`` and have nginx append the client's address
+    to X-Forwarded-For, so that login rate limits and lockouts apply to each client (see
+    :ref:`Login Rate Limits and Lockouts <login-rate-limits>`).
 
 
 

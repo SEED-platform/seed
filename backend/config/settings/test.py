@@ -48,6 +48,7 @@ if "COMPRESS_ENABLED" not in locals() or not COMPRESS_ENABLED:
 
 ALLOWED_HOSTS = ["*"]
 
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -92,6 +93,7 @@ CACHES = {
     }
 }
 
+from config.settings._test_overrides import *  # noqa: E402, F403
 
 # suppress some logging on faker -- only show warnings or greater
 logging.getLogger("faker.factory").setLevel(logging.ERROR)

@@ -8,6 +8,7 @@ import logging
 from urllib import parse
 from urllib import request as urllib_request
 
+from axes.handlers.proxy import AxesProxyHandler
 from django.conf import settings
 from django.contrib import auth
 from django.contrib.auth import login
@@ -28,14 +29,15 @@ from django_otp.plugins.otp_email.models import EmailDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from two_factor.views.core import LoginView
 
 from seed.landing.models import SEEDUser
+from seed.landing.throttling import AccountEmailRateThrottle, LoginRateThrottle, throttle_posts
 from seed.tasks import invite_new_user_to_seed
 from seed.utils.api_schema import AutoSchemaHelper
-from seed.utils.two_factor import send_token_email
 
 from .forms import CustomCreateUserForm
 
@@ -55,6 +57,7 @@ def password_set(request, uidb64=None, token=None):
     )
 
 
+@throttle_posts(AccountEmailRateThrottle)
 def password_reset(request):
     return auth.views.PasswordResetView.as_view(template_name="landing/password_reset.html")(
         request,
@@ -89,6 +92,7 @@ def signup(request, uidb64=None, token=None):
     )
 
 
+@throttle_posts(AccountEmailRateThrottle)
 def create_account(request):
     if request.method == "POST":
         redirect_to = request.POST.get("next", request.GET.get("next", False))
@@ -162,6 +166,7 @@ class CustomLoginView(LoginView):
 
         return super().dispatch(request, *args, **kwargs)
 
+    @method_decorator(throttle_posts(LoginRateThrottle))
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
 
@@ -172,7 +177,7 @@ class CustomLoginView(LoginView):
                 devices = list(devices_for_user(user))
                 device = devices[0]
                 if isinstance(device, EmailDevice):
-                    send_token_email(device)
+                    device.generate_challenge()  # waits for django-otp's cooldown between emails
             except SEEDUser.DoesNotExist:
                 pass
         if response.status_code not in [200, 302]:
@@ -262,7 +267,7 @@ class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
 
         devices = list(devices_for_user(self.user))
         if not devices:
-            return data  # no 2FA configured -- issue tokens normally
+            return self._logged_in(data)  # no 2FA configured -- issue tokens normally
 
         device = devices[0]
         two_factor_method = "email" if isinstance(device, EmailDevice) else "token"
@@ -276,6 +281,11 @@ class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
         if not device.verify_token(otp_token):
             raise serializers.ValidationError({"otp_token": ["Invalid verification code."]})
 
+        return self._logged_in(data)
+
+    def _logged_in(self, data):
+        # Clear django-axes' failed attempts, as logging in with the form does (SimpleJWT doesn't send `user_logged_in`)
+        AxesProxyHandler.user_logged_in(sender=type(self), request=self.context["request"], user=self.user)
         return data
 
 
@@ -303,3 +313,13 @@ class TwoFactorTokenObtainPairView(TokenObtainPairView):
     """
 
     serializer_class = TwoFactorTokenObtainPairSerializer
+    throttle_classes = [LoginRateThrottle]
+
+    def post(self, request, *args, **kwargs):
+        try:
+            return super().post(request, *args, **kwargs)
+        except AuthenticationFailed:
+            # django-axes flags this DRF request, which its middleware (given Django's request) can't see
+            if getattr(request, "axes_locked_out", False):
+                raise Throttled(wait=settings.AXES_COOLOFF_TIME.total_seconds(), detail="Too many failed login attempts.") from None
+            raise
