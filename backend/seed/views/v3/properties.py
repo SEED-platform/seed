@@ -17,8 +17,10 @@ from pathlib import Path
 import pandas as pd
 from buildingsync_asset_extractor.cts import building_sync_to_cts
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage
+from django.core.validators import FileExtensionValidator
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Q, Subquery
 from django.http import HttpResponse, JsonResponse
@@ -2053,7 +2055,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         request=AutoSchemaHelper.multipart_body(
             {"file": "file", "file_type": InventoryDocument.FILE_TYPES},
             required=["file"],
-            description='- file: Document to upload\n- file_type: Type of the document (default is "Unknown")',
+            description='- file: Document to upload (.pdf, .osm, .idf, or .dxf)\n- file_type: Type of the document (default is "Unknown")',
         ),
         responses={200: UPDATED_PROPERTY_VIEW_RESPONSE},
     )
@@ -2066,12 +2068,16 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
     )
     def upload_inventory_document(self, request, pk):
         """
-        Upload an inventory document on a property. Currently only supports PDFs.
+        Upload an inventory document on a property. Supports PDF, OSM, IDF, and DXF files.
         """
         if "file" not in request.FILES:
             return JsonResponse({"success": False, "message": "Must pass file in as a Multipart/Form post"})
 
         the_file = request.data["file"]
+        try:
+            FileExtensionValidator(InventoryDocument.ALLOWED_EXTENSIONS)(the_file)
+        except ValidationError as e:
+            return JsonResponse({"success": False, "message": e.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
         file_type = InventoryDocument.str_to_file_type(request.data.get("file_type", "Unknown"))
 
         # retrieve property ID from property_view
