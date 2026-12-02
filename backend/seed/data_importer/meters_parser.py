@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import logging
+import math
 import re
 from calendar import monthrange
 from collections import defaultdict
@@ -413,6 +414,10 @@ class MetersParser:
         in a list. If a meter was previously parsed and has readings already,
         any new readings are appended to that list.
         """
+        # Skip NaN and infinite readings, which aren't valid JSON
+        if not math.isfinite(meter_reading["reading"]):
+            return
+
         property_ids = meter_details.get("property_ids")
         system_ids = meter_details.get("system_ids")
 

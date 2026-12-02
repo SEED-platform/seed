@@ -19,8 +19,9 @@ from django.utils.timezone import (
 )
 
 from seed.data_importer.models import ImportFile, ImportRecord
-from seed.data_importer.tasks import geocode_and_match_buildings_task
+from seed.data_importer.tasks import _save_pm_meter_usage_data_task, geocode_and_match_buildings_task
 from seed.landing.models import SEEDUser as User
+from seed.lib.progress_data.progress_data import ProgressData
 from seed.models import (
     ASSESSED_RAW,
     DATA_STATE_DELETE,
@@ -827,6 +828,36 @@ class MeterUsageImportTest(TestCase):
 
         self.assertCountEqual(result_summary["message"], expected_import_summary)
         self.assertEqual(total_meters_count, 2)
+
+    def test_save_pm_meter_usage_data_task_treats_reading_values_as_data(self):
+        progress_data = ProgressData("save-meter-readings-test", self.id())
+        progress_data.total = 1
+        progress_data.save()
+        source_unit = "kBtu', 1); UPDATE seed_meter SET source_id = 'injected'; --"
+
+        result = _save_pm_meter_usage_data_task(
+            {
+                "property_id": self.property_1.id,
+                "source": Meter.PORTFOLIO_MANAGER,
+                "source_id": "123",
+                "type": Meter.ELECTRICITY_GRID,
+                "readings": [
+                    {
+                        "start_time": make_aware(datetime(2020, 1, 1), timezone=self.tz_obj),
+                        "end_time": make_aware(datetime(2020, 2, 1), timezone=self.tz_obj),
+                        "reading": 1.0,
+                        "source_unit": source_unit,
+                        "conversion_factor": 1,
+                    }
+                ],
+            },
+            self.import_file.id,
+            progress_data.key,
+        )
+
+        self.assertEqual(list(result.values()), [{"count": 1}])
+        self.assertEqual(MeterReading.objects.get().source_unit, source_unit)
+        self.assertFalse(Meter.objects.filter(source_id="injected").exists())
 
 
 class MeterUsageImportAdjustedScenarioTest(DataMappingBaseTestCase):

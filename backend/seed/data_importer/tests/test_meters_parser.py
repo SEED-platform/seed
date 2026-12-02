@@ -591,6 +591,24 @@ class MeterUtilTests(TestCase):
         self.assertEqual(gas_details["readings"][0]["source_unit"], "ccf (hundred cubic feet)")
         self.assertEqual(gas_details["readings"][0]["conversion_factor"], 102.6)
 
+    def test_parse_meter_details_skips_non_finite_readings(self):
+        raw_meters = [
+            {
+                "Portfolio Manager ID": self.pm_property_id,
+                "Portfolio Manager Meter ID": "123-PMMeterID",
+                "Start Date": f"2016-0{month}-01 00:00:00",
+                "End Date": f"2016-0{month + 1}-01 00:00:00",
+                "Meter Type": "Electric - Grid",
+                "Usage Units": "kBtu (thousand Btu)",
+                "Usage/Quantity": quantity,
+            }
+            for month, quantity in [(1, "NaN"), (2, "inf"), (3, 100)]
+        ]
+
+        result = MetersParser(self.org.id, raw_meters).meter_and_reading_objs
+
+        self.assertEqual([reading["reading"] for reading in result[0]["readings"]], [100])
+
     def test_unlinked_properties_are_identified(self):
         raw_meters = [
             {
