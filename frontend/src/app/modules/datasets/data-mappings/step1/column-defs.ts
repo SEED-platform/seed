@@ -1,6 +1,7 @@
 import type { CellValueChangedEvent, ColDef, ColGroupDef, ICellRendererParams } from 'ag-grid-community'
 import { EditHeaderComponent } from '@seed/components'
 import { AutocompleteCellComponent } from '@seed/components/ag-grid/autocomplete.component'
+import { escapeHtml } from '@seed/utils'
 import { dataTypeOptions, unitMap } from './constants'
 
 // Special cases
@@ -20,12 +21,12 @@ const dropdownRenderer = (params: ICellRendererParams) => {
   const field = params.colDef.field
 
   if (!canEdit(data.to_data_type, field, data.isNewColumn)) {
-    return value
+    return escapeHtml(value)
   }
 
   return `
     <div class="flex justify-between -ml-3 w-[115%] h-full cursor-pointer">
-      <span class="px-2">${value ?? ''}</span>
+      <span class="px-2">${escapeHtml(value)}</span>
       <span class="material-icons text-secondary">arrow_drop_down</span>
     </div>
   `

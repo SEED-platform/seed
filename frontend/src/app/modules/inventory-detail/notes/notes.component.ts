@@ -12,6 +12,7 @@ import { ColumnService, NoteService, OrganizationService, UserService } from '@s
 import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { InventoryStateType, InventoryType } from 'app/modules/inventory/inventory.types'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -120,7 +121,7 @@ export class NotesComponent implements OnDestroy, OnInit {
 
   formatNoteContent(note: Note) {
     if (note.text) {
-      return [`<li>${note.text}</li>`]
+      return [`<li>${escapeHtml(note.text)}</li>`]
     }
 
     const content: string[] = []
@@ -129,7 +130,9 @@ export class NotesComponent implements OnDestroy, OnInit {
         const displayName = this.columnMap[log.field] ?? log.field
         const newValue = typeof log.new_value === 'object' ? JSON.stringify(log.new_value) : log.new_value
         const previousValue = typeof log.previous_value === 'object' ? JSON.stringify(log.previous_value) : log.previous_value
-        content.push(`<li>${displayName} : <span class="text-secondary">${previousValue} → ${newValue}</span></li>`)
+        content.push(
+          `<li>${escapeHtml(displayName)} : <span class="text-secondary">${escapeHtml(previousValue)} → ${escapeHtml(newValue)}</span></li>`,
+        )
       }
     }
     return content

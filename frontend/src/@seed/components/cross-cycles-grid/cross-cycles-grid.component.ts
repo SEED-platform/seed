@@ -15,7 +15,7 @@ import { NotFoundComponent } from '@seed/components'
 import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/components/filter-chips'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { DIFFERENCE_CELL_STYLE, DIFFERENCE_HEADER_STYLE, naturalSort, valuesDiffer } from '@seed/utils'
+import { DIFFERENCE_CELL_STYLE, DIFFERENCE_HEADER_STYLE, escapeHtml, naturalSort, valuesDiffer } from '@seed/utils'
 import type { CrossCyclesResponse, FilterSortChip, InventoryDisplayType, InventoryType, Profile } from 'app/modules/inventory/inventory.types'
 
 ModuleRegistry.registerModules([AllCommunityModule])
@@ -307,7 +307,7 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
 
   buildDetailLinkColumnDef(): ColDef {
     const field = this.type === 'taxlots' ? 'taxlot_view_id' : 'property_view_id'
-    const detailLabel = this._transloco.translate('View detail')
+    const detailLabel = escapeHtml(this._transloco.translate('View detail'))
 
     return {
       field,
@@ -349,7 +349,7 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
   }
 
   buildExpandColumnDef(): ColDef {
-    const toggleLabel = this._transloco.translate('Toggle cycles')
+    const toggleLabel = escapeHtml(this._transloco.translate('Toggle cycles'))
     return {
       colId: 'expand_col',
       headerName: '',

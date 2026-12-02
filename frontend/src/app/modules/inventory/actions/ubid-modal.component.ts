@@ -10,6 +10,7 @@ import { InventoryService, UbidService } from '@seed/api'
 import { AlertComponent, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { InventoryType, InventoryTypeSingular, ViewResponse } from '../inventory.types'
 
 @Component({
@@ -123,9 +124,9 @@ export class UbidModalComponent implements OnInit, OnDestroy {
     this.getGridHeight()
   }
 
-  ubidRenderer = ({ value }) => {
+  ubidRenderer = ({ value }: { value: string }) => {
     return `
-      <div>${value}</div>
+      <div>${escapeHtml(value)}</div>
     `
   }
 

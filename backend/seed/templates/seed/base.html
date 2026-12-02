@@ -51,19 +51,19 @@
 
     {{ deployment|json_script:"seed-deployment" }}
     <script>
-      const username = "{{ username }}";
-      const firstName = "{{ request.user.first_name }}";
-      const lastName = "{{ request.user.last_name }}";
-      const email = "{{ request.user.email }}";
+      const username = "{{ username|escapejs }}";
+      const firstName = "{{ request.user.first_name|escapejs }}";
+      const lastName = "{{ request.user.last_name|escapejs }}";
+      const email = "{{ request.user.email|escapejs }}";
 
       window.SEED = {
         deployment: JSON.parse(document.getElementById('seed-deployment').textContent),
         username: username || `${firstName} ${lastName}`.trim() || email,
         initial_org_id: '{{ initial_org_id }}',
         initial_org_user_role: '{{ initial_org_user_role }}',
-        initial_org_name: '{{ initial_org_name }}',
+        initial_org_name: '{{ initial_org_name|escapejs }}',
         access_level_instance_id: '{{ access_level_instance_id }}',
-        access_level_instance_name: '{{ access_level_instance_name }}',
+        access_level_instance_name: '{{ access_level_instance_name|escapejs }}',
         is_ali_root: {{ is_ali_root|yesno:"true,false" }},
         is_ali_leaf: {{ is_ali_leaf|yesno:"true,false" }},
         csrf_token: '{{ csrf_token }}',

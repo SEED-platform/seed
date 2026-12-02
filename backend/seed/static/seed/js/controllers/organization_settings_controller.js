@@ -4,7 +4,6 @@
  */
 angular.module('SEED.controller.organization_settings', []).controller('organization_settings_controller', [
   '$scope',
-  '$sce',
   '$uibModal',
   '$window',
   '$state',
@@ -36,7 +35,6 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
   // eslint-disable-next-line func-names
   function (
     $scope,
-    $sce,
     $uibModal,
     $window,
     $state,
@@ -380,9 +378,7 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
       // Regular expression matching any URL starting with http:// or https://
       const urlPattern = /(\b(https?):\/\/[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|])/ig;
 
-      // Add link html
-      const linkedText = text.replace(urlPattern, '<a href="$1" target="_blank">$1</a>');
-      return $sce.trustAsHtml(linkedText);
+      return text.replace(urlPattern, '<a href="$1" target="_blank">$1</a>');
     };
 
     const acceptable_column_types = ['area', 'eui', 'float', 'integer', 'number'];

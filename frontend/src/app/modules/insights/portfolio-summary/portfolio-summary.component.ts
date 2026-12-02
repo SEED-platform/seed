@@ -37,7 +37,7 @@ import { NotFoundComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { csvDownload } from '@seed/utils'
+import { csvDownload, escapeHtml } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { DQCStartModalComponent } from 'app/modules/data-quality/start-modal.component'
 import { LabelsModalComponent } from 'app/modules/inventory/actions'
@@ -834,7 +834,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       return labels
         .map((lbl) => {
           const colorClass = lbl.color === 'light blue' ? 'blue light' : lbl.color
-          return `<span class="label ${colorClass}">${lbl.name}</span>`
+          return `<span class="label ${escapeHtml(colorClass)}">${escapeHtml(lbl.name)}</span>`
         })
         .join('')
     }
@@ -842,7 +842,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       .slice(0, 4)
       .map((lbl) => {
         const bg = LABEL_COLOR_MAP[lbl.color] ?? LABEL_COLOR_MAP.gray
-        return `<span style="flex:1;min-width:0;background-color:${bg};" title="${lbl.name}"></span>`
+        return `<span style="flex:1;min-width:0;background-color:${bg};" title="${escapeHtml(lbl.name)}"></span>`
       })
       .join('')
     return `<div style="height:100%;display:flex;align-items:center;"><div style="display:flex;width:36px;height:14px;border-radius:3px;overflow:hidden;">${segments}</div></div>`

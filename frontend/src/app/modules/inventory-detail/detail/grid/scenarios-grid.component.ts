@@ -9,6 +9,7 @@ import type { Measure, Scenario } from '@seed/api'
 import { ScenarioService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { ViewResponse } from 'app/modules/inventory/inventory.types'
 
 type MeasureStatusCount = { status: string; label: string; count: number; classes: string }
@@ -28,9 +29,6 @@ const MEASURE_STATUS_CLASSES: Record<string, string> = {
   Unsatisfactory: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200',
 }
 const MEASURE_STATUS_DEFAULT_CLASSES = 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
-
-const escapeHtml = (value: string): string =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
 const statusChipHtml = (status: string, label: string): string => {
   const classes = MEASURE_STATUS_CLASSES[status] ?? MEASURE_STATUS_DEFAULT_CLASSES

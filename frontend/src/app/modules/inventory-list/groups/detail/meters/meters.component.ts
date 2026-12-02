@@ -12,6 +12,7 @@ import { GroupsService, OrganizationService } from '@seed/api'
 import { PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import { GroupDetailLayoutComponent } from '../group-detail-layout.component'
 import type { CreateMeterDialogData } from './dialogs/create-meter-dialog.component'
 import { CreateMeterDialogComponent } from './dialogs/create-meter-dialog.component'
@@ -69,8 +70,8 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       field: 'property_display_field',
       flex: 1,
       cellRenderer: (params: { value: string; data: GroupMeter }) => {
-        if (!params.value || !params.data?.view_id) return params.value ?? ''
-        return `<a data-action="navigate-property" class="text-primary-600 hover:underline cursor-pointer">${params.value}</a>`
+        if (!params.value || !params.data?.view_id) return escapeHtml(params.value)
+        return `<a data-action="navigate-property" class="text-primary-600 hover:underline cursor-pointer">${escapeHtml(params.value)}</a>`
       },
     },
     { headerName: 'System', field: 'system_name', width: 130 },
@@ -79,8 +80,8 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       field: 'service_name',
       width: 140,
       cellRenderer: (params: { value: string; data: GroupMeter }) => {
-        if (!params.value || !params.data?.service_group) return params.value ?? ''
-        return `<a data-action="navigate-connection" class="text-primary-600 hover:underline cursor-pointer">${params.value}</a>`
+        if (!params.value || !params.data?.service_group) return escapeHtml(params.value)
+        return `<a data-action="navigate-connection" class="text-primary-600 hover:underline cursor-pointer">${escapeHtml(params.value)}</a>`
       },
     },
     { headerName: 'Virtual', field: 'is_virtual', width: 90 },

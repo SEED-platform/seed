@@ -9,6 +9,7 @@ import type { Column, Organization } from '@seed/api'
 import { ColumnService, PairingService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { GenericRelatedInventory, InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 
 @Component({
@@ -84,14 +85,17 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
       {
         field: idField,
         headerName: idName,
-        cellRenderer: ({ value }) => value as string,
+        // Build the link here from the row's raw values: the default column can be the same field
+        cellRenderer: ({ value, data }: { value: string; data: { viewId: number } }) =>
+          `<a href="${others}/${escapeHtml(data.viewId)}/" class="underline">${escapeHtml(value)}</a>`,
       },
       { field: this.defaultColumn.column_name, headerName: this.defaultColumn.display_name },
       { field: 'Unpair', headerName: 'Unpair', cellRenderer: this.unpairRenderer },
     ]
     this.rowData = this.data.map((item: GenericRelatedInventory) => ({
       id: (item[other] as { id: string }).id,
-      [idField]: `<a href="${others}/${item.id}/" class="underline">${item.state[idField] as string}</a>`,
+      viewId: item.id,
+      [idField]: item.state[idField],
       [this.defaultColumn.column_name]: item.state[this.defaultColumn.column_name],
     }))
   }

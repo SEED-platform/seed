@@ -12,6 +12,7 @@ import type { InventoryGroup } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
 import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -81,7 +82,7 @@ export class GroupsComponent implements OnDestroy, OnInit {
   }
 
   nameRenderer = ({ value }: { data: InventoryGroup; value: string }) => {
-    return `<span class="underline text-primary dark:text-primary-500 cursor-pointer" data-action="navigate">${value}</span>`
+    return `<span class="underline text-primary dark:text-primary-500 cursor-pointer" data-action="navigate">${escapeHtml(value)}</span>`
   }
 
   actionRenderer = () => {

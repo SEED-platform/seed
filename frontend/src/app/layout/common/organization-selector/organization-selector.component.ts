@@ -7,11 +7,8 @@ import { OrganizationService, UserService } from '@seed/api'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfirmationService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
-
-// The confirmation dialog renders its message as HTML
-const escapeHtml = (value: string): string =>
-  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 
 @Component({
   selector: 'seed-organization-selector',
@@ -67,6 +64,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy {
    * Offer to add the superuser to the organization as an owner, then switch to it
    */
   private _joinOrganization(org: BriefOrganization) {
+    // The confirmation dialog renders its message as HTML
     const message = [
       `${this._transloco.translate("Your superuser account isn't a member of this organization:")} <strong>${escapeHtml(org.name)}</strong>`,
       this._transloco.translate('Would you like to add yourself as an owner so you can access it?'),

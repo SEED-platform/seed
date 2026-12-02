@@ -15,6 +15,7 @@ import { type CurrentUser, UserService } from '@seed/api/user'
 import { NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 
 type SummaryGridRow = {
@@ -267,7 +268,7 @@ export class SummaryComponent implements OnDestroy, OnInit {
   columnRenderer = (params: CellRendererParams) => {
     const value = params.value
     const { cycle_name, is_extra_data } = params.data
-    if (!is_extra_data && this.selectedCycleIds.length <= 1) return value
+    if (!is_extra_data && this.selectedCycleIds.length <= 1) return escapeHtml(value)
 
     const container = document.createElement('div')
 

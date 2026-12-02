@@ -1775,7 +1775,7 @@ angular.module('SEED.controller.inventory_list', []).controller('inventory_list_
       modalInstance.result.then(
         () => {
           setTimeout(() => {
-            Notification.primary('<a href="#/analyses" style="color: #337ab7;">Click here to view your analyses</a>');
+            Notification.primary('<a href="#/analyses">Click here to view your analyses</a>');
           }, 1000);
         },
         () => {
