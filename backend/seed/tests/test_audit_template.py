@@ -938,9 +938,9 @@ class ExportToAuditTemplate(TestCase):
 
 
 # For developer use only. Must be run with live submission data.
+@override_settings(AUDIT_TEMPLATE_HOST="https://staging.labworks.org")
 class AuditTemplateSubmissionImport(TestCase):
     def setUp(self):
-        settings.AUDIT_TEMPLATE_HOST = "https://staging.labworks.org"
         self.user_details = {
             "username": "test_user@demo.com",
             "password": "test_pass",
