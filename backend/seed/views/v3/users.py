@@ -8,6 +8,7 @@ import logging
 from django.contrib.auth import SESSION_KEY, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sites.shortcuts import get_current_site
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError
 from django.http import JsonResponse
@@ -261,10 +262,7 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
                 EmailDevice.objects.create(user=user, name="default")
         user.save()
 
-        try:
-            domain = request.get_host()
-        except Exception:
-            domain = "seed-platform.org"
+        domain = get_current_site(request).domain
         invite_to_seed(domain, user.email, default_token_generator.make_token(user), org, user.pk, first_name)
 
         return JsonResponse(
