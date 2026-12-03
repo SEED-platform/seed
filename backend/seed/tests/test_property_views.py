@@ -10,6 +10,7 @@ import pathlib
 import time
 import unittest
 from datetime import UTC, datetime
+from unittest import mock
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -323,6 +324,26 @@ class PropertyViewTests(DataMappingBaseTestCase):
         self.assertEqual(400, response.status_code)
         self.assertFalse(response.json()["success"])
         self.assertFalse(InventoryDocument.objects.filter(property=prprty).exists())
+
+    def test_upload_inventory_document_hides_error_detail(self):
+        state = self.property_state_factory.get_property_state()
+        prprty = self.property_factory.get_property()
+        view = PropertyView.objects.create(property=prprty, cycle=self.cycle, state=state)
+
+        url = reverse("api:v3:properties-detail", args=[view.id]) + f"upload_inventory_document/?organization_id={self.org.pk}"
+        document = SimpleUploadedFile("document.pdf", b"%PDF-")
+        with (
+            mock.patch.object(InventoryDocument.objects, "create", side_effect=Exception("secret detail")),
+            self.assertLogs("seed.views.v3.properties", level="ERROR"),
+        ):
+            response = self.client.put(
+                path=url,
+                data=encode_multipart(data={"file": document, "file_type": "PDF"}, boundary=BOUNDARY),
+                content_type=MULTIPART_CONTENT,
+            )
+
+        self.assertEqual(500, response.status_code)
+        self.assertNotIn("secret detail", response.content.decode())
 
     def test_edit_properties_creates_notes_after_initial_edit(self):
         state = self.property_state_factory.get_property_state()

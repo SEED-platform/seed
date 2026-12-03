@@ -24,6 +24,7 @@ from seed.lib.superperms.orgs.decorators import PERMS, has_perm
 from seed.lib.superperms.orgs.models import ROLE_MEMBER, ROLE_OWNER, AccessLevelInstance, Organization, OrganizationUser
 from seed.lib.superperms.orgs.permissions import get_org_or_id
 from seed.models.data_quality import Rule
+from seed.serializers.users import UserUpdateSerializer
 from seed.tasks import invite_to_seed
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
@@ -488,23 +489,22 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         """
         Updates the user's first name, last name, and email
         """
-        body = request.data
         ok, content = self.validate_request_user(pk, request)
         if ok:
             user = content
         else:
             return content
-        json_user = body
-        email = json_user.get("email")
-        if not email or json_user.get("first_name") is None or json_user.get("last_name") is None:
+        serializer = UserUpdateSerializer(data=request.data)
+        if not serializer.is_valid():
             return JsonResponse(
-                {"status": "error", "message": "first_name, last_name, and email are required"}, status=status.HTTP_400_BAD_REQUEST
+                {"status": "error", "message": "Bad request", "errors": serializer.errors}, status=status.HTTP_400_BAD_REQUEST
             )
+        email = serializer.validated_data["email"]
         # the email is also the (unique) username
         if User.objects.filter(username=email.lower()).exclude(pk=user.pk).exists():
             return JsonResponse({"status": "error", "message": "A user with this email already exists"}, status=status.HTTP_400_BAD_REQUEST)
-        user.first_name = json_user.get("first_name")
-        user.last_name = json_user.get("last_name")
+        user.first_name = serializer.validated_data["first_name"]
+        user.last_name = serializer.validated_data["last_name"]
         user.email = email
         user.username = email.lower()
         user.save()
