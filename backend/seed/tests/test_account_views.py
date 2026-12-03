@@ -824,11 +824,13 @@ class AccountsViewTests(TestCase):
         User.objects.create_user(username="other@demo.com", email="other@demo.com", password="test_pass")
         url = reverse_lazy("api:v3:user-detail", args=[self.user.pk])
 
-        # the email (which is also the username) is required and must not belong to another user
+        # the email (which is also the username) is required, must be valid, and must not belong to another user
         for user_data in (
             {"first_name": "bob", "last_name": "d"},
             {"first_name": "bob", "last_name": "d", "email": ""},
+            {"first_name": "bob", "last_name": "d", "email": "not-an-email"},
             {"first_name": "bob", "last_name": "d", "email": "Other@demo.com"},
+            {"first_name": "bob", "last_name": "d" * 31, "email": "test_user@demo.com"},
         ):
             resp = self.client.put(url, json.dumps(user_data), content_type="application/json")
             self.assertEqual(resp.status_code, 400)

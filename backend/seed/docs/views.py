@@ -9,6 +9,7 @@ from collections import namedtuple
 
 import markdown
 import yaml
+from django.conf import settings
 from django.shortcuts import render
 
 from seed.views.main import _get_default_org
@@ -69,8 +70,8 @@ def faq_page(request):
             is_ali_root,
             is_ali_leaf,
             org_user_id,
-            settings,
+            user_settings,
         ) = _get_default_org(request.user)
-    debug = settings.get("DEBUG")
+    debug = settings.DEBUG
 
     return render(request, "docs/faq.html", locals())

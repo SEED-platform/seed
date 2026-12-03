@@ -66,6 +66,11 @@ class MainViewTests(TestCase):
         response = self.client.get(reverse("seed:home"))
         self.assertEqual(200, response.status_code)
 
+    def test_documentation_anonymous(self):
+        self.client.logout()
+        response = self.client.get(reverse("docs:documentation"))
+        self.assertEqual(200, response.status_code)
+
 
 class GetDatasetsViewsTests(TestCase):
     def setUp(self):

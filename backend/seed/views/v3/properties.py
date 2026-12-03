@@ -1697,8 +1697,11 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         try:
             xml = bs.export_using_profile(property_view.state, column_mapping_profile.mappings)
             return _xml_attachment(xml, f"buildingsync_property_{property_view.id}.xml")
-        except Exception as e:
-            return JsonResponse({"success": False, "message": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            logger.exception("BuildingSync export failed (property_view_id=%s)", property_view.id)
+            return JsonResponse(
+                {"success": False, "message": "Could not export the BuildingSync file"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
@@ -2099,8 +2102,9 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
                     },
                 }
             )
-        except Exception as e:
-            return JsonResponse({"success": False, "message": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            logger.exception("Inventory document upload failed (property_view_id=%s)", pk)
+            return JsonResponse({"success": False, "message": "Could not save the document"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
