@@ -6,7 +6,7 @@ import { MatTableDataSource } from '@angular/material/table'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { BbSalesforceConfig, Column, Label, Organization, SalesforceConfig, SalesforceMapping } from '@seed/api'
 import { BbSalesforceService, ColumnService, LabelService, OrganizationService, SalesforceService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
@@ -16,7 +16,7 @@ import { DeleteModalComponent, FormModalComponent } from './modal'
   selector: 'seed-organizations-settings-salesforce-building-integration',
   templateUrl: './salesforce-building-integration.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
+  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
 })
 export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)

@@ -190,6 +190,15 @@
   --tw-ring-color: var(--seed-bg-default);
 }
 
+/*
+ * Bounded scroll region for long tables, so a sticky header row (`*matHeaderRowDef="cols; sticky: true"`) stays in
+ * view while the rows scroll. Header cells get an opaque background (in styles.scss) so rows don't show through them.
+ */
+@utility table-scroll {
+  max-height: max(20rem, calc(100vh - 24rem));
+  overflow: auto;
+}
+
 /* Square icon sizes on the spacing scale, e.g. `icon-size-5` (1.25rem) */
 @utility icon-size-* {
   --icon-size: --spacing(--value(number));

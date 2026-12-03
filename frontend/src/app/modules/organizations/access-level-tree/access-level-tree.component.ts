@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { debounceTime, distinctUntilChanged, Subject, takeUntil } from 'rxjs'
 import type { AccessLevelInstance, AccessLevelTree, CurrentUser } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
@@ -26,7 +27,7 @@ import { UploadInstancesDialogComponent } from './upload-instances-dialog'
 @Component({
   selector: 'seed-organizations-access-level-tree',
   templateUrl: './access-level-tree.component.html',
-  imports: [CommonModule, ImageOverlayDirective, MaterialImports, PageComponent, SharedImports],
+  imports: [CommonModule, ImageOverlayDirective, MaterialImports, PageComponent, SharedImports, TranslocoPipe],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: `

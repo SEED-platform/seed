@@ -193,6 +193,14 @@ seed-page.portfolio-summary-compact-buttons {
   @apply bg-gray-100;
 }
 
+// Material table header rows: bold on a tinted background, like the ag-grid headers, so they stand apart from the data
+// rows. The background is opaque so sticky header rows (see the `table-scroll` utility) hide the rows scrolling under them.
+// (Row in the selector: Material's own `.mat-mdc-table .mat-mdc-header-cell { background: inherit }` loads later.)
+.mat-mdc-table .mat-mdc-header-row .mat-mdc-header-cell {
+  font-weight: 700;
+  background-color: var(--seed-bg-default);
+}
+
 .inventory-grid {
   .ag-header-cell {
     .cell-menu {
@@ -202,6 +210,51 @@ seed-page.portfolio-summary-compact-buttons {
 
   .ng-star-inserted {
     width: 100%;
+  }
+
+  // The inventory is usually far wider than the screen, so keep its horizontal scrollbar visible and easy to grab
+  // instead of the thin auto-hiding overlay scrollbar (macOS) or the faint global 8px one. Its height matches the
+  // grid's `scrollbarWidth` option.
+  // On macOS ag-grid marks the scrollbar `ag-scrollbar-invisible` and hides it (opacity 0, floating over the last
+  // row) until the user scrolls, so nothing on screen shows the grid scrolls right. Keep it in the layout and visible.
+  .ag-body-horizontal-scroll.ag-scrollbar-invisible {
+    position: relative !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  .ag-body-horizontal-scroll-viewport {
+    scrollbar-color: auto;
+
+    &::-webkit-scrollbar {
+      height: 14px;
+      background-color: --theme(--color-gray-200);
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border: 3px solid transparent;
+      border-radius: 7px;
+      background-clip: padding-box;
+      background-color: --theme(--color-gray-500);
+    }
+
+    &::-webkit-scrollbar-thumb:hover {
+      background-color: --theme(--color-gray-600);
+    }
+  }
+}
+
+.dark .inventory-grid .ag-body-horizontal-scroll-viewport {
+  &::-webkit-scrollbar {
+    background-color: --theme(--color-gray-800);
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: --theme(--color-gray-400);
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: --theme(--color-gray-300);
   }
 }
 
@@ -314,7 +367,7 @@ seed-page.portfolio-summary-compact-buttons {
 }
 
 .mock-button {
-  @apply whitespace-nowrap rounded-full border border-primary bg-primary px-2 py-1 text-white;
+  @apply rounded-full border border-primary bg-primary px-2 py-1 whitespace-nowrap text-white;
 }
 
 // Fix Material button color theming (M2 color attribute removed in AM v21)
@@ -426,10 +479,10 @@ seed-page.portfolio-summary-compact-buttons {
     border-left: 1px solid rgb(170 170 170) !important;
   }
 
-  // Uncomment to change checked button to primary color
-  // .mat-button-toggle-checked {
-  //   @apply dark:bg-primary/50!;
-  // }
+  // Tint the selected option so it stands out by more than bold text
+  .mat-button-toggle-checked {
+    @apply bg-primary/10! text-primary! dark:bg-primary/50! dark:text-white!;
+  }
 }
 
 .border-button-toggle-group-vertical {
@@ -507,7 +560,7 @@ seed-page.portfolio-summary-compact-buttons {
 
   td,
   th {
-    @apply border border-collapse border-gray-200;
+    @apply border-collapse border border-gray-200;
   }
 }
 

@@ -7,7 +7,7 @@
     <div class="min-w-0 flex-1">
       <div class="flex" [class]="sideNavToggleClass">
         @if (config.sideNavToggle) {
-          <button (click)="toggleDrawer()" mat-icon-button>
+          <button [attr.aria-label]="t('Toggle navigation')" (click)="toggleDrawer()" mat-icon-button>
             <mat-icon>menu</mat-icon>
           </button>
         }
@@ -57,10 +57,18 @@
     </div>
     <!-- Actions -->
     <div class="flex justify-end" [ngClass]="actionsClass">
+      <!-- Page-specific header controls, e.g. a Properties | Tax Lots toggle -->
+      <ng-content select="[seedPageHeaderControls]"></ng-content>
       @if (config.action2) {
         <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4">
           @if (config.action2Icon && !config.action2Text) {
-            <button [class]="config.action2Classes" (click)="config.action2()" mat-icon-button>
+            <button
+              [class]="config.action2Classes"
+              [attr.aria-label]="config.action2Label ? t(config.action2Label) : null"
+              [matTooltip]="config.action2Label ? t(config.action2Label) : ''"
+              (click)="config.action2()"
+              mat-icon-button
+            >
               <mat-icon [svgIcon]="config.action2Icon"></mat-icon>
             </button>
           } @else {
@@ -78,7 +86,14 @@
       @if (config.action) {
         <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4">
           @if (config.actionIcon && !config.actionText) {
-            <button [class]="config.actionClasses" (click)="config.action()" mat-icon-button>
+            <button
+              [class]="config.actionClasses"
+              [attr.aria-label]="config.actionLabel ? t(config.actionLabel) : null"
+              [attr.aria-expanded]="config.actionExpanded ?? null"
+              [matTooltip]="config.actionLabel ? t(config.actionLabel) : ''"
+              (click)="config.action()"
+              mat-icon-button
+            >
               <mat-icon [svgIcon]="config.actionIcon"></mat-icon>
             </button>
           } @else {

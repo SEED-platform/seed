@@ -15,7 +15,7 @@ import { NotFoundComponent } from '@seed/components'
 import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/components/filter-chips'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { naturalSort } from '@seed/utils'
+import { DIFFERENCE_CELL_STYLE, DIFFERENCE_HEADER_STYLE, naturalSort, valuesDiffer } from '@seed/utils'
 import type { CrossCyclesResponse, FilterSortChip, InventoryDisplayType, InventoryType, Profile } from 'app/modules/inventory/inventory.types'
 
 ModuleRegistry.registerModules([AllCommunityModule])
@@ -71,6 +71,8 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
   private _detailRowsByLinkingId = new Map<number, Record<string, unknown>[]>()
   private _expandedLinkingIds = new Set<number>()
   private _showingFlatRows = false
+  // Fields of the profile's data columns (not the linking ID / cycle / link columns)
+  private _dataColumnFields = new Set<string>()
   columnDefs: ColDef[] = []
   columnMap = new Map<number, Column>()
   columns: Column[] = []
@@ -87,6 +89,8 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
   orgId: number
   profile?: Profile
   profiles: Profile[] = []
+  // Detail mode: names of the columns whose values differ between cycles (highlighted and listed under the grid)
+  changedColumnNames: string[] = []
   rowData: Record<string, unknown>[] = []
   selectedCycleIds: number[] = []
   selectedProfileId?: number
@@ -258,6 +262,7 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       ? [...this.profile.columns].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((c) => this.buildColumnDef(c))
       : this.columns.filter((c) => !c.is_extra_data).map((c) => this.buildColumnDef(c))
 
+    this._dataColumnFields = new Set(dataColumns.filter(Boolean).map((c) => c.field))
     this.columnDefs = [
       ...(this.mode === 'list' ? [this.buildExpandColumnDef()] : []),
       this.buildLinkingIdColumnDef(),
@@ -405,8 +410,10 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
         (a, b) => (a.id as number) - (b.id as number) || ((a.cycle_start as string) ?? '').localeCompare((b.cycle_start as string) ?? ''),
       )
 
+    this.changedColumnNames = []
     if (this.mode === 'detail' && this.linkingId) {
       this.rowData = allDetailRows.filter((row) => row.id === this.linkingId)
+      this.highlightChangedColumns()
       return
     }
 
@@ -422,6 +429,20 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
     }
 
     this.rowData = this.buildRows()
+  }
+
+  /*
+   * Detail mode shows one property across cycles. As in the old UI, flag each field whose value differs between cycles:
+   * tint its cells and header, and list its name under the grid so the cue isn't color alone.
+   */
+  highlightChangedColumns(): void {
+    if (this.rowData.length < 2) return
+    this.columnDefs = this.columnDefs.map((colDef) => {
+      if (!this._dataColumnFields.has(colDef.field)) return colDef
+      if (!valuesDiffer(this.rowData.map((row) => row[colDef.field]))) return colDef
+      this.changedColumnNames.push(colDef.headerName.replace(/\*$/, ''))
+      return { ...colDef, cellStyle: DIFFERENCE_CELL_STYLE, headerStyle: DIFFERENCE_HEADER_STYLE }
+    })
   }
 
   /*

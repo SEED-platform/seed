@@ -1,6 +1,18 @@
 <seed-page *transloco="let t" [config]="config">
   <seed-page-inventory-tab [config]="{ tabs, action: toggleInventoryType.bind(this) }"></seed-page-inventory-tab>
   <seed-page-table-container>
+    @if (currentRules?.length) {
+      <div class="mb-4 flex justify-end gap-2">
+        <button [disabled]="updatingRules || allRulesEnabled" (click)="setAllRulesEnabled(true)" mat-stroked-button>
+          <mat-icon class="icon-size-4" svgIcon="fa-solid:toggle-on"></mat-icon>
+          <span class="ml-2">{{ t('Enable All') }}</span>
+        </button>
+        <button [disabled]="updatingRules || allRulesDisabled" (click)="setAllRulesEnabled(false)" mat-stroked-button>
+          <mat-icon class="icon-size-4" svgIcon="fa-solid:toggle-off"></mat-icon>
+          <span class="ml-2">{{ t('Disable All') }}</span>
+        </button>
+      </div>
+    }
     @if (type === 'goal') {
       <seed-data-quality-goal-table [currentRules]="currentRules" (getRules)="getRules()"></seed-data-quality-goal-table>
     } @else {

@@ -1,6 +1,6 @@
 import { HttpClient, type HttpErrorResponse } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
-import { catchError, map, type Observable, ReplaySubject, switchMap, tap } from 'rxjs'
+import { catchError, from, map, mergeMap, type Observable, ReplaySubject, switchMap, tap, toArray } from 'rxjs'
 import { OrganizationService } from '@seed/api'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -41,6 +41,21 @@ export class DataQualityService {
       }),
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, 'Error updating data quality rule')
+      }),
+    )
+  }
+
+  /**
+   * Enable or disable many rules at once (e.g. "Disable All"). There is no bulk v3 endpoint, so this PUTs each rule
+   * whose state differs, a few at a time. Callers refresh the rules afterwards.
+   */
+  setRulesEnabled({ orgId, rules, enabled }: { orgId: number; rules: Rule[]; enabled: boolean }): Observable<Rule[]> {
+    const rulesToUpdate = rules.filter((rule) => rule.enabled !== enabled)
+    return from(rulesToUpdate).pipe(
+      mergeMap((rule) => this._httpClient.put<Rule>(`/api/v3/data_quality_checks/${orgId}/rules/${rule.id}/`, { ...rule, enabled }), 5),
+      toArray(),
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, 'Error updating data quality rules')
       }),
     )
   }

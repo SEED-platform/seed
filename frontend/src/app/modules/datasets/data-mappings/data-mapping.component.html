@@ -9,11 +9,24 @@
     titleIcon: 'fa-solid:map',
     action: toggleHelp,
     actionIcon: 'fa-solid:circle-question',
+    actionLabel: 'Help',
+    actionExpanded: helpOpened,
   }"
 >
   <div class="h-full-page-tabs" id="content">
     <mat-drawer-container class="h-full">
-      <mat-drawer class="w-1/2" #drawer [(opened)]="helpOpened" mode="over" position="end">
+      <mat-drawer
+        class="w-1/2"
+        #drawer
+        [(opened)]="helpOpened"
+        [attr.aria-label]="'Help' | transloco"
+        mode="over"
+        position="end"
+        role="dialog"
+      >
+        <button class="float-right m-2" [attr.aria-label]="'Close' | transloco" (click)="helpOpened = false" mat-icon-button>
+          <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
+        </button>
         <ng-container *ngTemplateOutlet="helpTemplate"></ng-container>
       </mat-drawer>
       <ng-container *ngTemplateOutlet="mainTemplate"></ng-container>

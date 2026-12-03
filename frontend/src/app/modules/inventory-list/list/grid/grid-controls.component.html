@@ -72,6 +72,31 @@
         }
       </span>
     }
+    @if (hasHiddenColumns) {
+      <div class="my-auto mr-10 flex items-center" [attr.aria-label]="t('Columns')" role="group">
+        <span class="mr-1">{{ t('Columns') }}</span>
+        <button
+          class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
+          [attr.aria-label]="t('Scroll columns left')"
+          [disabled]="!canScrollLeft"
+          [matTooltip]="t('Scroll columns left')"
+          (click)="scrollColumns('left')"
+          type="button"
+        >
+          <mat-icon class="scale-50" svgIcon="fa-solid:arrow-left"></mat-icon>
+        </button>
+        <button
+          class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
+          [attr.aria-label]="t('Scroll columns right')"
+          [disabled]="!canScrollRight"
+          [matTooltip]="t('Scroll columns right')"
+          (click)="scrollColumns('right')"
+          type="button"
+        >
+          <mat-icon class="scale-50" svgIcon="fa-solid:arrow-right"></mat-icon>
+        </button>
+      </div>
+    }
     @if (pagination) {
       <span class="my-auto mr-10">{{ pagination.start }} - {{ pagination.end }} of {{ pagination.total }}</span>
       <button

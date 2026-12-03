@@ -6,6 +6,8 @@
     titleIcon: 'fa-solid:sitemap',
     action: toggleHelp,
     actionIcon: 'fa-solid:circle-question',
+    actionLabel: 'Help',
+    actionExpanded: helpOpened,
     action2: toggleDrawer,
     action2Icon: 'heroicons-outline:bars-3',
     action2Classes: 'inline-flex md:hidden',
@@ -106,7 +108,10 @@
         </mat-drawer-content>
       </mat-drawer-container>
     </mat-drawer-content>
-    <mat-drawer [(opened)]="helpOpened" mode="over" position="end">
+    <mat-drawer [(opened)]="helpOpened" [attr.aria-label]="'Help' | transloco" mode="over" position="end" role="dialog">
+      <button class="float-right m-2" [attr.aria-label]="'Close' | transloco" (click)="helpOpened = false" mat-icon-button>
+        <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
+      </button>
       <ng-container *ngTemplateOutlet="helpTemplate"></ng-container>
     </mat-drawer>
   </mat-drawer-container>

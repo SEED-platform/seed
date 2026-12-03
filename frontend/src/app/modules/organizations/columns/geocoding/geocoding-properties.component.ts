@@ -5,6 +5,7 @@ import { ReactiveFormsModule } from '@angular/forms'
 import type { Observable } from 'rxjs'
 import { takeUntil } from 'rxjs'
 import type { Column } from '@seed/api'
+import { TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { GeocodingComponent } from './geocoding.component'
@@ -14,7 +15,7 @@ import { GeocodingComponent } from './geocoding.component'
   templateUrl: './geocoding.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SharedImports, CdkDropList, CdkDrag, MaterialImports, NgTemplateOutlet, ReactiveFormsModule],
+  imports: [SharedImports, TableContainerComponent, CdkDropList, CdkDrag, MaterialImports, NgTemplateOutlet, ReactiveFormsModule],
 })
 export class GeocodingPropertiesComponent extends GeocodingComponent implements OnInit {
   type = 'PropertyState'

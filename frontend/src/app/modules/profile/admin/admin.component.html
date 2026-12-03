@@ -13,135 +13,137 @@
       <p class="mb-2 text-sm text-secondary">{{ t('Inventory counts are scoped to your access level.') }}</p>
       <div class="overflow-x-auto">
         <!-- 12px cell padding (vs 16px) so all ten columns fit the card; the caret and Parent ID columns are tighter still -->
-        <table
-          class="w-full [&_.mat-column-expand]:px-0 [&_.mat-column-parent_id]:px-2 [&_td]:px-3 [&_th]:px-3"
-          [dataSource]="orgDataSource"
-          [trackBy]="trackByOrgRow"
-          mat-table
-        >
-          <ng-container matColumnDef="expand">
-            <th class="w-px" *matHeaderCellDef mat-header-cell>
-              <span class="sr-only">{{ t('Cycle Counts') }}</span>
-            </th>
-            <td *matCellDef="let org" mat-cell>
-              @if (org.cycleCounts.length) {
-                <button
-                  class="h-8! min-h-8! w-8! p-2!"
-                  [style.--mat-icon-button-state-layer-size]="'32px'"
-                  [attr.aria-expanded]="expandedOrgIds.has(org.id)"
-                  [attr.aria-label]="
-                    expandedOrgIds.has(org.id)
-                      ? t('Hide cycle counts for {{orgName}}', { orgName: org.name })
-                      : t('Show cycle counts for {{orgName}}', { orgName: org.name })
-                  "
-                  (click)="toggleOrgExpanded(org)"
-                  mat-icon-button
-                >
-                  <mat-icon
-                    class="icon-size-4"
-                    [svgIcon]="expandedOrgIds.has(org.id) ? 'fa-solid:chevron-down' : 'fa-solid:chevron-right'"
-                  ></mat-icon>
-                </button>
-              }
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="parent_id">
-            <!-- Empty for most orgs, so keep it as narrow as its (wrapped) header -->
-            <th class="w-px" *matHeaderCellDef mat-header-cell>{{ t('Parent ID') }}</th>
-            <td *matCellDef="let org" mat-cell>{{ org.parentId ?? '' }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="id">
-            <th *matHeaderCellDef mat-header-cell>{{ t('ID') }}</th>
-            <td *matCellDef="let org" mat-cell>{{ org.id }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="name">
-            <th *matHeaderCellDef mat-header-cell>{{ t('Name') }}</th>
-            <td class="min-w-32" *matCellDef="let org" mat-cell>{{ org.name }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="created">
-            <th *matHeaderCellDef mat-header-cell>{{ t('Created') }}</th>
-            <td *matCellDef="let org" mat-cell>{{ org.created | date: 'shortDate' }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="number_of_users">
-            <th *matHeaderCellDef mat-header-cell>{{ t('Users') }}</th>
-            <td *matCellDef="let org" mat-cell>{{ org.number_of_users }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="cycle_count">
-            <th *matHeaderCellDef mat-header-cell>{{ t('Cycles') }}</th>
-            <td *matCellDef="let org" mat-cell>
-              <ng-container *ngTemplateOutlet="total; context: { $implicit: org.cycleTotal }"></ng-container>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="property_counts">
-            <th *matHeaderCellDef mat-header-cell>{{ t('Properties') }}</th>
-            <td *matCellDef="let org" mat-cell>
-              <ng-container *ngTemplateOutlet="total; context: { $implicit: org.propertyTotal }"></ng-container>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="taxlot_counts">
-            <th class="whitespace-nowrap" *matHeaderCellDef mat-header-cell>{{ t('Tax Lots') }}</th>
-            <td *matCellDef="let org" mat-cell>
-              <ng-container *ngTemplateOutlet="total; context: { $implicit: org.taxlotTotal }"></ng-container>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="actions">
-            <th *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
-            <td *matCellDef="let org" mat-cell>
-              <div class="flex gap-2">
-                @if (deletingInventory.has(org.id)) {
-                  <mat-progress-bar class="w-24" [value]="deletingInventory.get(org.id)" mode="determinate"></mat-progress-bar>
-                } @else {
-                  <button (click)="removeInventory(org)" mat-stroked-button>{{ t('Remove Inventory') }}</button>
+        <div class="table-scroll">
+          <table
+            class="w-full [&_.mat-column-expand]:px-0 [&_.mat-column-parent_id]:px-2 [&_td]:px-3 [&_th]:px-3"
+            [dataSource]="orgDataSource"
+            [trackBy]="trackByOrgRow"
+            mat-table
+          >
+            <ng-container matColumnDef="expand">
+              <th class="w-px" *matHeaderCellDef mat-header-cell>
+                <span class="sr-only">{{ t('Cycle Counts') }}</span>
+              </th>
+              <td *matCellDef="let org" mat-cell>
+                @if (org.cycleCounts.length) {
+                  <button
+                    class="h-8! min-h-8! w-8! p-2!"
+                    [style.--mat-icon-button-state-layer-size]="'32px'"
+                    [attr.aria-expanded]="expandedOrgIds.has(org.id)"
+                    [attr.aria-label]="
+                      expandedOrgIds.has(org.id)
+                        ? t('Hide cycle counts for {{orgName}}', { orgName: org.name })
+                        : t('Show cycle counts for {{orgName}}', { orgName: org.name })
+                    "
+                    (click)="toggleOrgExpanded(org)"
+                    mat-icon-button
+                  >
+                    <mat-icon
+                      class="icon-size-4"
+                      [svgIcon]="expandedOrgIds.has(org.id) ? 'fa-solid:chevron-down' : 'fa-solid:chevron-right'"
+                    ></mat-icon>
+                  </button>
                 }
-                <button (click)="deleteOrganization(org)" mat-raised-button color="warn">{{ t('Delete') }}</button>
-              </div>
-            </td>
-          </ng-container>
+              </td>
+            </ng-container>
 
-          <!-- Expanded per-cycle rows -->
-          <ng-container matColumnDef="cycle_lead">
-            <td *matCellDef="let row" [attr.colspan]="cycleLeadColspan" mat-cell>
-              <span class="sr-only">{{ row.cycleOf.name }}</span>
-            </td>
-          </ng-container>
+            <ng-container matColumnDef="parent_id">
+              <!-- Empty for most orgs, so keep it as narrow as its (wrapped) header -->
+              <th class="w-px" *matHeaderCellDef mat-header-cell>{{ t('Parent ID') }}</th>
+              <td *matCellDef="let org" mat-cell>{{ org.parentId ?? '' }}</td>
+            </ng-container>
 
-          <ng-container matColumnDef="cycle_name">
-            <td class="wrap-break-word whitespace-normal" *matCellDef="let row" mat-cell>{{ row.cycle.cycle }}</td>
-          </ng-container>
+            <ng-container matColumnDef="id">
+              <th *matHeaderCellDef mat-header-cell>{{ t('ID') }}</th>
+              <td *matCellDef="let org" mat-cell>{{ org.id }}</td>
+            </ng-container>
 
-          <ng-container matColumnDef="cycle_properties">
-            <td class="tabular-nums" *matCellDef="let row" mat-cell>{{ row.cycle.properties | number }}</td>
-          </ng-container>
+            <ng-container matColumnDef="name">
+              <th *matHeaderCellDef mat-header-cell>{{ t('Name') }}</th>
+              <td class="min-w-32" *matCellDef="let org" mat-cell>{{ org.name }}</td>
+            </ng-container>
 
-          <ng-container matColumnDef="cycle_taxlots">
-            <td class="tabular-nums" *matCellDef="let row" mat-cell>{{ row.cycle.taxlots | number }}</td>
-          </ng-container>
+            <ng-container matColumnDef="created">
+              <th *matHeaderCellDef mat-header-cell>{{ t('Created') }}</th>
+              <td *matCellDef="let org" mat-cell>{{ org.created | date: 'shortDate' }}</td>
+            </ng-container>
 
-          <ng-container matColumnDef="cycle_trail">
-            <td *matCellDef="let row" mat-cell></td>
-          </ng-container>
+            <ng-container matColumnDef="number_of_users">
+              <th *matHeaderCellDef mat-header-cell>{{ t('Users') }}</th>
+              <td *matCellDef="let org" mat-cell>{{ org.number_of_users }}</td>
+            </ng-container>
 
-          <thead>
-            <tr *matHeaderRowDef="orgColumns" mat-header-row></tr>
-          </thead>
-          <tbody>
-            <tr *matRowDef="let row; columns: orgColumns; when: isOrgRow" mat-row></tr>
-            <tr
-              class="h-9! bg-gray-50 text-sm text-secondary dark:bg-white/5"
-              *matRowDef="let row; columns: cycleColumns; when: isCycleRow"
-              mat-row
-            ></tr>
-          </tbody>
-        </table>
+            <ng-container matColumnDef="cycle_count">
+              <th *matHeaderCellDef mat-header-cell>{{ t('Cycles') }}</th>
+              <td *matCellDef="let org" mat-cell>
+                <ng-container *ngTemplateOutlet="total; context: { $implicit: org.cycleTotal }"></ng-container>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="property_counts">
+              <th *matHeaderCellDef mat-header-cell>{{ t('Properties') }}</th>
+              <td *matCellDef="let org" mat-cell>
+                <ng-container *ngTemplateOutlet="total; context: { $implicit: org.propertyTotal }"></ng-container>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="taxlot_counts">
+              <th class="whitespace-nowrap" *matHeaderCellDef mat-header-cell>{{ t('Tax Lots') }}</th>
+              <td *matCellDef="let org" mat-cell>
+                <ng-container *ngTemplateOutlet="total; context: { $implicit: org.taxlotTotal }"></ng-container>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
+              <td *matCellDef="let org" mat-cell>
+                <div class="flex gap-2">
+                  @if (deletingInventory.has(org.id)) {
+                    <mat-progress-bar class="w-24" [value]="deletingInventory.get(org.id)" mode="determinate"></mat-progress-bar>
+                  } @else {
+                    <button (click)="removeInventory(org)" mat-stroked-button>{{ t('Remove Inventory') }}</button>
+                  }
+                  <button (click)="deleteOrganization(org)" mat-raised-button color="warn">{{ t('Delete') }}</button>
+                </div>
+              </td>
+            </ng-container>
+
+            <!-- Expanded per-cycle rows -->
+            <ng-container matColumnDef="cycle_lead">
+              <td *matCellDef="let row" [attr.colspan]="cycleLeadColspan" mat-cell>
+                <span class="sr-only">{{ row.cycleOf.name }}</span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="cycle_name">
+              <td class="wrap-break-word whitespace-normal" *matCellDef="let row" mat-cell>{{ row.cycle.cycle }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="cycle_properties">
+              <td class="tabular-nums" *matCellDef="let row" mat-cell>{{ row.cycle.properties | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="cycle_taxlots">
+              <td class="tabular-nums" *matCellDef="let row" mat-cell>{{ row.cycle.taxlots | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="cycle_trail">
+              <td *matCellDef="let row" mat-cell></td>
+            </ng-container>
+
+            <thead>
+              <tr *matHeaderRowDef="orgColumns; sticky: true" mat-header-row></tr>
+            </thead>
+            <tbody>
+              <tr *matRowDef="let row; columns: orgColumns; when: isOrgRow" mat-row></tr>
+              <tr
+                class="h-9! bg-gray-50 text-sm text-secondary dark:bg-white/5"
+                *matRowDef="let row; columns: cycleColumns; when: isCycleRow"
+                mat-row
+              ></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <ng-template #total let-value>

@@ -17,7 +17,7 @@ import type {
 import { combineLatest, filter, type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, ColumnMapping, ColumnMappingProfile } from '@seed/api'
 import { ColumnMappingProfileService, MappableColumnService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { DeleteModalComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { type ComponentCanDeactivate } from '@seed/guards/pending-changes.guard'
 import { MaterialImports } from '@seed/materials'
@@ -44,7 +44,7 @@ type RenderMapping = ColumnMapping & {
   templateUrl: './mappings.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, SharedImports, MaterialImports, ReactiveFormsModule],
+  imports: [AgGridAngular, CommonModule, SharedImports, TableContainerComponent, MaterialImports, ReactiveFormsModule],
 })
 export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnInit {
   private _dialog = inject(MatDialog)

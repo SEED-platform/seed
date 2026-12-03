@@ -4,7 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { Subject, takeUntil } from 'rxjs'
 import type { Column, Organization } from '@seed/api'
 import { ColumnService, OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
@@ -13,7 +13,7 @@ import { naturalSort } from '@seed/utils'
   selector: 'seed-organizations-settings-display-fields',
   templateUrl: './display-fields.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
+  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
 })
 export class DisplayFieldsComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
