@@ -15,11 +15,14 @@ export type BreadcrumbItem = {
 export type Config = {
   action?: () => void;
   actionClasses?: string;
+  actionExpanded?: boolean; // for an action that opens a panel (e.g. help): whether that panel is open
   actionIcon?: string;
+  actionLabel?: string; // accessible name for an icon-only action button (translated)
   actionText?: string;
   action2?: () => void;
   action2Classes?: string;
   action2Icon?: string;
+  action2Label?: string; // accessible name for an icon-only action2 button (translated)
   action2Text?: string;
   breadcrumbs?: Breadcrumb[];
   compactHeader?: boolean;

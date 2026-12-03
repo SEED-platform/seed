@@ -75,6 +75,12 @@
         (newColumnsLoaded)="setFilterChips()"
         style="width: 100%; height: 100%"
       ></ag-grid-angular>
+      @if (changedColumnNames.length) {
+        <div class="mt-2 flex items-start gap-2 text-sm text-secondary">
+          <span class="mt-0.5 inline-block size-4 shrink-0 rounded-sm border border-yellow-500 bg-yellow-500/15" aria-hidden="true"></span>
+          <span>{{ t('Values differ between records') }}: {{ changedColumnNames.join(', ') }}</span>
+        </div>
+      }
     }
   </div>
 </div>

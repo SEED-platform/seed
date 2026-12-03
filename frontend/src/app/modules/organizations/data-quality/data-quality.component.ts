@@ -3,13 +3,15 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
-import { combineLatest, map, Subject, takeUntil, tap } from 'rxjs'
+import { TranslocoService } from '@jsverse/transloco'
+import { combineLatest, finalize, map, Subject, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { ColumnService, DataQualityService, OrganizationService } from '@seed/api'
 import { InventoryTabComponent, PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
+import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryTypeGoal } from 'app/modules/inventory/inventory.types'
 import { DataQualityGoalTableComponent } from './goal/goal-table.component'
 import { DataQualityInventoryTableComponent } from './inventory/inventory-table.component'
@@ -37,6 +39,8 @@ export class DataQualityComponent implements OnDestroy, OnInit {
   private _dataQualityService = inject(DataQualityService)
   private _columnService = inject(ColumnService)
   private _dialog = inject(MatDialog)
+  private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   readonly tabs: InventoryTypeGoal[] = ['properties', 'taxlots', 'goal']
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _orgId: number
@@ -45,6 +49,7 @@ export class DataQualityComponent implements OnDestroy, OnInit {
   private _goalRules: Rule[]
   rules: Rule[]
   currentRules: Rule[]
+  updatingRules = false
   type = this._route.snapshot.paramMap.get('type') as InventoryTypeGoal
 
   ngOnInit(): void {
@@ -76,6 +81,14 @@ export class DataQualityComponent implements OnDestroy, OnInit {
     }
   }
 
+  get allRulesEnabled(): boolean {
+    return this.currentRules?.length > 0 && this.currentRules.every((rule) => rule.enabled)
+  }
+
+  get allRulesDisabled(): boolean {
+    return !this.currentRules?.some((rule) => rule.enabled)
+  }
+
   getRules() {
     this._dataQualityService.getRules(this._orgId).subscribe()
   }
@@ -95,6 +108,22 @@ export class DataQualityComponent implements OnDestroy, OnInit {
       this.type = type
       this.setRules()
     }
+  }
+
+  setAllRulesEnabled(enabled: boolean) {
+    this.updatingRules = true
+    this._dataQualityService
+      .setRulesEnabled({ orgId: this._orgId, rules: this.currentRules, enabled })
+      .pipe(
+        tap(() => {
+          this._snackBar.success(this._transloco.translate(enabled ? 'All rules enabled' : 'All rules disabled'))
+        }),
+        finalize(() => {
+          this.updatingRules = false
+          this.getRules()
+        }),
+      )
+      .subscribe()
   }
 
   resetRules = () => {

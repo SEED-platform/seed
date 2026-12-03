@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import { FormsModule, ReactiveFormsModule } from '@angular/forms'
 import type { MatStepper } from '@angular/material/stepper'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { catchError, filter, forkJoin, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type {
   Column,
@@ -51,6 +52,7 @@ import { MatchMergeComponent } from './step4/match-merge.component'
     ProgressBarComponent,
     ReactiveFormsModule,
     SaveMappingsComponent,
+    TranslocoPipe,
   ],
 })
 export class DataMappingComponent implements OnDestroy, OnInit {

@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { DataQualityService, LabelService, OrganizationService } from '@seed/api'
@@ -17,7 +18,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-data-quality-goal-table',
   templateUrl: './goal-table.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FormsModule, LabelComponent, MaterialImports],
+  imports: [CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
 })
 export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnInit {
   @Input() currentRules: Rule[]
@@ -26,6 +27,7 @@ export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnIn
   private _dataQualityService = inject(DataQualityService)
   private _labelsService = inject(LabelService)
   private _dialog = inject(MatDialog)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _orgId: number
   rulesDataSource = new MatTableDataSource<Rule>([])
@@ -99,8 +101,12 @@ export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnIn
       .subscribe()
   }
 
-  toggleEnable(index: number) {
-    const rule = this.currentRules[index]
+  // Accessible name for the rule's on/off switch, so screen readers say which rule it controls
+  toggleLabel(rule: Rule): string {
+    return `${this._transloco.translate('Enable rule')}: ${this.dataTypeLookup[rule.data_type]} ${this.getCriteria(rule)}`
+  }
+
+  toggleEnable(rule: Rule) {
     this._dataQualityService.putRule({ rule, id: rule.id, orgId: this._orgId }).subscribe()
   }
 

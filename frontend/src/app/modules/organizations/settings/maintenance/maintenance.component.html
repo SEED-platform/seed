@@ -1,3 +1,9 @@
 <seed-page [config]="{ titleIcon: 'fa-solid:gears', title: 'Maintenance', breadcrumbs: ['Organization Settings'], sideNavToggle: true }">
-  <div class="prose">The following actions have destructive effects, please read all warnings after clicking an option.</div>
+  <div class="flex-auto p-4" *transloco="let t">
+    <seed-page-table-container [flushTop]="true">
+      <div class="prose">
+        {{ t('The following actions have destructive effects, please read all warnings after clicking an option.') }}
+      </div>
+    </seed-page-table-container>
+  </div>
 </seed-page>

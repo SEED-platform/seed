@@ -17,15 +17,25 @@
           titleIcon: 'fa-solid:sliders',
           action: toggleHelp,
           actionIcon: 'fa-solid:circle-question',
+          actionLabel: 'Help',
+          actionExpanded: helpOpened,
           breadcrumbs: ['Organization Columns'],
           sideNavToggle: true,
         }"
       >
+        <!-- Properties | Tax Lots sits in the header row instead of a tab strip, to save vertical space -->
         @if (useTabs) {
-          <seed-page-inventory-tab
-            [config]="{ tabs: ['properties', 'taxlots'], action: navigateTo.bind(this) }"
-            [inputType]="currentType()"
-          ></seed-page-inventory-tab>
+          <mat-button-toggle-group
+            class="border-button-toggle-group self-center"
+            [attr.aria-label]="'Inventory Type' | transloco"
+            [value]="currentType()"
+            (change)="navigateTo($event.value)"
+            hideSingleSelectionIndicator
+            seedPageHeaderControls
+          >
+            <mat-button-toggle value="properties">{{ 'Properties' | transloco }}</mat-button-toggle>
+            <mat-button-toggle value="taxlots">{{ 'Tax Lots' | transloco }}</mat-button-toggle>
+          </mat-button-toggle-group>
         }
 
         <mat-tab-nav-panel class="p-4" #tabPanel>
@@ -33,7 +43,10 @@
         </mat-tab-nav-panel>
       </seed-page>
     </mat-drawer-content>
-    <mat-drawer [(opened)]="helpOpened" mode="over" position="end">
+    <mat-drawer [(opened)]="helpOpened" [attr.aria-label]="'Help' | transloco" mode="over" position="end" role="dialog">
+      <button class="float-right m-2" [attr.aria-label]="'Close' | transloco" (click)="helpOpened = false" mat-icon-button>
+        <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
+      </button>
       @if (!helpComponent) {
         <div class="prose px-4" *transloco="let t">
           <h2 class="mt-6 flex items-center border-b-2 font-extrabold tracking-tight">

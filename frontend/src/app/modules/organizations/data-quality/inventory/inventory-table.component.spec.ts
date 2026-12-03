@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog'
 import { of } from 'rxjs'
 import type { Column, Rule } from '@seed/api'
 import { ColumnService, DataQualityService, LabelService, OrganizationService } from '@seed/api'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { DataQualityInventoryTableComponent } from './inventory-table.component'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -15,7 +16,7 @@ describe('DataQualityInventoryTableComponent', () => {
     const propertyColumns = [column('custom_id_1', 'Custom ID 1', 'PropertyState'), column('custom_id_1', 'Custom ID 1 (Tax Lot)', 'TaxLotState')]
     const taxLotColumns = [column('custom_id_1', 'Custom ID 1', 'TaxLotState'), column('custom_id_1', 'Custom ID 1 (Property)', 'PropertyState')]
     await TestBed.configureTestingModule({
-      imports: [DataQualityInventoryTableComponent],
+      imports: [DataQualityInventoryTableComponent, getTranslocoTestingModule()],
       providers: [
         { provide: MatDialog, useValue: { open } },
         { provide: OrganizationService, useValue: { currentOrganization$: of({ id: 1 }) } },

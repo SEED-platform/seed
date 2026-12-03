@@ -4,7 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { Subject, takeUntil } from 'rxjs'
 import type { Organization } from '@seed/api'
 import { OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 
@@ -12,7 +12,7 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-organizations-settings-two-factor',
   templateUrl: './two-factor.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
+  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
 })
 export class TwoFactorComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)

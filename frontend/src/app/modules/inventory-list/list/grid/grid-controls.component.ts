@@ -1,7 +1,7 @@
-import type { OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
+import type { OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core'
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { TranslocoDirective } from '@jsverse/transloco'
-import type { GridApi } from 'ag-grid-community'
+import type { Column, GridApi } from 'ag-grid-community'
 import { take, tap } from 'rxjs'
 import type { CurrentUser, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
@@ -10,6 +10,10 @@ import { ConfigService } from '@seed/services'
 import type { Pagination } from '../../../inventory/inventory.types'
 
 type PageDirection = 'first' | 'previous' | 'next' | 'last'
+type ScrollDirection = 'left' | 'right'
+
+// Grid events after which the columns hidden off either side may have changed
+const SCROLL_STATE_EVENTS = ['bodyScroll', 'displayedColumnsChanged', 'columnResized', 'gridSizeChanged', 'firstDataRendered'] as const
 
 @Component({
   selector: 'seed-inventory-grid-controls',
@@ -17,7 +21,7 @@ type PageDirection = 'first' | 'previous' | 'next' | 'last'
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MaterialImports, TranslocoDirective],
 })
-export class InventoryGridControlsComponent implements OnInit {
+export class InventoryGridControlsComponent implements OnChanges, OnDestroy, OnInit {
   @Input() currentUser!: CurrentUser
   @Input() gridApi: GridApi
   @Input() pagination!: Pagination
@@ -27,8 +31,11 @@ export class InventoryGridControlsComponent implements OnInit {
   @Input() userSettings: OrganizationUserSettings
   @Output() pageChange = new EventEmitter<number>()
   @Output() selectAllMatching = new EventEmitter<void>()
+  private _changeDetectorRef = inject(ChangeDetectorRef)
   private _configService = inject(ConfigService)
   private _organizationService = inject(OrganizationService)
+  canScrollLeft = false
+  canScrollRight = false
   scheme: 'dark' | 'light'
 
   get hasMorePages(): boolean {
@@ -42,6 +49,26 @@ export class InventoryGridControlsComponent implements OnInit {
 
   get allMatchingSelected(): boolean {
     return this.hasMorePages && this.selectedViewIds.length === this.pagination.total
+  }
+
+  get hasHiddenColumns(): boolean {
+    return this.canScrollLeft || this.canScrollRight
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes.gridApi) return
+    const previousApi = changes.gridApi.previousValue as GridApi | undefined
+    this._removeScrollListeners(previousApi)
+    if (this.gridApi) {
+      for (const event of SCROLL_STATE_EVENTS) {
+        this.gridApi.addEventListener(event, this._updateScrollState)
+      }
+      this._updateScrollState()
+    }
+  }
+
+  ngOnDestroy(): void {
+    this._removeScrollListeners(this.gridApi)
   }
 
   ngOnInit(): void {
@@ -64,6 +91,22 @@ export class InventoryGridControlsComponent implements OnInit {
     if (newPage < 1 || newPage > num_pages) return
 
     this.pageChange.emit(newPage)
+  }
+
+  /*
+   * Page the grid sideways by about one screen of columns: right brings the first column cut off on the right to the
+   * left edge, left brings the last column cut off on the left to the right edge.
+   */
+  scrollColumns(direction: ScrollDirection) {
+    const { left, right } = this.gridApi.getHorizontalPixelRange()
+    const columns = this._centerColumns()
+    const target
+      = direction === 'right'
+        ? columns.find((column) => column.getLeft() + column.getActualWidth() > right + 1)
+        : columns.findLast((column) => column.getLeft() < left - 1)
+    if (target) {
+      this.gridApi.ensureColumnVisible(target, direction === 'right' ? 'start' : 'end')
+    }
   }
 
   clearSelection() {
@@ -107,5 +150,31 @@ export class InventoryGridControlsComponent implements OnInit {
         }),
       )
       .subscribe()
+  }
+
+  // Scrollable (unpinned) columns, in display order
+  private _centerColumns(): Column[] {
+    return (this.gridApi.getAllDisplayedColumns() ?? []).filter((column) => !column.getPinned())
+  }
+
+  private _removeScrollListeners(api: GridApi | undefined) {
+    if (!api || api.isDestroyed()) return
+    for (const event of SCROLL_STATE_EVENTS) {
+      api.removeEventListener(event, this._updateScrollState)
+    }
+  }
+
+  // Grid events fire outside Angular's change detection, so mark the view when the button states change
+  private _updateScrollState = () => {
+    if (!this.gridApi || this.gridApi.isDestroyed()) return
+    const { left, right } = this.gridApi.getHorizontalPixelRange()
+    const lastColumn = this._centerColumns().at(-1)
+    const totalWidth = lastColumn ? lastColumn.getLeft() + lastColumn.getActualWidth() : 0
+    const canScrollLeft = left > 1
+    const canScrollRight = right < totalWidth - 1
+    if (canScrollLeft === this.canScrollLeft && canScrollRight === this.canScrollRight) return
+    this.canScrollLeft = canScrollLeft
+    this.canScrollRight = canScrollRight
+    this._changeDetectorRef.markForCheck()
   }
 }

@@ -4,7 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Subject, takeUntil } from 'rxjs'
 import type { Organization } from '@seed/api'
 import { OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 
@@ -12,7 +12,7 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-organizations-settings-options',
   templateUrl: './options.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
+  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
 })
 export class OptionsComponent implements OnInit, OnDestroy {
   private _organizationService = inject(OrganizationService)

@@ -6,6 +6,7 @@ import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatPaginator } from '@angular/material/paginator'
 import { MatTableDataSource } from '@angular/material/table'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { ColumnService, DataQualityService, LabelService, OrganizationService } from '@seed/api'
@@ -19,7 +20,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-data-quality-inventory-table',
   templateUrl: './inventory-table.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FormsModule, LabelComponent, MaterialImports],
+  imports: [CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
 })
 export class DataQualityInventoryTableComponent implements AfterViewInit, OnChanges, OnDestroy, OnInit {
   @Input() currentRules: Rule[]
@@ -32,6 +33,7 @@ export class DataQualityInventoryTableComponent implements AfterViewInit, OnChan
   private _columnService = inject(ColumnService)
   private _labelsService = inject(LabelService)
   private _dialog = inject(MatDialog)
+  private _transloco = inject(TranslocoService)
   readonly tabs: InventoryTypeGoal[] = ['properties', 'taxlots', 'goal']
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _orgId: number
@@ -101,8 +103,12 @@ export class DataQualityInventoryTableComponent implements AfterViewInit, OnChan
     return DataQualityUtils.formatDate(dateYMD)
   }
 
-  toggleEnable(index: number) {
-    const rule = this.currentRules[index]
+  // Accessible name for the rule's on/off switch, so screen readers say which rule it controls
+  toggleLabel(rule: Rule): string {
+    return `${this._transloco.translate('Enable rule')}: ${this.getFieldName(rule.field)} ${this.getCriteria(rule)}`
+  }
+
+  toggleEnable(rule: Rule) {
     this._dataQualityService.putRule({ rule, id: rule.id, orgId: this._orgId }).subscribe()
   }
 

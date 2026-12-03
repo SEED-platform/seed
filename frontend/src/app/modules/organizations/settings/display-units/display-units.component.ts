@@ -4,7 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Subject, takeUntil } from 'rxjs'
 import type { MeterWithUnits, Organization } from '@seed/api'
 import { MeterTypesService, OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import * as UnitOptions from './units.types'
@@ -13,7 +13,7 @@ import * as UnitOptions from './units.types'
   selector: 'seed-organizations-settings-display-units',
   templateUrl: './display-units.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
+  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
 })
 export class DisplayUnitsComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)

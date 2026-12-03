@@ -6,13 +6,13 @@
     sideNavToggle: true,
   }"
 >
-  <div class="flex-auto p-6 sm:p-10" *transloco="let t">
-    <div class="prose mb-6 max-w-none dark:prose-invert">
+  <div class="flex-auto p-4" *transloco="let t">
+    <div class="prose mb-4 max-w-none rounded-2xl bg-card p-5 shadow-sm dark:prose-invert prose-p:my-0">
       <p>
         {{ t('FACILITIES_PLAN_INTRO') }}
       </p>
     </div>
-    <div class="flex gap-6">
+    <div class="flex gap-4">
       <!-- Left: plan list -->
       <div class="w-56 shrink-0">
         <div class="overflow-hidden rounded-2xl bg-card shadow-sm">
@@ -23,21 +23,30 @@
           </div>
 
           @if (facilitiesPlans.length === 0) {
-            <p class="px-4 py-3 text-sm text-gray-400 dark:text-gray-500">{{ t('No plans yet') }}</p>
+            <p class="px-4 py-3 text-sm text-secondary">{{ t('No plans yet') }}</p>
           }
 
           <ul>
             @for (plan of facilitiesPlans; track plan.id) {
               <li
-                class="flex cursor-pointer items-center justify-between px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-800"
+                class="flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-800"
                 [class.bg-primary-50]="selectedPlan?.id === plan.id"
                 [class.dark:bg-primary-900]="selectedPlan?.id === plan.id"
-                (click)="selectPlan(plan)"
               >
-                <span class="truncate text-sm font-medium">{{ plan.name }}</span>
+                <!-- A real button so the plan can be picked with the keyboard -->
                 <button
-                  class="ml-2 shrink-0 text-gray-400 hover:text-red-500"
-                  (click)="$event.stopPropagation(); deletePlan(plan)"
+                  class="min-w-0 flex-1 cursor-pointer truncate px-4 py-2 text-left text-sm font-medium"
+                  [attr.aria-current]="selectedPlan?.id === plan.id ? 'true' : null"
+                  (click)="selectPlan(plan)"
+                  type="button"
+                >
+                  {{ plan.name }}
+                </button>
+                <button
+                  class="mr-2 shrink-0 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"
+                  [attr.aria-label]="t('Delete') + ': ' + plan.name"
+                  [matTooltip]="t('Delete')"
+                  (click)="deletePlan(plan)"
                   mat-icon-button
                   type="button"
                 >
@@ -61,7 +70,7 @@
         <div class="min-w-0 flex-1">
           <form [formGroup]="form" (ngSubmit)="save()">
             <!-- General -->
-            <div class="mb-6 overflow-hidden rounded-2xl bg-card shadow-sm">
+            <div class="mb-4 overflow-hidden rounded-2xl bg-card shadow-sm">
               <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
                 <h3 class="text-base font-semibold">{{ t('General Configuration') }}</h3>
               </div>
@@ -80,7 +89,7 @@
             </div>
 
             <!-- Compliance columns -->
-            <div class="mb-6 overflow-hidden rounded-2xl bg-card shadow-sm">
+            <div class="mb-4 overflow-hidden rounded-2xl bg-card shadow-sm">
               <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
                 <h3 class="text-base font-semibold">{{ t('Compliance Columns') }}</h3>
               </div>
@@ -132,7 +141,7 @@
             </div>
 
             <!-- Energy usage columns -->
-            <div class="mb-6 overflow-hidden rounded-2xl bg-card shadow-sm">
+            <div class="mb-4 overflow-hidden rounded-2xl bg-card shadow-sm">
               <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
                 <h3 class="text-base font-semibold">{{ t('Energy Usage Columns') }}</h3>
               </div>
@@ -180,7 +189,7 @@
           </form>
         </div>
       } @else {
-        <div class="flex flex-1 items-center justify-center text-sm text-secondary">
+        <div class="flex flex-1 items-center justify-center self-start rounded-2xl bg-card p-5 text-sm text-secondary shadow-sm">
           {{ t('Select a plan to edit or create a new one') }}
         </div>
       }

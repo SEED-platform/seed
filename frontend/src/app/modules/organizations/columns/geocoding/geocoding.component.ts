@@ -7,6 +7,7 @@ import type { Observable } from 'rxjs'
 import { finalize, last, Subject, switchMap, takeUntil } from 'rxjs'
 import type { Column, ProgressResponse } from '@seed/api'
 import { ColumnService } from '@seed/api'
+import { TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import type { ComponentCanDeactivate } from '@seed/guards/pending-changes.guard'
 import { MaterialImports } from '@seed/materials'
@@ -20,7 +21,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   templateUrl: './geocoding.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SharedImports, CdkDropList, CdkDrag, MaterialImports, NgTemplateOutlet, ReactiveFormsModule],
+  imports: [SharedImports, TableContainerComponent, CdkDropList, CdkDrag, MaterialImports, NgTemplateOutlet, ReactiveFormsModule],
 })
 export class GeocodingComponent implements ComponentCanDeactivate, OnDestroy {
   protected _columnService = inject(ColumnService)

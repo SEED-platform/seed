@@ -4,7 +4,8 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import type { MatDrawer } from '@angular/material/sidenav'
 import { Title } from '@angular/platform-browser'
 import { Router, RouterOutlet } from '@angular/router'
-import { DrawerService, InventoryTabComponent, type NavigationItem, VerticalNavigationComponent } from '@seed/components'
+import { TranslocoPipe } from '@jsverse/transloco'
+import { DrawerService, type NavigationItem, VerticalNavigationComponent } from '@seed/components'
 import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
@@ -21,7 +22,7 @@ type ColumnNavigationItem = NavigationItem & { useTabs: boolean; helpComponent: 
   selector: 'seed-organizations-columns',
   templateUrl: './columns.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, SharedImports, InventoryTabComponent, MaterialImports, PageComponent, VerticalNavigationComponent, RouterOutlet],
+  imports: [CommonModule, SharedImports, MaterialImports, PageComponent, VerticalNavigationComponent, RouterOutlet, TranslocoPipe],
 })
 export class ColumnsComponent implements AfterViewInit, OnInit {
   @ViewChild('drawer') drawer!: MatDrawer

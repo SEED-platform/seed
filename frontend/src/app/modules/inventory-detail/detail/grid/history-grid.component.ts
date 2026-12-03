@@ -3,27 +3,28 @@ import type { OnChanges, OnDestroy, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { Router } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { ColDef, FirstDataRenderedEvent, GridApi, GridReadyEvent } from 'ag-grid-community'
+import type { ColDef, FirstDataRenderedEvent, GridApi, GridReadyEvent, RowClassParams, RowStyle } from 'ag-grid-community'
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
 import { finalize, map, Subject, tap } from 'rxjs'
 import type { Column, CurrentUser, GenericColumn, OrganizationUserSettings } from '@seed/api'
 import { InventoryService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { naturalSort } from '@seed/utils'
+import { DIFFERENCE_CELL_STYLE, naturalSort, valuesDiffer } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryType, Profile, ProfileColumn, ValueGetterParamsData, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { EditStateModalComponent } from '../modal/edit-state.component'
 
 ModuleRegistry.registerModules([AllCommunityModule])
 
-type CellRendererParams = { value: string; data: { derived_column: number; is_extra_data: boolean } }
+type CellRendererParams = { value: string; data: { derived_column: number; is_extra_data: boolean; changed: boolean } }
 @Component({
   selector: 'seed-inventory-detail-history',
   templateUrl: './history-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class HistoryGridComponent implements OnChanges, OnDestroy {
   @Input() columns: Column[]
@@ -41,6 +42,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
   private _inventoryService = inject(InventoryService)
   private _router = inject(Router)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   columnDefs: ColDef[]
   derivedColumnNames: Set<string>
@@ -124,15 +126,24 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
     }
   }
 
+  /*
+   * Highlight rows whose value differs between the main record and the merged/imported records, as the old UI did.
+   * Color alone isn't enough for screen readers, so the Field cell also gets visually hidden text.
+   */
+  getRowStyle = (params: RowClassParams<{ changed: boolean }>): RowStyle | undefined => {
+    return params.data?.changed ? DIFFERENCE_CELL_STYLE : undefined
+  }
+
   fieldRenderer = (params: CellRendererParams) => {
     const value = params.value
-    const { derived_column, is_extra_data } = params.data
-    if (!derived_column && !is_extra_data) return value
+    const { derived_column, is_extra_data, changed } = params.data
+    const changedText = changed ? ` <span class="sr-only">(${this._transloco.translate('Values differ between records')})</span>` : ''
+    if (!derived_column && !is_extra_data) return `${value}${changedText}`
 
     // add icon to extra data and derived columns
     const iconName = derived_column ? 'link' : is_extra_data ? 'emergency' : null
     const textSize = derived_column ? 'text-sm' : 'text-xs'
-    return `${value} <span class="material-icons ml-1 mb-2 text-secondary ${textSize}">${iconName}</span>`
+    return `${value} <span class="material-icons ml-1 mb-2 text-secondary ${textSize}" aria-hidden="true">${iconName}</span>${changedText}`
   }
 
   setRowData() {
@@ -144,11 +155,14 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
       const isExtraData = this.extraDataColumnNames.has(column_name)
       const isDerived = this.derivedColumnNames.has(column_name)
       let value = isExtraData ? this.view.state.extra_data[column_name] : this.view.state[column_name]
-      const row = { field: display_name, state: value, is_extra_data: isExtraData, derived_column: isDerived }
+      const row = { field: display_name, state: value, is_extra_data: isExtraData, derived_column: isDerived, changed: false }
+      const values = [value]
       for (const item of this.view.history) {
         value = isExtraData ? item.state.extra_data[column_name] : item.state[column_name]
         row[item.filename] = value
+        values.push(value)
       }
+      row.changed = valuesDiffer(values)
       this.rowData.push(row)
     }
   }

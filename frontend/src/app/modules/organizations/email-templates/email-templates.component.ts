@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
+import { ChangeDetectionStrategy, Component, ElementRef, inject, ViewChild } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
-import { NgxWigModule } from 'ngx-wig'
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco'
+import { NgxWigComponent, NgxWigModule } from 'ngx-wig'
 import { filter, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import { type EmailTemplate, PostOfficeService, UserService } from '@seed/api'
 import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
@@ -16,7 +17,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-organizations-email-templates',
   templateUrl: './email-templates.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, NgxWigModule, NotFoundComponent, PageComponent, ReactiveFormsModule],
+  imports: [CommonModule, MaterialImports, NgxWigModule, NotFoundComponent, PageComponent, ReactiveFormsModule, TranslocoDirective, TranslocoPipe],
 })
 export class EmailTemplatesComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
@@ -26,6 +27,11 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   helpOpened = false
+
+  // ngx-wig's editable area (role="textbox") has no accessible name; point it at the visible "Content" label
+  @ViewChild(NgxWigComponent, { read: ElementRef }) set contentEditor(ref: ElementRef<HTMLElement> | undefined) {
+    ref?.nativeElement.querySelector('[role="textbox"]')?.setAttribute('aria-labelledby', 'email-template-content-label')
+  }
   templates: EmailTemplate[]
   selectedTemplate: EmailTemplate
   selectedTemplateForm = new FormGroup({
@@ -35,6 +41,11 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
     subject: new FormControl('', [Validators.required]),
     html_content: new FormControl('', [Validators.required]),
   })
+
+  // The example's translations escape the braces (\{\{latitude\}\}) so they aren't treated as placeholders; show them plainly
+  unescapeBraces(text: string): string {
+    return text.replace(/\\([{}])/g, '$1')
+  }
 
   ngOnInit(): void {
     this._userService.currentOrganizationId$
