@@ -122,8 +122,9 @@ exercise both branches of whatever you're testing, not just the happy path.
 ## 3. Point the ng dev server at it and drive it with Playwright
 
 ```bash
-echo "SEED_HOST=http://127.0.0.1:8010" > .env   # gitignored; matches your chosen host port
-pnpm start                                       # ng serve, proxies /api to SEED_HOST
+# ng serve, proxying /api to your chosen host port. A SEED_HOST set in the shell overrides the one
+# in the repository root's .env, so don't edit that file (it also holds LOKALISE_TOKEN).
+SEED_HOST=http://127.0.0.1:8010 pnpm start
 ```
 
 The app auth is JWT (`/api/token/`), not Django sessions, so just sign in through the real sign-in
@@ -188,12 +189,11 @@ closed.
 
 ## 5. Clean up
 
-The `.env` override, seed-data scripts, and any exploratory screenshots you didn't select for the
+The seed-data scripts and any exploratory screenshots you didn't select for the
 PR are throwaway verification infrastructure — none of it belongs in the branch, and (per step 4)
 the ones you did select don't either; they live on the prerelease, not in git history.
 
 ```bash
-rm .env  # restore whatever proxy config you had (or none)
 docker compose -p <project> -f /tmp/docker-compose.<name>.yml down
 docker volume rm <pgdata volume> <media volume>
 rm /tmp/docker-compose.<name>.yml  # and any scratch seed-data scripts/unused screenshots
