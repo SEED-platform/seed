@@ -8,35 +8,25 @@ from unittest import skipUnless
 from django.conf import settings
 from django.test import SimpleTestCase
 
-# Alias the import so the unittest/pytest collectors never mistake the
-# `test_connection` helper for a test function in this module.
-from seed.utils.salesforce import test_connection as check_salesforce_connection
+from seed.utils.salesforce import check_salesforce_connection
 
+# The test Salesforce org's My Domain URL and the OAuth 2.0 Client Credentials of its External Client App
 HAS_LIVE_SALESFORCE_CREDENTIALS = all(
     [
-        settings.SF_INSTANCE,
-        settings.SF_USERNAME,
-        settings.SF_PASSWORD,
-        settings.SF_SECURITY_TOKEN,
+        settings.SF_DOMAIN,
+        settings.SF_CONSUMER_KEY,
+        settings.SF_CONSUMER_SECRET,
     ]
 )
 
 
 def salesforce_connection_params():
-    """Build Salesforce connection params from settings, mirroring the app.
-
-    Only includes ``domain`` when ``SF_DOMAIN == "test"`` (sandbox), matching
-    the behavior of ``seed.utils.salesforce.retrieve_connection_params``.
-    """
-    params = {
-        "instance": settings.SF_INSTANCE,
-        "username": settings.SF_USERNAME,
-        "password": settings.SF_PASSWORD,
-        "security_token": settings.SF_SECURITY_TOKEN,
+    """Build Salesforce connection params from settings, in the form `seed.utils.salesforce.retrieve_connection_params` returns"""
+    return {
+        "my_domain_url": settings.SF_DOMAIN,
+        "consumer_key": settings.SF_CONSUMER_KEY,
+        "consumer_secret": settings.SF_CONSUMER_SECRET,
     }
-    if settings.SF_DOMAIN == "test":
-        params["domain"] = settings.SF_DOMAIN
-    return params
 
 
 class SalesforceConnectionTests(SimpleTestCase):
@@ -51,8 +41,11 @@ class SalesforceConnectionTests(SimpleTestCase):
             seed.tests.test_salesforce_connection.SalesforceConnectionTests.test_salesforce_connection \\
             --settings=config.settings.docker_test
 
-    The test skips when Salesforce credentials are not configured, so it is a
-    no-op in environments without the ``SF_*`` settings/secrets.
+    It authenticates with the OAuth 2.0 Client Credentials Flow, using the same
+    connection path as the application. The test skips when any of
+    ``SF_DOMAIN``, ``SF_CONSUMER_KEY``, and ``SF_CONSUMER_SECRET`` is not
+    configured, so it is a no-op in environments without the secrets; when all
+    of them are set, invalid credentials fail the test.
     """
 
     @skipUnless(HAS_LIVE_SALESFORCE_CREDENTIALS, "Salesforce integration credentials are not configured for this test environment")
@@ -60,9 +53,9 @@ class SalesforceConnectionTests(SimpleTestCase):
         params = salesforce_connection_params()
         status, message, client = check_salesforce_connection(params)
 
-        # Non-secret context to make CI failures easy to diagnose. Password and
-        # security token are deliberately never included here.
-        context = f"instance={params.get('instance')!r} domain={params.get('domain')!r} username={params.get('username')!r}"
+        # Non-secret context to make CI failures easy to diagnose. The consumer
+        # key and secret are deliberately never included here.
+        context = f"my_domain_url={params['my_domain_url']!r}"
 
         self.assertTrue(status, msg=f"Salesforce connection failed ({context}): {message}")
         self.assertIsNone(message, msg=f"Unexpected Salesforce connection message ({context}): {message}")

@@ -158,17 +158,15 @@ jobs:
         env:
           SEED_PM_UN: ${{ secrets.SEED_PM_UN }}
           SEED_PM_PW: ${{ secrets.SEED_PM_PW }}
-          SF_INSTANCE: ${{ secrets.SF_INSTANCE }}
-          SF_USERNAME: ${{ secrets.SF_USERNAME }}
-          SF_PASSWORD: ${{ secrets.SF_PASSWORD }}
           SF_DOMAIN: ${{ vars.SF_DOMAIN }}
-          SF_SECURITY_TOKEN: ${{ secrets.SF_SECURITY_TOKEN }}
+          SF_CONSUMER_KEY: ${{ secrets.SF_CONSUMER_KEY }}
+          SF_CONSUMER_SECRET: ${{ secrets.SF_CONSUMER_SECRET }}
           COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
           DJANGO_LOG_LEVEL: ERROR
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
           docker exec seed_web touch /seed/config/settings/local_untracked.py
-          docker exec --env SEED_PM_UN --env SEED_PM_PW --env DJANGO_LOG_LEVEL --env SF_INSTANCE --env SF_USERNAME --env SF_PASSWORD --env SF_SECURITY_TOKEN --env SF_DOMAIN --env SHARD seed_web /bin/bash -lc 'uv run coverage run manage.py test --settings=config.settings.docker_test --parallel="$(nproc)" --shard="$SHARD" --verbosity=2'
+          docker exec --env SEED_PM_UN --env SEED_PM_PW --env DJANGO_LOG_LEVEL --env SF_DOMAIN --env SF_CONSUMER_KEY --env SF_CONSUMER_SECRET --env SHARD seed_web /bin/bash -lc 'uv run coverage run manage.py test --settings=config.settings.docker_test --parallel="$(nproc)" --shard="$SHARD" --verbosity=2'
           if [[ ! -z "${COVERALLS_REPO_TOKEN}" ]]; then
             # Each shard is a job in one parallel Coveralls build, which "unittests (django)" closes
             docker exec --env COVERALLS_REPO_TOKEN --env COVERALLS_PARALLEL=true --env COVERALLS_FLAG_NAME="django-${{ matrix.shard }}" --env COVERALLS_SERVICE_NUMBER="${{ github.run_id }}" seed_web uv run coveralls --srcdir backend
@@ -203,7 +201,9 @@ jobs:
   # SimpleTestCase in seed/tests/test_salesforce_connection.py, which needs no
   # database/migrations/docker -- just the Python deps + GDAL for app loading.
   # This isolates the "can we talk to Salesforce?" signal from the full suite so
-  # it is easy to see whether connectivity works on a given branch. When the
+  # it is easy to see whether connectivity works on a given branch. It
+  # authenticates with the OAuth 2.0 Client Credentials of the test sandbox's
+  # External Client App (the SF_DOMAIN variable is its My Domain URL). When the
   # SF_* credentials are unavailable (e.g. Dependabot PRs, forks) the test skips
   # and the job passes, making that no-op state obvious in the checks list.
   salesforce-connection:
@@ -228,11 +228,9 @@ jobs:
         run: cp config/settings/local_untracked.py.dist config/settings/local_untracked.py
       - name: Salesforce connection test
         env:
-          SF_INSTANCE: ${{ secrets.SF_INSTANCE }}
-          SF_USERNAME: ${{ secrets.SF_USERNAME }}
-          SF_PASSWORD: ${{ secrets.SF_PASSWORD }}
           SF_DOMAIN: ${{ vars.SF_DOMAIN }}
-          SF_SECURITY_TOKEN: ${{ secrets.SF_SECURITY_TOKEN }}
+          SF_CONSUMER_KEY: ${{ secrets.SF_CONSUMER_KEY }}
+          SF_CONSUMER_SECRET: ${{ secrets.SF_CONSUMER_SECRET }}
           DJANGO_LOG_LEVEL: ERROR
         run: uv run pytest seed/tests/test_salesforce_connection.py -v
 

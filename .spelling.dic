@@ -123,6 +123,7 @@ dcps
 dedeploy
 defaultdb
 defaultdict
+Dependabot
 derivedcolumnparameter
 dest
 dev
@@ -164,6 +165,7 @@ eui
 eula
 EVSE
 Ewok
+Fernet
 fieldname
 fieldnames
 FileField
@@ -347,6 +349,7 @@ NWPP
 NYCW
 NYLI
 NYUP
+OAuth
 Octant
 officedocument
 onload

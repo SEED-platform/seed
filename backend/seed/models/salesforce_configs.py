@@ -24,11 +24,10 @@ class SalesforceConfig(models.Model):
     last_update_date = models.DateTimeField(null=True, blank=True)
     unique_benchmark_id_fieldname = models.CharField(blank=True, max_length=128, null=True)
     seed_benchmark_id_column = models.ForeignKey(Column, related_name="benchmark_id_column", null=True, on_delete=models.CASCADE)
-    url = models.CharField(blank=True, max_length=200, null=True)
-    username = models.CharField(blank=True, max_length=128, null=True)
-    password = models.TextField(blank=True, null=True)  # Encrypted
-    security_token = models.TextField(blank=True, null=True)  # Encrypted
-    domain = models.CharField(blank=True, max_length=50, null=True)
+    # OAuth 2.0 Client Credentials of the organization's Salesforce External Client App, sent only to its My Domain
+    my_domain_url = models.CharField(blank=True, max_length=255, null=True)  # Canonical https://<name>.my.salesforce.com
+    consumer_key = models.CharField(blank=True, max_length=255, null=True)
+    consumer_secret = models.TextField(blank=True, null=True)  # Encrypted
     cycle_fieldname = models.CharField(blank=True, max_length=128, null=True)
     status_fieldname = models.CharField(blank=True, max_length=128, null=True)
     labels_fieldname = models.CharField(blank=True, max_length=128, null=True)

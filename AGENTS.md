@@ -120,6 +120,40 @@ pnpm lint
 - A change that spans the backend API and the Angular app belongs in one pull
   request, so both sides are reviewed and tested together.
 
+## Translations (Lokalise)
+
+Lokalise is the source of truth for UI strings: one project, with a branch per UI.
+
+| Branch    | Used by                     | Pulled into (by)                                                                                                                                                                    |
+| --------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `angular` | New Angular app             | `frontend/public/i18n/*.json` (`pnpm update-translations` in `frontend/`)                                                                                                           |
+| `master`  | Legacy AngularJS and Django | `backend/seed/static/seed/locales/*.json` and `backend/locale/*/LC_MESSAGES/django.po` (`script/get_angular_translations.sh` and `script/get_python_translations.sh` in `backend/`) |
+
+- Add every new key to the `angular` branch, including keys only the legacy UI
+  uses; the legacy UI, and with it `master`, will be retired. Get the user's
+  approval before adding, changing, or deleting keys on `master`, or changing or
+  deleting existing keys on `angular`.
+- Also add each key to the locale files of every app that uses it, in `en_US`,
+  `es`, and `fr_CA`, matching each file's key order and formatting (indentation,
+  `\/`-escaped slashes, final newline). Reuse an existing key when one fits; keys
+  are usually the English text, with `UPPER_SNAKE` keys for long help text. Don't
+  edit the `.po` files.
+- Add keys with the Lokalise API v2. The gitignored repository-root `lokalise.yml`
+  holds the `project-id` and a read/write `token`; read them without printing,
+  logging, or committing the token, and send it in the `X-Api-Token` header.
+  1. Look up the keys, so as not to create duplicates:
+     `GET https://api.lokalise.com/api2/projects/<project-id>:angular/keys?filter_keys=<comma-separated names>&include_translations=1`.
+  2. Create the missing ones with `POST .../projects/<project-id>:angular/keys`
+     and `{"keys": [{"key_name": "<key>", "platforms": ["web"], "translations": [{"language_iso": "en_US", "translation": "<text>"}, ...]}], "use_automations": false}`,
+     like the existing keys (web platform, no file names or tags), with the same
+     values as the local files. Lokalise leaves them unreviewed for translators.
+  3. Read them back and compare them with the local files.
+- If `lokalise.yml` is missing or its token can't write (the API returns 401),
+  give the user the new keys in a plain list (no quotation marks or colons).
+- Don't pull translations just to sync new keys: both branches hold other changes
+  (and `master` lacks keys added since), so a pull churns the locale files. Pull
+  only when asked, and review the diff.
+
 ## Dependency Changes
 
 Review upstream changelogs/migration notes and actual usage. Update
