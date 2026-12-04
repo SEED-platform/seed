@@ -1,12 +1,14 @@
-# Lokalise CLI v2 example config
-# Copy it to config.yml and modify to use
+# Lokalise CLI v2 example config, shared by backend/script/get_*_translations.sh
+# and `pnpm update-translations` in frontend/
+# Copy it to lokalise.yml in the repository root and set your API token
 
 # API token
 # You can create token at Personal profile page at https://lokalise.com/profile
 token: MY_API_TOKEN
 
 # Default Project ID
-# If set, used for all endpoints requiring project-id flag.
+# If set, used for all endpoints requiring project-id flag. The scripts add the
+# Lokalise branch they need, so leave the branch off.
 project-id: 3537487659ca9b1dce98a7.36378626
 
 # Number of retries for API requests.

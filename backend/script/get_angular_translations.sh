@@ -7,8 +7,12 @@
 # Then, as shown in the code below, move the unzipped .json files into the
 # seed/static/seed/locales directory.
 
-if [[ ! -f lokalise.yml ]]; then
-  echo "Missing lokalise.yml. Copy from lokalise.yml.example"
+# Run from backend/; lokalise.yml is in the repository root, shared with frontend/
+cd "$(dirname "$0")/.." || exit 1
+lokalise_config=../lokalise.yml
+
+if [[ ! -f $lokalise_config ]]; then
+  echo "Missing lokalise.yml in the repository root. Copy it from lokalise.yml.example"
   exit 1
 fi
 
@@ -18,7 +22,7 @@ dest=seed/static/seed/locales
 mkdir -p $tmp
 
 lokalise2                       \
-  --config=lokalise.yml         \
+  --config=$lokalise_config     \
     file download               \
   --filter-langs=en_US,es,fr_CA \
   --format=json                 \
