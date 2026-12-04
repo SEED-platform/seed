@@ -30,8 +30,12 @@ export class CycleService {
   }
 
   getCycles(orgId: number) {
+    this.fetchCycles(orgId).subscribe()
+  }
+
+  fetchCycles(orgId: number): Observable<Cycle[]> {
     const url = `/api/v3/cycles/?organization_id=${orgId}`
-    this._httpClient
+    return this._httpClient
       .get<CyclesResponse>(url)
       .pipe(
         map(({ cycles }) => cycles),
@@ -42,7 +46,6 @@ export class CycleService {
           return this._errorService.handleError(error, 'Error fetching cycles')
         }),
       )
-      .subscribe()
   }
 
   getCycle(orgId: number, cycleId: number): Observable<Cycle> {

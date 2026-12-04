@@ -15,8 +15,25 @@
     action2Text: 'Meter Data',
   }"
 >
-  <div class="h-full-page-tabs p-5" id="content">
-    @if (importFiles.length) {
+  <div class="h-full-page-tabs p-5" id="content" *transloco="let t">
+    @if (loadError) {
+      <seed-alert [showIcon]="true" type="error" appearance="outline" role="alert">
+        <div class="flex flex-wrap items-center gap-4">
+          <span>{{ t('This dataset could not be loaded.') }}</span>
+          <button (click)="loadDataset()" mat-stroked-button type="button">{{ t('Retry') }}</button>
+        </div>
+      </seed-alert>
+    } @else if (loading) {
+      <div class="flex justify-center py-10" role="status">
+        <mat-progress-spinner [diameter]="32" [attr.aria-label]="t('Loading dataset')" mode="indeterminate"></mat-progress-spinner>
+      </div>
+    } @else if (!importFiles.length) {
+      <div class="flex flex-col items-center gap-4 rounded-2xl bg-card p-10 text-center shadow-sm" role="status">
+        <div class="text-lg font-medium">{{ t('No data files yet') }}</div>
+        <p class="text-secondary">{{ t('Add a data file to import property or tax lot data into this dataset.') }}</p>
+        <button (click)="addDataFile()" mat-flat-button color="primary" type="button">{{ t('Add Data File') }}</button>
+      </div>
+    } @else {
       <ag-grid-angular
         [columnDefs]="columnDefs"
         [rowData]="importFiles"

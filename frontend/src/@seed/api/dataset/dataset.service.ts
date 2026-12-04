@@ -2,7 +2,7 @@ import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import type { Observable } from 'rxjs'
-import { catchError, map, ReplaySubject, tap } from 'rxjs'
+import { BehaviorSubject, catchError, EMPTY, map, ReplaySubject, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { UserService } from '../user'
@@ -16,8 +16,12 @@ export class DatasetService {
   private _snackBar = inject(SnackBarService)
   private _datasetCount = new ReplaySubject<number>(1)
   private _datasets = new ReplaySubject<Dataset[]>(1)
+  private _datasetsLoadError = new BehaviorSubject<boolean>(false)
+  private _datasetListRequestId = 0
   datasetCount$ = this._datasetCount.asObservable()
   datasets$ = this._datasets.asObservable()
+  // True when the most recent list() request failed; pages show an inline error with a retry instead of a snackbar
+  datasetsLoadError$ = this._datasetsLoadError.asObservable()
   orgId: number
 
   constructor() {
@@ -26,24 +30,31 @@ export class DatasetService {
       .pipe(
         tap((orgId) => {
           this.orgId = orgId
-          this.list(this.orgId)
+          this.list(this.orgId).subscribe()
           this.countDatasets(this.orgId)
         }),
       )
       .subscribe()
   }
 
-  list(organizationId: number) {
+  list(organizationId: number): Observable<Dataset[]> {
+    const requestId = ++this._datasetListRequestId
     const url = `/api/v3/datasets/?organization_id=${organizationId}`
-    this._httpClient
+    this._datasetsLoadError.next(false)
+    return this._httpClient
       .get<ListDatasetsResponse>(url)
       .pipe(
         map(({ datasets }) => datasets),
         tap((datasets) => {
+          if (requestId !== this._datasetListRequestId) return
+          this._datasetsLoadError.next(false)
           this._datasets.next(datasets)
         }),
+        catchError(() => {
+          if (requestId === this._datasetListRequestId) this._datasetsLoadError.next(true)
+          return EMPTY
+        }),
       )
-      .subscribe()
   }
 
   get(orgId: number, datasetId: number): Observable<Dataset> {
@@ -64,7 +75,7 @@ export class DatasetService {
       }),
       tap(() => {
         this.countDatasets(orgId)
-        this.list(orgId)
+        this.list(orgId).subscribe()
         // this._snackBar.success('Dataset created successfully')
       }),
       catchError((error: HttpErrorResponse) => {
@@ -81,7 +92,7 @@ export class DatasetService {
       }),
       tap(() => {
         this.countDatasets(orgId)
-        this.list(orgId)
+        this.list(orgId).subscribe()
         this._snackBar.success('Dataset updated successfully')
       }),
       catchError((error: HttpErrorResponse) => {
@@ -95,7 +106,7 @@ export class DatasetService {
     return this._httpClient.delete(url).pipe(
       tap(() => {
         this.countDatasets(orgId)
-        this.list(orgId)
+        this.list(orgId).subscribe()
         this._snackBar.success('Dataset deleted successfully')
       }),
       catchError((error: HttpErrorResponse) => {

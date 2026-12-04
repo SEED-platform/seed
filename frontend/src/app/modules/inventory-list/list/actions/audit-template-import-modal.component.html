@@ -1,55 +1,91 @@
-<seed-modal-header
-  [close]="close.bind(this)"
-  title="Import Audit Template Submissions"
-  titleIcon="fa-solid:file-import"
-></seed-modal-header>
+<ng-container *transloco="let t">
+  <seed-modal-header
+    [close]="close.bind(this)"
+    [title]="t('Import Audit Template Submissions')"
+    titleIcon="fa-solid:file-import"
+  ></seed-modal-header>
 
-<mat-horizontal-stepper class="no-header" #stepper [linear]="true">
-  <mat-step editable="false">
+  @if (step === 'options') {
     <div class="flex flex-col gap-3">
-      <div>Update inventory with Audit Template submission data for the selected properties.</div>
+      <p>
+        @if (data.viewIds.length) {
+          {{ t('Update inventory with Audit Template submission data for the selected properties.') }}
+        } @else {
+          {{ t('Update inventory with Audit Template submission data for all properties in your organization.') }}
+        }
+      </p>
 
       <!-- Import setting -->
       <div class="flex items-center gap-2">
-        <span class="text-sm">Import setting:</span>
+        <span class="text-sm">{{ t('Import setting:') }}</span>
         @if (data.org.audit_template_conditional_import) {
-          <span class="label blue px-2 text-xs whitespace-nowrap">MORE RECENT DATA</span>
+          <span class="label blue px-2 text-xs whitespace-nowrap">{{ t('MORE RECENT DATA') }}</span>
         } @else {
-          <span class="label gray px-2 text-xs whitespace-nowrap">ALL DATA</span>
+          <span class="label gray px-2 text-xs whitespace-nowrap">{{ t('ALL DATA') }}</span>
         }
       </div>
-      <div class="text-sm text-secondary">
-        @if (data.org.audit_template_conditional_import) {
-          Only Audit Template submissions that have been submitted more recently than the SEED inventory's most recent update will be
-          imported.
-        } @else {
-          Audit Template submissions will be imported regardless of submission date.
-        }
-        You can configure this setting in your SEED organization's settings page.
-      </div>
+      <p class="text-sm text-secondary">
+        {{ data.org.audit_template_conditional_import ? t('AT_MOST_RECENT_ONLY') : t('AT_ALL_DATA') }}
+      </p>
 
       <!-- Default cycle -->
-      <div class="flex flex-col gap-1">
-        <div class="text-sm font-medium">Default cycle for properties without a submission cycle</div>
-        <mat-select class="w-full" [formControl]="cycleControl">
+      <p class="text-sm text-secondary">{{ t('AT_IMPORT_DEFAULT_CYCLE_DESC') }}</p>
+      <mat-form-field class="w-full" floatLabel="always" subscriptSizing="dynamic">
+        <mat-label>{{ t('AT_OPTIONAL_DEFAULT_CYCLE') }}</mat-label>
+        <mat-select [formControl]="cycleControl" [placeholder]="t('None')">
+          <mat-option [value]="null">{{ t('None') }}</mat-option>
           @for (cycle of data.cycles; track cycle.id) {
             <mat-option [value]="cycle.id">{{ cycle.name }}</mat-option>
           }
         </mat-select>
-      </div>
+      </mat-form-field>
     </div>
-  </mat-step>
+  } @else if (step === 'progress') {
+    <div class="outline-none" #progressStatus role="status" tabindex="-1">
+      <seed-progress-bar
+        [total]="progressBarObj.total"
+        [progress]="progressBarObj.progress"
+        [title]="t('Importing Audit Template Submissions')"
+      ></seed-progress-bar>
+    </div>
+  } @else {
+    @if (errorMessage) {
+      <seed-alert [showIcon]="true" type="error" appearance="outline" role="alert">{{ errorMessage }}</seed-alert>
+    } @else if (result) {
+      <div class="flex flex-col gap-3" role="status">
+        <h3 class="text-lg font-medium">{{ t('Results') }}</h3>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt>{{ t('Properties updated:') }}</dt>
+          <dd class="font-medium">{{ result.success }}</dd>
+          <dt>{{ t('Properties failed to update:') }}</dt>
+          <dd class="font-medium">{{ result.failure }}</dd>
+        </dl>
+        @if (result.data?.length) {
+          <ul class="max-h-60 overflow-y-auto rounded-lg border p-3 text-sm">
+            @for (item of result.data; track item.view_id) {
+              <li>
+                {{ t('Custom ID 1') }}
+                <a
+                  class="text-primary underline dark:text-primary-400"
+                  [routerLink]="['/properties', item.view_id]"
+                  (click)="close(true)"
+                  >{{ item.custom_id_1 }}</a
+                >
+                ({{ item.cycle_name }})
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  }
 
-  <mat-step>
-    <seed-progress-bar
-      [total]="progressBarObj.total"
-      [progress]="progressBarObj.progress"
-      title="Importing Audit Template Submissions"
-    ></seed-progress-bar>
-  </mat-step>
-</mat-horizontal-stepper>
-
-<div class="mt-4 flex justify-end gap-2">
-  <button (click)="close()" mat-stroked-button>Cancel</button>
-  <button (click)="onSubmit()" mat-flat-button color="primary">Import</button>
-</div>
+  <div class="mt-4 flex justify-end gap-2">
+    @if (step === 'options') {
+      <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+      <button (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Import') }}</button>
+    } @else if (step === 'results') {
+      <button #closeButton (click)="close(!errorMessage)" mat-flat-button color="primary" type="button">{{ t('Close') }}</button>
+    }
+  </div>
+</ng-container>

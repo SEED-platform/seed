@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common'
 import type { OnChanges, OnDestroy, SimpleChanges } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core'
+import { ChangeDetectionStrategy, Component, ElementRef, inject, Input } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { Router } from '@angular/router'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
@@ -57,6 +57,7 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
   private _columnService = inject(ColumnService)
   private _configService = inject(ConfigService)
   private _cycleService = inject(CycleService)
+  private _elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
   private _inventoryService = inject(InventoryService)
   private _organizationService = inject(OrganizationService)
   private _router = inject(Router)
@@ -96,6 +97,9 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
   selectedProfileId?: number
 
   gridOptions: GridOptions<Record<string, unknown>> = {
+    // Stable IDs let the grid update rows in place when a group expands, instead of rebuilding every row (which reset
+    // the scroll position and dropped keyboard focus)
+    getRowId: ({ data }) => this.getRowId(data),
     getRowStyle: (params) => {
       if (params.data?._isGroup) {
         return { fontWeight: '600', borderTop: '2px solid var(--ag-row-border-color)' }
@@ -358,8 +362,9 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       suppressMovable: true,
       cellRenderer: ({ data }: { data: Record<string, unknown> }) => {
         if (!data?._isGroup) return ''
-        const icon = this._expandedLinkingIds.has(data.id as number) ? 'expand_more' : 'chevron_right'
-        return `<button type="button" class="mt-2 flex w-full cursor-pointer justify-center" data-action="toggle" aria-label="${toggleLabel}"><span class="material-icons-outlined">${icon}</span></button>`
+        const expanded = this._expandedLinkingIds.has(data.id as number)
+        const icon = expanded ? 'expand_more' : 'chevron_right'
+        return `<button type="button" class="mt-2 flex w-full cursor-pointer justify-center" data-action="toggle" aria-label="${toggleLabel}" aria-expanded="${expanded}"><span class="material-icons-outlined" aria-hidden="true">${icon}</span></button>`
       },
     }
   }
@@ -480,7 +485,31 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       this._expandedLinkingIds.add(linkingId)
     }
     this.rowData = this.buildRows()
-    this.gridApi?.refreshCells({ columns: ['expand_col'], force: true })
+    if (!this.gridApi || this.gridApi.isDestroyed()) return
+
+    // Apply the rows now (not on the next change detection) so the group row can be refocused straight away
+    this.gridApi.setGridOption('rowData', this.rowData)
+    this.gridApi.refreshCells({ columns: ['expand_col'], force: true })
+    this.focusToggle(linkingId)
+  }
+
+  /* Keeps keyboard focus on the group's toggle button, which the cell refresh re-renders */
+  focusToggle(linkingId: number): void {
+    const rowId = this.getRowId(this.buildGroupRow(linkingId, 0))
+    const rowIndex = this.gridApi.getRowNode(rowId)?.rowIndex
+    if (rowIndex == null) return
+    this.gridApi.ensureIndexVisible(rowIndex)
+    this.gridApi.setFocusedCell(rowIndex, 'expand_col')
+    const button = this._elementRef.nativeElement.querySelector<HTMLButtonElement>(
+      `.ag-row[row-id="${rowId}"] [col-id="expand_col"] [data-action="toggle"]`,
+    )
+    button?.focus()
+  }
+
+  getRowId(data: Record<string, unknown>): string {
+    if (data._isGroup) return `group-${data.id as number}`
+    const viewId = (data.property_view_id ?? data.taxlot_view_id) as number | undefined
+    return viewId == null ? `row-${data.id as number}-${data.cycle_name as string}` : `view-${viewId}`
   }
 
   shouldShowFlatRows(): boolean {

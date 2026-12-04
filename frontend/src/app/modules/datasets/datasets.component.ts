@@ -3,12 +3,13 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
-import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
+import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset } from '@seed/api'
 import { CycleService, DatasetService, UserService } from '@seed/api'
-import { DeleteModalComponent, PageComponent } from '@seed/components'
+import { AlertComponent, DeleteModalComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { naturalSort } from '@seed/utils'
@@ -21,7 +22,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   templateUrl: './datasets.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, PageComponent],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class DatasetsComponent implements OnDestroy, OnInit {
   private _configService = inject(ConfigService)
@@ -32,49 +33,75 @@ export class DatasetsComponent implements OnDestroy, OnInit {
   private _userService = inject(UserService)
   private _dialog = inject(MatDialog)
   private readonly _unsubscribeAll$ = new Subject<void>()
+  private readonly _loadDatasetRequests$ = new Subject<number>()
   columnDefs: ColDef[]
   cycles: Cycle[] = []
-  datasets: Dataset[]
+  datasets: Dataset[] = []
   datasetsColumns = ['name', 'importfiles', 'updated_at', 'last_modified_by', 'actions']
   existingNames: string[] = []
   gridApi: GridApi
   gridTheme$ = this._configService.gridTheme$
+  loadError = false
+  loading = true
   orgId: number
   // Set via the '?create=true' query param (e.g. linked from the dashboard) to auto-open the create dataset dialog
   private _openCreateOnLoad = false
 
   ngOnInit(): void {
-    // Rerun resolver and initializer on org change
-    // this._userService.currentOrganizationId$.pipe(skip(1)).subscribe(() => {
-    //   from(this._router.navigate([this._router.url])).subscribe(() => {
-    //     this._init()
-    //   })
-    // })
-
     this._openCreateOnLoad = this._route.snapshot.queryParamMap.get('create') === 'true'
 
-    this._userService.currentOrganizationId$
+    this._loadDatasetRequests$
       .pipe(
-        tap((orgId) => {
-          this.orgId = orgId
-          this._datasetService.list(orgId)
+        tap(() => {
+          this.loading = true
+          this.loadError = false
         }),
-        switchMap(() => combineLatest([this._cycleService.cycles$, this._datasetService.datasets$])),
-        tap(([cycles, datasets]) => {
-          this.cycles = cycles
-          this.datasets = datasets.sort((a, b) => naturalSort(a.name, b.name))
-          this.existingNames = datasets.map((ds) => ds.name)
-          this.setColumnDefs()
-        }),
+        switchMap((orgId) => this._datasetService.list(orgId)),
         takeUntil(this._unsubscribeAll$),
       )
-      .subscribe(() => {
+      .subscribe((datasets) => {
+        this.loading = false
+        this.loadError = false
+        this.setDatasets(datasets)
         if (this._openCreateOnLoad) {
           this._openCreateOnLoad = false
           void this._router.navigate([], { relativeTo: this._route, queryParams: {}, replaceUrl: true })
           this.createDataset()
         }
       })
+
+    this._userService.currentOrganizationId$
+      .pipe(
+        tap((orgId) => {
+          this.orgId = orgId
+          this._loadDatasetRequests$.next(orgId)
+        }),
+        takeUntil(this._unsubscribeAll$),
+      )
+      .subscribe()
+
+    this._cycleService.cycles$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((cycles) => {
+      this.cycles = cycles
+    })
+
+    this._datasetService.datasets$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((datasets) => {
+      this.setDatasets(datasets)
+    })
+
+    this._datasetService.datasetsLoadError$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((loadError) => {
+      this.loadError = loadError
+      if (loadError) this.loading = false
+    })
+  }
+
+  loadDatasets(): void {
+    this._loadDatasetRequests$.next(this.orgId)
+  }
+
+  setDatasets(datasets: Dataset[]): void {
+    this.datasets = datasets.toSorted((a, b) => naturalSort(a.name, b.name))
+    this.existingNames = datasets.map((ds) => ds.name)
+    this.setColumnDefs()
   }
 
   setColumnDefs() {

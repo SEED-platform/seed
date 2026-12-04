@@ -2,13 +2,15 @@ import { formatDate } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
-import { Subject, takeUntil } from 'rxjs'
+import { MatDialog } from '@angular/material/dialog'
+import type { Observable } from 'rxjs'
+import { finalize, map, of, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { AuditTemplateConfig, Organization } from '@seed/api'
-import { AuditTemplateService, OrganizationService } from '@seed/api'
+import { AuditTemplateService, CycleService, OrganizationService } from '@seed/api'
 import { PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
-import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { AuditTemplateImportModalComponent } from 'app/modules/inventory-list/list/actions/audit-template-import-modal.component'
 
 @Component({
   selector: 'seed-organizations-settings-audit-template',
@@ -19,7 +21,8 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 export class AuditTemplateComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _auditTemplateService = inject(AuditTemplateService)
-  private _snackBar = inject(SnackBarService)
+  private _cycleService = inject(CycleService)
+  private _dialog = inject(MatDialog)
   private readonly _unsubscribeAll$ = new Subject<void>()
   organization: Organization
   auditTemplateConfig: AuditTemplateConfig = {
@@ -53,6 +56,7 @@ export class AuditTemplateComponent implements OnDestroy, OnInit {
     { key: 'Rejected', field: 'status_rejected' },
   ]
   passwordHidden = true
+  saving = false
   days = [
     { index: 0, name: 'Sunday' },
     { index: 1, name: 'Monday' },
@@ -115,35 +119,66 @@ export class AuditTemplateComponent implements OnDestroy, OnInit {
     this.passwordHidden = !this.passwordHidden
   }
 
+  /*
+   * As in the old UI, unsaved settings (city ID, credentials, status types, conditional import) are saved first so the
+   * import uses what's on screen. Imports check every property in the organization (no view IDs)
+   */
   importSubmissions(): void {
-    // TODO - Build out import wizard
-    console.log('Not implemented')
-    this._snackBar.warning('Not implemented')
+    if (this.auditTemplateForm.invalid) return
+    this.saveSettings()
+      .pipe(
+        switchMap(() => this._cycleService.fetchCycles(this.organization.id)),
+        takeUntil(this._unsubscribeAll$),
+      )
+      .subscribe((cycles) => {
+        this._dialog.open(AuditTemplateImportModalComponent, {
+          width: '40rem',
+          data: { orgId: this.organization.id, viewIds: [], org: this.organization, cycles },
+        })
+      })
+  }
+
+  saveSettings(): Observable<void> {
+    this.organization = { ...this.organization, ...this.auditTemplateForm.value }
+    this.organization.audit_template_status_types = this.status_fields
+      .filter((f) => this.auditTemplateForm.get(f.field).value === true)
+      .map((f) => f.key)
+      .join(',')
+    this.saving = true
+    const saveOrganization$ = this.auditTemplateForm.dirty ? this._organizationService.updateSettings(this.organization) : of(undefined)
+    return saveOrganization$.pipe(
+      switchMap(() =>
+        this.auditTemplateForm.get('audit_template_sync_enabled').value ? this._saveSchedule() : of(undefined),
+      ),
+      tap(() => {
+        this.auditTemplateForm.markAsPristine()
+      }),
+      finalize(() => (this.saving = false)),
+    )
   }
 
   submit(): void {
-    if (this.auditTemplateForm.valid) {
-      this.organization = { ...this.organization, ...this.auditTemplateForm.value }
+    if (!this.auditTemplateForm.valid) return
+    this.saveSettings().pipe(takeUntil(this._unsubscribeAll$)).subscribe()
+  }
 
-      this.organization.audit_template_status_types = this.status_fields
-        .filter((f) => this.auditTemplateForm.get(f.field).value === true)
-        .map((f) => f.key)
-        .join(',')
-      this._organizationService.updateSettings(this.organization).subscribe()
-
-      if (this.organization.audit_template_sync_enabled) {
-        this.auditTemplateConfig.update_at_day = this.auditTemplateForm.get('audit_template_config_day').value
-        this.auditTemplateConfig.update_at_hour = this.auditTemplateForm.get('audit_template_config_hour').value
-        this.auditTemplateConfig.update_at_minute = this.auditTemplateForm.get('audit_template_config_minute').value
-        this.auditTemplateConfig.last_update_date = formatDate(new Date(), 'yyyy:MM:dd', 'en-us')
-        if (!this.auditTemplateConfig.id) {
-          this._auditTemplateService.create(this.auditTemplateConfig).subscribe((atc) => {
-            this.auditTemplateConfig = atc
-          })
-        } else {
-          this._auditTemplateService.update(this.auditTemplateConfig).subscribe((atc) => (this.auditTemplateConfig = atc))
-        }
-      }
+  private _saveSchedule(): Observable<void> {
+    this.auditTemplateConfig = {
+      ...this.auditTemplateConfig,
+      update_at_day: this.auditTemplateForm.get('audit_template_config_day').value,
+      update_at_hour: this.auditTemplateForm.get('audit_template_config_hour').value,
+      update_at_minute: this.auditTemplateForm.get('audit_template_config_minute').value,
+      last_update_date: formatDate(new Date(), 'yyyy:MM:dd', 'en-us'),
+      organization: this.organization.id,
     }
+    const save$: Observable<AuditTemplateConfig | null> = this.auditTemplateConfig.id
+      ? this._auditTemplateService.update(this.auditTemplateConfig)
+      : this._auditTemplateService.create(this.auditTemplateConfig)
+    return save$.pipe(
+      tap((config) => {
+        if (config) this.auditTemplateConfig = config
+      }),
+      map((): void => undefined),
+    )
   }
 }
