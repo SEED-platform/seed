@@ -107,7 +107,7 @@
                 }}</mat-slide-toggle>
               </div>
               <div class="my-6">
-                <button [attr.aria-label]="'Import Submissions'" (click)="importSubmissions()" mat-stroked-button type="button">
+                <button [disabled]="auditTemplateForm.invalid || saving" (click)="importSubmissions()" mat-stroked-button type="button">
                   {{ t('Import Submissions') }}
                 </button>
               </div>

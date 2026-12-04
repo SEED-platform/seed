@@ -1,3 +1,4 @@
+import { ElementRef } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { Router } from '@angular/router'
 import { TranslocoService } from '@jsverse/transloco'
@@ -31,10 +32,10 @@ describe('CrossCyclesGridComponent', () => {
   ] as Column[]
   const dataByCycle = {
     1: [
-      { id: 7, custom_id_1_5: 'A', site_eui_56: null },
-      { id: 8, custom_id_1_5: 'B', site_eui_56: 50 },
+      { id: 7, property_view_id: 71, custom_id_1_5: 'A', site_eui_56: null },
+      { id: 8, property_view_id: 80, custom_id_1_5: 'B', site_eui_56: 50 },
     ],
-    2: [{ id: 7, custom_id_1_5: 'A', site_eui_56: 141.8 }],
+    2: [{ id: 7, property_view_id: 70, custom_id_1_5: 'A', site_eui_56: 141.8 }],
   }
   const org = { id: 1, cycles: [1, 2], display_decimal_places: 2 } as unknown as Organization
 
@@ -65,6 +66,7 @@ describe('CrossCyclesGridComponent', () => {
         },
         { provide: UserService, useValue: userService },
         { provide: Router, useValue: {} },
+        { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
         { provide: TranslocoService, useValue: { translate: (key: string) => key } },
       ],
@@ -76,6 +78,10 @@ describe('CrossCyclesGridComponent', () => {
       isAnyFilterPresent: () => filterPresent,
       getColumnState: () => [{ colId: 'site_eui_56', sort: sortActive ? 'desc' : null }],
       refreshCells: () => undefined,
+      setGridOption: () => undefined,
+      getRowNode: (id: string) => ({ rowIndex: component.rowData.findIndex((r) => component.getRowId(r) === id) }),
+      ensureIndexVisible: () => undefined,
+      setFocusedCell: jasmine.createSpy('setFocusedCell'),
     } as unknown as GridApi
     component.getDependencies(org).subscribe()
   })
@@ -110,6 +116,17 @@ describe('CrossCyclesGridComponent', () => {
     ])
   })
 
+  it('gives group and cycle rows stable IDs and keeps focus on the toggled group row', () => {
+    component.toggleGroup(7)
+
+    expect(component.rowData.map((r) => component.getRowId(r))).toEqual(['group-7', 'view-70', 'view-71', 'group-8'])
+    expect(component.gridApi.setFocusedCell).toHaveBeenCalledWith(0, 'expand_col')
+
+    component.toggleGroup(8)
+
+    expect(component.gridApi.setFocusedCell).toHaveBeenCalledWith(3, 'expand_col')
+  })
+
   it('shows every cycle row ungrouped while a filter is active, and regroups when it is cleared', () => {
     component.toggleGroup(8)
     filterPresent = true
@@ -132,7 +149,10 @@ describe('CrossCyclesGridComponent', () => {
   })
 
   it('shows latitude and longitude at full precision while rounding other decimals to the org setting', () => {
-    for (const [id, column_name] of [[57, 'latitude'], [58, 'longitude']] as const) {
+    for (const [id, column_name] of [
+      [57, 'latitude'],
+      [58, 'longitude'],
+    ] as const) {
       component.columnMap.set(id, { id, column_name, name: `${column_name}_${id}`, data_type: 'number', related: false } as Column)
       const colDef = component.buildColumnDef({ id, display_name: column_name })
       expect(colDef.valueFormatter).toBeUndefined()

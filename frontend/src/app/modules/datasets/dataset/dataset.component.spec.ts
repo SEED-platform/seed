@@ -2,13 +2,71 @@ import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
 import type { CellClickedEvent } from 'ag-grid-community'
-import { of } from 'rxjs'
+import { of, throwError } from 'rxjs'
 import type { Dataset, ImportFile } from '@seed/api'
 import { CycleService, DatasetService, MediaService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { DatasetComponent } from './dataset.component'
 
 describe('DatasetComponent', () => {
+  const setup = async (get: jasmine.Spy) => {
+    await TestBed.configureTestingModule({
+      imports: [DatasetComponent],
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { params: { id: 2 } } } },
+        { provide: ConfigService, useValue: { gridTheme$: of(null) } },
+        { provide: CycleService, useValue: { cycles$: of([{ id: 1, name: '2024' }]) } },
+        { provide: DatasetService, useValue: { get } },
+        { provide: MatDialog, useValue: {} },
+        { provide: MediaService, useValue: {} },
+        { provide: Router, useValue: {} },
+        { provide: UserService, useValue: { currentOrganizationId$: of(1) } },
+      ],
+    })
+      .overrideComponent(DatasetComponent, { set: { template: '', imports: [] } })
+      .compileComponents()
+    const fixture = TestBed.createComponent(DatasetComponent)
+    fixture.detectChanges()
+    return fixture
+  }
+
+  it('shows an inline error when the dataset fails to load, and clears it on a successful retry', async () => {
+    const dataset = { id: 2, name: 'Dataset', importfiles: [] } as Dataset
+    const get = jasmine.createSpy('get').and.returnValues(
+      throwError(() => new Error('500')),
+      of(dataset),
+    )
+    const fixture = await setup(get)
+    const component = fixture.componentInstance
+
+    expect(component.loading).toBeFalse()
+    expect(component.loadError).toBeTrue()
+
+    component.loadDataset()
+
+    expect(component.loadError).toBeFalse()
+    expect(component.loading).toBeFalse()
+    expect(component.importFiles).toEqual([])
+    fixture.destroy()
+  })
+
+  it('keeps the files already shown when a later refresh fails', async () => {
+    const importFile = { id: 8, cycle: 1, uploaded_filename: 'data.csv' } as ImportFile
+    const dataset = { id: 2, name: 'Dataset', importfiles: [importFile] } as Dataset
+    const get = jasmine.createSpy('get').and.returnValues(
+      of(dataset),
+      throwError(() => new Error('500')),
+    )
+    const fixture = await setup(get)
+    const component = fixture.componentInstance
+
+    component.getDataset().subscribe()
+
+    expect(component.loadError).toBeFalse()
+    expect(component.importFiles.length).toBe(1)
+    fixture.destroy()
+  })
+
   it('downloads import files with the media service', async () => {
     const download = jasmine.createSpy('download').and.returnValue(of(undefined))
     const importFile = { id: 8, cycle: 1, file: '/seed/media/uploads/data_ab12.csv', uploaded_filename: 'data.csv' } as ImportFile

@@ -3,13 +3,15 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
-import { filter, of, Subject, switchMap, tap } from 'rxjs'
+import { catchError, EMPTY, filter, finalize, of, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset, ImportFile } from '@seed/api'
 import { CycleService, DatasetService, MediaService, UserService } from '@seed/api'
-import { DeleteModalComponent, PageComponent } from '@seed/components'
+import { AlertComponent, DeleteModalComponent, PageComponent } from '@seed/components'
+import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { DataUploadModalComponent } from '../data-upload/data-upload-modal.component'
 import { MeterDataUploadModalComponent } from '../data-upload/meter-upload-modal.component'
@@ -18,7 +20,7 @@ import { MeterDataUploadModalComponent } from '../data-upload/meter-upload-modal
   selector: 'seed-dataset',
   templateUrl: './dataset.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, PageComponent],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class DatasetComponent implements OnDestroy, OnInit {
   private _configService = inject(ConfigService)
@@ -39,6 +41,8 @@ export class DatasetComponent implements OnDestroy, OnInit {
   importFiles: ImportFile[] = []
   gridApi: GridApi
   gridTheme$ = this._configService.gridTheme$
+  loadError = false
+  loading = true
   orgId: number
 
   ngOnInit(): void {
@@ -49,8 +53,15 @@ export class DatasetComponent implements OnDestroy, OnInit {
         }),
         switchMap(() => this.getCycles()),
         switchMap(() => this.getDataset()),
+        takeUntil(this._unsubscribeAll$),
       )
       .subscribe()
+  }
+
+  loadDataset(): void {
+    this.loading = true
+    this.loadError = false
+    this.getDataset().pipe(takeUntil(this._unsubscribeAll$)).subscribe()
   }
 
   getCycles() {
@@ -69,6 +80,15 @@ export class DatasetComponent implements OnDestroy, OnInit {
         this.formatImportFiles(dataset)
         this.datasetName$ = of(dataset.name)
         this.setColumnDefs()
+      }),
+      // The service already shows the error in a snackbar. Show the inline error (with Retry) only if there is nothing
+      // to display; a failed refresh after a delete or upload keeps the files already shown
+      catchError(() => {
+        this.loadError = !this.dataset
+        return EMPTY
+      }),
+      finalize(() => {
+        this.loading = false
       }),
     )
   }

@@ -2,7 +2,7 @@ import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import type { Observable } from 'rxjs'
-import { catchError, map, ReplaySubject, tap } from 'rxjs'
+import { BehaviorSubject, catchError, EMPTY, map, ReplaySubject, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { UserService } from '../user'
@@ -16,8 +16,11 @@ export class DatasetService {
   private _snackBar = inject(SnackBarService)
   private _datasetCount = new ReplaySubject<number>(1)
   private _datasets = new ReplaySubject<Dataset[]>(1)
+  private _datasetsLoadError = new BehaviorSubject<boolean>(false)
   datasetCount$ = this._datasetCount.asObservable()
   datasets$ = this._datasets.asObservable()
+  // True when the most recent list() request failed; pages show an inline error with a retry instead of a snackbar
+  datasetsLoadError$ = this._datasetsLoadError.asObservable()
   orgId: number
 
   constructor() {
@@ -35,12 +38,17 @@ export class DatasetService {
 
   list(organizationId: number) {
     const url = `/api/v3/datasets/?organization_id=${organizationId}`
+    this._datasetsLoadError.next(false)
     this._httpClient
       .get<ListDatasetsResponse>(url)
       .pipe(
         map(({ datasets }) => datasets),
         tap((datasets) => {
           this._datasets.next(datasets)
+        }),
+        catchError(() => {
+          this._datasetsLoadError.next(true)
+          return EMPTY
         }),
       )
       .subscribe()
