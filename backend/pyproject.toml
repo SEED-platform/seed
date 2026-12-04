@@ -55,7 +55,7 @@ dependencies = [
     # Tabular / Excel
     "pandas==3.0.6",
     "openpyxl==3.1.5",
-    "xlsxwriter==3.3.4",
+    "xlsxwriter==3.3.5",
     "xlrd<2.0.0", # Version 2 removes xlsx support
     # Matching / address parsing
     "jellyfish==1.3.0",
