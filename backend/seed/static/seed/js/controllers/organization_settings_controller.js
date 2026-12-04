@@ -84,7 +84,15 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
     // watch to detect unsaved modifications
     $scope.$watch('org', (a, b) => (a !== b ? modified_service.setModified() : null), true);
     $scope.$watch('salesforce_mappings', (a, b) => (a !== b ? modified_service.setModified() : null), true);
-    $scope.$watch('conf', (a, b) => (a !== b ? modified_service.setModified() : null), true);
+    // a Salesforce config reloaded after saving (which lacks the write-only consumer secret) isn't a modification
+    let ignore_conf_reload = false;
+    $scope.$watch('conf', (a, b) => {
+      if (ignore_conf_reload) {
+        ignore_conf_reload = false;
+      } else if (a !== b) {
+        modified_service.setModified();
+      }
+    }, true);
     $scope.$watch('bb_salesforce_configs', (a, b) => (a !== b ? modified_service.setModified() : null), true);
     $scope.$watch('at_conf', (a, b) => (a !== b ? modified_service.setModified() : null), true);
 
@@ -151,7 +159,7 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
     $scope.table_errors = null;
     $scope.config_errors = null;
     $scope.changes_possible = false;
-    $scope.secrets = { pwd: 'password', token: 'password' };
+    $scope.secrets = { pwd: 'password', consumer_secret: 'password' };
     $scope.columns = property_columns;
 
     $scope.unit_options_eui = [
@@ -425,6 +433,88 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
     };
 
     /**
+     * whether the Salesforce integration needs its credentials entered: it authenticates with the OAuth 2.0 Client
+     * Credentials Flow of an External Client App (credentials saved by earlier versions were removed), which needs a
+     * My Domain URL, a consumer key, and a saved consumer secret
+     */
+    $scope.salesforce_credentials_missing = () => Boolean($scope.org_static.salesforce_enabled || $scope.conf.id) &&
+      !($scope.conf.my_domain_url && $scope.conf.consumer_key && $scope.conf.consumer_secret_configured);
+
+    // errors of the last failed Salesforce config save: field errors of the credential inputs, and the other messages
+    $scope.salesforce_config_errors = null;
+    const salesforce_credential_fields = ['my_domain_url', 'consumer_key', 'consumer_secret'];
+
+    /**
+     * the Salesforce config to save: the consumer secret is write-only (never returned), so it's only sent when a new
+     * one was entered (a blank one keeps the stored secret), and the read-only consumer_secret_configured isn't sent
+     */
+    const salesforce_config_payload = () => {
+      const omitted_fields = ['consumer_secret_configured'];
+      if (!$scope.conf.consumer_secret) {
+        omitted_fields.push('consumer_secret');
+      }
+      return _.omit($scope.conf, omitted_fields);
+    };
+
+    /**
+     * shows the errors of a failed Salesforce config save, whose response data is
+     * {"status": "error", "message": "...", "errors": {"<field>": ["<message>", ...]}} (errors may be absent or text)
+     */
+    const show_salesforce_config_errors = (data) => {
+      const fields = {};
+      const messages = [];
+      const errors = data?.errors;
+      if (_.isPlainObject(errors)) {
+        _.forEach(errors, (field_errors, field) => {
+          const field_messages = _.castArray(field_errors).map(String);
+          if (salesforce_credential_fields.includes(field)) {
+            fields[field] = field_messages;
+          } else if (['general', 'non_field_errors'].includes(field)) {
+            messages.push(...field_messages);
+          } else {
+            messages.push(...field_messages.map((message) => `${field}: ${message}`));
+          }
+        });
+      } else if (_.isString(errors) && errors) {
+        messages.push(errors);
+      }
+      const message = (_.isPlainObject(data) && (data.message || data.detail)) || 'An unknown error has occurred';
+      $scope.salesforce_config_errors = { message, fields, messages };
+
+      const details = [..._.flatten(_.values(fields)), ...messages];
+      // notifications render HTML, and error messages can include submitted values
+      Notification.error({
+        message: `${_.escape($translate.instant('SF_SAVE_ERROR'))}: ${_.escape(details.length ? details.join(' ') : message)}`,
+        delay: 15000,
+        closeOnClick: true
+      });
+    };
+
+    const save_salesforce_config = () => {
+      $scope.salesforce_config_errors = null;
+      const payload = salesforce_config_payload();
+      const request = $scope.conf.id ?
+        salesforce_config_service.update_salesforce_config($scope.org.id, $scope.conf.id, payload, $scope.timezone) :
+        salesforce_config_service.new_salesforce_config($scope.org.id, payload, $scope.timezone);
+      return request
+        .then((salesforce_config) => {
+          // the service resolves a failed request with its response data instead of the saved config
+          if (!salesforce_config?.id) {
+            show_salesforce_config_errors(salesforce_config);
+            return;
+          }
+          // reload the saved config, which also clears the consumer secret input (the secret is never returned)
+          return salesforce_config_service.get_salesforce_configs($scope.org.id).then((data) => {
+            const reloaded = data.length > 0 ? data[0] : {};
+            // only skip the watch when it will fire, so that it can't skip the next edit
+            ignore_conf_reload = !angular.equals(reloaded, $scope.conf);
+            $scope.conf = reloaded;
+          });
+        })
+        .catch((response) => show_salesforce_config_errors(response?.data));
+    };
+
+    /**
      * saves the updates settings
      */
     $scope.save_settings = () => {
@@ -454,7 +544,7 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
 
       if (Object.keys($scope.bb_salesforce_configs).length > 0) {
         bb_salesforce_service
-          .update_bb_salesforce_config($scope.org.id, $scope.bb_salesforce_configs, $scope.conf, $scope.timezone)
+          .update_bb_salesforce_config($scope.org.id, $scope.bb_salesforce_configs, $scope.timezone)
           .then((response) => {
             if (response.status === 'error') {
               $scope.config_errors = response.errors;
@@ -475,49 +565,9 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
           });
       }
 
-      // also save salesforce configs
-      if ($scope.org.salesforce_enabled) {
-        if ($scope.conf.id) {
-          // update
-          salesforce_config_service
-            .update_salesforce_config($scope.org.id, $scope.conf.id, $scope.conf, $scope.timezone)
-            .then((response) => {
-              if (response.status === 'error') {
-                $scope.config_errors = response.errors;
-              } else {
-                salesforce_config_service.get_salesforce_configs($scope.org.id).then((data) => {
-                  $scope.conf = data.length > 0 ? data[0] : {};
-                });
-              }
-            })
-            .catch((response) => {
-              if (response.data && response.data.status === 'error') {
-                $scope.config_errors = response.data.message;
-              } else {
-                $scope.config_errors = 'An unknown error has occurred';
-              }
-              // console.log("config ERRORS: ", $scope.config_errors);
-              Notification.error({ message: `Error: ${$scope.config_errors}`, delay: 15000, closeOnClick: true });
-            });
-        } else {
-          // create
-          salesforce_config_service
-            .new_salesforce_config($scope.org.id, $scope.conf, $scope.timezone)
-            .then(() => {
-              salesforce_config_service.get_salesforce_configs($scope.org.id).then((data) => {
-                $scope.conf = data.length > 0 ? data[0] : {};
-              });
-            })
-            .catch((response) => {
-              if (response.data && response.data.status === 'error') {
-                $scope.config_errors = response.data.message;
-              } else {
-                $scope.config_errors = 'An unknown error has occurred';
-              }
-              // console.log("CONFIG ERRORS: ", $scope.config_errors);
-              Notification.error({ message: `Error: ${$scope.config_errors}`, delay: 15000, closeOnClick: true });
-            });
-        }
+      // also save salesforce configs (unless Salesforce is disabled on the deployment, which hides its tab)
+      if ($scope.org.salesforce_enabled && $scope.deployment?.integrations?.salesforce) {
+        save_salesforce_config();
       }
 
       if ($scope.org.audit_template_sync_enabled && validate_at_conf()) {
@@ -690,9 +740,10 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
       $scope.test_sf = null;
       $scope.test_sf_msg = null;
 
-      // test connection: if works, set to success, if fails set to error.
+      // test connection: if works, set to success, if fails set to error. The credentials may be unsaved, and a blank
+      // consumer secret tests the saved one (with the saved My Domain URL and consumer key)
       salesforce_config_service
-        .salesforce_connection($scope.org.id, $scope.conf)
+        .salesforce_connection($scope.org.id, _.pick($scope.conf, salesforce_credential_fields))
         .then((/* response */) => {
           $scope.test_sf = 'success';
         })

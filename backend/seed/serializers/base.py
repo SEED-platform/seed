@@ -7,9 +7,9 @@ from collections import OrderedDict
 
 from django.db import models
 from rest_framework import serializers
-from rest_framework.fields import empty
+from rest_framework.fields import SkipField, empty
 
-from seed.utils.encrypt import MAX_SECRET_LENGTH, decrypt_secret, encrypt_if_changed
+from seed.utils.encrypt import MAX_SECRET_LENGTH, decrypt_secret, encrypt_if_changed, encrypt_secret
 
 
 class EncryptedSecretField(serializers.CharField):
@@ -41,6 +41,30 @@ class EncryptedSecretField(serializers.CharField):
         source = self.source
         stored = getattr(instance, source, None) if isinstance(instance, models.Model) and source else None
         return encrypt_if_changed(stored, plaintext, context=self._context(instance))
+
+
+class WriteOnlySecretField(serializers.CharField):
+    """
+    A model field holding a secret encrypted by `seed.utils.encrypt` that is never represented, so a response can't
+    expose it (pair it with a read-only field that says whether it is configured). Input is validated as plaintext and
+    then encrypted. A blank or null submission keeps the stored value, so a form that leaves the secret's input empty
+    (the client never receives it) doesn't clear it.
+    """
+
+    def __init__(self, **kwargs):
+        kwargs["write_only"] = True
+        kwargs.setdefault("required", False)
+        kwargs.setdefault("allow_blank", True)
+        kwargs.setdefault("allow_null", True)
+        kwargs.setdefault("max_length", MAX_SECRET_LENGTH)
+        super().__init__(**kwargs)
+
+    def run_validation(self, data=empty):
+        plaintext = super().run_validation(data)
+        if not plaintext:
+            # no new secret was entered: leave the field out of the validated data
+            raise SkipField
+        return encrypt_secret(plaintext)
 
 
 class ChoiceField(serializers.Field):

@@ -24,7 +24,14 @@ from seed.models.salesforce_configs import SalesforceConfig
 from seed.serializers.salesforce_configs import SalesforceConfigSerializer
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper, extend_schema_org_query_param
-from seed.utils.salesforce import auto_sync_salesforce_properties, schedule_sync, test_connection
+from seed.utils.salesforce import (
+    CREDENTIAL_NAMES,
+    auto_sync_salesforce_properties,
+    check_salesforce_connection,
+    retrieve_connection_params,
+    schedule_sync,
+)
+from seed.utils.salesforce_domain import InvalidMyDomainURLError, normalize_my_domain_url
 
 
 def _in_org(queryset, pk):
@@ -62,6 +69,41 @@ def _validate_data(data, org_id):
     return bool(msgs), msgs
 
 
+def _normalized_my_domain_url(value):
+    """The canonical My Domain URL, or None for an invalid one"""
+    try:
+        return normalize_my_domain_url(value)
+    except InvalidMyDomainURLError:
+        return None
+
+
+def _connection_params(data, org_id):
+    """
+    The connection parameters to test from submitted (possibly unsaved) credentials. A blank consumer secret means
+    the stored one, which is only used with the stored My Domain URL and consumer key so that it's never sent anywhere
+    else. Returns the parameters and an error message (or None).
+    """
+    params = {}
+    for key, name in CREDENTIAL_NAMES.items():
+        value = data.get(key)
+        if value is not None and not isinstance(value, str):
+            return None, f"The {name} must be text."
+        params[key] = (value or "").strip()
+
+    stored = retrieve_connection_params(org_id)
+    if params["consumer_secret"] or not stored.get("consumer_secret"):
+        return params, None
+
+    my_domain_url = _normalized_my_domain_url(params["my_domain_url"])
+    if my_domain_url is None:
+        # testing reports the invalid or missing URL
+        return params, None
+    if my_domain_url != _normalized_my_domain_url(stored["my_domain_url"]) or params["consumer_key"] != stored["consumer_key"]:
+        return None, "Enter the consumer secret to test a changed Salesforce My Domain URL or consumer key."
+    params["consumer_secret"] = stored["consumer_secret"]
+    return params, None
+
+
 # Writable `SalesforceConfigSerializer` fields (the organization is always taken from the query string)
 SALESFORCE_CONFIG_FIELDS = {
     "indication_label": "integer",
@@ -72,11 +114,9 @@ SALESFORCE_CONFIG_FIELDS = {
     "last_update_date": "datetime",
     "unique_benchmark_id_fieldname": "string",
     "seed_benchmark_id_column": "integer",
-    "url": "string",
-    "username": "string",
-    "password": "string",
-    "security_token": "string",
-    "domain": "string",
+    "my_domain_url": "string",
+    "consumer_key": "string",
+    "consumer_secret": "string",
     "cycle_fieldname": "string",
     "status_fieldname": "string",
     "labels_fieldname": "string",
@@ -95,7 +135,8 @@ SALESFORCE_CONFIG_FIELDS = {
     "update_at_minute": "integer",
     "delete_label_after_sync": "boolean",
 }
-# All but `delete_label_after_sync` accept null (e.g., to clear a label, column, or the sync schedule)
+# All but `delete_label_after_sync` accept null (e.g., to clear a label, column, or the sync schedule). A blank or null
+# `consumer_secret` keeps the stored secret, which is never returned (see `consumer_secret_configured`).
 SALESFORCE_CONFIG_BODY = AutoSchemaHelper.json_body(SALESFORCE_CONFIG_FIELDS)
 SALESFORCE_CONFIG_BODY["application/json"]["properties"] = {
     name: prop if name == "delete_label_after_sync" else {**prop, "nullable": True}
@@ -148,12 +189,9 @@ class SalesforceConfigViewSet(viewsets.ViewSet, OrgMixin):
         request=AutoSchemaHelper.json_body(
             {
                 "salesforce_config": {
-                    "url": "string",
-                    "instance": "string",
-                    "username": "string",
-                    "password": "string",
-                    "security_token": "string",
-                    "domain": "string",
+                    "my_domain_url": "string",
+                    "consumer_key": "string",
+                    "consumer_secret": "string",
                 }
             },
             required=["salesforce_config"],
@@ -170,36 +208,24 @@ class SalesforceConfigViewSet(viewsets.ViewSet, OrgMixin):
     @action(detail=False, methods=["POST"])
     def salesforce_connection(self, request):
         """
-        Tests connection to Salesforce using passed-in credentials (may not be saved yet).
-        `url` takes precedence over `instance`; `domain` is optional (e.g., "test" for a sandbox)
+        Tests connecting to Salesforce with OAuth 2.0 Client Credentials that may not be saved yet: the My Domain URL,
+        consumer key, and consumer secret of the organization's External Client App. A blank `consumer_secret` tests
+        the stored secret, which requires the stored My Domain URL and consumer key. Errors return
+        `{"status": "error", "message": "<message>"}` with HTTP 400.
         """
+        org_id = self.get_organization(request)
 
-        self.get_organization(request)
-
-        body = request.data
-        # conf = SalesforceConfig.objects.get(pk=pk)
-        data = body.get("salesforce_config", None)
-
-        if data is None:
+        data = request.data.get("salesforce_config", None) if isinstance(request.data, dict) else None
+        if not isinstance(data, dict):
             return JsonResponse({"status": "error", "message": "malformed request"}, status=status.HTTP_400_BAD_REQUEST)
 
         # assume salesforce is enabled if you can get to this view
-        # get values from form (they may not be saved yet)
-        params = {}
-        params["instance"] = data.get("url") or data.get("instance")
-        params["username"] = data.get("username", None)
-        params["password"] = data.get("password", None)
-        params["security_token"] = data.get("security_token", None)
-        domain = data.get("domain", None)
-        if domain:
-            params["domain"] = data.get("domain")
-
-        # connect
-        status_msg, message, _sf = test_connection(params)
-        if status_msg is False:
-            return JsonResponse({"status": "error", "message": message}, status=status.HTTP_400_BAD_REQUEST)
-        else:
-            return JsonResponse({"status": "success"})
+        params, message = _connection_params(data, org_id)
+        if params is not None:
+            connected, message, _sf = check_salesforce_connection(params)
+            if connected:
+                return JsonResponse({"status": "success"})
+        return JsonResponse({"status": "error", "message": message}, status=status.HTTP_400_BAD_REQUEST)
 
     @extend_schema(
         request=None,

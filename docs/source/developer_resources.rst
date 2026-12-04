@@ -328,9 +328,9 @@ Restoring a Database Dump
         --password=password \
         --organization=testorg
 
-If restoring a production backup to a different deployment update the site settings for password reset emails, and disable celerybeat Salesforce updates/emails.
+If restoring a production backup to a different deployment update the site settings for password reset emails, and disable celerybeat Salesforce updates/emails. Otherwise, a target that can decrypt the restored Salesforce credentials (see below) keeps syncing properties to the production Salesforce org and emailing sync errors.
 
-Also, when copying a database between environments, preserve the source ``SECRET_KEY`` in the target application's web and Celery containers, or re-encrypt the stored credentials as described in `Changing the Secret Key`_. SEED derives the key that encrypts the third-party credentials stored in the database (the Audit Template, Salesforce, BETTER, and MapQuest passwords, tokens, and keys) from it. If the keys differ, the database will restore successfully but those credentials cannot be decrypted.
+Also, when copying a database between environments, preserve the source ``SECRET_KEY`` in the target application's web and Celery containers, or re-encrypt the stored credentials as described in `Changing the Secret Key`_. SEED derives the key that encrypts the third-party credentials stored in the database (the Audit Template password and token, the Salesforce consumer and client secrets, and the BETTER and MapQuest API keys) from it. If the keys differ, the database will restore successfully but those credentials cannot be decrypted.
 
 .. code-block:: bash
 
@@ -349,6 +349,8 @@ Also, when copying a database between environments, preserve the source ``SECRET
     PeriodicTask.objects.filter(enabled=True, name__startswith='salesforce_sync_org-').update(enabled=False)
     PeriodicTasks.update_changed()
 
+
+.. _changing-the-secret-key:
 
 Changing the Secret Key
 -----------------------
@@ -386,6 +388,9 @@ Note on geocode-related testing:
     In the case that the geocoding logic/code is changed or you'd like to the verify the MapQuest API is still working as expected, you'll need to run the tests with a small change. Namely, you'll want to provide the tests with an API key via an environment variable called "TESTING_MAPQUEST_API_KEY" or within your local_untracked.py file with that same variable name.
 
     In order to refresh the actual cassettes, you'll just need to delete or move the old ones which can be found at "seed/tests/data/vcr_cassettes". The API key should be hidden within the cassettes, so these new cassettes can and should be pushed to GitHub.
+
+Note on Salesforce testing:
+    The live Salesforce tests skip unless ``SF_DOMAIN``, ``SF_CONSUMER_KEY``, and ``SF_CONSUMER_SECRET`` are set. See :ref:`salesforce-developers`.
 
 Run coverage using
 
