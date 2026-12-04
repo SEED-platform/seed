@@ -4,7 +4,9 @@ import AdmZip from 'adm-zip'
 import { LokaliseApi } from '@lokalise/node-api'
 import ora from 'ora'
 
+const projectId = '3537487659ca9b1dce98a7.36378626'
 const branch = 'angular'
+
 const spinner = ora({
   text: `Fetching translations for the '${branch}' branch...`,
   spinner: {
@@ -17,16 +19,17 @@ try {
   // Ignore certificate errors on networks with corporate proxies
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
+  // Loaded from the repository root's .env (see package.json), unless already set
+  const apiKey = process.env.LOKALISE_TOKEN
+  if (!apiKey) {
+    throw new Error('Missing LOKALISE_TOKEN. Copy .env.example to .env in the repository root and set it')
+  }
   const lokaliseApi = new LokaliseApi({
-    apiKey: process.env.LOKALISE_TOKEN,
+    apiKey,
     enableCompression: true,
   })
 
-  const {
-    items: [{ project_id }],
-  } = await lokaliseApi.projects().list()
-
-  const { bundle_url } = await lokaliseApi.files().download(`${project_id}:${branch}`, {
+  const { bundle_url } = await lokaliseApi.files().download(`${projectId}:${branch}`, {
     add_newline_eof: true,
     format: 'json',
     indentation: '2sp',

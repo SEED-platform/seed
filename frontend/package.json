@@ -35,7 +35,7 @@
     "prettier:fix": "prettier \"src/**/*.html\" --write",
     "stylelint": "stylelint \"src/**/*.{css,scss}\"",
     "stylelint:fix": "npm run stylelint -- --fix",
-    "update-translations": "node --env-file=.env --no-warnings update-translations.mts"
+    "update-translations": "node --env-file-if-exists=../.env --no-warnings update-translations.mts"
   },
   "dependencies": {
     "@angular/animations": "^22.2.2",
