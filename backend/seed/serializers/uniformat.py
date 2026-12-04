@@ -3,13 +3,18 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
-import contextlib
+from functools import cache
 from typing import Any
 
-from django.db import ProgrammingError
 from rest_framework import serializers
 
 from seed.models import Uniformat
+
+
+@cache
+def get_code_lookup() -> dict[int, str]:
+    """Map Uniformat ids to codes, built on first use (not at import) and cached for the life of the process"""
+    return {obj["id"]: obj["code"] for obj in Uniformat.objects.values("id", "code")}
 
 
 class UniformatSerializer(serializers.ModelSerializer):
@@ -22,13 +27,8 @@ class UniformatSerializer(serializers.ModelSerializer):
         model = Uniformat
         exclude = ["code"]
 
-    # Initialize Uniformat lookup once on Django launch
-    # Note: this is allowed to fail when performing the initial migrate on an empty database
-    with contextlib.suppress(ProgrammingError):
-        code_lookup: dict[str, str] = {obj["id"]: obj["code"] for obj in Uniformat.objects.values("id", "code")}
-
     def get_parent(self, uniformat) -> str | None:
-        return self.code_lookup[uniformat.parent_id] if uniformat.parent_id else None
+        return get_code_lookup()[uniformat.parent_id] if uniformat.parent_id else None
 
 
 class UniformatChildSerializer(UniformatSerializer):
