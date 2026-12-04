@@ -104,6 +104,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   openAuditTemplateImportModal() {
     const dialogRef = this._dialog.open(AuditTemplateImportModalComponent, {
       width: '40rem',
+      disableClose: true,
       data: { orgId: this.orgId, viewIds: this.selectedViewIds, org: this.organization, cycles: this.cycles },
     })
     this.afterClosed(dialogRef)

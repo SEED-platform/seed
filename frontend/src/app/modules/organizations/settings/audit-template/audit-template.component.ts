@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import type { Observable } from 'rxjs'
-import { finalize, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
+import { finalize, map, of, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { AuditTemplateConfig, Organization } from '@seed/api'
 import { AuditTemplateService, CycleService, OrganizationService } from '@seed/api'
 import { PageComponent, TableContainerComponent } from '@seed/components'
@@ -125,10 +125,9 @@ export class AuditTemplateComponent implements OnDestroy, OnInit {
    */
   importSubmissions(): void {
     if (this.auditTemplateForm.invalid) return
-    const save$ = this.auditTemplateForm.dirty ? this.saveOrganization() : of(undefined)
-    save$
+    this.saveSettings()
       .pipe(
-        switchMap(() => this._cycleService.cycles$.pipe(take(1))),
+        switchMap(() => this._cycleService.fetchCycles(this.organization.id)),
         takeUntil(this._unsubscribeAll$),
       )
       .subscribe((cycles) => {
@@ -139,36 +138,47 @@ export class AuditTemplateComponent implements OnDestroy, OnInit {
       })
   }
 
-  saveOrganization(): Observable<void> {
+  saveSettings(): Observable<void> {
     this.organization = { ...this.organization, ...this.auditTemplateForm.value }
     this.organization.audit_template_status_types = this.status_fields
       .filter((f) => this.auditTemplateForm.get(f.field).value === true)
       .map((f) => f.key)
       .join(',')
     this.saving = true
-    return this._organizationService.updateSettings(this.organization).pipe(
-      tap(() => { this.auditTemplateForm.markAsPristine() }),
+    const saveOrganization$ = this.auditTemplateForm.dirty ? this._organizationService.updateSettings(this.organization) : of(undefined)
+    return saveOrganization$.pipe(
+      switchMap(() =>
+        this.auditTemplateForm.get('audit_template_sync_enabled').value ? this._saveSchedule() : of(undefined),
+      ),
+      tap(() => {
+        this.auditTemplateForm.markAsPristine()
+      }),
       finalize(() => (this.saving = false)),
     )
   }
 
   submit(): void {
-    if (this.auditTemplateForm.valid) {
-      this.saveOrganization().subscribe()
+    if (!this.auditTemplateForm.valid) return
+    this.saveSettings().pipe(takeUntil(this._unsubscribeAll$)).subscribe()
+  }
 
-      if (this.organization.audit_template_sync_enabled) {
-        this.auditTemplateConfig.update_at_day = this.auditTemplateForm.get('audit_template_config_day').value
-        this.auditTemplateConfig.update_at_hour = this.auditTemplateForm.get('audit_template_config_hour').value
-        this.auditTemplateConfig.update_at_minute = this.auditTemplateForm.get('audit_template_config_minute').value
-        this.auditTemplateConfig.last_update_date = formatDate(new Date(), 'yyyy:MM:dd', 'en-us')
-        if (!this.auditTemplateConfig.id) {
-          this._auditTemplateService.create(this.auditTemplateConfig).subscribe((atc) => {
-            this.auditTemplateConfig = atc
-          })
-        } else {
-          this._auditTemplateService.update(this.auditTemplateConfig).subscribe((atc) => (this.auditTemplateConfig = atc))
-        }
-      }
+  private _saveSchedule(): Observable<void> {
+    this.auditTemplateConfig = {
+      ...this.auditTemplateConfig,
+      update_at_day: this.auditTemplateForm.get('audit_template_config_day').value,
+      update_at_hour: this.auditTemplateForm.get('audit_template_config_hour').value,
+      update_at_minute: this.auditTemplateForm.get('audit_template_config_minute').value,
+      last_update_date: formatDate(new Date(), 'yyyy:MM:dd', 'en-us'),
+      organization: this.organization.id,
     }
+    const save$: Observable<AuditTemplateConfig | null> = this.auditTemplateConfig.id
+      ? this._auditTemplateService.update(this.auditTemplateConfig)
+      : this._auditTemplateService.create(this.auditTemplateConfig)
+    return save$.pipe(
+      tap((config) => {
+        if (config) this.auditTemplateConfig = config
+      }),
+      map((): void => undefined),
+    )
   }
 }

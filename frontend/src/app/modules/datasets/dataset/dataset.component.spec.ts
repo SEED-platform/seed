@@ -2,20 +2,20 @@ import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
 import type { CellClickedEvent } from 'ag-grid-community'
-import { of, throwError } from 'rxjs'
+import { BehaviorSubject, of, throwError } from 'rxjs'
 import type { Dataset, ImportFile } from '@seed/api'
 import { CycleService, DatasetService, MediaService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { DatasetComponent } from './dataset.component'
 
 describe('DatasetComponent', () => {
-  const setup = async (get: jasmine.Spy) => {
+  const setup = async (get: jasmine.Spy, cycles$ = of([{ id: 1, name: '2024' }])) => {
     await TestBed.configureTestingModule({
       imports: [DatasetComponent],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { params: { id: 2 } } } },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
-        { provide: CycleService, useValue: { cycles$: of([{ id: 1, name: '2024' }]) } },
+        { provide: CycleService, useValue: { cycles$ } },
         { provide: DatasetService, useValue: { get } },
         { provide: MatDialog, useValue: {} },
         { provide: MediaService, useValue: {} },
@@ -47,6 +47,21 @@ describe('DatasetComponent', () => {
     expect(component.loadError).toBeFalse()
     expect(component.loading).toBeFalse()
     expect(component.importFiles).toEqual([])
+    fixture.destroy()
+  })
+
+  it('clears the inline error when a later cycle emission successfully reloads the dataset', async () => {
+    const cycles$ = new BehaviorSubject([{ id: 1, name: '2024' }])
+    const dataset = { id: 2, name: 'Dataset', importfiles: [] } as Dataset
+    const get = jasmine.createSpy('get').and.returnValues(throwError(() => new Error('500')), of(dataset))
+    const fixture = await setup(get, cycles$)
+    const component = fixture.componentInstance
+
+    expect(component.loadError).toBeTrue()
+    cycles$.next([{ id: 2, name: '2025' }])
+
+    expect(component.loadError).toBeFalse()
+    expect(component.dataset).toEqual(dataset)
     fixture.destroy()
   })
 

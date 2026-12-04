@@ -67,4 +67,14 @@ describe('AuditTemplateImportModalComponent', () => {
 
     expect(component.errorMessage).toBe('Audit Template submissions could not be imported.')
   })
+
+  it('returns success when dismissed from successful results', () => {
+    progress$ = of({ status: 'success', message: { success: 1, failure: 0 } } as unknown as ProgressResponse)
+    const component = create()
+
+    component.onSubmit()
+    component.close()
+
+    expect(close).toHaveBeenCalledOnceWith(true)
+  })
 })

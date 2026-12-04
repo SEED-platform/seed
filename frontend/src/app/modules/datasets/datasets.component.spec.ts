@@ -9,13 +9,15 @@ import { DatasetsComponent } from './datasets.component'
 
 describe('DatasetsComponent', () => {
   let datasets$: ReplaySubject<Dataset[]>
+  let listResponse$: ReplaySubject<Dataset[]>
   let datasetsLoadError$: BehaviorSubject<boolean>
   let list: jasmine.Spy
 
   const setup = async () => {
     datasets$ = new ReplaySubject<Dataset[]>(1)
+    listResponse$ = new ReplaySubject<Dataset[]>(1)
     datasetsLoadError$ = new BehaviorSubject(false)
-    list = jasmine.createSpy('list')
+    list = jasmine.createSpy('list').and.returnValue(listResponse$)
     await TestBed.configureTestingModule({
       imports: [DatasetsComponent],
       providers: [
@@ -42,7 +44,7 @@ describe('DatasetsComponent', () => {
     expect(list).toHaveBeenCalledOnceWith(1)
     expect(component.loading).toBeTrue()
 
-    datasets$.next([])
+    listResponse$.next([])
 
     expect(component.loading).toBeFalse()
     expect(component.loadError).toBeFalse()
@@ -64,6 +66,21 @@ describe('DatasetsComponent', () => {
     expect(list).toHaveBeenCalledTimes(2)
     expect(component.loadError).toBeFalse()
     expect(component.loading).toBeTrue()
+    fixture.destroy()
+  })
+
+  it('does not finish loading on a cached dataset emission before the fresh list response', async () => {
+    const fixture = await setup()
+    const component = fixture.componentInstance
+
+    datasets$.next([{ id: 1, name: 'Previous organization', importfiles: [] } as Dataset])
+    expect(component.loading).toBeTrue()
+    expect(component.datasets[0].name).toBe('Previous organization')
+
+    listResponse$.next([{ id: 2, name: 'Current organization', importfiles: [] } as Dataset])
+
+    expect(component.loading).toBeFalse()
+    expect(component.datasets.map(({ name }) => name)).toEqual(['Current organization'])
     fixture.destroy()
   })
 })

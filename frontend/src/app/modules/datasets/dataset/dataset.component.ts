@@ -76,6 +76,7 @@ export class DatasetComponent implements OnDestroy, OnInit {
   getDataset() {
     return this._datasetService.get(this.orgId, this.datasetId).pipe(
       tap((dataset) => {
+        this.loadError = false
         this.dataset = dataset
         this.formatImportFiles(dataset)
         this.datasetName$ = of(dataset.name)

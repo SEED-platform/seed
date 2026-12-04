@@ -100,7 +100,7 @@ export class AuditTemplateImportModalComponent implements OnDestroy {
     this.step = 'results'
   }
 
-  close(success = false): void {
+  close(success = this.step === 'results' && !this.errorMessage): void {
     this._dialogRef.close(success)
   }
 
