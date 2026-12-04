@@ -19,7 +19,7 @@ Translating SEED
    still appear: the JSON exports include them, and
    ``get_python_translations.sh`` compiles them with ``msgfmt --use-fuzzy``.
 
-2. In the repository root, copy lokalise.yml.example to lokalise.yml. Update API token.
+2. In the repository root, copy ``.env.example`` to ``.env`` and set ``LOKALISE_TOKEN``.
    The backend scripts below and the new UI's ``pnpm update-translations`` both use it.
 
 3. Install lokalise locally

@@ -38,11 +38,11 @@ pnpm lint                 # eslint + prettier check + stylelint, in parallel
 pnpm lint:fix             # auto-fix all three
 pnpm test                 # ng test (Karma + Jasmine)
 pnpm cspell "**/*"        # spell check (also enforced per-file by eslint via @cspell/eslint-plugin)
-pnpm update-translations  # pull translations from Lokalise (needs ../lokalise.yml with a token)
+pnpm update-translations  # pull translations from Lokalise (needs LOKALISE_TOKEN in ../.env)
 ```
 
-- Dev-server proxy target is the `SEED_HOST` env var (default `http://127.0.0.1:8000`), configured
-  in `proxy.conf.mjs` / a `.env` file (see `.env.example`).
+- Dev-server proxy target is the `SEED_HOST` env var (default `http://127.0.0.1:8000`), read by
+  `proxy.conf.mjs` from the environment or the repository root's `.env` (see `../.env.example`).
 - Spelling: add legitimate domain-specific words to `.spelling.dic`, not inline ignore comments.
 - **Lokalise is the source of truth** for translations — `update-translations` only *pulls*, it
   never pushes new keys.

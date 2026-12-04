@@ -4,23 +4,8 @@ import AdmZip from 'adm-zip'
 import { LokaliseApi } from '@lokalise/node-api'
 import ora from 'ora'
 
+const projectId = '3537487659ca9b1dce98a7.36378626'
 const branch = 'angular'
-// Shared with the backend's translation scripts
-const configPath = path.resolve(import.meta.dirname, '..', 'lokalise.yml')
-
-const readLokaliseConfig = async () => {
-  const config = await fs.readFile(configPath, 'utf8').catch(() => {
-    throw new Error(`Missing ${configPath}. Copy it from lokalise.yml.example`)
-  })
-  const value = (name: string) => new RegExp(`^${name}:[ \\t]*["']?([^"'\\s#]+)`, 'm').exec(config)?.[1]
-  const token = value('token')
-  // The project ID may name a branch; use this script's branch instead
-  const projectId = value('project-id')?.split(':')[0]
-  if (!token || !projectId) {
-    throw new Error(`Set token and project-id in ${configPath}`)
-  }
-  return { token, projectId }
-}
 
 const spinner = ora({
   text: `Fetching translations for the '${branch}' branch...`,
@@ -34,9 +19,13 @@ try {
   // Ignore certificate errors on networks with corporate proxies
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
-  const { token, projectId } = await readLokaliseConfig()
+  // Loaded from the repository root's .env (see package.json), unless already set
+  const apiKey = process.env.LOKALISE_TOKEN
+  if (!apiKey) {
+    throw new Error('Missing LOKALISE_TOKEN. Copy .env.example to .env in the repository root and set it')
+  }
   const lokaliseApi = new LokaliseApi({
-    apiKey: token,
+    apiKey,
     enableCompression: true,
   })
 

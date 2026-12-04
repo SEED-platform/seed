@@ -1,6 +1,8 @@
+import path from 'node:path'
 import { config } from '@dotenvx/dotenvx'
 
-config({ quiet: true })
+// SEED_HOST comes from the environment, or else from the repository root's .env
+config({ path: path.resolve(import.meta.dirname, '..', '.env'), quiet: true })
 
 export default {
   '/api/': {

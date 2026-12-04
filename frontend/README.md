@@ -8,8 +8,9 @@
 1. Install a supported Node version (see Prerequisites)
 2. Install pnpm globally: `npm i -g pnpm`
 3. Install the project dependencies: `pnpm i`
-4. If your SEED instance is running at a location other than `http://127.0.0.1:8000`, create a `.env` file in this directory that matches the format of [`.env.example`](.env.example) and set `SEED_HOST`
-5. To pull translations, copy [`lokalise.yml.example`](../lokalise.yml.example) to `lokalise.yml` in the repository root and add your Lokalise API token
+4. Copy [`.env.example`](../.env.example) to `.env` in the repository root
+   1. To pull translations, set `LOKALISE_TOKEN` to your Lokalise API token
+   2. If your SEED instance is running at a location other than `http://127.0.0.1:8000`, set `SEED_HOST`
 
 ## Actions
 

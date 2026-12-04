@@ -18,45 +18,37 @@
 # Lokalise exports unverified translations as fuzzy, which msgfmt otherwise
 # skips; SEED's translations aren't verified, so compile them anyway.
 
-# Run from backend/; lokalise.yml is in the repository root, shared with frontend/
+# Run from backend/
 cd "$(dirname "$0")/.." || exit 1
-lokalise_config=../lokalise.yml
 
-if [[ ! -f $lokalise_config ]]; then
-  echo "Missing lokalise.yml in the repository root. Copy it from lokalise.yml.example"
+# Use LOKALISE_TOKEN from the environment, or else from the repository root's .env
+if [[ -z $LOKALISE_TOKEN && -f ../.env ]]; then
+  LOKALISE_TOKEN=$(sed -n -E 's/^(export[[:space:]]+)?LOKALISE_TOKEN[[:space:]]*=[[:space:]]*//p' ../.env | tail -n 1 | tr -d "\"'\r")
+  LOKALISE_TOKEN=${LOKALISE_TOKEN%%[[:space:]]*}
+fi
+if [[ -z $LOKALISE_TOKEN ]]; then
+  echo "Missing LOKALISE_TOKEN. Copy .env.example to .env in the repository root and set it"
   exit 1
 fi
 
-# Use the project ID from lokalise.yml, replacing any branch it names
+project_id=3537487659ca9b1dce98a7.36378626
 branch=django
-project_id=$(sed -n 's/^project-id:[[:space:]]*//p' $lokalise_config | tr -d "\"'\r")
-project_id=${project_id%%:*}
-if [[ -z $project_id ]]; then
-  echo "Missing project-id in lokalise.yml. Copy it from lokalise.yml.example"
-  exit 1
-fi
-
 tmp=tmp/python_locales
 dest=locale
 
 mkdir -p $tmp
 trap 'rm -rf "$tmp"' EXIT
 
-# lokalise2 lets project-id in the config file override --project-id, so
-# download with a copy of lokalise.yml that names the branch
-config=$tmp/lokalise.yml
-(umask 077 && grep -v '^project-id:' $lokalise_config > "$config")
-printf '\nproject-id: %s\n' "$project_id:$branch" >> "$config"
-
-lokalise2                       \
-  --config="$config"            \
-    file download               \
-  --filter-langs=en_US,es,fr_CA \
-  --format=po                   \
-  --include-comments=true       \
-  --export-sort=a_z             \
-  --export-empty-as=base        \
-  --unzip-to=$tmp               \
+lokalise2                            \
+  --token="$LOKALISE_TOKEN"          \
+  --project-id="$project_id:$branch" \
+    file download                    \
+  --filter-langs=en_US,es,fr_CA      \
+  --format=po                        \
+  --include-comments=true            \
+  --export-sort=a_z                  \
+  --export-empty-as=base             \
+  --unzip-to=$tmp                    \
   --original-filenames=false
 
 mv $tmp/locale/en_US.po $dest/en_US/LC_MESSAGES/django.po
