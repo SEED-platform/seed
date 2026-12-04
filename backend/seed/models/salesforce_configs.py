@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import logging
+import re
 
 from django.db import models
 
@@ -11,6 +12,14 @@ from seed.lib.superperms.orgs.models import Organization
 from seed.models.columns import Column
 
 logger = logging.getLogger(__name__)
+
+# A Salesforce domain is interpolated into https://{domain}.salesforce.com, so it must not contain characters
+# that could change the host (/ \ : @ ? # %) or whitespace. Dots are allowed for My Domain and sandbox values.
+SALESFORCE_DOMAIN_RE = re.compile(r"[A-Za-z0-9.\-]+")
+
+
+def is_valid_salesforce_domain(domain) -> bool:
+    return bool(SALESFORCE_DOMAIN_RE.fullmatch(domain))
 
 
 class SalesforceConfig(models.Model):

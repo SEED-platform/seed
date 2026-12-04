@@ -8,6 +8,7 @@ import logging
 from django.contrib.auth import SESSION_KEY, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sites.shortcuts import get_current_site
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError
 from django.http import JsonResponse
@@ -24,6 +25,7 @@ from seed.lib.superperms.orgs.decorators import PERMS, has_perm
 from seed.lib.superperms.orgs.models import ROLE_MEMBER, ROLE_OWNER, AccessLevelInstance, Organization, OrganizationUser
 from seed.lib.superperms.orgs.permissions import get_org_or_id
 from seed.models.data_quality import Rule
+from seed.serializers.users import UserUpdateSerializer
 from seed.tasks import invite_to_seed
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
@@ -121,12 +123,12 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         try:
             user = User.objects.get(pk=pk)
         except ObjectDoesNotExist:
+            user = None
+        # Same 404 whether the user is missing or just not the caller, so the response
+        # cannot be used to enumerate account IDs.
+        if user is None or user != request.user:
             return False, JsonResponse(
                 {"status": "error", "message": "Could not find user with pk = " + str(pk)}, status=status.HTTP_404_NOT_FOUND
-            )
-        if user != request.user:
-            return False, JsonResponse(
-                {"status": "error", "message": "Cannot access user with pk = " + str(pk)}, status=status.HTTP_403_FORBIDDEN
             )
         return True, user
 
@@ -260,10 +262,7 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
                 EmailDevice.objects.create(user=user, name="default")
         user.save()
 
-        try:
-            domain = request.get_host()
-        except Exception:
-            domain = "seed-platform.org"
+        domain = get_current_site(request).domain
         invite_to_seed(domain, user.email, default_token_generator.make_token(user), org, user.pk, first_name)
 
         return JsonResponse(
@@ -488,23 +487,22 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         """
         Updates the user's first name, last name, and email
         """
-        body = request.data
         ok, content = self.validate_request_user(pk, request)
         if ok:
             user = content
         else:
             return content
-        json_user = body
-        email = json_user.get("email")
-        if not email or json_user.get("first_name") is None or json_user.get("last_name") is None:
+        serializer = UserUpdateSerializer(data=request.data)
+        if not serializer.is_valid():
             return JsonResponse(
-                {"status": "error", "message": "first_name, last_name, and email are required"}, status=status.HTTP_400_BAD_REQUEST
+                {"status": "error", "message": "Bad request", "errors": serializer.errors}, status=status.HTTP_400_BAD_REQUEST
             )
+        email = serializer.validated_data["email"]
         # the email is also the (unique) username
         if User.objects.filter(username=email.lower()).exclude(pk=user.pk).exists():
             return JsonResponse({"status": "error", "message": "A user with this email already exists"}, status=status.HTTP_400_BAD_REQUEST)
-        user.first_name = json_user.get("first_name")
-        user.last_name = json_user.get("last_name")
+        user.first_name = serializer.validated_data["first_name"]
+        user.last_name = serializer.validated_data["last_name"]
         user.email = email
         user.username = email.lower()
         user.save()

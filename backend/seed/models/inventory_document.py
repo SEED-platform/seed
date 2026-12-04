@@ -16,6 +16,7 @@ class InventoryDocument(models.Model):
     DXF = 4
 
     FILE_TYPES = ((UNKNOWN, "Unknown"), (PDF, "PDF"), (OSM, "OSM"), (IDF, "IDF"), (DXF, "DXF"))
+    ALLOWED_EXTENSIONS = ["pdf", "osm", "idf", "dxf"]
 
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="inventory_documents", null=True, blank=True)
 

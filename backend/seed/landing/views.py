@@ -13,6 +13,7 @@ from django.contrib import auth
 from django.contrib.auth import login
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sites.shortcuts import get_current_site
 from django.forms.forms import NON_FIELD_ERRORS
 from django.forms.utils import ErrorList
 from django.http import HttpResponseRedirect
@@ -27,6 +28,7 @@ from django_otp.plugins.otp_email.models import EmailDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from two_factor.views.core import LoginView
@@ -111,10 +113,7 @@ def create_account(request):
                 user.is_active = False
                 try:
                     user.save()
-                    try:
-                        domain = request.get_host()
-                    except Exception:
-                        domain = "seed-platform.org"
+                    domain = get_current_site(request).domain
                     invite_new_user_to_seed(domain, user.email, default_token_generator.make_token(user), user.pk, user.email)
                     return redirect("landing:account_activation_sent")
                 except Exception as e:
@@ -302,4 +301,6 @@ class TwoFactorTokenObtainPairView(TokenObtainPairView):
     sent again with the `otp_token`.
     """
 
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "token_obtain"
     serializer_class = TwoFactorTokenObtainPairSerializer

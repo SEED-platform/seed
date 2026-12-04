@@ -14,6 +14,7 @@ from seed.building_sync.building_sync import BuildingSync, ParsingError
 from seed.building_sync.mappings import savings_to_kbtu
 from seed.data_importer.utils import kbtu_thermal_conversion_factors
 from seed.hpxml.hpxml import HPXML as HPXMLParser  # noqa: N811
+from seed.hpxml.hpxml import HPXMLError
 from seed.lib.merging.merging import merge_state
 from seed.lib.superperms.orgs.models import Organization
 from seed.models import (
@@ -197,7 +198,7 @@ class BuildingFile(models.Model):
             if self.file_type == self.BUILDINGSYNC:
                 bsync_version = parser.version
 
-        except ParsingError as e:
+        except (ParsingError, HPXMLError) as e:
             return False, None, None, [str(e)]
 
         if len(messages["errors"]) > 0 or not data:

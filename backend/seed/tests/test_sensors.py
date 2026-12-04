@@ -296,6 +296,35 @@ class PropertySensorViewTests(AccessLevelBaseTestCase):
             [False, True, True, False],
         )
 
+    def test_save_sensor_readings_task_rejects_sql_in_value(self):
+        data_logger = DataLogger.objects.create(
+            property_id=self.property_1.id,
+            display_name="logger",
+            is_occupied_data=[
+                (datetime(2020, 1, 1, 8, 0, tzinfo=ZoneInfo(settings.TIME_ZONE)).isoformat(), True),
+            ],
+        )
+        sensor = Sensor.objects.create(
+            data_logger=data_logger,
+            display_name="sensor 1",
+            sensor_type="first",
+            units="one",
+            column_name="sensor 1",
+        )
+        progress_data = ProgressData("save-sensor-readings-sqli-test", self.id())
+        progress_data.total = 1
+        progress_data.save()
+
+        result = _save_sensor_readings_task(
+            [("2020-01-01 09:00:00", "1', (SELECT pg_sleep(10)) -- ")],
+            data_logger.id,
+            sensor.column_name,
+            progress_data.key,
+        )
+
+        self.assertIn("error", result[sensor.column_name])
+        self.assertFalse(SensorReading.objects.filter(sensor=sensor).exists())
+
     def test_delete_data_logger(self):
         dl_1 = DataLogger.objects.create(property_id=self.property_1.id, display_name="moo")
         s1 = Sensor.objects.create(data_logger=dl_1, display_name="s1", sensor_type="first", units="one", column_name="sensor 1")

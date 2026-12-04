@@ -20,7 +20,7 @@ from seed.lib.superperms.orgs.decorators import has_perm
 from seed.lib.superperms.orgs.models import Organization
 from seed.models import StatusLabel as Label
 from seed.models.columns import Column
-from seed.models.salesforce_configs import SalesforceConfig
+from seed.models.salesforce_configs import SalesforceConfig, is_valid_salesforce_domain
 from seed.serializers.salesforce_configs import SalesforceConfigSerializer
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper, extend_schema_org_query_param
@@ -192,7 +192,9 @@ class SalesforceConfigViewSet(viewsets.ViewSet, OrgMixin):
         params["security_token"] = data.get("security_token", None)
         domain = data.get("domain", None)
         if domain:
-            params["domain"] = data.get("domain")
+            if not is_valid_salesforce_domain(domain):
+                return JsonResponse({"status": "error", "message": "Invalid Salesforce domain"}, status=status.HTTP_400_BAD_REQUEST)
+            params["domain"] = domain
 
         # connect
         status_msg, message, _sf = test_connection(params)

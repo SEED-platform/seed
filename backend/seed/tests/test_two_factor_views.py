@@ -7,6 +7,8 @@ import json
 from datetime import timedelta
 
 import pyotp
+from django.conf import settings
+from django.core.cache import cache
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -25,6 +27,10 @@ class TwoFactorViewsTests(AccessLevelBaseTestCase):
         self.child_member_user.email = "child_member@demo.com"
         self.child_member_user.save()
         self.owner_device = EmailDevice.objects.create(user=self.root_owner_user, name="default")
+
+    def tearDown(self):
+        cache.clear()  # the token endpoint throttle counts in the shared cache
+        super().tearDown()
 
     def _post(self, url_name, data):
         return self.client.post(
@@ -110,3 +116,13 @@ class TwoFactorViewsTests(AccessLevelBaseTestCase):
         self.assertEqual(response.json(), {"two_factor_required": True, "two_factor_method": "email"})
         self.owner_device.refresh_from_db()
         self.assertGreater(self.owner_device.valid_until, min_valid_until)
+
+    def test_token_obtain_is_rate_limited(self):
+        allowed = int(settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["token_obtain"].split("/")[0])
+        credentials = {"username": self.root_owner_user_details["username"], "password": "wrong-password"}
+
+        # the throttle is checked before credential validation, so wrong passwords still exhaust it
+        for _ in range(allowed):
+            self.assertEqual(self.client.post(reverse("token_obtain_pair"), data=credentials).status_code, 401)
+
+        self.assertEqual(self.client.post(reverse("token_obtain_pair"), data=credentials).status_code, 429)

@@ -296,6 +296,37 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         self.assertEqual(data["status"], "error")
         self.assertIn("Salesforce Authentication Failed:", data["message"])
 
+    @patch("seed.views.v3.salesforce_configs.test_connection")
+    def test_salesforce_connection_rejects_invalid_domain(self, mock_test_connection):
+        # a domain that could redirect the connection off salesforce.com is rejected before any request is made
+        self.org.salesforce_enabled = True
+        self.org.save()
+
+        payload_data = {"salesforce_config": {"domain": "attacker.example/", "username": "x", "password": "x", "security_token": "x"}}
+        response = self.client.post(
+            reverse("api:v3:salesforce_configs-salesforce-connection") + "?organization_id=" + str(self.org.id),
+            data=json.dumps(payload_data),
+            content_type="application/json",
+        )
+        data = json.loads(response.content)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(data["status"], "error")
+        self.assertEqual(data["message"], "Invalid Salesforce domain")
+        mock_test_connection.assert_not_called()
+
+    def test_salesforce_create_rejects_invalid_domain(self):
+        response = self.client.post(
+            reverse("api:v3:salesforce_configs-list") + "?organization_id=" + str(self.org.id),
+            data=json.dumps({"domain": "attacker.example/"}),
+            content_type="application/json",
+        )
+        data = json.loads(response.content)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(data["status"], "error")
+        self.assertIn("domain", data["errors"])
+
     @skipUnless(HAS_LIVE_SALESFORCE_CREDENTIALS, "Salesforce integration credentials are not configured for this test environment")
     def test_salesforce_connection_success(self):
         # test salesforce connection

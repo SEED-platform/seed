@@ -8,6 +8,7 @@ import json
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -241,6 +242,16 @@ class AdminViewsTest(TestCase):
 
         # user is now has a working password
         self.assertTrue(user.has_usable_password())
+
+    def test_signup_link_uses_site_domain_not_request_host(self):
+        org, _, _ = create_organization(self.user, "test-organization-a")
+        data = {"first_name": "New", "last_name": "User", "email": "new_user@testserver", "organization_id": org.id, "org_name": "New Org"}
+        res = self.client.post(self.add_user_url, json.dumps(data), content_type="application/json", HTTP_HOST="evil.example")
+        self.assertEqual(res.status_code, 200, res.content)
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(f"://{Site.objects.get_current().domain}/", mail.outbox[0].body)
+        self.assertNotIn("evil.example", mail.outbox[0].body)
 
     def test_signup_process_force_lowercase_email(self):
         """

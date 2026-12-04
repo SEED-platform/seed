@@ -43,6 +43,10 @@ http {
     # error code 413. Set to 0 to disable. Default is '1m'.
     client_max_body_size 1m;
 
+    # Rate limit the authentication forms (password reset, login) per client IP
+    # to stop credential guessing and reset-email flooding.
+    limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/m;
+
     # Sendfile copies data between one FD and other from within the kernel,
     # which is more efficient than read() + write(). Default is off.
     sendfile on;
@@ -181,6 +185,16 @@ http {
 
             # try to serve the exact file, otherwise fall back to index.html so the SPA router can handle the URL
             try_files $uri /ng-app/index.html;
+        }
+
+        location /accounts/ {
+            limit_req zone=auth burst=10 nodelay;
+            include seed-proxy.conf;
+        }
+
+        location = /account/login/ {
+            limit_req zone=auth burst=10 nodelay;
+            include seed-proxy.conf;
         }
 
         location / {

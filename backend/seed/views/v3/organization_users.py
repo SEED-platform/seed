@@ -3,6 +3,7 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from django.contrib.sites.shortcuts import get_current_site
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError
 from django.http import JsonResponse
@@ -132,10 +133,7 @@ class OrganizationUserViewSet(viewsets.ViewSet):
         # Send an email if a new user has been added to the organization, unless they added themselves (e.g. a
         # superuser joining an organization they are not a member of)
         if created and user != request.user:
-            try:
-                domain = request.get_host()
-            except Exception:
-                domain = "seed-platform.org"
+            domain = get_current_site(request).domain
             invite_to_organization(domain, user, request.user.username, org)
 
         return JsonResponse({"status": "success"})
