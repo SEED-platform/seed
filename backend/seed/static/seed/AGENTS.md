@@ -17,6 +17,17 @@ and landing-page work here as a shared reference.
 - The new Angular app lives in `frontend/` at the repository root, not in this
   directory. Follow the root guide's migration boundaries when working across the two UIs.
 
+## Translations
+
+- The `translate` directive and filter look up keys in
+  `seed/static/seed/locales/{en_US,es,fr_CA}.json`, which `script/get_angular_translations.sh`
+  pulls from Lokalise's main branch. Add new keys to those files and to that branch (and to
+  `angular` too if the new UI uses them), as described in the root guide's
+  [Translations (Lokalise)](../../../../AGENTS.md#translations-lokalise) section.
+- A pull replaces these files with the branch's export, so a key that's only in the files is
+  dropped: add it to Lokalise first. The scripts read `LOKALISE_TOKEN` from the environment or
+  the repository root's `.env`.
+
 ## Checks
 
 ```sh

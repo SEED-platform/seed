@@ -203,15 +203,18 @@ class EncryptSecretTests(SimpleTestCase):
 
 
 class EncryptSecretMigrationTests(TestCase):
-    """Tests of the data migrations that encrypt the stored credentials (legacy signed passwords and plaintext)"""
+    """
+    Tests of the data migrations that encrypt the stored credentials (legacy signed passwords and plaintext). They run
+    on the current models, so the Salesforce password and security token, whose columns seed migration 0261 dropped, are
+    left out.
+    """
 
     # Columns that held legacy signed passwords, and columns that held plaintext
-    SIGNED_FIELDS = [(Organization, "audit_template_password"), (SalesforceConfig, "password")]
+    SIGNED_FIELDS = [(Organization, "audit_template_password")]
     PLAINTEXT_FIELDS = [
         (Organization, "at_organization_token"),
         (Organization, "better_analysis_api_key"),
         (Organization, "mapquest_api_key"),
-        (SalesforceConfig, "security_token"),
         (BBSalesforceConfig, "client_secret"),
     ]
 
@@ -250,7 +253,6 @@ class EncryptSecretMigrationTests(TestCase):
             org = Organization.objects.create(name=f"org {name}")
             self.instances[name] = {
                 Organization: org,
-                SalesforceConfig: SalesforceConfig.objects.create(organization=org),
                 BBSalesforceConfig: BBSalesforceConfig.objects.create(organization=org),
             }
             for model, field_name in self.SIGNED_FIELDS:
@@ -258,12 +260,13 @@ class EncryptSecretMigrationTests(TestCase):
             for model, field_name in self.PLAINTEXT_FIELDS:
                 model.objects.filter(pk=self.instances[name][model].pk).update(**{field_name: self.plaintext_stored[name]})
         null_org = Organization.objects.create(name="org null")
-        self.null_salesforce_config = SalesforceConfig.objects.create(organization=null_org, password=None, security_token=None)
         self.null_bb_salesforce_config = BBSalesforceConfig.objects.create(organization=null_org, client_secret=None)
 
     def run_migrations(self):
         stdout = io.StringIO()
-        with contextlib.redirect_stdout(stdout):
+        # the SalesforceConfig columns that the seed migration encrypted no longer exist
+        seed_fields = [field for field in self.seed_migration.SECRET_FIELDS if field[0] != "SalesforceConfig"]
+        with contextlib.redirect_stdout(stdout), mock.patch.object(self.seed_migration, "SECRET_FIELDS", seed_fields):
             for migration in [self.orgs_migration, self.seed_migration]:
                 # each migration is atomic
                 with transaction.atomic():
@@ -298,11 +301,10 @@ class EncryptSecretMigrationTests(TestCase):
                     assert decrypt_secret(value) == expected
                 else:
                     assert value == ""
-        null_salesforce_config = SalesforceConfig.objects.get(pk=self.null_salesforce_config.pk)
         null_bb_salesforce_config = BBSalesforceConfig.objects.get(pk=self.null_bb_salesforce_config.pk)
         # compared as a tuple: without Django stubs, IDEs type fields as `TextField`, so `is None` marks the rest unreachable
-        null_values = (null_salesforce_config.password, null_salesforce_config.security_token, null_bb_salesforce_config.client_secret)
-        assert null_values == (None, None, None)
+        null_values = (null_bb_salesforce_config.client_secret,)
+        assert null_values == (None,)
         # the rows are updated without saving the models
         assert Organization.objects.get(pk=self.instances["signed"][Organization].pk).modified == modified
 
@@ -404,7 +406,13 @@ class ReencryptCredentialsCommandTests(TestCase):
             (f"seed.{model_name}", field_name)
             for model_name, field_name, _ in importlib.import_module("seed.migrations.0260_encrypt_credentials").SECRET_FIELDS
         }
-        assert migrated <= {(model._meta.label, field_name) for model, field_name in self.FIELDS}
+        # except the legacy Salesforce credentials, whose columns seed migration 0261 dropped
+        dropped = {
+            ("seed.SalesforceConfig", field_name)
+            for field_name in importlib.import_module("seed.migrations.0261_salesforce_oauth_client_credentials").LEGACY_CREDENTIAL_FIELDS
+        }
+        assert migrated - dropped <= {(model._meta.label, field_name) for model, field_name in self.FIELDS}
+        assert (SalesforceConfig, "consumer_secret") in self.FIELDS
         for model, field_name in self.FIELDS:
             assert isinstance(model._meta.get_field(field_name), models.TextField)
 

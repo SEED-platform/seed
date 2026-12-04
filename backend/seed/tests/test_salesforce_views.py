@@ -17,12 +17,13 @@ from django.urls import reverse
 from django.utils.timezone import get_current_timezone
 from django_celery_beat.models import PeriodicTask
 from seed_salesforce.salesforce_client import SalesforceClient
-from simple_salesforce.exceptions import SalesforceMalformedRequest
+from simple_salesforce.exceptions import SalesforceAuthenticationFailed, SalesforceMalformedRequest
 
 from seed.landing.models import SEEDUser as User
 from seed.lib.superperms.orgs.models import ROLE_MEMBER
 from seed.models import Column, PropertyView, SalesforceConfig, SalesforceMapping
 from seed.models import StatusLabel as Label
+from seed.tasks import sync_salesforce
 from seed.test_helpers.fake import (
     FakeColumnFactory,
     FakeColumnListProfileFactory,
@@ -34,18 +35,38 @@ from seed.test_helpers.fake import (
 from seed.tests.util import AccessLevelBaseTestCase, DataMappingBaseTestCase
 from seed.utils.encrypt import decrypt_secret, encrypt_secret, is_encrypted
 from seed.utils.organizations import create_organization
-from seed.utils.salesforce import retrieve_connection_params, update_salesforce_property
-from seed.utils.salesforce import test_connection as connect_to_salesforce  # aliased so that pytest doesn't collect it
+from seed.utils.salesforce import (
+    CREDENTIALS_NOT_CONFIGURED_MESSAGE,
+    check_salesforce_connection,
+    retrieve_connection_params,
+    update_salesforce_property,
+)
 from seed.views.v3.label_inventories import LabelInventoryViewSet
 
+# The test Salesforce org's My Domain URL and the OAuth 2.0 Client Credentials of its External Client App
 HAS_LIVE_SALESFORCE_CREDENTIALS = all(
     [
-        settings.SF_INSTANCE,
-        settings.SF_USERNAME,
-        settings.SF_PASSWORD,
-        settings.SF_SECURITY_TOKEN,
+        settings.SF_DOMAIN,
+        settings.SF_CONSUMER_KEY,
+        settings.SF_CONSUMER_SECRET,
     ]
 )
+
+MY_DOMAIN_URL = "https://example.my.salesforce.com"
+SANDBOX_MY_DOMAIN_URL = "https://example--sandbox.sandbox.my.salesforce.com"
+CONSUMER_KEY = "3MVG9-test-consumer-key"
+CONSUMER_SECRET = "test-consumer-secret-5b9e"
+
+
+def configure_credentials(config, my_domain_url=MY_DOMAIN_URL, consumer_key=CONSUMER_KEY, consumer_secret=CONSUMER_SECRET):
+    config.my_domain_url = my_domain_url
+    config.consumer_key = consumer_key
+    config.consumer_secret = encrypt_secret(consumer_secret)
+    config.save()
+
+
+def configure_live_credentials(config):
+    configure_credentials(config, settings.SF_DOMAIN, settings.SF_CONSUMER_KEY, settings.SF_CONSUMER_SECRET)
 
 
 class SalesforceViewTests(DataMappingBaseTestCase):
@@ -163,85 +184,208 @@ class SalesforceViewTests(DataMappingBaseTestCase):
 
         self.assertEqual(tmp_sf_config.contact_rec_type, tmp_contact_rec_type)
 
-    def test_salesforce_config_password_is_encrypted(self):
+    def test_salesforce_config_consumer_secret_is_write_only_and_encrypted(self):
         # use new org b/c can only have 1 config record on an org
         temp_org, _, _ = create_organization(self.user)
         list_url = reverse("api:v3:salesforce_configs-list") + f"?organization_id={temp_org.id}"
+        payload = {
+            "my_domain_url": MY_DOMAIN_URL,
+            "consumer_key": f" {CONSUMER_KEY} ",
+            "consumer_secret": f" {CONSUMER_SECRET} ",
+            "status_fieldname": "Status__c",
+        }
 
-        response = self.client.post(
-            list_url, data=json.dumps({"password": "  sf:password$ ", "status_fieldname": "Status__c"}), content_type="application/json"
-        )
+        response = self.client.post(list_url, data=json.dumps(payload), content_type="application/json")
         assert response.status_code == 200, response.content
         config_data = response.json()["salesforce_config"]
-        assert config_data["password"] == "  sf:password$ "
+        # the secret is trimmed, encrypted, and never returned
+        assert "consumer_secret" not in config_data
+        assert config_data["consumer_secret_configured"] is True
+        assert config_data["my_domain_url"] == MY_DOMAIN_URL
+        assert config_data["consumer_key"] == CONSUMER_KEY
         config = SalesforceConfig.objects.get(pk=config_data["id"])
-        token = config.password
-        assert is_encrypted(token)
-        assert "sf:password" not in token
-        assert retrieve_connection_params(temp_org.id)["password"] == "  sf:password$ "
+        stored_secret = config.consumer_secret
+        assert is_encrypted(stored_secret)
+        assert CONSUMER_SECRET not in stored_secret
+        assert decrypt_secret(stored_secret) == CONSUMER_SECRET
+        # the consumer key is stored in plaintext, like other client identifiers
+        assert config.consumer_key == CONSUMER_KEY
+        assert retrieve_connection_params(temp_org.id) == {
+            "my_domain_url": MY_DOMAIN_URL,
+            "consumer_key": CONSUMER_KEY,
+            "consumer_secret": CONSUMER_SECRET,
+        }
 
         detail_url = reverse("api:v3:salesforce_configs-detail", args=[config.id]) + f"?organization_id={temp_org.id}"
-        assert self.client.get(list_url).json()["salesforce_configs"][0]["password"] == "  sf:password$ "
-        assert self.client.get(detail_url).json()["salesforce_config"]["password"] == "  sf:password$ "
+        responses = [response, self.client.get(list_url), self.client.get(detail_url)]
+        for listed in [self.client.get(list_url).json()["salesforce_configs"][0], self.client.get(detail_url).json()["salesforce_config"]]:
+            assert "consumer_secret" not in listed
+            assert listed["consumer_secret_configured"] is True
 
         def update(payload):
             response = self.client.put(detail_url, data=json.dumps(payload), content_type="application/json")
             config.refresh_from_db()
+            responses.append(response)
             return response
 
-        # omitting the password, or submitting the same one, keeps the stored value
-        response = update({"status_fieldname": "Changed__c"})
-        assert response.json()["salesforce_config"]["password"] == "  sf:password$ "
-        assert config.password == token
-        assert update({"password": "  sf:password$ "}).status_code == 200
-        assert config.password == token
+        # omitting the secret, or submitting a blank or null one (the form's empty input), keeps the stored value
+        for payload in [{"status_fieldname": "Changed__c"}, {"consumer_secret": ""}, {"consumer_secret": "   "}, {"consumer_secret": None}]:
+            with self.subTest(payload=payload):
+                response = update(payload)
+                assert response.status_code == 200, response.content
+                assert response.json()["salesforce_config"]["consumer_secret_configured"] is True
+                assert config.consumer_secret == stored_secret
+        # so does saving the whole form as it was returned (with the same My Domain URL and consumer key)
+        form = self.client.get(detail_url).json()["salesforce_config"]
+        assert update({**form, "consumer_secret": ""}).status_code == 200
+        assert config.consumer_secret == stored_secret
+        assert config.status_fieldname == "Changed__c"
 
-        # passwords are validated in plaintext
-        assert update({"password": "x" * 128}).status_code == 200
-        assert decrypt_secret(config.password) == "x" * 128
-        assert update({"password": "x" * 129}).status_code == 400
-        assert decrypt_secret(config.password) == "x" * 128
-
-        # submitting "" (what is shown for a password that can't be decrypted) keeps it, and null clears it
-        with override_settings(SECRET_KEY="another-secret-key"):
-            undecryptable_token = encrypt_secret("sf-password")
-        SalesforceConfig.objects.filter(pk=config.pk).update(password=undecryptable_token)
-        response = update({"password": ""})
+        # a new secret replaces (rotates) it
+        response = update({"consumer_secret": "rotated-secret"})
         assert response.status_code == 200
-        assert response.json()["salesforce_config"]["password"] == ""
-        assert config.password == undecryptable_token
-        assert retrieve_connection_params(temp_org.id)["password"] is None
-        assert update({"password": None}).status_code == 200
-        assert config.password is None
+        assert "consumer_secret" not in response.json()["salesforce_config"]
+        assert decrypt_secret(config.consumer_secret) == "rotated-secret"
 
-    def test_salesforce_config_security_token_is_encrypted(self):
-        # use new org b/c can only have 1 config record on an org
+        # secrets are validated in plaintext
+        assert update({"consumer_secret": "x" * 128}).status_code == 200
+        assert decrypt_secret(config.consumer_secret) == "x" * 128
+        assert update({"consumer_secret": "x" * 129}).status_code == 400
+        assert decrypt_secret(config.consumer_secret) == "x" * 128
+
+        # no response includes a secret
+        for response in responses:
+            for secret in (CONSUMER_SECRET, "rotated-secret", "x" * 128):
+                assert secret not in response.content.decode()
+
+    def test_salesforce_config_my_domain_url_is_validated(self):
         temp_org, _, _ = create_organization(self.user)
         list_url = reverse("api:v3:salesforce_configs-list") + f"?organization_id={temp_org.id}"
 
-        # the token is trimmed, encrypted, and returned in plaintext
-        response = self.client.post(list_url, data=json.dumps({"security_token": " sf-token "}), content_type="application/json")
+        # invalid URLs are rejected without saving anything (including the secret)
+        for my_domain_url in ["https://login.salesforce.com", "http://example.my.salesforce.com", "https://evil.example.com", "test"]:
+            with self.subTest(my_domain_url=my_domain_url):
+                payload = {"my_domain_url": my_domain_url, "consumer_key": CONSUMER_KEY, "consumer_secret": CONSUMER_SECRET}
+                response = self.client.post(list_url, data=json.dumps(payload), content_type="application/json")
+                assert response.status_code == 400
+                assert "Enter your Salesforce My Domain URL" in response.json()["errors"]["my_domain_url"][0]
+                assert CONSUMER_SECRET not in response.content.decode()
+                assert not SalesforceConfig.objects.filter(organization=temp_org).exists()
+
+        # the host shown in Salesforce Setup is saved as the canonical URL
+        payload = {"my_domain_url": " Example--Sandbox.sandbox.my.salesforce.com/ ", "status_fieldname": "Status__c"}
+        response = self.client.post(list_url, data=json.dumps(payload), content_type="application/json")
         assert response.status_code == 200, response.content
-        assert response.json()["salesforce_config"]["security_token"] == "sf-token"
-        config = SalesforceConfig.objects.get(pk=response.json()["salesforce_config"]["id"])
-        assert is_encrypted(config.security_token)
-        assert "sf-token" not in config.security_token
-        assert retrieve_connection_params(temp_org.id)["security_token"] == "sf-token"
+        config_data = response.json()["salesforce_config"]
+        assert config_data["my_domain_url"] == SANDBOX_MY_DOMAIN_URL
+        assert config_data["consumer_secret_configured"] is False
+        config = SalesforceConfig.objects.get(pk=config_data["id"])
+        assert config.my_domain_url == SANDBOX_MY_DOMAIN_URL
+        assert config.consumer_secret is None
 
-        # an empty token (e.g., for trusted IP ranges) and a missing token stay distinct
+        # an update with an invalid URL keeps the saved one
         detail_url = reverse("api:v3:salesforce_configs-detail", args=[config.id]) + f"?organization_id={temp_org.id}"
-        response = self.client.put(detail_url, data=json.dumps({"security_token": ""}), content_type="application/json")
-        assert response.status_code == 200
-        assert retrieve_connection_params(temp_org.id)["security_token"] == ""
-        response = self.client.put(detail_url, data=json.dumps({"security_token": None}), content_type="application/json")
-        assert response.status_code == 200
-        assert retrieve_connection_params(temp_org.id)["security_token"] is None
+        response = self.client.put(
+            detail_url, data=json.dumps({"my_domain_url": "https://example.lightning.force.com"}), content_type="application/json"
+        )
+        assert response.status_code == 400
+        assert "not a My Domain URL" in response.json()["errors"]["my_domain_url"][0]
+        config.refresh_from_db()
+        assert config.my_domain_url == SANDBOX_MY_DOMAIN_URL
 
-        # a token that can't be decrypted isn't sent, so no login is attempted with the password alone
+        # the legacy fields are ignored, never stored
+        payload = {"username": "user@example.com", "password": "password", "security_token": "token", "url": "https://x", "domain": "test"}
+        response = self.client.put(detail_url, data=json.dumps(payload), content_type="application/json")
+        assert response.status_code == 200
+        assert not {"username", "password", "security_token", "url", "domain"} & set(response.json()["salesforce_config"])
+
+    def test_consumer_secret_is_bound_to_my_domain_url_and_consumer_key(self):
+        configure_credentials(self.sf_config)
+        stored_secret = self.sf_config.consumer_secret
+        detail_url = reverse("api:v3:salesforce_configs-detail", args=[self.sf_config.id]) + f"?organization_id={self.org.id}"
+
+        def update(payload):
+            response = self.client.put(detail_url, data=json.dumps(payload), content_type="application/json")
+            self.sf_config.refresh_from_db()
+            return response
+
+        # the stored secret is never sent to another My Domain or with another key: changing either requires the secret
+        for payload in [
+            {"my_domain_url": SANDBOX_MY_DOMAIN_URL},
+            {"consumer_key": "another-key"},
+            {"my_domain_url": SANDBOX_MY_DOMAIN_URL, "consumer_secret": ""},
+        ]:
+            with self.subTest(payload=payload):
+                response = update(payload)
+                assert response.status_code == 400
+                assert response.json()["errors"]["consumer_secret"] == [
+                    "Enter the consumer secret again to change the Salesforce My Domain URL or consumer key."
+                ]
+                assert (self.sf_config.my_domain_url, self.sf_config.consumer_key) == (MY_DOMAIN_URL, CONSUMER_KEY)
+                assert self.sf_config.consumer_secret == stored_secret
+
+        # submitting the same values (in any form) isn't a change
+        assert update({"my_domain_url": "example.my.salesforce.com", "consumer_key": f" {CONSUMER_KEY}"}).status_code == 200
+        assert self.sf_config.consumer_secret == stored_secret
+
+        # with the secret, they can be changed
+        response = update({"my_domain_url": SANDBOX_MY_DOMAIN_URL, "consumer_key": "another-key", "consumer_secret": "another-secret"})
+        assert response.status_code == 200, response.content
+        assert (self.sf_config.my_domain_url, self.sf_config.consumer_key) == (SANDBOX_MY_DOMAIN_URL, "another-key")
+        assert decrypt_secret(self.sf_config.consumer_secret) == "another-secret"
+
+        # clearing the URL or key clears the secret
+        for field in ("my_domain_url", "consumer_key"):
+            with self.subTest(field=field):
+                configure_credentials(self.sf_config)
+                response = update({field: ""})
+                assert response.status_code == 200
+                assert response.json()["salesforce_config"]["consumer_secret_configured"] is False
+                assert getattr(self.sf_config, field) is None
+                assert self.sf_config.consumer_secret is None
+
+        # without a stored secret, the URL and key can be changed freely
+        response = update({"my_domain_url": MY_DOMAIN_URL, "consumer_key": CONSUMER_KEY})
+        assert response.status_code == 200
+        assert (self.sf_config.my_domain_url, self.sf_config.consumer_key, self.sf_config.consumer_secret) == (
+            MY_DOMAIN_URL,
+            CONSUMER_KEY,
+            None,
+        )
+
+    def test_undecryptable_consumer_secret(self):
         with override_settings(SECRET_KEY="another-secret-key"):
-            undecryptable_token = encrypt_secret("sf-token")
-        SalesforceConfig.objects.filter(pk=config.pk).update(security_token=undecryptable_token)
-        assert retrieve_connection_params(temp_org.id)["security_token"] is None
+            undecryptable_secret = encrypt_secret(CONSUMER_SECRET)
+        configure_credentials(self.sf_config)
+        SalesforceConfig.objects.filter(pk=self.sf_config.pk).update(consumer_secret=undecryptable_secret)
+        detail_url = reverse("api:v3:salesforce_configs-detail", args=[self.sf_config.id]) + f"?organization_id={self.org.id}"
+
+        # it counts as not configured, so it is never sent and the UI asks for it again
+        response = self.client.get(detail_url)
+        assert response.json()["salesforce_config"]["consumer_secret_configured"] is False
+        assert retrieve_connection_params(self.org.id)["consumer_secret"] == ""
+        with patch("seed.utils.salesforce.SalesforceClient") as client_class:
+            status, message = update_salesforce_property(self.org.id, 1)
+        assert not status
+        assert "Missing: consumer secret." in message
+        client_class.assert_not_called()
+
+        # saving other changes keeps it (`reencrypt_credentials` can still re-encrypt it with the old key)
+        assert (
+            self.client.put(
+                detail_url, data=json.dumps({"consumer_secret": "", "status_fieldname": "X__c"}), content_type="application/json"
+            ).status_code
+            == 200
+        )
+        self.sf_config.refresh_from_db()
+        assert self.sf_config.consumer_secret == undecryptable_secret
+
+        # entering it again replaces it
+        assert (
+            self.client.put(detail_url, data=json.dumps({"consumer_secret": CONSUMER_SECRET}), content_type="application/json").status_code
+            == 200
+        )
+        assert retrieve_connection_params(self.org.id)["consumer_secret"] == CONSUMER_SECRET
 
     def test_save_salesforce_mapping(self):
         # test saving salesforce mappings
@@ -279,49 +423,128 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         with pytest.raises(SalesforceMapping.DoesNotExist):
             SalesforceMapping.objects.get(pk=self.mapping_energystar.pk)
 
-    def test_salesforce_connection_fails(self):
-        # test error when connection to salesforce fails due to no connection params
+    def post_connection_test(self, salesforce_config, org=None):
+        url = reverse("api:v3:salesforce_configs-salesforce-connection") + f"?organization_id={(org or self.org).id}"
+        return self.client.post(url, data=json.dumps({"salesforce_config": salesforce_config}), content_type="application/json")
 
+    def test_salesforce_connection_fails(self):
+        # test the error when connecting to salesforce without credentials
         self.org.salesforce_enabled = True
         self.org.save()
 
-        payload_data = {"salesforce_config": {"instance": None, "username": None, "password": None, "security_token": None}}
-        if settings.SF_DOMAIN == "test":
-            payload_data["salesforce_config"]["domain"] = settings.SF_DOMAIN
+        with patch("seed.utils.salesforce.SalesforceClient") as client_class:
+            response = self.post_connection_test({"my_domain_url": None, "consumer_key": None, "consumer_secret": None})
+            data = response.json()
 
-        response = self.client.post(
-            reverse("api:v3:salesforce_configs-salesforce-connection") + "?organization_id=" + str(self.org.id),
-            data=json.dumps(payload_data),
-            content_type="application/json",
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(data["status"], "error")
+            self.assertIn(CREDENTIALS_NOT_CONFIGURED_MESSAGE, data["message"])
+            self.assertIn("Missing: My Domain URL, consumer key, consumer secret.", data["message"])
+
+            # an invalid My Domain URL is rejected before any request
+            response = self.post_connection_test(
+                {"my_domain_url": "https://login.salesforce.com", "consumer_key": "k", "consumer_secret": "s"}
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("Invalid Salesforce My Domain URL.", response.json()["message"])
+
+            # malformed requests
+            for body in [{}, {"salesforce_config": "x"}, {"salesforce_config": {"consumer_key": 123}}]:
+                with self.subTest(body=body):
+                    url = reverse("api:v3:salesforce_configs-salesforce-connection") + f"?organization_id={self.org.id}"
+                    response = self.client.post(url, data=json.dumps(body), content_type="application/json")
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(response.json()["status"], "error")
+        client_class.assert_not_called()
+
+    @patch("seed.utils.salesforce.SalesforceClient")
+    def test_salesforce_connection_with_submitted_credentials(self, client_class):
+        response = self.post_connection_test(
+            {"my_domain_url": "example.my.salesforce.com/", "consumer_key": CONSUMER_KEY, "consumer_secret": CONSUMER_SECRET}
         )
-        data = json.loads(response.content)
 
-        self.assertEqual(data["status"], "error")
-        self.assertIn("Salesforce Authentication Failed:", data["message"])
+        assert response.status_code == 200
+        assert response.json() == {"status": "success"}
+        client_class.assert_called_once_with(
+            connection_params={"consumer_key": CONSUMER_KEY, "consumer_secret": CONSUMER_SECRET, "domain": "example.my"}
+        )
 
-    @patch("seed.views.v3.salesforce_configs.test_connection", return_value=(True, None, None))
-    def test_salesforce_connection_only_logs_in_to_salesforce(self, mock_test_connection):
-        url = reverse("api:v3:salesforce_configs-salesforce-connection") + "?organization_id=" + str(self.org.id)
-        credentials = {"username": "user@example.com", "password": "password", "security_token": "token"}
+        # authentication failures are sanitized
+        client_class.reset_mock()
+        client_class.side_effect = SalesforceAuthenticationFailed("invalid_client", "invalid client credentials")
+        response = self.post_connection_test({"my_domain_url": MY_DOMAIN_URL, "consumer_key": CONSUMER_KEY, "consumer_secret": "wrong"})
+        assert response.status_code == 400
+        assert response.json()["message"].startswith("Salesforce rejected the consumer key or consumer secret.")
+        assert "wrong" not in response.json()["message"]
 
-        # Action & Assertion - the login host is https://{domain}.salesforce.com, so other domains could send the
-        # credentials anywhere
-        for domain in ["attacker.example/x?", "169.254.169.254#", "localhost:8000/", "evil.example\\", "mycompany.my"]:
-            with self.subTest(domain=domain):
-                data = {"salesforce_config": {**credentials, "domain": domain}}
-                response = self.client.post(url, data=data, content_type="application/json")
+    @patch("seed.utils.salesforce.SalesforceClient")
+    def test_salesforce_connection_with_stored_secret(self, client_class):
+        configure_credentials(self.sf_config)
+
+        # a blank secret tests the stored one, with the stored My Domain URL and consumer key
+        response = self.post_connection_test(
+            {"my_domain_url": "https://Example.my.salesforce.com/", "consumer_key": CONSUMER_KEY, "consumer_secret": ""}
+        )
+        assert response.status_code == 200, response.content
+        client_class.assert_called_once_with(
+            connection_params={"consumer_key": CONSUMER_KEY, "consumer_secret": CONSUMER_SECRET, "domain": "example.my"}
+        )
+
+        # it is never sent to another My Domain or with another key
+        client_class.reset_mock()
+        for salesforce_config in [
+            {"my_domain_url": SANDBOX_MY_DOMAIN_URL, "consumer_key": CONSUMER_KEY},
+            {"my_domain_url": MY_DOMAIN_URL, "consumer_key": "another-key", "consumer_secret": None},
+        ]:
+            with self.subTest(salesforce_config=salesforce_config):
+                response = self.post_connection_test(salesforce_config)
                 assert response.status_code == 400
-                assert response.json()["message"] == "Domain must be 'test' for a sandbox or left blank"
-        mock_test_connection.assert_not_called()
+                assert response.json()["message"] == "Enter the consumer secret to test a changed Salesforce My Domain URL or consumer key."
+        response = self.post_connection_test({"my_domain_url": "https://evil.example.com", "consumer_key": CONSUMER_KEY})
+        assert response.status_code == 400
+        assert response.json()["message"].startswith("Invalid Salesforce My Domain URL.")
+        client_class.assert_not_called()
 
-        # Action & Assertion - like syncing, only a sandbox's domain is passed on
-        for domain, expected_domain in [("test", "test"), (" test ", "test"), ("login", None), ("", None), (None, None)]:
-            with self.subTest(domain=domain):
-                mock_test_connection.reset_mock()
-                data = {"salesforce_config": {**credentials, "domain": domain}}
-                response = self.client.post(url, data=data, content_type="application/json")
+        # nor used for another organization (whose owner the user also is)
+        other_org, _, _ = create_organization(self.user, "other-organization")
+        response = self.post_connection_test({"my_domain_url": MY_DOMAIN_URL, "consumer_key": CONSUMER_KEY}, org=other_org)
+        assert response.status_code == 400
+        assert "Missing: consumer secret." in response.json()["message"]
+        client_class.assert_not_called()
+
+    @patch("seed.utils.salesforce.SalesforceClient")
+    def test_salesforce_connection_only_logs_in_to_salesforce(self, client_class):
+        credentials = {"consumer_key": CONSUMER_KEY, "consumer_secret": CONSUMER_SECRET}
+
+        # Action & Assertion - the credentials are only sent to a Salesforce My Domain, so other hosts, including the
+        # generic login hosts and lookalikes, are refused before any request
+        for my_domain_url in [
+            "attacker.example/x?",
+            "169.254.169.254#",
+            "localhost:8000/",
+            "evil.example\\",
+            "mycompany.my",
+            "test",
+            "https://login.salesforce.com",
+            "https://example.my.salesforce.com.evil.example",
+            "https://evil.example@example.my.salesforce.com",
+        ]:
+            with self.subTest(my_domain_url=my_domain_url):
+                response = self.post_connection_test({**credentials, "my_domain_url": my_domain_url})
+                assert response.status_code == 400
+                assert response.json()["message"].startswith("Invalid Salesforce My Domain URL.")
+        client_class.assert_not_called()
+
+        # Action & Assertion - a My Domain URL is passed on as the domain that simple-salesforce logs in to
+        for my_domain_url, expected_domain in [
+            (" https://Example.my.salesforce.com/ ", "example.my"),
+            ("example--sandbox.sandbox.my.salesforce.com", "example--sandbox.sandbox.my"),
+        ]:
+            with self.subTest(my_domain_url=my_domain_url):
+                client_class.reset_mock()
+                response = self.post_connection_test({**credentials, "my_domain_url": my_domain_url})
                 assert response.status_code == 200
-                assert mock_test_connection.call_args.args[0].get("domain") == expected_domain
+                assert client_class.call_args.kwargs["connection_params"]["domain"] == expected_domain
 
     @skipUnless(HAS_LIVE_SALESFORCE_CREDENTIALS, "Salesforce integration credentials are not configured for this test environment")
     def test_salesforce_connection_success(self):
@@ -333,15 +556,11 @@ class SalesforceViewTests(DataMappingBaseTestCase):
 
         payload_data = {
             "salesforce_config": {
-                "instance": settings.SF_INSTANCE,
-                "username": settings.SF_USERNAME,
-                "password": settings.SF_PASSWORD,
-                "security_token": settings.SF_SECURITY_TOKEN,
+                "my_domain_url": settings.SF_DOMAIN,
+                "consumer_key": settings.SF_CONSUMER_KEY,
+                "consumer_secret": settings.SF_CONSUMER_SECRET,
             }
         }
-
-        if settings.SF_DOMAIN == "test":
-            payload_data["salesforce_config"]["domain"] = settings.SF_DOMAIN
 
         response = self.client.post(
             reverse("api:v3:salesforce_configs-salesforce-connection") + "?organization_id=" + str(self.org.id),
@@ -372,24 +591,18 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         # print(f" view data: {pdata}")
 
         # enable sf
-        self.sf_config.url = settings.SF_INSTANCE
-        self.sf_config.username = settings.SF_USERNAME
-        self.sf_config.password = encrypt_secret(settings.SF_PASSWORD)
-        self.sf_config.security_token = encrypt_secret(settings.SF_SECURITY_TOKEN)
-        if settings.SF_DOMAIN == "test":
-            self.sf_config.domain = settings.SF_DOMAIN
-        self.sf_config.save()
+        configure_live_credentials(self.sf_config)
 
         status, _message = update_salesforce_property(self.org.id, view.id)
 
         self.assertEqual(status, True)
 
-    @patch("seed.utils.salesforce.test_connection")
-    def test_benchmark_lookup_with_unique_id_success(self, mock_test_connection):
+    @patch("seed.utils.salesforce.check_salesforce_connection")
+    def test_benchmark_lookup_with_unique_id_success(self, mock_check_connection):
         """Test successful benchmark lookup using unique_benchmark_id_fieldname"""
         # Setup mocks
         mock_client = Mock()
-        mock_test_connection.return_value = (True, None, mock_client)
+        mock_check_connection.return_value = (True, None, mock_client)
 
         # Mock successful benchmark lookup
         mock_benchmark_record = {"Id": "a01Ea00000VqqMf", "Name": "Test Benchmark"}
@@ -424,14 +637,14 @@ class SalesforceViewTests(DataMappingBaseTestCase):
             "a01Ea00000VqqMf", Status__c="Compliance Label", Benchmark_Square_Footage__c=state.gross_floor_area, Site_EUI_kBtu_ft2__c=50.0
         )
 
-    @patch("seed.utils.salesforce.test_connection")
+    @patch("seed.utils.salesforce.check_salesforce_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")
-    def test_benchmark_lookup_with_unique_id_not_found(self, mock_client_class, mock_test_connection):
+    def test_benchmark_lookup_with_unique_id_not_found(self, mock_client_class, mock_check_connection):
         """Test benchmark lookup failure when benchmark not found in Salesforce"""
         # Setup mocks
         mock_client = Mock()
         mock_client_class.return_value = mock_client
-        mock_test_connection.return_value = (True, None, mock_client)
+        mock_check_connection.return_value = (True, None, mock_client)
 
         # Mock failed benchmark lookup (returns None)
         mock_client.get_benchmark_by_custom_id.return_value = None
@@ -462,14 +675,14 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         mock_client.get_benchmark_by_custom_id.assert_called_once_with("Custom_Benchmark_ID__c", "NONEXISTENT_BENCHMARK")
         mock_client.update_benchmark.assert_not_called()
 
-    @patch("seed.utils.salesforce.test_connection")
+    @patch("seed.utils.salesforce.check_salesforce_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")
-    def test_benchmark_lookup_with_unique_id_invalid_response(self, mock_client_class, mock_test_connection):
+    def test_benchmark_lookup_with_unique_id_invalid_response(self, mock_client_class, mock_check_connection):
         """Test benchmark lookup failure when response is invalid (missing Id)"""
         # Setup mocks
         mock_client = Mock()
         mock_client_class.return_value = mock_client
-        mock_test_connection.return_value = (True, None, mock_client)
+        mock_check_connection.return_value = (True, None, mock_client)
 
         # Mock invalid benchmark lookup response (missing 'Id' field)
         mock_client.get_benchmark_by_custom_id.return_value = {"Name": "Test Benchmark"}
@@ -500,14 +713,14 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         mock_client.get_benchmark_by_custom_id.assert_called_once_with("Custom_Benchmark_ID__c", "INVALID_RESPONSE_BENCHMARK")
         mock_client.update_benchmark.assert_not_called()
 
-    @patch("seed.utils.salesforce.test_connection")
+    @patch("seed.utils.salesforce.check_salesforce_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")
-    def test_benchmark_lookup_fallback_to_direct_id(self, mock_client_class, mock_test_connection):
+    def test_benchmark_lookup_fallback_to_direct_id(self, mock_client_class, mock_check_connection):
         """Test fallback behavior when unique_benchmark_id_fieldname is not configured"""
         # Setup mocks
         mock_client = Mock()
         mock_client_class.return_value = mock_client
-        mock_test_connection.return_value = (True, None, mock_client)
+        mock_check_connection.return_value = (True, None, mock_client)
 
         # Should not call get_benchmark_by_custom_id in fallback mode
         mock_client.update_benchmark.return_value = None
@@ -547,22 +760,25 @@ class SalesforceViewTests(DataMappingBaseTestCase):
     def test_connection_refuses_redirects(self):
         def connect(client, connection_params=None, connection_config_filepath=None):
             client.session = requests.Session()
+            client.connection = Mock()
 
         with patch.object(SalesforceClient, "__init__", connect):
-            connected, _message, client = connect_to_salesforce({})
+            connected, _message, client = check_salesforce_connection(
+                {"my_domain_url": MY_DOMAIN_URL, "consumer_key": CONSUMER_KEY, "consumer_secret": CONSUMER_SECRET}
+            )
 
         # Salesforce's APIs don't redirect, so a redirect to another host isn't followed
         assert connected
         assert client.session.max_redirects == 0
 
-    @patch("seed.utils.salesforce.test_connection")
+    @patch("seed.utils.salesforce.check_salesforce_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")
-    def test_benchmark_lookup_with_empty_string_fieldname(self, mock_client_class, mock_test_connection):
+    def test_benchmark_lookup_with_empty_string_fieldname(self, mock_client_class, mock_check_connection):
         """Test fallback behavior when unique_benchmark_id_fieldname is empty string"""
         # Setup mocks
         mock_client = Mock()
         mock_client_class.return_value = mock_client
-        mock_test_connection.return_value = (True, None, mock_client)
+        mock_check_connection.return_value = (True, None, mock_client)
 
         mock_client.update_benchmark.return_value = None
 
@@ -592,13 +808,13 @@ class SalesforceViewTests(DataMappingBaseTestCase):
             "a01Ea00000VqqMf", Status__c="Compliance Label", Benchmark_Square_Footage__c=None, Site_EUI_kBtu_ft2__c=state.site_eui
         )
 
-    @patch("seed.utils.salesforce.test_connection")
+    @patch("seed.utils.salesforce.check_salesforce_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")
-    def test_benchmark_fallback_refuses_ids_that_are_not_salesforce_ids(self, mock_client_class, mock_test_connection):
+    def test_benchmark_fallback_refuses_ids_that_are_not_salesforce_ids(self, mock_client_class, mock_check_connection):
         """The fallback puts the property's benchmark ID, which members can edit, into the API path"""
         mock_client = Mock()
         mock_client_class.return_value = mock_client
-        mock_test_connection.return_value = (True, None, mock_client)
+        mock_check_connection.return_value = (True, None, mock_client)
         self.sf_config.unique_benchmark_id_fieldname = None
         self.sf_config.save()
 
@@ -619,14 +835,14 @@ class SalesforceViewTests(DataMappingBaseTestCase):
             )
         mock_client.update_benchmark.assert_not_called()
 
-    @patch("seed.utils.salesforce.test_connection")
+    @patch("seed.utils.salesforce.check_salesforce_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")
-    def test_benchmark_lookup_exception_handling(self, mock_client_class, mock_test_connection):
+    def test_benchmark_lookup_exception_handling(self, mock_client_class, mock_check_connection):
         """Test exception handling during benchmark lookup"""
         # Setup mocks
         mock_client = Mock()
         mock_client_class.return_value = mock_client
-        mock_test_connection.return_value = (True, None, mock_client)
+        mock_check_connection.return_value = (True, None, mock_client)
 
         # Mock exception during benchmark lookup
         mock_client.get_benchmark_by_custom_id.side_effect = Exception("Salesforce API Error")
@@ -669,8 +885,8 @@ class SalesforceViewTests(DataMappingBaseTestCase):
                 status_fieldname="Status__c",
             )
 
-    @patch("seed.utils.salesforce.test_connection")
-    def test_malformed_benchmark_request_details_are_logged(self, mock_test_connection):
+    @patch("seed.utils.salesforce.check_salesforce_connection")
+    def test_malformed_benchmark_request_details_are_logged(self, mock_check_connection):
         state = self.property_state_factory.get_property_state()
         state.extra_data["Salesforce Benchmark ID"] = "ERROR_BENCHMARK"
         state.save()
@@ -689,7 +905,7 @@ class SalesforceViewTests(DataMappingBaseTestCase):
                 mock_client = Mock()
                 mock_client.get_benchmark_by_custom_id.return_value = {"Id": "a01Ea00000VqqMf"}
                 getattr(mock_client, operation).side_effect = error
-                mock_test_connection.return_value = (True, None, mock_client)
+                mock_check_connection.return_value = (True, None, mock_client)
 
                 with self.assertLogs("seed.utils.salesforce", level="ERROR") as logs:
                     status, message = update_salesforce_property(self.org.id, view.id)
@@ -699,13 +915,14 @@ class SalesforceViewTests(DataMappingBaseTestCase):
                 self.assertNotIn("{content}", message)
                 self.assertIn(f"Property View {view.id}", message)
                 log = logs.records[0]
-                self.assertIs(log.exc_info[1], error)
                 self.assertIn(f"organization_id={self.org.id}", log.getMessage())
                 self.assertIn(f"property_view_id={view.id}", log.getMessage())
                 self.assertIn("benchmark_id=ERROR_BENCHMARK", log.getMessage())
                 self.assertIn("status=400", log.getMessage())
-                self.assertIn(str(error), logs.output[0])
-                self.assertIn("Traceback (most recent call last)", logs.output[0])
+                self.assertIn(f"SalesforceMalformedRequest: {error}", logs.output[0])
+                # the traceback isn't logged: the Salesforce client's frames (which Sentry captures) hold the access token
+                self.assertFalse(log.exc_info)
+                self.assertNotIn("Traceback (most recent call last)", logs.output[0])
                 if operation == "get_benchmark_by_custom_id":
                     mock_client.update_benchmark.assert_not_called()
 
@@ -747,6 +964,146 @@ class SalesforceViewTests(DataMappingBaseTestCase):
 
         self.assertEqual(data["status"], "error")
         self.assertIn("Salesforce Workflow is not enabled", data["message"][0])
+
+    def add_syncable_property(self):
+        state = self.property_state_factory.get_property_state()
+        state.extra_data["Salesforce Benchmark ID"] = "a01Ea00000VqqMf"
+        state.save()
+        view = PropertyView.objects.create(property=self.property_factory.get_property(), cycle=self.cycle, state=state)
+        view.labels.add(self.ind_label, self.compliance_label)
+        return view
+
+    @patch("seed.tasks.send_salesforce_error_log")
+    @patch("seed.utils.salesforce.SalesforceClient")
+    def test_no_authentication_until_credentials_are_configured(self, client_class, send_error_log):
+        """
+        After the upgrade to OAuth, configurations have no credentials: syncing reports it without authenticating, and the
+        scheduled sync is skipped without emailing errors, but the schedule is kept so that it resumes once they are entered
+        """
+        self.org.salesforce_enabled = True
+        self.org.save()
+        view = self.add_syncable_property()
+        last_update_date = datetime(2020, 1, 1, tzinfo=get_current_timezone())
+        self.sf_config.last_update_date = last_update_date
+        self.sf_config.save()
+        schedule_url = (
+            reverse("api:v3:salesforce_configs-detail", args=[self.sf_config.id]) + f"?organization_id={self.org.id}&timezone=UTC"
+        )
+        response = self.client.put(schedule_url, json.dumps({"update_at_hour": 4, "update_at_minute": 30}), content_type="application/json")
+        assert response.status_code == 200
+        task = PeriodicTask.objects.get(name=f"salesforce_sync_org-{self.org.id}")
+
+        for params in [{}, {"my_domain_url": MY_DOMAIN_URL, "consumer_key": CONSUMER_KEY, "consumer_secret": ""}]:
+            with self.subTest(params=params):
+                if params:
+                    configure_credentials(self.sf_config, **params)
+
+                # manual sync (organization settings)
+                response = self.client.post(
+                    reverse("api:v3:salesforce_configs-sync") + f"?organization_id={self.org.id}", data={}, content_type="application/json"
+                )
+                assert response.status_code == 400
+                assert response.json()["message"] == [CREDENTIALS_NOT_CONFIGURED_MESSAGE]
+
+                # manual sync (inventory)
+                url = reverse("api:v3:properties-update-salesforce") + f"?organization_id={self.org.id}"
+                response = self.client.post(url, {"property_view_ids": [view.id]}, content_type="application/json")
+                assert response.status_code == 400
+                assert CREDENTIALS_NOT_CONFIGURED_MESSAGE in response.json()["message"][0]
+
+                # scheduled sync
+                sync_salesforce(self.org.id)
+                send_error_log.assert_not_called()
+
+        client_class.assert_not_called()
+        task.refresh_from_db()
+        assert task.enabled
+        self.sf_config.refresh_from_db()
+        assert self.sf_config.last_update_date == last_update_date
+
+        # once the credentials are entered, the scheduled sync runs (and reports failures by email)
+        configure_credentials(self.sf_config)
+        client_class.side_effect = SalesforceAuthenticationFailed("invalid_client", "invalid client credentials")
+        sync_salesforce(self.org.id)
+        client_class.assert_called_once()
+        send_error_log.assert_called_once()
+        messages = send_error_log.call_args.args[1]
+        assert messages[0].startswith("Salesforce rejected the consumer key or consumer secret.")
+
+        # and a successful sync records the new date
+        client_class.reset_mock(side_effect=True)
+        client_class.return_value.get_benchmark_by_custom_id.return_value = {"Id": "a01Ea00000VqqMf"}
+        send_error_log.reset_mock()
+        sync_salesforce(self.org.id)
+        send_error_log.assert_not_called()
+        client_class.return_value.update_benchmark.assert_called_once()
+        self.sf_config.refresh_from_db()
+        assert self.sf_config.last_update_date > last_update_date
+
+    @patch("seed.utils.salesforce.check_salesforce_connection")
+    def test_failed_reauthentication_is_sanitized(self, mock_check_connection):
+        """
+        When the access token expires during a sync and authenticating again fails, the error is sanitized like a failed
+        connection (it can hold an arbitrary response from the token endpoint), including when seed-salesforce wraps it
+        """
+
+        def wrapped(error):
+            # like seed-salesforce's `get_benchmark_by_id`
+            try:
+                raise error
+            except BaseException:
+                try:
+                    raise RuntimeError("Error retrieving benchmark by ID")
+                except RuntimeError as wrapper:
+                    return wrapper
+
+        outage = SalesforceAuthenticationFailed(503, "<html><title>Maintenance</title></html>")
+        rejected = SalesforceAuthenticationFailed("invalid_client", "invalid client credentials")
+        cases = [
+            (rejected, "Salesforce rejected the consumer key or consumer secret."),
+            (outage, "Salesforce is unavailable (HTTP 503). Try again later."),
+            (wrapped(outage), "Salesforce is unavailable (HTTP 503). Try again later."),
+            (requests.ConnectionError("unreachable"), "Could not connect to Salesforce (ConnectionError). Try again later."),
+            (wrapped(requests.ReadTimeout("timed out")), "Salesforce did not respond. Try again later."),
+        ]
+        view = self.add_syncable_property()
+        for error, expected in cases:
+            for operation in ("get_benchmark_by_custom_id", "update_benchmark"):
+                with self.subTest(error=repr(error), operation=operation):
+                    mock_client = Mock()
+                    mock_client.get_benchmark_by_custom_id.return_value = {"Id": "a01Ea00000VqqMf"}
+                    getattr(mock_client, operation).side_effect = error
+                    mock_check_connection.return_value = (True, None, mock_client)
+
+                    with self.assertLogs("seed.utils.salesforce", level="ERROR") as logs:
+                        status, message = update_salesforce_property(self.org.id, view.id)
+
+                    assert not status
+                    assert message.startswith(f"Property View {view.id} / Benchmark ID a01Ea00000VqqMf : An exception of type")
+                    assert expected in message
+                    assert expected in logs.output[0]
+                    for text in (message, logs.output[0]):
+                        assert "<html>" not in text
+                        assert "Traceback" not in text
+                    assert not logs.records[0].exc_info
+
+        # so are errors when finding or creating contacts and accounts
+        self.sf_config.contact_email_column = self.site_eui_col
+        self.sf_config.contact_name_column = self.site_eui_col
+        self.sf_config.benchmark_contact_fieldname = "Contact__c"
+        self.sf_config.default_contact_account_name = "Default Account"
+        self.sf_config.save()
+        view.state.site_eui = 42
+        view.state.save()
+        mock_client = Mock()
+        mock_client.find_contact_by_email.side_effect = outage
+        mock_check_connection.return_value = (True, None, mock_client)
+        status, message = update_salesforce_property(self.org.id, view.id)
+        assert not status
+        assert (
+            message
+            == f"Error retrieving Salesforce Contact by email for property {view.id}: Salesforce is unavailable (HTTP 503). Try again later."
+        )
 
     # TODO: test auto sync works and sets date
 
@@ -923,13 +1280,7 @@ class SalesforceViewTestPermissions(AccessLevelBaseTestCase):
             self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.compliance_label.id])
 
             # enable sf
-            self.sf_config.url = settings.SF_INSTANCE
-            self.sf_config.username = settings.SF_USERNAME
-            self.sf_config.password = encrypt_secret(settings.SF_PASSWORD)
-            self.sf_config.security_token = encrypt_secret(settings.SF_SECURITY_TOKEN)
-            if settings.SF_DOMAIN == "test":
-                self.sf_config.domain = settings.SF_DOMAIN
-            self.sf_config.save()
+            configure_credentials(self.sf_config)
 
             url = reverse("api:v3:properties-update-salesforce") + f"?organization_id={self.org.pk}"
             params = json.dumps({"property_view_ids": [view.id]})

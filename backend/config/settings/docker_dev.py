@@ -95,11 +95,8 @@ if local_untracked_spec is None:
 else:
     from config.settings.local_untracked import *  # noqa: F403
 
-# salesforce testing
-if "SF_INSTANCE" not in vars():
-    # use env vars
-    SF_INSTANCE = env_var("SF_INSTANCE", "")
-    SF_USERNAME = env_var("SF_USERNAME", "")
-    SF_PASSWORD = env_var("SF_PASSWORD", "")
-    SF_DOMAIN = env_var("SF_DOMAIN", "")
-    SF_SECURITY_TOKEN = env_var("SF_SECURITY_TOKEN", "")
+# Salesforce testing: the My Domain URL (e.g., https://example.my.salesforce.com) and OAuth 2.0 Client Credentials of
+# an External Client App, from env vars unless local_untracked sets them
+SF_DOMAIN = globals().get("SF_DOMAIN", env_var("SF_DOMAIN", ""))
+SF_CONSUMER_KEY = globals().get("SF_CONSUMER_KEY", env_var("SF_CONSUMER_KEY", ""))
+SF_CONSUMER_SECRET = globals().get("SF_CONSUMER_SECRET", env_var("SF_CONSUMER_SECRET", ""))

@@ -4,20 +4,34 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
 import { Subject, takeUntil, tap } from 'rxjs'
-import type { BbSalesforceConfig, Column, Label, Organization, SalesforceConfig, SalesforceMapping } from '@seed/api'
+import type {
+  BbSalesforceConfig,
+  Column,
+  Label,
+  Organization,
+  SalesforceConfig,
+  SalesforceConfigFieldErrors,
+  SalesforceConfigSaveError,
+  SalesforceCredentials,
+  SalesforceMapping,
+} from '@seed/api'
 import { BbSalesforceService, ColumnService, LabelService, OrganizationService, SalesforceService } from '@seed/api'
-import { PageComponent, TableContainerComponent } from '@seed/components'
+import { AlertComponent, PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { DeleteModalComponent, FormModalComponent } from './modal'
 
+// The OAuth 2.0 Client Credentials fields, whose backend errors are shown with each field
+const CREDENTIAL_FIELDS = ['my_domain_url', 'consumer_key', 'consumer_secret'] as const
+type CredentialField = (typeof CREDENTIAL_FIELDS)[number]
+
 @Component({
   selector: 'seed-organizations-settings-salesforce-building-integration',
   templateUrl: './salesforce-building-integration.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
+  imports: [AlertComponent, MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
 })
 export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
@@ -28,8 +42,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _dialog = inject(MatDialog)
   private _snackBar = inject(SnackBarService)
-  passwordHidden = true
-  tokenHidden = true
+  consumerSecretHidden = true
   bbClientSecretHidden = true
   testConnectionStatus: 'idle' | 'success' | 'error' = 'idle'
   testConnectionMessage = ''
@@ -55,11 +68,10 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
       contact_rec_type: new FormControl(''),
       unique_benchmark_id_fieldname: new FormControl(''),
       seed_benchmark_id_column: new FormControl(null),
-      url: new FormControl(''),
-      username: new FormControl(''),
-      password: new FormControl(''),
-      security_token: new FormControl(''),
-      domain: new FormControl(''),
+      my_domain_url: new FormControl(''),
+      consumer_key: new FormControl(''),
+      // Write-only: never populated from the API. Blank (never null, even after a reset) keeps the stored secret
+      consumer_secret: new FormControl('', { nonNullable: true }),
       cycle_fieldname: new FormControl(''),
       status_fieldname: new FormControl(''),
       labels_fieldname: new FormControl(''),
@@ -87,6 +99,20 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
     }),
   })
 
+  /** Whether the integration is enabled without complete credentials, e.g., after credentials from earlier versions were removed */
+  get needsReconfiguration(): boolean {
+    const config = this.salesforceConfig
+    if (!this.salesforceForm.controls.salesforce_enabled.value || !config) {
+      return false
+    }
+    return !config.my_domain_url || !config.consumer_key || !config.consumer_secret_configured
+  }
+
+  /** The translation key that says whether a consumer secret is stored */
+  get consumerSecretStatus(): string {
+    return this.salesforceConfig?.consumer_secret_configured ? 'SF_CONSUMER_SECRET_CONFIGURED' : 'SF_CONSUMER_SECRET_NOT_CONFIGURED'
+  }
+
   ngOnInit(): void {
     this._organizationService.currentOrganization$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((organization) => {
       this.organization = organization
@@ -102,10 +128,18 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
       this.salesforceConfig = config
       for (const field of Object.keys(config)) {
         const key = `salesforceConfig.${field}`
-        if (this.salesforceForm.get(key)) {
+        // The consumer secret is write-only, so a config never populates it
+        if (field !== 'consumer_secret' && this.salesforceForm.get(key)) {
           this.salesforceForm.get(key).patchValue(config[field])
         }
       }
+      // A loaded or saved config replaces the form's values, so clear a typed secret too (it's never displayed)
+      this.salesforceForm.controls.salesforceConfig.controls.consumer_secret.setValue('')
+    })
+    // Errors from a rejected save are outdated once the form changes (e.g., reverting a changed consumer key resolves
+    // the error that asks for the consumer secret again)
+    this.salesforceForm.controls.salesforceConfig.valueChanges.pipe(takeUntil(this._unsubscribeAll$)).subscribe(() => {
+      this._clearFieldErrors()
     })
     this._bbSalesforceService.config$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((config) => {
       this.bbSalesforceConfig = config
@@ -202,12 +236,13 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
     return this.columns.find((c) => column_id === c.id).display_name
   }
 
-  togglePassword(): void {
-    this.passwordHidden = !this.passwordHidden
+  toggleConsumerSecret(): void {
+    this.consumerSecretHidden = !this.consumerSecretHidden
   }
 
-  toggleToken(): void {
-    this.tokenHidden = !this.tokenHidden
+  /** A backend error for a credential field from the last rejected save */
+  fieldError(field: CredentialField): string | null {
+    return (this.salesforceForm.controls.salesforceConfig.controls[field].getError('server') as string) ?? null
   }
 
   resetUpdateDate(): void {
@@ -219,8 +254,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
 
   testConnection(): void {
     this.testConnectionStatus = 'idle'
-    this.updateConfig()
-    this._salesforceService.test_connection(this.organization.id, this.salesforceConfig).subscribe({
+    this._salesforceService.test_connection(this.organization.id, this._credentials()).subscribe({
       next: () => {
         this.testConnectionStatus = 'success'
         this.testConnectionMessage = ''
@@ -239,26 +273,22 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
     this._setFormEnabledState(enabled)
   }
 
-  updateConfig(): void {
-    for (const field of Object.keys(this.salesforceForm.controls.salesforceConfig.controls)) {
-      this.salesforceConfig[field] = this.salesforceForm.get(`salesforceConfig.${field}`).value
-    }
-  }
-
   submit(): void {
     if (this.salesforceForm.valid) {
       this.organization.salesforce_enabled = this.salesforceForm.get('salesforce_enabled').value
-      this.updateConfig()
+      const config = this._configToSave()
       this._organizationService.updateSettings(this.organization).subscribe()
-      if (this.salesforceConfig.id) {
-        this._salesforceService.update(this.organization.id, this.salesforceConfig).subscribe((config) => {
-          this.salesforceConfig = config
-        })
-      } else {
-        this._salesforceService.create(this.organization.id, this.salesforceConfig).subscribe((config) => {
-          this.salesforceConfig = config
-        })
-      }
+      const save$ = config.id
+        ? this._salesforceService.update(this.organization.id, config)
+        : this._salesforceService.create(this.organization.id, config)
+      save$.subscribe({
+        next: (savedConfig) => {
+          this.salesforceConfig = savedConfig
+        },
+        error: (error: Partial<SalesforceConfigSaveError>) => {
+          this._showFieldErrors(error?.fieldErrors ?? {})
+        },
+      })
     }
   }
 
@@ -304,6 +334,43 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
     })
   }
 
+  /** The credentials to test, as typed (a blank consumer secret tests the stored one) */
+  private _credentials(): SalesforceCredentials {
+    const { my_domain_url, consumer_key, consumer_secret } = this.salesforceForm.controls.salesforceConfig.getRawValue()
+    return { my_domain_url: my_domain_url ?? '', consumer_key: consumer_key ?? '', consumer_secret }
+  }
+
+  /** The loaded config updated with the form's values (a blank consumer secret keeps the stored one) */
+  private _configToSave(): SalesforceConfig {
+    const config = { ...this.salesforceConfig }
+    for (const field of Object.keys(this.salesforceForm.controls.salesforceConfig.controls)) {
+      config[field] = this.salesforceForm.get(`salesforceConfig.${field}`).value
+    }
+    return config
+  }
+
+  /** Show the backend's errors for the credential fields with each field */
+  private _showFieldErrors(fieldErrors: SalesforceConfigFieldErrors): void {
+    for (const field of CREDENTIAL_FIELDS) {
+      const messages = fieldErrors[field]
+      if (messages?.length) {
+        const control = this.salesforceForm.controls.salesforceConfig.controls[field]
+        control.setErrors({ server: messages.join(' ') })
+        control.markAsTouched()
+      }
+    }
+  }
+
+  private _clearFieldErrors(): void {
+    for (const field of CREDENTIAL_FIELDS) {
+      const control = this.salesforceForm.controls.salesforceConfig.controls[field]
+      // The credential fields have no validators, so the backend's error is their only error
+      if (control.hasError('server')) {
+        control.setErrors(null)
+      }
+    }
+  }
+
   private _checkBbLoginStatus(): void {
     this._bbSalesforceService.verifyToken(this.organization.id).subscribe({
       next: (response) => {
@@ -317,11 +384,13 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
 
   private _setFormEnabledState(enabled: boolean): void {
     const fg = this.salesforceForm.get('salesforceConfig') as FormGroup
-    for (const field of Object.keys(fg.controls)) {
-      if (enabled) {
-        this.salesforceForm.get(`salesforceConfig.${field}`).enable()
-      } else {
-        this.salesforceForm.get(`salesforceConfig.${field}`).disable()
+    for (const control of Object.values(fg.controls)) {
+      // Only toggle controls whose state changes: enabling a control validates it again, which would clear the field
+      // errors of a failed save when the organization is reloaded after saving
+      if (enabled && control.disabled) {
+        control.enable()
+      } else if (!enabled && control.enabled) {
+        control.disable()
       }
     }
   }
