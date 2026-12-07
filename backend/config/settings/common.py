@@ -65,6 +65,14 @@ TEMPLATES = [
             ],
         },
     },
+    {
+        # For templates that users write: no tag libraries of installed apps, and no loaders
+        "NAME": "user_templates",
+        "BACKEND": "seed.utils.user_templates.BuiltinsOnlyTemplates",
+        "DIRS": [],
+        "APP_DIRS": False,
+        "OPTIONS": {"loaders": []},
+    },
 ]
 MIDDLEWARE = (
     "django.middleware.gzip.GZipMiddleware",
@@ -131,6 +139,9 @@ POST_OFFICE = {
         "post_office_backend": "django.core.mail.backends.console.EmailBackend",
     },
     "CELERY_ENABLED": True,
+    # Organization owners write the email templates. post_office validates them with this engine and uses it to render
+    # emails on delivery, but `mail.send` renders with the default engine, so SEED renders them itself (postoffice.py)
+    "TEMPLATE_ENGINE": "user_templates",
 }
 
 # Apps with tables created by migrations, but which 3rd-party apps depend on.

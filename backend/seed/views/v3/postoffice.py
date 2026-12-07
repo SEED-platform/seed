@@ -5,14 +5,17 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 from django.conf import settings
 from django.forms.models import model_to_dict
+from django.template import TemplateDoesNotExist, TemplateSyntaxError, engines
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from post_office import mail
+from rest_framework.exceptions import ValidationError
 
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.models import PostOfficeEmail, PostOfficeEmailTemplate, PropertyState, TaxLotState
 from seed.serializers.postoffice import PostOfficeEmailSerializer, PostOfficeSerializer
 from seed.utils.api_schema import AutoSchemaHelper, extend_schema_org_query_param
+from seed.utils.user_templates import ENGINE_NAME
 from seed.utils.viewsets import SEEDOrgModelViewSet
 
 
@@ -132,16 +135,39 @@ class PostOfficeEmailViewSet(SEEDOrgModelViewSet):
 
         org_id = self.get_organization(self.request)
         properties = state.objects.filter(id__in=inventory_id, **{org_filter: org_id})
+        if not properties:
+            return
+        template = PostOfficeEmailTemplate.objects.filter(id=template_id, organization_id=org_id).first()
+        if template is None:
+            raise ValidationError({"template_id": ["No such email template."]})
 
-        for prop in properties:  # loop to include details in template
-            context = {}
-            for key, value in model_to_dict(prop).items():
-                context[key] = value
+        # Include the details of each property or tax lot in its email. Templates can follow relations and call methods
+        # of the objects they're given, so leave out the many-to-many fields (e.g., measures, whose organization leads
+        # to its users), which model_to_dict returns as model instances. The other values are plain data
+        contexts = [
+            (prop.owner_email, model_to_dict(prop, exclude=[field.name for field in state._meta.many_to_many])) for prop in properties
+        ]
+
+        # Owners write the templates, so they're rendered with only Django's built-in tags and filters. mail.send would
+        # render them with the default engine, which can load any installed tag library. Every email is rendered before
+        # any is sent, so a template that can't be rendered sends none
+        engine = engines[ENGINE_NAME]
+        try:
+            templates = [engine.from_string(source) for source in (template.subject, template.content, template.html_content)]
+            emails = [(owner_email, [t.render(context) for t in templates]) for owner_email, context in contexts]
+        except (TemplateDoesNotExist, TemplateSyntaxError) as e:
+            raise ValidationError({"template_id": [f"The email template can't be used: {e}"]}) from e
+        except Exception as e:
+            # Any other error is from the template too, e.g., a {% url %} that doesn't exist or a filter's bad argument
+            raise ValidationError({"template_id": ["The email template can't be rendered."]}) from e
+
+        for owner_email, (subject, message, html_message) in emails:
             ptr = mail.send(
-                prop.owner_email,
+                owner_email,
                 settings.SERVER_EMAIL,
-                template=PostOfficeEmailTemplate.objects.get(id=template_id, organization_id=org_id),
-                context=context,
+                subject=subject,
+                message=message,
+                html_message=html_message,
                 backend="post_office_backend",
             )
 
@@ -156,7 +182,7 @@ class PostOfficeEmailViewSet(SEEDOrgModelViewSet):
                 "bcc": ptr.bcc,
                 "subject": ptr.subject,
                 "message": ptr.message,
-                "html_message": ptr.message,
+                "html_message": ptr.html_message,
                 "status": ptr.status,
                 "priority": ptr.priority,
                 "created": ptr.created,
@@ -164,7 +190,7 @@ class PostOfficeEmailViewSet(SEEDOrgModelViewSet):
                 "scheduled_time": ptr.scheduled_time,
                 "headers": ptr.headers,
                 "context": ptr.context,
-                "template_id": ptr.template_id,
+                "template_id": template.id,
                 "backend_alias": ptr.backend_alias,
                 "number_of_retries": ptr.number_of_retries,
                 "expires_at": ptr.expires_at,

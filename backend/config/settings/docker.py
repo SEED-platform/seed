@@ -87,12 +87,13 @@ else:
 EMAIL_BACKEND = env_var("DJANGO_EMAIL_BACKEND", "django_ses.SESBackend")
 PASSWORD_RESET_EMAIL = SERVER_EMAIL
 DEFAULT_FROM_EMAIL = SERVER_EMAIL
+# extends common's settings, which include the engine for the email templates that users write
 POST_OFFICE = {
+    **POST_OFFICE,
     "BACKENDS": {
         "default": EMAIL_BACKEND,
         "post_office_backend": EMAIL_BACKEND,
     },
-    "CELERY_ENABLED": True,
 }
 
 # PostgreSQL DB config

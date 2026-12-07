@@ -391,6 +391,19 @@ class OwnerAddUserViewsTest(TestCase):
         self.assertEqual([line for line in mail.outbox[0].body.splitlines() if token[-10:] in line], [url])
         self.assertNotIn(settings.SECRET_KEY, mail.outbox[0].body)
 
+    def test_invite_email_is_plain_text(self):
+        # The owner's text and signature aren't HTML-escaped
+        self.org.new_user_email_content = "Hi {{first_name}}, Tom & Jerry's team invited you: {{sign_up_link}}"
+        self.org.new_user_email_signature = "R&D <team>"
+        self.org.save()
+
+        user = self._invite(self.new_user_data["email"])
+
+        self._emailed_signup_url(user)
+        body = mail.outbox[0].body
+        self.assertTrue(body.startswith("Hi New, Tom & Jerry's team invited you: \n"), body)
+        self.assertTrue(body.endswith("\n\nR&D <team>"), body)
+
     def test_reinviting_a_pending_account_keeps_its_earlier_signup_link_valid(self):
         user = self._invite(self.new_user_data["email"])
         _, first_token = self._emailed_signup_url(user)

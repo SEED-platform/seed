@@ -107,9 +107,8 @@ def invite_to_seed(domain, email_address, token, organization, user_pk, first_na
     if not link_count:
         content += f"\n\n{sign_up_url}"
 
-    body = Template("{{content}}\n\n{{signature}}").render(
-        Context({"content": content, "signature": organization.new_user_email_signature})
-    )
+    # a plain-text email, so nothing is HTML-escaped
+    body = f"{content}\n\n{organization.new_user_email_signature}"
 
     send_mail(organization.new_user_email_subject, body, organization.new_user_email_from, [email_address])
     try:
