@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 from django.conf import settings
+from django.contrib.auth import SESSION_KEY
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
@@ -27,6 +28,20 @@ class AccountActivationTest(TestCase):
         link = f"{urlsafe_base64_encode(force_bytes(user.pk))}/{default_token_generator.make_token(user)}"
 
         self.assertRegex(link, rf"^{ACCOUNT_LINK_PARAMS}$")
+
+    def test_valid_activation_link_activates_and_logs_in(self):
+        user = User.objects.create_user(username="new_user@demo.com", email="new_user@demo.com", is_active=False)
+        # The activation route only exists when self-registration is enabled, so call the view directly
+        request = RequestFactory().get("/activate/")
+        request.user = AnonymousUser()
+        request.session = self.client.session
+
+        response = activate(request, urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user))
+
+        self.assertEqual(response.status_code, 302)
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertEqual(request.session[SESSION_KEY], str(user.pk))
 
     def test_invalid_activation_link_shows_an_error_page(self):
         # The activation route only exists when self-registration is enabled, so call the view directly

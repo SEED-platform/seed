@@ -151,7 +151,8 @@ def activate(request, uidb64, token):
     if user is not None and default_token_generator.check_token(user, token):
         user.is_active = True
         user.save()
-        login(request, user)
+        # With more than one authentication backend (django-axes), login() needs to be told which one checked the user
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         return HttpResponseRedirect(settings.LOGIN_REDIRECT_URL)
     else:
         return render(request, "landing/account_activation_invalid.html", {"debug": settings.DEBUG})
