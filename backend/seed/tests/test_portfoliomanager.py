@@ -8,15 +8,15 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import json
 import locale
 import os
+import tempfile
 from datetime import datetime
 from io import BytesIO
 from os import path
 from pathlib import Path
-from unittest import mock, skip, skipIf
+from unittest import mock, skipUnless
 
 import pandas as pd
 import pytest
-import requests
 import xmltodict
 from django.test import TestCase
 from django.urls import reverse_lazy
@@ -30,24 +30,13 @@ from seed.views.v3.portfolio_manager import PMError, PortfolioManagerImport
 
 PM_UN = "SEED_PM_UN"
 PM_PW = "SEED_PM_PW"
-pm_skip_test_check = skipIf(
-    not os.environ.get(PM_UN, False) and not os.environ.get(PM_PW, False),  # noqa: PLW1508
-    f'Cannot run "expect-pass" PM unit tests without {PM_UN} and {PM_PW} in environment',
-)
-
-# override this decorator for more pressing conditions
-try:
-    pm_avail_check = requests.get("https://isthewallbuilt.inbelievable.com/api.json", timeout=5)
-    string_response = pm_avail_check.json()["status"]
-    skip_due_to_espm_down = string_response == "no"
-
-    if skip_due_to_espm_down:
-        pm_skip_test_check = skip("ESPM is likely down temporarily, ESPM tests will not run")
-except Exception:  # noqa: S110
-    pass
+# Only run these tests if credentials are set
+HAS_PM_CREDENTIALS = bool(os.environ.get(PM_UN) and os.environ.get(PM_PW))
+pm_skip_test_check = skipUnless(HAS_PM_CREDENTIALS, f"Set {PM_UN} and {PM_PW} to run the tests that contact ESPM")
 
 
 class PortfolioManagerImportTest(TestCase):
+    @pm_skip_test_check
     def test_unsuccessful_login(self):
         # To test a successful login, we'd have to include valid PM credentials, which we don't want to do,
         # so I will at least test an unsuccessful login attempt here
@@ -478,20 +467,14 @@ class PortfolioManagerSingleReportXSLX(TestCase):
         if not self.pm_un or not self.pm_pw:
             self.fail(f"Somehow PM test was initiated without {PM_UN} or {PM_PW} in the environment")
 
-        self.output_dir = Path(__file__).parent.absolute() / "output"
-        if not self.output_dir.exists():
-            os.mkdir(self.output_dir)
+        self.output_dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     @pm_skip_test_check
     def test_single_report_download(self):
         # PM ID 22178850 is a more complete test case with meter data
         pm_id = 22178850
 
-        # remove the file if it exists
         new_file = self.output_dir / f"single_property_{pm_id}.xlsx"
-        if new_file.exists():
-            new_file.unlink()
-        self.assertFalse(new_file.exists())
 
         pm = PortfolioManagerImport(self.pm_un, self.pm_pw)
 
@@ -542,6 +525,7 @@ class PortfolioManagerReportParsingTest(TestCase):
             self.assertEqual(properties[0]["propertyFloorAreaBuildingsAndParking"], "89250.0")
 
 
+@pm_skip_test_check
 class PortfolioManagerCustomDownloadTest(TestCase):
     def setUp(self):
         user_details = {
