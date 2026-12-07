@@ -6,6 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import datetime as dt
 import json
 import logging
+from urllib.parse import quote
 
 from django.conf import settings
 from django.utils import timezone
@@ -26,6 +27,19 @@ logger = logging.getLogger(__name__)
 AUTO_SYNC_NAME = "salesforce_sync_org-"
 
 
+def quote_record_id(record_id):
+    """Quote a user-editable Salesforce record ID so that it stays a single path segment of the API URL
+
+    simple-salesforce rejects "../" in record IDs, but not "%2e%2e/", which requests then sends as "../"
+    """
+    return quote(str(record_id), safe="")
+
+
+def refuse_redirects(session):
+    """Salesforce's APIs don't redirect, so don't follow a redirect to another host"""
+    session.max_redirects = 0
+
+
 def test_connection(params):
     """test Salesforce connection with credentials stored in the salesforce_config model"""
     status = False
@@ -34,6 +48,7 @@ def test_connection(params):
         return status, "Salesforce is disabled on this deployment", None
     try:
         sf = SalesforceClient(connection_params=params)
+        refuse_redirects(sf.session)
         if isinstance(sf, SalesforceClient):
             status = True
         return status, message, sf
@@ -496,7 +511,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
             # fallback: assume benchmark_id is already the Salesforce benchmark ID
             sf_benchmark_id = benchmark_id
             # print(f" no unique benchmark id fieldname configured; using provided benchmark ID directly: {sf_benchmark_id}")
-        salesforce_client.update_benchmark(sf_benchmark_id, **params)
+        salesforce_client.update_benchmark(quote_record_id(sf_benchmark_id), **params)
 
         status = True
 

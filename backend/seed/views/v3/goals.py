@@ -13,7 +13,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_serializer, extend_schema_view
 from rest_framework import serializers, status
 from rest_framework.decorators import action
-from simple_salesforce import Salesforce
+from simple_salesforce import Salesforce, format_soql
 
 from seed.decorators import ajax_request, get_bb_salesforce_config
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
@@ -47,6 +47,7 @@ from seed.utils.goals import (
     percentage_difference,
     set_transaction_data,
 )
+from seed.utils.salesforce import quote_record_id, refuse_redirects
 from seed.utils.search import FilterError, build_view_filters_and_sorts, filter_views_on_related
 from seed.utils.viewsets import ModelViewSetWithoutPatch
 
@@ -141,7 +142,7 @@ salesforce_annual_report_fields = {
 }
 
 salesforce_config_error_description = (
-    "If the organization's BB Salesforce connection is missing or incomplete, "
+    "If the organization's BB Salesforce connection is missing, incomplete, or invalid, "
     'the response is `{"status": "error", "valid": false, "response": "<message>"}` (also with HTTP 200).'
 )
 
@@ -437,7 +438,6 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         cycle_name_by_salesforce_annual_report_id = {
             cg.salesforce_annual_report_id: cg.current_cycle.name for cg in cycle_goals if cg.salesforce_annual_report_id
         }
-        stringy_list_of_salesforce_annual_report_id = ", ".join([f"'{k}'" for k in cycle_name_by_salesforce_annual_report_id])
         access_token = get_cache_raw(f"access_token_{org_id}")
         salesforce_fields = [
             "Id",
@@ -459,9 +459,15 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         response = requests.get(
             f"{bb_salesforce_config.salesforce_url}/data/v64.0/query?",
             params={
-                "q": f"SELECT {', '.join(salesforce_fields)} FROM Annual_Report__c WHERE Id IN ({stringy_list_of_salesforce_annual_report_id})",  # noqa: S608 no fear of sql injection as the id comes from the db, and must be an int
+                # the annual report IDs are user-editable, so they're quoted and escaped
+                "q": format_soql(
+                    "SELECT {:literal} FROM Annual_Report__c WHERE Id IN {}",
+                    ", ".join(salesforce_fields),
+                    list(cycle_name_by_salesforce_annual_report_id),
+                ),
             },
             headers={"Authorization": f"Bearer {access_token}"},
+            allow_redirects=False,
             timeout=300,
         )
         # check response and handle errors
@@ -543,6 +549,7 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
                 instance_url=bb_salesforce_config.salesforce_url,
                 session_id=access_token,
             )
+            refuse_redirects(sf.session)
         except Exception as e:
             logger.error(f"Error connecting to Salesforce: {e}")
             return JsonResponse(
@@ -569,7 +576,7 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
             update_dict["BB_BBC_Data_Review_Status__c"] = review_status
 
         try:
-            sf.Annual_Report__c.update(cycle_goal.salesforce_annual_report_id, update_dict)
+            sf.Annual_Report__c.update(quote_record_id(cycle_goal.salesforce_annual_report_id), update_dict)
         except Exception as e:
             logger.error(f"Error updating Salesforce Annual Report {cycle_goal.salesforce_annual_report_name}: {e}")
             return JsonResponse(
@@ -579,7 +586,7 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         # TODO: this should ONLY happen when we are updating the current report.
         try:
             sf.Goal__c.update(
-                cycle_goal.goal.salesforce_goal_id,
+                quote_record_id(cycle_goal.goal.salesforce_goal_id),
                 {
                     "BB_Other_Baseline__c": summary["baseline_total_kbtu"],
                     "BB_BBC_Portfolio_Average_EUI_Baseline__c": summary["baseline_weighted_eui"],
@@ -631,6 +638,7 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
                 instance_url=bb_salesforce_config.salesforce_url,
                 session_id=access_token,
             )
+            refuse_redirects(sf.session)
         except Exception as e:
             logger.error(f"Error connecting to Salesforce: {e}")
             return JsonResponse(
@@ -647,7 +655,7 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
                 "BB_New_Energy_Savings_for_Current_Year__c": summary["baseline_total_kbtu"] - summary["current_total_kbtu"],
             }
             try:
-                sf.Annual_Report__c.update(cycle_goal.salesforce_annual_report_id, update_dict)
+                sf.Annual_Report__c.update(quote_record_id(cycle_goal.salesforce_annual_report_id), update_dict)
             except Exception as e:
                 logger.error(f"Error updating Salesforce Annual Report {cycle_goal.salesforce_annual_report_name}: {e}")
                 return JsonResponse(
@@ -810,9 +818,13 @@ class CycleGoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         response = requests.get(
             f"{bb_salesforce_config.salesforce_url}/data/v64.0/query?",
             params={
-                "q": f"SELECT {', '.join(salesforce_fields)} FROM Annual_Report__c WHERE Id = '{salesforce_annual_report_id}'",  # noqa: S608 no fear of sql injection as the id comes from the db, and must be an int
+                # the annual report ID is user-editable, so it's quoted and escaped
+                "q": format_soql(
+                    "SELECT {:literal} FROM Annual_Report__c WHERE Id = {}", ", ".join(salesforce_fields), salesforce_annual_report_id
+                ),
             },
             headers={"Authorization": f"Bearer {access_token}"},
+            allow_redirects=False,
             timeout=300,
         )
         annual_report = response.json()["records"][0]

@@ -4,9 +4,11 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import json
+from collections import defaultdict
 from datetime import datetime
 from unittest import mock
 
+import responses
 from django.test import override_settings
 from django.urls import reverse_lazy
 
@@ -770,6 +772,75 @@ class GoalViewTests(AccessLevelBaseTestCase):
         assert response.status_code == 200
         mock_salesforce.assert_called_once_with(instance_url=salesforce_url, session_id="example_token")
         mock_salesforce.return_value.Annual_Report__c.update.assert_called_once()
+
+    @override_settings(SEED_SALESFORCE_ENABLED=True)
+    @mock.patch("seed.views.v3.goals.requests.get")
+    def test_salesforce_summaries_escape_annual_report_ids(self, mock_get):
+        # Set Up - annual report IDs are user-editable
+        BBSalesforceConfig.objects.create(
+            organization=self.org,
+            salesforce_url="https://example.my.salesforce.com/services",
+            client_id="id",
+            client_secret=encrypt_secret("secret"),
+        )
+        self.child_cycle_goal.salesforce_annual_report_id = "a1' OR Id != '"
+        self.child_cycle_goal.save()
+        annual_report = defaultdict(lambda: None, BB_Goal__r=defaultdict(lambda: None))
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.side_effect = [{"records": []}, {"records": [annual_report]}]
+        self.login_as_child_member()
+
+        # Action
+        params = f"?organization_id={self.org.id}"
+        goal_url = reverse_lazy("api:v3:goals-salesforce-summary", args=[self.child_goal.id]) + params
+        cycle_goal_url = reverse_lazy("api:v3:goal-cycles-salesforce-summary", args=[self.child_goal.id, self.child_cycle_goal.id]) + params
+        assert self.client.get(goal_url).status_code == 200
+        assert self.client.get(cycle_goal_url).status_code == 200
+
+        # Assertion
+        queries = [call.kwargs["params"]["q"] for call in mock_get.call_args_list]
+        assert queries[0].endswith(" FROM Annual_Report__c WHERE Id IN ('a1\\' OR Id != \\'')")
+        assert queries[1].endswith(" FROM Annual_Report__c WHERE Id = 'a1\\' OR Id != \\''")
+        assert all(call.kwargs["allow_redirects"] is False for call in mock_get.call_args_list)
+
+    @override_settings(SEED_SALESFORCE_ENABLED=True)
+    @responses.activate
+    def test_salesforce_updates_stay_on_the_record_and_refuse_redirects(self):
+        # Set Up - annual report IDs are user-editable. simple-salesforce rejects "../", but not "%2e%2e/", which
+        # requests would then send as "../" (e.g., to an Apex REST handler of the attacker's own Salesforce org)
+        BBSalesforceConfig.objects.create(
+            organization=self.org,
+            salesforce_url="https://example.my.salesforce.com/services",
+            client_id="id",
+            client_secret=encrypt_secret("secret"),
+        )
+        set_cache_raw(f"access_token_{self.org.id}", "example_token")
+        self.child_cycle_goal.salesforce_annual_report_id = "%2e%2e/%2e%2e/apexrest/x"
+        self.child_cycle_goal.save()
+        self.child_goal.goalnote_set.update(passed_checks=True)
+        record_url = (
+            "https://example.my.salesforce.com/services/data/v59.0/sobjects/Annual_Report__c/%252e%252e%2F%252e%252e%2Fapexrest%2Fx"
+        )
+        redirect = responses.add(responses.PATCH, record_url, status=307, headers={"Location": "http://169.254.169.254/"})
+        internal_host = responses.add(responses.PATCH, "http://169.254.169.254/", status=204)
+        self.login_as_root_member()
+
+        for requests_sent, (endpoint, data) in enumerate(
+            [
+                ("update-salesforce-current", {"cycle_goal_id": self.child_cycle_goal.id}),
+                ("update-salesforce-historical", {"cycle_goal_ids": [self.child_cycle_goal.id]}),
+            ],
+            start=1,
+        ):
+            with self.subTest(endpoint=endpoint):
+                # Action
+                url = reverse_lazy(f"api:v3:goals-{endpoint}", args=[self.child_goal.id]) + "?organization_id=" + str(self.org.id)
+                response = self.client.put(url, data=json.dumps(data), content_type="application/json")
+
+                # Assertion - the ID stays one path segment, and the redirect isn't followed
+                assert response.status_code == 500
+                assert redirect.call_count == requests_sent
+                assert internal_host.call_count == 0
 
     def test_portfolio_summary(self):
         self.login_as_child_member()

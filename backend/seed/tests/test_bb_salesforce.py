@@ -3,8 +3,10 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from unittest.mock import patch
 from urllib.parse import quote_plus
 
+import requests
 import responses
 from django.test import override_settings
 from django.urls import reverse_lazy
@@ -22,7 +24,7 @@ class BBSalesforceViewSetTests(AccessLevelBaseTestCase):
     def setUp(self):
         super().setUp()
 
-        self.salesforce_url = "http://test.com"
+        self.salesforce_url = "https://example.my.salesforce.com/services"
         self.bb_salesforce_config = BBSalesforceConfig.objects.create(
             organization=self.org,
             salesforce_url=self.salesforce_url,
@@ -162,18 +164,52 @@ class BBSalesforceViewSetTests(AccessLevelBaseTestCase):
         assert "can't be decrypted" in response.json()["response"]
         assert len(responses.calls) == 0
 
-    def test_login_url_invalid_url(self):
+    @responses.activate
+    def test_urls_other_than_salesforce_apis_are_never_requested(self):
+        # Set Up - URLs saved before they were validated; `responses` raises if any of them is requested
+        set_cache_raw(f"access_token_{self.org.id}", "example access token")
+        endpoints = ["login-url", "verify-token", "partners", "get-token"]
+
+        for salesforce_url in [
+            "Im not a valid url",
+            "",
+            "http://169.254.169.254/latest/meta-data",
+            "https://evil.example\\.salesforce.com/services",
+            "https://evil.example@example.my.salesforce.com/services",
+            "https://example.my.salesforce.com:8443/services",
+            "https://example.my.salesforce.com/services/apexrest/x",
+        ]:
+            self.bb_salesforce_config.salesforce_url = salesforce_url
+            self.bb_salesforce_config.save()
+            for endpoint in endpoints:
+                with self.subTest(salesforce_url=salesforce_url, endpoint=endpoint):
+                    # Action
+                    url = reverse_lazy(f"api:v3:bb_salesforce-{endpoint}") + "?organization_id=" + str(self.org.id)
+                    response = self.client.get(url, content_type="application/json")
+
+                    #  Assertion
+                    assert response.status_code == 200
+                    assert response.json()["valid"] is False
+                    assert "not properly configured" in response.json()["response"]
+
+        assert len(responses.calls) == 0
+
+    @responses.activate
+    def test_redirects_are_not_followed(self):
         # Set Up
-        self.bb_salesforce_config.salesforce_url = "Im not a valid url"
-        self.bb_salesforce_config.save()
+        set_cache_raw(f"access_token_{self.org.id}", "example access token")
+        responses.add(responses.GET, f"{self.salesforce_url}/oauth2/userinfo", status=302, headers={"Location": "http://169.254.169.254/"})
+        responses.add(responses.GET, "http://169.254.169.254/", status=200)
 
         # Action
-        url = reverse_lazy("api:v3:bb_salesforce-login-url") + "?organization_id=" + str(self.org.id)
+        url = reverse_lazy("api:v3:bb_salesforce-verify-token") + "?organization_id=" + str(self.org.id)
         response = self.client.get(url, content_type="application/json")
 
         #  Assertion
-        assert response.status_code == 400
-        assert response.json()["message"] == "Invalid Salesforce URL"
+        assert response.json()["valid"] is False
+        assert [call.request.url for call in responses.calls] == [
+            f"{self.salesforce_url}/oauth2/userinfo?access_token=example+access+token&format=json"
+        ]
 
     def test_logout(self):
         # Set Up
@@ -361,9 +397,11 @@ class BBSalesforceViewSetTests(AccessLevelBaseTestCase):
 
         # Action
         url = reverse_lazy("api:v3:bb_salesforce-partners") + "?organization_id=" + str(self.org.id)
-        response = self.client.get(url, content_type="application/json")
+        with patch("seed.views.v3.bb_salesforce.requests.get", wraps=requests.get) as mock_get:
+            response = self.client.get(url, content_type="application/json")
 
-        #  Assertion
+        #  Assertion - the response is shown to members, so a redirect to another host isn't followed
+        assert mock_get.call_args.kwargs["allow_redirects"] is False
         assert response.status_code == 200
         assert response.json()["results"] == [
             {

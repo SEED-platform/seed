@@ -14,6 +14,7 @@ from rest_framework.exceptions import PermissionDenied
 from seed.lib.superperms.orgs.models import OrganizationUser
 from seed.lib.superperms.orgs.permissions import get_org_id
 from seed.models import BBSalesforceConfig
+from seed.models.bb_salesforce_config import is_salesforce_api_url
 from seed.serializers.pint import PintJSONEncoder
 from seed.utils.api import drf_api_endpoint
 from seed.utils.cache import get_lock, lock_cache, make_key, unlock_cache
@@ -206,7 +207,8 @@ def get_bb_salesforce_config(func):
                 {"status": "error", "valid": False, "response": "Org has no portfolio Salesforce connection."}, status=status.HTTP_200_OK
             )
         elif (
-            bb_salesforce_config.salesforce_url is None
+            # checked here too for URLs saved before they were validated
+            not is_salesforce_api_url(bb_salesforce_config.salesforce_url)
             or bb_salesforce_config.client_id is None
             # the secret is stored encrypted, and is only decrypted where it is used
             or not bb_salesforce_config.client_secret

@@ -8,8 +8,6 @@ import logging
 import requests
 from django.conf import settings
 from django.contrib.sites.models import Site
-from django.core.exceptions import ValidationError
-from django.core.validators import URLValidator
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
@@ -82,17 +80,8 @@ def _get_redirect_uri():
 
 
 def _get_pkce(bb_salesforce_config):
-    response = requests.get(f"{bb_salesforce_config.salesforce_url}/oauth2/pkce/generator", timeout=10)
+    response = requests.get(f"{bb_salesforce_config.salesforce_url}/oauth2/pkce/generator", allow_redirects=False, timeout=10)
     return response.json()["code_verifier"], response.json()["code_challenge"]
-
-
-def is_valid_url(url):
-    validator = URLValidator()
-    try:
-        validator(url)
-        return True
-    except ValidationError:
-        return False
 
 
 def _status_response(**fields):
@@ -102,8 +91,8 @@ def _status_response(**fields):
 @extend_schema_org_query_param
 class BBSalesforceViewSet(viewsets.ViewSet, OrgMixin):
     """
-    If the organization has no complete BB Salesforce connection (URL, client ID, and client secret), the
-    response is HTTP 200 with `{"status": "error", "valid": false, "response": "<reason>"}` instead.
+    If the organization has no complete, valid BB Salesforce connection (an https://<instance>.salesforce.com/services
+    URL, a client ID, and a client secret), the response is HTTP 200 with `{"status": "error", "valid": false, "response": "<reason>"}` instead.
     """
 
     def initial(self, request, *args, **kwargs):
@@ -125,10 +114,6 @@ class BBSalesforceViewSet(viewsets.ViewSet, OrgMixin):
         # we are going to need the code_verifier when the user has logged in and wants a token
 
         org_id = get_org_id(request)
-
-        # validate URL
-        if not is_valid_url(bb_salesforce_config.salesforce_url):
-            return JsonResponse({"status": "error", "message": "Invalid Salesforce URL"}, status=status.HTTP_400_BAD_REQUEST)
 
         code_verifier, code_challenge = _get_pkce(bb_salesforce_config)
         set_cache_raw(f"code_verifier_{org_id}", code_verifier)
@@ -216,6 +201,7 @@ class BBSalesforceViewSet(viewsets.ViewSet, OrgMixin):
                 "code_verifier": code_verifier,
             },
             headers={"accept": "application/json"},
+            allow_redirects=False,
             timeout=300,
         )
 
@@ -246,10 +232,6 @@ class BBSalesforceViewSet(viewsets.ViewSet, OrgMixin):
         if access_token is None:
             return JsonResponse({"status": "success", "valid": False, "message": "No existing token"}, status=status.HTTP_200_OK)
 
-        # validate URL
-        if not is_valid_url(bb_salesforce_config.salesforce_url):
-            return JsonResponse({"status": "success", "valid": False, "message": "Invalid Salesforce URL"}, status=status.HTTP_200_OK)
-
         # check the token is still valid
         response = requests.get(
             f"{bb_salesforce_config.salesforce_url}/oauth2/userinfo",
@@ -258,6 +240,7 @@ class BBSalesforceViewSet(viewsets.ViewSet, OrgMixin):
                 "format": "json",
             },
             headers={"accept": "application/json"},
+            allow_redirects=False,
             timeout=300,
         )
 
@@ -289,6 +272,7 @@ class BBSalesforceViewSet(viewsets.ViewSet, OrgMixin):
                 "q": "SELECT Id,  Name, (SELECT Id, Name FROM Goals__r) FROM Account",
             },
             headers={"Authorization": f"Bearer {access_token}"},
+            allow_redirects=False,
             timeout=300,
         )
 
@@ -357,6 +341,7 @@ class BBSalesforceViewSet(viewsets.ViewSet, OrgMixin):
                 "q": format_soql("SELECT Id,  Name FROM Annual_Report__c WHERE BB_Goal__c = {}", salesforce_goal_id),
             },
             headers={"Authorization": f"Bearer {access_token}"},
+            allow_redirects=False,
             timeout=300,
         )
 

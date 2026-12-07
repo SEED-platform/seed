@@ -171,7 +171,7 @@ class SalesforceConfigViewSet(viewsets.ViewSet, OrgMixin):
     def salesforce_connection(self, request):
         """
         Tests connection to Salesforce using passed-in credentials (may not be saved yet).
-        `url` takes precedence over `instance`; `domain` is optional (e.g., "test" for a sandbox)
+        `url` takes precedence over `instance`; `domain` is "test" for a sandbox, or blank
         """
 
         self.get_organization(request)
@@ -190,9 +190,15 @@ class SalesforceConfigViewSet(viewsets.ViewSet, OrgMixin):
         params["username"] = data.get("username", None)
         params["password"] = data.get("password", None)
         params["security_token"] = data.get("security_token", None)
-        domain = data.get("domain", None)
-        if domain:
-            params["domain"] = data.get("domain")
+        # The login host is https://{domain}.salesforce.com, so any other value could send these credentials to
+        # another host. Like syncing (see `retrieve_connection_params`), only "test" is used. Saving trims it too
+        domain = str(data.get("domain") or "").strip()
+        if domain not in ("", "login", "test"):
+            return JsonResponse(
+                {"status": "error", "message": "Domain must be 'test' for a sandbox or left blank"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        if domain == "test":
+            params["domain"] = domain
 
         # connect
         status_msg, message, _sf = test_connection(params)

@@ -135,6 +135,8 @@ describe('PortfolioSummaryComponent', () => {
   let updateHistoricalNoteSpy: jasmine.Spy
   let listByCycleGoalSpy: jasmine.Spy
   let verifyTokenSpy: jasmine.Spy
+  let getLoginUrlSpy: jasmine.Spy
+  let alertSpy: jasmine.Spy
   let dialogOpenSpy: jasmine.Spy
   let routerNavigateSpy: jasmine.Spy
 
@@ -155,6 +157,8 @@ describe('PortfolioSummaryComponent', () => {
     updateHistoricalNoteSpy = jasmine.createSpy('updateHistoricalNote').and.returnValue(of({}))
     listByCycleGoalSpy = jasmine.createSpy('listByCycleGoal').and.returnValue(of([]))
     verifyTokenSpy = jasmine.createSpy('verifyToken').and.returnValue(of({ valid: true }))
+    getLoginUrlSpy = jasmine.createSpy('getLoginUrl').and.returnValue(of({ url: 'http://sf.example.com' }))
+    alertSpy = jasmine.createSpy('alert')
     dialogOpenSpy = jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(null) })
     routerNavigateSpy = jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true))
 
@@ -187,13 +191,13 @@ describe('PortfolioSummaryComponent', () => {
           provide: SalesforcePortfolioService,
           useValue: {
             verifyToken: verifyTokenSpy,
-            getLoginUrl: jasmine.createSpy('getLoginUrl').and.returnValue(of({ url: 'http://sf.example.com' })),
+            getLoginUrl: getLoginUrlSpy,
           },
         },
         { provide: UserService, useValue: { currentUser$: of({ org_user_id: 99 }) } },
         { provide: MatDialog, useValue: { open: dialogOpenSpy } },
         { provide: Router, useValue: { navigate: routerNavigateSpy } },
-        { provide: SnackBarService, useValue: { success: jasmine.createSpy('success'), alert: jasmine.createSpy('alert') } },
+        { provide: SnackBarService, useValue: { success: jasmine.createSpy('success'), alert: alertSpy } },
         { provide: DeploymentConfigService, useValue: { config$: deploymentConfigSubject.asObservable() } },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
       ],
@@ -244,6 +248,20 @@ describe('PortfolioSummaryComponent', () => {
     it('should store the current organization', () => {
       orgSubject.next(mockOrganization)
       expect(component.organization).toEqual(mockOrganization)
+    })
+  })
+
+  // ─── loginToSalesforce ──────────────────────────────────────────────────────
+
+  describe('loginToSalesforce', () => {
+    it('should show why instead of redirecting when there is no login URL', () => {
+      orgSubject.next(mockOrganization)
+      const reason = 'Portfolio Salesforce Connection is not properly configured.'
+      getLoginUrlSpy.and.returnValue(of({ status: 'error', valid: false, response: reason }))
+
+      component.loginToSalesforce()
+
+      expect(alertSpy).toHaveBeenCalledWith(reason)
     })
   })
 

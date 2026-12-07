@@ -9,12 +9,14 @@ from unittest import skipUnless
 from unittest.mock import Mock, patch
 
 import pytest
+import requests
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.urls import reverse
 from django.utils.timezone import get_current_timezone
 from django_celery_beat.models import PeriodicTask
+from seed_salesforce.salesforce_client import SalesforceClient
 from simple_salesforce.exceptions import SalesforceMalformedRequest
 
 from seed.landing.models import SEEDUser as User
@@ -33,6 +35,7 @@ from seed.tests.util import AccessLevelBaseTestCase, DataMappingBaseTestCase
 from seed.utils.encrypt import decrypt_secret, encrypt_secret, is_encrypted
 from seed.utils.organizations import create_organization
 from seed.utils.salesforce import retrieve_connection_params, update_salesforce_property
+from seed.utils.salesforce import test_connection as connect_to_salesforce  # aliased so that pytest doesn't collect it
 from seed.views.v3.label_inventories import LabelInventoryViewSet
 
 HAS_LIVE_SALESFORCE_CREDENTIALS = all(
@@ -296,6 +299,30 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         self.assertEqual(data["status"], "error")
         self.assertIn("Salesforce Authentication Failed:", data["message"])
 
+    @patch("seed.views.v3.salesforce_configs.test_connection", return_value=(True, None, None))
+    def test_salesforce_connection_only_logs_in_to_salesforce(self, mock_test_connection):
+        url = reverse("api:v3:salesforce_configs-salesforce-connection") + "?organization_id=" + str(self.org.id)
+        credentials = {"username": "user@example.com", "password": "password", "security_token": "token"}
+
+        # Action & Assertion - the login host is https://{domain}.salesforce.com, so other domains could send the
+        # credentials anywhere
+        for domain in ["attacker.example/x?", "169.254.169.254#", "localhost:8000/", "evil.example\\", "mycompany.my"]:
+            with self.subTest(domain=domain):
+                data = {"salesforce_config": {**credentials, "domain": domain}}
+                response = self.client.post(url, data=data, content_type="application/json")
+                assert response.status_code == 400
+                assert response.json()["message"] == "Domain must be 'test' for a sandbox or left blank"
+        mock_test_connection.assert_not_called()
+
+        # Action & Assertion - like syncing, only a sandbox's domain is passed on
+        for domain, expected_domain in [("test", "test"), (" test ", "test"), ("login", None), ("", None), (None, None)]:
+            with self.subTest(domain=domain):
+                mock_test_connection.reset_mock()
+                data = {"salesforce_config": {**credentials, "domain": domain}}
+                response = self.client.post(url, data=data, content_type="application/json")
+                assert response.status_code == 200
+                assert mock_test_connection.call_args.args[0].get("domain") == expected_domain
+
     @skipUnless(HAS_LIVE_SALESFORCE_CREDENTIALS, "Salesforce integration credentials are not configured for this test environment")
     def test_salesforce_connection_success(self):
         # test salesforce connection
@@ -485,36 +512,56 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         # Should not call get_benchmark_by_custom_id in fallback mode
         mock_client.update_benchmark.return_value = None
 
-        # Setup test data
-        state = self.property_state_factory.get_property_state()
-        state.extra_data["Salesforce Benchmark ID"] = "a01Ea00000VqqMf"  # Direct Salesforce ID
-        state.extra_data["Property GFA - Calculated (Buildings and Parking) (ft2)"] = state.gross_floor_area
-        state.site_eui = 75.0
-        state.save()
-
-        property = self.property_factory.get_property()
-        view = PropertyView.objects.create(property=property, cycle=self.cycle, state=state)
-
-        # Add required labels
-        self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.ind_label.id])
-        self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.compliance_label.id])
-
         # Configure Salesforce settings WITHOUT unique_benchmark_id_fieldname
         self.sf_config.unique_benchmark_id_fieldname = None
         self.sf_config.save()
 
-        # Test the function
-        status, _message = update_salesforce_property(self.org.id, view.id)
+        # The property's (user-editable) value is used as the ID, so it's quoted to stay one path segment of the URL
+        for benchmark_id, expected_id in [
+            ("a01Ea00000VqqMf", "a01Ea00000VqqMf"),
+            ("%2e%2e/%2e%2e/apexrest/x", "%252e%252e%2F%252e%252e%2Fapexrest%2Fx"),
+        ]:
+            with self.subTest(benchmark_id=benchmark_id):
+                mock_client.reset_mock()
 
-        # Assertions
-        self.assertTrue(status)
-        mock_client.get_benchmark_by_custom_id.assert_not_called()  # Should not be called in fallback mode
-        mock_client.update_benchmark.assert_called_once_with(
-            "a01Ea00000VqqMf",  # Direct ID used
-            Status__c="Compliance Label",
-            Benchmark_Square_Footage__c=state.gross_floor_area,
-            Site_EUI_kBtu_ft2__c=75.0,
-        )
+                # Setup test data
+                state = self.property_state_factory.get_property_state()
+                state.extra_data["Salesforce Benchmark ID"] = benchmark_id  # Direct Salesforce ID
+                state.extra_data["Property GFA - Calculated (Buildings and Parking) (ft2)"] = state.gross_floor_area
+                state.site_eui = 75.0
+                state.save()
+
+                property = self.property_factory.get_property()
+                view = PropertyView.objects.create(property=property, cycle=self.cycle, state=state)
+
+                # Add required labels
+                self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.ind_label.id])
+                self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.compliance_label.id])
+
+                # Test the function
+                status, _message = update_salesforce_property(self.org.id, view.id)
+
+                # Assertions
+                self.assertTrue(status)
+                mock_client.get_benchmark_by_custom_id.assert_not_called()  # Should not be called in fallback mode
+                mock_client.update_benchmark.assert_called_once_with(
+                    expected_id,  # Direct ID used
+                    Status__c="Compliance Label",
+                    Benchmark_Square_Footage__c=state.gross_floor_area,
+                    Site_EUI_kBtu_ft2__c=75.0,
+                )
+
+    @override_settings(SEED_SALESFORCE_ENABLED=True)
+    def test_connection_refuses_redirects(self):
+        def connect(client, connection_params=None, connection_config_filepath=None):
+            client.session = requests.Session()
+
+        with patch.object(SalesforceClient, "__init__", connect):
+            connected, _message, client = connect_to_salesforce({})
+
+        # Salesforce's APIs don't redirect, so a redirect to another host isn't followed
+        assert connected
+        assert client.session.max_redirects == 0
 
     @patch("seed.utils.salesforce.test_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")

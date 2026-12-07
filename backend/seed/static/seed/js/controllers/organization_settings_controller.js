@@ -448,12 +448,14 @@ angular.module('SEED.controller.organization_settings', []).controller('organiza
           }
         });
 
-      if (Object.keys($scope.bb_salesforce_configs).length > 0) {
+      // Its fields are only shown when it's enabled
+      if ($scope.org.bb_salesforce_enabled && Object.keys($scope.bb_salesforce_configs).length > 0) {
         bb_salesforce_service
-          .update_bb_salesforce_config($scope.org.id, $scope.bb_salesforce_configs, $scope.conf, $scope.timezone)
+          .update_bb_salesforce_config($scope.org.id, $scope.bb_salesforce_configs)
           .then((response) => {
             if (response.status === 'error') {
               $scope.config_errors = response.errors;
+              Notification.error({ message: `Error: ${response.message}`, delay: 15000, closeOnClick: true });
               // } else {
               //   salesforce_config_service.get_salesforce_configs($scope.org.id).then((data) => {
               //     $scope.conf = data.length > 0 ? data[0] : {};

@@ -126,9 +126,18 @@ class DatabaseCreation(PostgreSQLDatabaseCreation):
 
         return test_database_name
 
+    def _drop_clone(self, suffix):
+        # Django reuses an existing clone when keepdb is set, so it would miss later migrations and keep any data that
+        # earlier TransactionTestCase flushes removed. Rebuild it from the kept source test database instead.
+        # FORCE also ends the clone's Timescale background worker, which would otherwise block the drop.
+        clone_name = self._quote_name(self.get_test_db_clone_settings(suffix)["NAME"])
+        with self._nodb_cursor() as cursor:
+            cursor.execute(f"DROP DATABASE IF EXISTS {clone_name} WITH (FORCE)")
+
     def _clone_test_db(self, suffix, verbosity, keepdb=False):
         clone_succeeded = False
         try:
+            self._drop_clone(suffix)
             if not self._hold_restore_mode_for_parallel:
                 self._enter_timescaledb_restore_mode()
             self._disconnect_source_database_sessions()

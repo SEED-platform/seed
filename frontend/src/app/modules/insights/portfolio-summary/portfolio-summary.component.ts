@@ -674,7 +674,12 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       .getLoginUrl(this.organization.id)
       .pipe(takeUntil(this._unsubscribeAll$))
       .subscribe((response) => {
-        window.location.href = response.url
+        if (response.url) {
+          window.location.href = response.url
+        } else {
+          // e.g., the organization's Salesforce connection isn't configured correctly
+          this._snackBar.alert(response.response ?? 'Cannot login to Salesforce')
+        }
       })
   }
 
