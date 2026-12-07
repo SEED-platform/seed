@@ -6,7 +6,6 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import datetime as dt
 import json
 import logging
-from urllib.parse import quote
 
 from django.conf import settings
 from django.utils import timezone
@@ -17,6 +16,7 @@ from seed_salesforce.salesforce_client import SalesforceClient
 from seed.models import Organization, PropertyView
 from seed.models import StatusLabel as Label
 from seed.models.columns import Column
+from seed.models.goals import is_salesforce_id
 from seed.models.salesforce_configs import SalesforceConfig
 from seed.models.salesforce_mappings import SalesforceMapping
 from seed.serializers.properties import PropertyViewSerializer
@@ -25,14 +25,6 @@ from seed.utils.encrypt import decrypt_secret
 logger = logging.getLogger(__name__)
 
 AUTO_SYNC_NAME = "salesforce_sync_org-"
-
-
-def quote_record_id(record_id):
-    """Quote a user-editable Salesforce record ID so that it stays a single path segment of the API URL
-
-    simple-salesforce rejects "../" in record IDs, but not "%2e%2e/", which requests then sends as "../"
-    """
-    return quote(str(record_id), safe="")
 
 
 def refuse_redirects(session):
@@ -508,10 +500,14 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
                 return status, message
             sf_benchmark_id = benchmark["Id"]
         else:
-            # fallback: assume benchmark_id is already the Salesforce benchmark ID
+            # fallback: assume benchmark_id is already the Salesforce benchmark ID. It comes from the property's data,
+            # which members can edit, and it's put into the API path
+            if not is_salesforce_id(benchmark_id):
+                message = f"Property View {property_id} / Benchmark ID {benchmark_id} : not a Salesforce record ID. Benchmark not updated."
+                return status, message
             sf_benchmark_id = benchmark_id
             # print(f" no unique benchmark id fieldname configured; using provided benchmark ID directly: {sf_benchmark_id}")
-        salesforce_client.update_benchmark(quote_record_id(sf_benchmark_id), **params)
+        salesforce_client.update_benchmark(sf_benchmark_id, **params)
 
         status = True
 

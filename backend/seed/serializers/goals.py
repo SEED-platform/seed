@@ -9,15 +9,26 @@ from django.core.exceptions import ValidationError
 from rest_framework import serializers
 
 from seed.models import CycleGoal, Goal
+from seed.models.goals import is_salesforce_id
 from seed.serializers.cycles import CycleSerializer
 
 logger = logging.getLogger(__name__)
+
+
+def validate_salesforce_id(value):
+    # DRF doesn't run validators on nulls, which mean that no Salesforce record is linked
+    if not is_salesforce_id(value):
+        raise ValidationError("Must be a Salesforce record ID of 15 or 18 letters and digits.")
 
 
 class GoalSerializer(serializers.ModelSerializer):
     class Meta:
         model = Goal
         fields = "__all__"
+        extra_kwargs = {
+            "salesforce_partner_id": {"validators": [validate_salesforce_id]},
+            "salesforce_goal_id": {"validators": [validate_salesforce_id]},
+        }
 
     def to_representation(self, obj):
         result = super().to_representation(obj)
@@ -103,3 +114,4 @@ class CycleGoalSerializer(serializers.ModelSerializer):
     class Meta:
         model = CycleGoal
         fields = "__all__"
+        extra_kwargs = {"salesforce_annual_report_id": {"validators": [validate_salesforce_id]}}

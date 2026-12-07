@@ -512,44 +512,36 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         # Should not call get_benchmark_by_custom_id in fallback mode
         mock_client.update_benchmark.return_value = None
 
+        # Setup test data
+        state = self.property_state_factory.get_property_state()
+        state.extra_data["Salesforce Benchmark ID"] = "a01Ea00000VqqMf"  # Direct Salesforce ID
+        state.extra_data["Property GFA - Calculated (Buildings and Parking) (ft2)"] = state.gross_floor_area
+        state.site_eui = 75.0
+        state.save()
+
+        property = self.property_factory.get_property()
+        view = PropertyView.objects.create(property=property, cycle=self.cycle, state=state)
+
+        # Add required labels
+        self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.ind_label.id])
+        self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.compliance_label.id])
+
         # Configure Salesforce settings WITHOUT unique_benchmark_id_fieldname
         self.sf_config.unique_benchmark_id_fieldname = None
         self.sf_config.save()
 
-        # The property's (user-editable) value is used as the ID, so it's quoted to stay one path segment of the URL
-        for benchmark_id, expected_id in [
-            ("a01Ea00000VqqMf", "a01Ea00000VqqMf"),
-            ("%2e%2e/%2e%2e/apexrest/x", "%252e%252e%2F%252e%252e%2Fapexrest%2Fx"),
-        ]:
-            with self.subTest(benchmark_id=benchmark_id):
-                mock_client.reset_mock()
+        # Test the function
+        status, _message = update_salesforce_property(self.org.id, view.id)
 
-                # Setup test data
-                state = self.property_state_factory.get_property_state()
-                state.extra_data["Salesforce Benchmark ID"] = benchmark_id  # Direct Salesforce ID
-                state.extra_data["Property GFA - Calculated (Buildings and Parking) (ft2)"] = state.gross_floor_area
-                state.site_eui = 75.0
-                state.save()
-
-                property = self.property_factory.get_property()
-                view = PropertyView.objects.create(property=property, cycle=self.cycle, state=state)
-
-                # Add required labels
-                self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.ind_label.id])
-                self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.compliance_label.id])
-
-                # Test the function
-                status, _message = update_salesforce_property(self.org.id, view.id)
-
-                # Assertions
-                self.assertTrue(status)
-                mock_client.get_benchmark_by_custom_id.assert_not_called()  # Should not be called in fallback mode
-                mock_client.update_benchmark.assert_called_once_with(
-                    expected_id,  # Direct ID used
-                    Status__c="Compliance Label",
-                    Benchmark_Square_Footage__c=state.gross_floor_area,
-                    Site_EUI_kBtu_ft2__c=75.0,
-                )
+        # Assertions
+        self.assertTrue(status)
+        mock_client.get_benchmark_by_custom_id.assert_not_called()  # Should not be called in fallback mode
+        mock_client.update_benchmark.assert_called_once_with(
+            "a01Ea00000VqqMf",  # Direct ID used
+            Status__c="Compliance Label",
+            Benchmark_Square_Footage__c=state.gross_floor_area,
+            Site_EUI_kBtu_ft2__c=75.0,
+        )
 
     @override_settings(SEED_SALESFORCE_ENABLED=True)
     def test_connection_refuses_redirects(self):
@@ -599,6 +591,33 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         mock_client.update_benchmark.assert_called_once_with(
             "a01Ea00000VqqMf", Status__c="Compliance Label", Benchmark_Square_Footage__c=None, Site_EUI_kBtu_ft2__c=state.site_eui
         )
+
+    @patch("seed.utils.salesforce.test_connection")
+    @patch("seed_salesforce.salesforce_client.SalesforceClient")
+    def test_benchmark_fallback_refuses_ids_that_are_not_salesforce_ids(self, mock_client_class, mock_test_connection):
+        """The fallback puts the property's benchmark ID, which members can edit, into the API path"""
+        mock_client = Mock()
+        mock_client_class.return_value = mock_client
+        mock_test_connection.return_value = (True, None, mock_client)
+        self.sf_config.unique_benchmark_id_fieldname = None
+        self.sf_config.save()
+
+        # Salesforce decodes "%2F" before it resolves "..", so quoting doesn't help
+        for benchmark_id in ("..%2F..%2Fcomposite%2Fsobjects", "../../limits", "a01Ea00000VqqMfX"):
+            state = self.property_state_factory.get_property_state()
+            state.extra_data["Salesforce Benchmark ID"] = benchmark_id
+            state.save()
+            view = PropertyView.objects.create(property=self.property_factory.get_property(), cycle=self.cycle, state=state)
+            self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.ind_label.id])
+            self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.compliance_label.id])
+
+            status, message = update_salesforce_property(self.org.id, view.id)
+
+            self.assertFalse(status)
+            self.assertEqual(
+                message, f"Property View {view.id} / Benchmark ID {benchmark_id} : not a Salesforce record ID. Benchmark not updated."
+            )
+        mock_client.update_benchmark.assert_not_called()
 
     @patch("seed.utils.salesforce.test_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")
