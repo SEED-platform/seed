@@ -11,6 +11,7 @@ import { InventoryTabComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { InventoryType, Profile, State } from 'app/modules/inventory'
 
 @Component({
@@ -200,8 +201,8 @@ export class PairingComponent implements OnDestroy, OnInit {
         const label = this.pairedLabel(related_state)
         return `
           <span class="mb-1 mr-1 inline-flex items-center gap-1 rounded-full bg-primary-100 px-2 py-0.5 text-xs dark:bg-primary-800">
-            ${label}
-            <span class="material-icons icon-size-3 cursor-pointer" data-action="unpair" data-view-id="${viewId}" title="Unpair">close</span>
+            ${escapeHtml(label)}
+            <span class="material-icons icon-size-3 cursor-pointer" data-action="unpair" data-view-id="${escapeHtml(viewId)}" title="Unpair">close</span>
           </span>
         `
       })

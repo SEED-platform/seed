@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import json
+import logging
 
 from django.http import HttpResponse, JsonResponse
 from django.utils.decorators import method_decorator
@@ -18,6 +19,8 @@ from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import PropertyView
 from seed.utils.api import OrgMixin
 from seed.utils.api_schema import AutoSchemaHelper
+
+logger = logging.getLogger(__name__)
 
 PROGRESS_RESPONSE = AutoSchemaHelper.schema_factory(
     {
@@ -200,8 +203,11 @@ class AuditTemplateViewSet(viewsets.ViewSet, OrgMixin):
             else:
                 return JsonResponse({"success": False, "message": message or "Unexpected Error"}, status=400)
 
-        except Exception as e:
-            return JsonResponse({"success": False, "message": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        except Exception:
+            logger.exception("Audit Template export failed (property_view_id=%s)", property_view.id)
+            return JsonResponse(
+                {"success": False, "message": "Could not export the Audit Template file"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],

@@ -6,7 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import json
 import os
 import pathlib
-from datetime import datetime
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -18,7 +18,9 @@ from django.utils.timezone import (
 
 from config.settings.common import TIME_ZONE
 from seed.data_importer.models import ImportFile, ImportRecord
+from seed.data_importer.tasks import _save_greenbutton_data_task
 from seed.landing.models import SEEDUser as User
+from seed.lib.progress_data.progress_data import ProgressData
 from seed.models import GREEN_BUTTON, SEED_DATA_SOURCES, Meter, MeterReading, Property, PropertyState, PropertyView
 from seed.test_helpers.fake import FakeCycleFactory, FakePropertyFactory, FakePropertyStateFactory
 from seed.tests.util import DataMappingBaseTestCase
@@ -281,3 +283,24 @@ class GreenButtonImportTest(DataMappingBaseTestCase):
         self.assertEqual(meter_2.source_id, "User/456/UsagePoint/123/MeterReading/01/IntervalBlock/789")
         self.assertEqual(meter_2.is_virtual, False)
         self.assertEqual(meter_2.meter_readings.all().count(), 22)
+
+    def test_save_greenbutton_data_task_binds_source_unit(self):
+        # From the reporter's PR (SEED-platform/seed#5434): the readings' units are stored as data, never run as SQL
+        meter = Meter.objects.create(property_id=self.property_1.id, source_id="pt", type=Meter.ELECTRICITY_GRID)
+        payload = "kBtu'||(SELECT pg_sleep(10))||'"
+        readings = [
+            {
+                "start_time": datetime(2020, 1, 1, 0, 0, tzinfo=UTC),
+                "end_time": datetime(2020, 1, 1, 1, 0, tzinfo=UTC),
+                "reading": 1.0,
+                "source_unit": payload,
+                "conversion_factor": 1.0,
+            }
+        ]
+        progress_data = ProgressData("save-greenbutton-sqli-test", self.id())
+        progress_data.total = 1
+        progress_data.save()
+
+        _save_greenbutton_data_task(readings, meter.id, "upid", progress_data.key)
+
+        self.assertEqual(MeterReading.objects.get(meter=meter).source_unit, payload)

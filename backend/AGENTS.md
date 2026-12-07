@@ -98,7 +98,9 @@ uv run pytest seed/tests/test_columns.py
   `seed.backends.postgis_timescaledb_tests.runner.ParallelTestRunner` and its
   database backend. They coordinate Timescale workers and database connections
   during cloning, using the effective minimum of requested processes and
-  parallelizable TestCase groups. Do not bypass this setup for parallel tests.
+  parallelizable TestCase groups. Each parallel run drops and rebuilds the
+  clones (`test_<name>_N`) from the kept test database, so only that database's
+  state carries over. Do not bypass this setup for parallel tests.
   Its `--shard INDEX/COUNT` option runs one of the groups of whole test modules
   that CI splits the suite into; pass the same value to reproduce a CI shard.
 - `--parallel=1` is useful for debugging, but a test that only passes alone is

@@ -41,3 +41,14 @@ class UserSerializer(serializers.ModelSerializer):
             ret[k] = v
 
         return ret
+
+
+class UserUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("first_name", "last_name", "email")
+        extra_kwargs = {
+            "first_name": {"required": True},
+            "last_name": {"required": True},
+            "email": {"required": True, "allow_blank": False},
+        }

@@ -18,6 +18,8 @@ from seed.landing.views import (
     signup,
 )
 
+ACCOUNT_LINK_PARAMS = r"(?P<uidb64>[0-9A-Za-z_\-]+)/(?P<token>[0-9A-Za-z]{1,13}-[0-9A-Za-z]{1,32})"
+
 urlpatterns = [
     path("", landing_page, name="landing_page"),
     path("accounts/login/", landing_page, name="login"),
@@ -29,7 +31,7 @@ urlpatterns = [
         password_reset_complete,
         name="password_reset_complete",
     ),
-    re_path(r"^accounts/setup/(?P<uidb64>[0-9A-Za-z_\-]+)/(?P<token>[0-9A-Za-z]{1,13}-[0-9A-Za-z]{1,32})/$", signup, name="signup"),
+    re_path(rf"^accounts/setup/{ACCOUNT_LINK_PARAMS}/$", signup, name="signup"),
     path("password_change/", PasswordChangeView.as_view(), {"template_name": "landing/password_change_form.html"}, name="password_change"),
     path("password_change/done/", PasswordChangeDoneView.as_view(), {"template_name": "landing/password_change_done.html"}),
 ]
@@ -38,5 +40,5 @@ if settings.INCLUDE_ACCT_REG:
     urlpatterns += [
         path("accounts/create/", create_account, name="create_account"),
         path("account_activation_sent/", account_activation_sent, name="account_activation_sent"),
-        re_path(r"^activate/(?P<uidb64>[0-9A-Za-z_\-]+)/(?P<token>[0-9A-Za-z]{1,13}-[0-9A-Za-z]{1,20})/$", activate, name="activate"),
+        re_path(rf"^activate/{ACCOUNT_LINK_PARAMS}/$", activate, name="activate"),
     ]

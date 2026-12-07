@@ -50,5 +50,6 @@ export type getAnnualReportsResponse = {
 export type loginUrlResponse = {
   status: string;
   message?: string;
+  response?: string;
   url?: string;
 }

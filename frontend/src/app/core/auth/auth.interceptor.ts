@@ -39,7 +39,7 @@ export const authInterceptor = (req: HttpRequest<unknown>, next: HttpHandlerFn):
       } else {
         // Unauthenticated API request
         return next(req).pipe(
-          catchError((error) => {
+          catchError((error: unknown) => {
             // Handle "401 Unauthorized" responses (except on sign-in page)
             if (error instanceof HttpErrorResponse && error.status === 401 && currentPath(router) !== 'sign-in') {
               // Sign out
@@ -49,7 +49,8 @@ export const authInterceptor = (req: HttpRequest<unknown>, next: HttpHandlerFn):
               location.reload()
             }
 
-            return throwError(() => new Error(`Failed unauthenticated request ${req.method} ${req.url}`))
+            // Rethrow the response so that callers can tell failures apart (e.g., the sign-in page's 429 message)
+            return throwError(() => error)
           }),
         )
       }

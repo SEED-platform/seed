@@ -1,3 +1,4 @@
+import type { HttpErrorResponse } from '@angular/common/http'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
@@ -11,6 +12,9 @@ import { AlertComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { TermsService } from '@seed/services'
 import { AuthService } from 'app/core/auth/auth.service'
+
+// Shown when the server rate limits sign-ins or locks out an account after repeated failures (HTTP 429)
+const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes before trying again.'
 
 @Component({
   selector: 'auth-sign-in',
@@ -119,7 +123,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
         // Navigate to the redirect url
         void this._router.navigateByUrl(redirectURL)
       },
-      error: (/* response */) => {
+      error: (error: HttpErrorResponse) => {
         // Re-enable the form
         this.signInForm.enable()
 
@@ -128,7 +132,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
         // Set the alert
         this.alert = {
           type: 'error',
-          message: 'Incorrect email or password',
+          message: error.status === 429 ? TOO_MANY_ATTEMPTS : 'Incorrect email or password',
         }
         this.showAlert = true
       },
@@ -152,11 +156,11 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
         this._recordTermsAcceptance()
         void this._router.navigateByUrl(redirectURL)
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.otpForm.enable()
         this.alert = {
           type: 'error',
-          message: 'Invalid verification code',
+          message: error.status === 429 ? TOO_MANY_ATTEMPTS : 'Invalid verification code',
         }
         this.showAlert = true
       },
@@ -173,6 +177,11 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
           type: 'success',
           message: 'A new code has been sent to your email address.',
         }
+        this.showAlert = true
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status !== 429) return
+        this.alert = { type: 'error', message: TOO_MANY_ATTEMPTS }
         this.showAlert = true
       },
     })

@@ -13,6 +13,7 @@ import pint
 from django.core.paginator import EmptyPage, Paginator
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.utils.html import conditional_escape, format_html
 
 from seed.models import Column, PropertyState, TaxLotState
 from seed.utils.generic import get_int
@@ -151,7 +152,9 @@ def _add_states_to_data(base_url, state_class, view_string, page, per_page, labe
         # /feed.html
         elif endpoint == "html":
             state_data["cycle"] = f"{view.cycle.name} ({view.cycle.id})"
-            state_data["links"] = f"<p><a href={json_link} target='_blank'>JSON</a>, <a href={html_link} target='_blank'>HTML</a></p>"
+            state_data["links"] = format_html(
+                '<p><a href="{}" target="_blank">JSON</a>, <a href="{}" target="_blank">HTML</a></p>', json_link, html_link
+            )
 
         # /feed.json
         else:
@@ -189,11 +192,13 @@ def dict_to_table(data, title, params):
     else:
         cnt = params["taxlot_count"]
     html = f"<h2>{title}: {cnt}</h2>\n<table>\n"
-    headers = data[0].keys()
-    header_row = "<tr>" + "".join(f"<th>{header.replace('_', ' ').title()}</th>" for header in headers) + "</tr>\n"
+    # Rows can have different keys, e.g., "<name>_units" only where a quantity has a value
+    headers = list(dict.fromkeys(header for datum in data for header in datum))
+    # Column names and values are user data, so escape them (`conditional_escape` keeps markup built with `format_html`)
+    header_row = "<tr>" + "".join(f"<th>{conditional_escape(header.replace('_', ' ').title())}</th>" for header in headers) + "</tr>\n"
     html += header_row
     for datum in data:
-        row = "<tr>" + "".join(f"<td>{datum[header]}</td>" for header in headers) + "</tr>"
+        row = "<tr>" + "".join(f"<td>{conditional_escape(datum.get(header, ''))}</td>" for header in headers) + "</tr>"
         html += row
     html += "</table>"
 
@@ -218,6 +223,9 @@ def page_navigation_link(base_url, pagination, query_params, next_page):
     else:
         return ""
 
+
+# The feed pages only need their inline styles, so block everything else, e.g., scripts if a value were ever left unescaped
+PUBLIC_HTML_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 
 PUBLIC_HTML_DISABLED = """
     <html>

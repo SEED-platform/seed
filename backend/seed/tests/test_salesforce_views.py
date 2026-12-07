@@ -9,12 +9,14 @@ from unittest import skipUnless
 from unittest.mock import Mock, patch
 
 import pytest
+import requests
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.urls import reverse
 from django.utils.timezone import get_current_timezone
 from django_celery_beat.models import PeriodicTask
+from seed_salesforce.salesforce_client import SalesforceClient
 from simple_salesforce.exceptions import SalesforceMalformedRequest
 
 from seed.landing.models import SEEDUser as User
@@ -33,6 +35,7 @@ from seed.tests.util import AccessLevelBaseTestCase, DataMappingBaseTestCase
 from seed.utils.encrypt import decrypt_secret, encrypt_secret, is_encrypted
 from seed.utils.organizations import create_organization
 from seed.utils.salesforce import retrieve_connection_params, update_salesforce_property
+from seed.utils.salesforce import test_connection as connect_to_salesforce  # aliased so that pytest doesn't collect it
 from seed.views.v3.label_inventories import LabelInventoryViewSet
 
 HAS_LIVE_SALESFORCE_CREDENTIALS = all(
@@ -296,6 +299,30 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         self.assertEqual(data["status"], "error")
         self.assertIn("Salesforce Authentication Failed:", data["message"])
 
+    @patch("seed.views.v3.salesforce_configs.test_connection", return_value=(True, None, None))
+    def test_salesforce_connection_only_logs_in_to_salesforce(self, mock_test_connection):
+        url = reverse("api:v3:salesforce_configs-salesforce-connection") + "?organization_id=" + str(self.org.id)
+        credentials = {"username": "user@example.com", "password": "password", "security_token": "token"}
+
+        # Action & Assertion - the login host is https://{domain}.salesforce.com, so other domains could send the
+        # credentials anywhere
+        for domain in ["attacker.example/x?", "169.254.169.254#", "localhost:8000/", "evil.example\\", "mycompany.my"]:
+            with self.subTest(domain=domain):
+                data = {"salesforce_config": {**credentials, "domain": domain}}
+                response = self.client.post(url, data=data, content_type="application/json")
+                assert response.status_code == 400
+                assert response.json()["message"] == "Domain must be 'test' for a sandbox or left blank"
+        mock_test_connection.assert_not_called()
+
+        # Action & Assertion - like syncing, only a sandbox's domain is passed on
+        for domain, expected_domain in [("test", "test"), (" test ", "test"), ("login", None), ("", None), (None, None)]:
+            with self.subTest(domain=domain):
+                mock_test_connection.reset_mock()
+                data = {"salesforce_config": {**credentials, "domain": domain}}
+                response = self.client.post(url, data=data, content_type="application/json")
+                assert response.status_code == 200
+                assert mock_test_connection.call_args.args[0].get("domain") == expected_domain
+
     @skipUnless(HAS_LIVE_SALESFORCE_CREDENTIALS, "Salesforce integration credentials are not configured for this test environment")
     def test_salesforce_connection_success(self):
         # test salesforce connection
@@ -516,6 +543,18 @@ class SalesforceViewTests(DataMappingBaseTestCase):
             Site_EUI_kBtu_ft2__c=75.0,
         )
 
+    @override_settings(SEED_SALESFORCE_ENABLED=True)
+    def test_connection_refuses_redirects(self):
+        def connect(client, connection_params=None, connection_config_filepath=None):
+            client.session = requests.Session()
+
+        with patch.object(SalesforceClient, "__init__", connect):
+            connected, _message, client = connect_to_salesforce({})
+
+        # Salesforce's APIs don't redirect, so a redirect to another host isn't followed
+        assert connected
+        assert client.session.max_redirects == 0
+
     @patch("seed.utils.salesforce.test_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")
     def test_benchmark_lookup_with_empty_string_fieldname(self, mock_client_class, mock_test_connection):
@@ -552,6 +591,33 @@ class SalesforceViewTests(DataMappingBaseTestCase):
         mock_client.update_benchmark.assert_called_once_with(
             "a01Ea00000VqqMf", Status__c="Compliance Label", Benchmark_Square_Footage__c=None, Site_EUI_kBtu_ft2__c=state.site_eui
         )
+
+    @patch("seed.utils.salesforce.test_connection")
+    @patch("seed_salesforce.salesforce_client.SalesforceClient")
+    def test_benchmark_fallback_refuses_ids_that_are_not_salesforce_ids(self, mock_client_class, mock_test_connection):
+        """The fallback puts the property's benchmark ID, which members can edit, into the API path"""
+        mock_client = Mock()
+        mock_client_class.return_value = mock_client
+        mock_test_connection.return_value = (True, None, mock_client)
+        self.sf_config.unique_benchmark_id_fieldname = None
+        self.sf_config.save()
+
+        # Salesforce decodes "%2F" before it resolves "..", so quoting doesn't help
+        for benchmark_id in ("..%2F..%2Fcomposite%2Fsobjects", "../../limits", "a01Ea00000VqqMfX"):
+            state = self.property_state_factory.get_property_state()
+            state.extra_data["Salesforce Benchmark ID"] = benchmark_id
+            state.save()
+            view = PropertyView.objects.create(property=self.property_factory.get_property(), cycle=self.cycle, state=state)
+            self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.ind_label.id])
+            self.api_view.add_labels(self.api_view.models["property"].objects.none(), "property", [view.id], [self.compliance_label.id])
+
+            status, message = update_salesforce_property(self.org.id, view.id)
+
+            self.assertFalse(status)
+            self.assertEqual(
+                message, f"Property View {view.id} / Benchmark ID {benchmark_id} : not a Salesforce record ID. Benchmark not updated."
+            )
+        mock_client.update_benchmark.assert_not_called()
 
     @patch("seed.utils.salesforce.test_connection")
     @patch("seed_salesforce.salesforce_client.SalesforceClient")

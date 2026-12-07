@@ -13,6 +13,7 @@ import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials/material.module'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 
 @Component({
@@ -144,7 +145,7 @@ export class AnalysisComponent implements OnDestroy, OnInit {
         : value === 'Failed'
           ? 'background-color: #dc3545; color: white;'
           : ''
-    return `<div class="overflow-hidden px-2" style="${style}">${value}</div>`
+    return `<div class="overflow-hidden px-2" style="${style}">${escapeHtml(value)}</div>`
   }
 
   getCycle(params: { value: number[] }): string {
@@ -158,7 +159,7 @@ export class AnalysisComponent implements OnDestroy, OnInit {
     const name = value ?? `Property ${data.property}`
     return `
       <div class="text-primary dark:text-primary-300 cursor-pointer" title="View Property" data-action="viewProperty">
-        ${name}
+        ${escapeHtml(name)}
         <span class="material-icons text-secondary text-sm">open_in_new</span>
       </div>
     `
@@ -188,7 +189,7 @@ export class AnalysisComponent implements OnDestroy, OnInit {
             .map(
               (message) => `
             <li class="list-disc pl-4 space-y-1 text-sm leading-snug">
-              <div class="truncate max-w-full whitespace-nowrap overflow-hidden">${message}</div>
+              <div class="truncate max-w-full whitespace-nowrap overflow-hidden">${escapeHtml(message)}</div>
             </li>
           `,
             )

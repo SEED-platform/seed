@@ -65,6 +65,14 @@ TEMPLATES = [
             ],
         },
     },
+    {
+        # For templates that users write: no tag libraries of installed apps, and no loaders
+        "NAME": "user_templates",
+        "BACKEND": "seed.utils.user_templates.BuiltinsOnlyTemplates",
+        "DIRS": [],
+        "APP_DIRS": False,
+        "OPTIONS": {"loaders": []},
+    },
 ]
 MIDDLEWARE = (
     "django.middleware.gzip.GZipMiddleware",
@@ -76,6 +84,8 @@ MIDDLEWARE = (
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    # Last, so that it can replace the response of a locked-out login
+    "axes.middleware.AxesMiddleware",
 )
 
 ROOT_URLCONF = "config.urls"
@@ -108,6 +118,7 @@ DJANGO_CORE_APPS = (
     "two_factor.plugins.email",  # <- if you want email capability.
     # "two_factor.plugins.yubikey",  # <- for yubikey capability.
     "rest_framework_simplejwt",
+    "axes",
 )
 
 SEED_CORE_APPS = (
@@ -128,6 +139,9 @@ POST_OFFICE = {
         "post_office_backend": "django.core.mail.backends.console.EmailBackend",
     },
     "CELERY_ENABLED": True,
+    # Organization owners write the email templates. post_office validates them with this engine and uses it to render
+    # emails on delivery, but `mail.send` renders with the default engine, so SEED renders them itself (postoffice.py)
+    "TEMPLATE_ENGINE": "user_templates",
 }
 
 # Apps with tables created by migrations, but which 3rd-party apps depend on.
@@ -283,7 +297,29 @@ REST_FRAMEWORK = {
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
     "DATETIME_INPUT_FORMATS": ("%Y:%m:%d", "iso-8601", "%Y-%m-%d"),
     "EXCEPTION_HANDLER": "seed.exception_handler.custom_exception_handler",
+    # The number of proxies in front of SEED, which decides the client IP address that rate limits and login lockouts
+    # use (`seed.landing.throttling.get_client_ip`). With 0, X-Forwarded-For is ignored
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
+    # Requests per client IP address, for `seed.landing.throttling` (`None`, or an empty variable, disables a limit)
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.environ.get("LOGIN_THROTTLE_RATE", "30/minute") or None,
+        "account_email": os.environ.get("ACCOUNT_EMAIL_THROTTLE_RATE", "10/hour") or None,
+    },
 }
+
+# Lock out logins after repeated failures (django-axes). Lockouts are per username and client IP address, so that
+# someone else's failed attempts can't lock a user out. Attempts are counted in the cache
+AUTHENTICATION_BACKENDS = ["axes.backends.AxesStandaloneBackend", "django.contrib.auth.backends.ModelBackend"]
+AXES_HANDLER = "axes.handlers.cache.AxesCacheHandler"
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_FAILURE_LIMIT = int(os.environ.get("AXES_FAILURE_LIMIT", "10"))
+AXES_COOLOFF_TIME = timedelta(minutes=int(os.environ.get("AXES_COOLOFF_MINUTES", "15")))
+AXES_RESET_ON_SUCCESS = True
+# End lockouts on schedule, rather than extending them with each attempt (including the user's own) while locked out
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_CLIENT_IP_CALLABLE = "seed.landing.throttling.get_client_ip"
+AXES_LOCKOUT_TEMPLATE = "landing/too_many_requests.html"
+AXES_ENABLE_RETRY_AFTER_HEADER = True
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "SEED API",
@@ -403,6 +439,8 @@ GREEN_ASSESSMENT_DEFAULT_VALIDITY_DURATION = None
 
 # Number of seconds an emailed two-factor authentication code remains valid
 OTP_EMAIL_TOKEN_VALIDITY = int(os.environ.get("OTP_EMAIL_TOKEN_VALIDITY", "1800"))
+OTP_EMAIL_BODY_TEMPLATE = "Your Token for SEED-Platform login is: {{ token }}"
 
 # Config self registration
-INCLUDE_ACCT_REG = os.environ.get("INCLUDE_ACCT_REG", "true").lower() == "true"
+# Allow self-registration. By default, users can only join by invitation
+INCLUDE_ACCT_REG = os.environ.get("INCLUDE_ACCT_REG", "false").lower() == "true"

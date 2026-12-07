@@ -21,7 +21,7 @@ from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.postgres.aggregates.general import ArrayAgg
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db.models import F, Value
+from django.db.models import F, Q, Value
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -741,11 +741,14 @@ class OrganizationViewSet(viewsets.ViewSet):
         Creates a new organization.
         """
         body = request.data
-        user = User.objects.get(pk=body["user_id"])
-        org_name = body["organization_name"]
-
-        if not request.user.is_superuser and request.user.id != user.id:
+        # Authorize before looking the user up so that responses don't reveal which user IDs exist
+        if not request.user.is_superuser and str(body.get("user_id")) != str(request.user.id):
             return JsonResponse({"status": "error", "message": "not authorized"}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            user = User.objects.get(pk=body["user_id"])
+        except User.DoesNotExist:
+            return JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
+        org_name = body["organization_name"]
 
         if Organization.objects.filter(name=org_name).exists():
             return JsonResponse({"status": "error", "message": "Organization name already exists"}, status=status.HTTP_409_CONFLICT)
@@ -1191,12 +1194,16 @@ class OrganizationViewSet(viewsets.ViewSet):
         body = request.data
         org = Organization.objects.get(pk=pk)
         email = body["sub_org_owner_email"].lower()
+        # Owners can only choose a member of the organization: choosing any account would reveal which emails exist, and
+        # silently add other users' accounts to an organization the owner controls
+        if request.user.is_superuser:
+            users, missing = User.objects.all(), f"User with email address ({email}) does not exist"
+        else:
+            users, missing = org.users.all(), f"No member of this organization has the email address ({email})"
         try:
-            user = User.objects.get(username=email)
+            user = users.get(username=email)
         except User.DoesNotExist:
-            return JsonResponse(
-                {"status": "error", "message": f"User with email address ({email}) does not exist"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return JsonResponse({"status": "error", "message": missing}, status=status.HTTP_400_BAD_REQUEST)
 
         created, mess_or_org, _ = create_suborganization(user, org, body["sub_org_name"], ROLE_OWNER)
         if created:
@@ -2017,9 +2024,17 @@ class OrganizationViewSet(viewsets.ViewSet):
     @action(detail=True, methods=["POST"])
     def reset_all_passwords(self, request, pk=None):
         """
-        Resets all user passwords in organization
+        Resets the passwords of the organization's members (and the requester's), except superusers and members of
+        other organizations
         """
-        org_users = OrganizationUser.objects.filter(organization=pk).select_related("user")
+        # Owners can add any existing account to their organization, so they only control accounts that belong to it alone
+        members_elsewhere = OrganizationUser.objects.exclude(organization=pk).values("user")
+        org_users = (
+            OrganizationUser.objects.filter(organization=pk)
+            .filter(Q(user=request.user) | (Q(user__is_superuser=False) & ~Q(user__in=members_elsewhere)))
+            .select_related("user")
+        )
+        reset_count = 0
         for org_user in org_users:
             form = PasswordResetForm({"email": org_user.user.email})
             if form.is_valid():
@@ -2030,8 +2045,13 @@ class OrganizationViewSet(viewsets.ViewSet):
                     subject_template_name="landing/password_reset_subject.txt",
                     email_template_name="landing/password_reset_forced_email.html",
                 )
+                reset_count += 1
 
-        return JsonResponse({"status": "success", "message": "passwords reset"})
+        skipped_count = OrganizationUser.objects.filter(organization=pk).count() - len(org_users)
+        message = f"Reset {reset_count} passwords"
+        if skipped_count:
+            message += f". Skipped {skipped_count} superusers or members of other organizations, who can reset their own"
+        return JsonResponse({"status": "success", "message": message})
 
     @extend_schema(responses={200: _status_response})
     @method_decorator(

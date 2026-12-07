@@ -39,11 +39,32 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
     $scope.available_templates = templates_payload;
     $scope.selected_template = current_template;
 
+    // Elements that run script, redirect the page, or parse differently once ng-wig re-inserts them (svg/math/noscript/template)
+    const unsafe_elements = 'applet, base, embed, frame, frameset, iframe, math, meta, noscript, object, script, svg, template';
+    // Browsers ignore whitespace and control characters around and inside URL schemes, e.g. `java\tscript:`
+    const is_script_url = (value) => /^(?:javascript|vbscript):/i.test(value.replace(/[\s\p{Cc}]/gu, ''));
+
+    // Removes script-executing content from owner-editable email HTML before ng-wig writes it into the page, keeping
+    // email formatting (inline styles, tables, images, links). DOMParser documents never run scripts or handlers, and the
+    // `<!DOCTYPE html><body>` prefix parses like ng-wig does (standards mode, nothing hoisted into `<head>`).
+    const sanitize_email_html = (html) => {
+      const { body } = new DOMParser().parseFromString(`<!DOCTYPE html><body>${html ?? ''}`, 'text/html');
+      body.querySelectorAll(unsafe_elements).forEach((element) => element.remove());
+      body.querySelectorAll('*').forEach((element) => {
+        [...element.attributes].forEach(({ name, value }) => {
+          if (name.startsWith('on') || is_script_url(value)) {
+            element.removeAttribute(name);
+          }
+        });
+      });
+      return body.innerHTML;
+    };
+
     // temp data is what's actually on the page, before writing it to the actual template obj
     if ($scope.selected_template) {
       $scope.temp = {
         subject: $scope.selected_template.subject,
-        html_content: $scope.selected_template.html_content
+        html_content: sanitize_email_html($scope.selected_template.html_content)
       };
     } else {
       $scope.selected_template = null;
@@ -168,7 +189,7 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
         return;
       }
       if (!modified_service.isModified() && !$scope.canceled) {
-        $scope.temp.html_content = newTemplate.html_content;
+        $scope.temp.html_content = sanitize_email_html(newTemplate.html_content);
         $scope.temp.subject = newTemplate.subject;
         postoffice_service.save_last_template(newTemplate.id, $scope.org.id);
       } else if ($scope.canceled) {
@@ -190,7 +211,7 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
           })
           .catch(() => {
             // Switch
-            $scope.temp.html_content = newTemplate.html_content;
+            $scope.temp.html_content = sanitize_email_html(newTemplate.html_content);
             $scope.temp.subject = newTemplate.subject;
             postoffice_service.save_last_template(newTemplate.id, $scope.org.id);
             modified_service.resetModified();

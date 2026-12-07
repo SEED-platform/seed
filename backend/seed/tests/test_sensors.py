@@ -39,6 +39,7 @@ class PropertySensorViewTests(AccessLevelBaseTestCase):
         self.login_as_root_member()
         result = self.client.post(url, json.dumps(data), content_type="application/json")
         assert result.status_code == 200
+        assert DataLogger.objects.get(display_name="boo").is_occupied_data
 
         # child user cannot
         self.login_as_child_member()
@@ -326,17 +327,21 @@ class PropertySensorViewTests(AccessLevelBaseTestCase):
 
     def test_update_data_logger(self):
         # Set Up
-        dl = DataLogger.objects.create(property_id=self.property_1.id, display_name="moo")
+        schedule = [["2020-01-01T08:00:00-08:00", True]]
+        dl = DataLogger.objects.create(property_id=self.property_1.id, display_name="moo", is_occupied_data=schedule)
 
         # Action
         url = reverse("api:v3:data_logger-detail", kwargs={"pk": dl.id})
         url += f"?organization_id={self.org.pk}"
-        params = json.dumps({"display_name": "quack"})
+        params = json.dumps({"display_name": "quack", "is_occupied_data": [["2020-01-01T08:00:00-08:00", "x"]]})
         result = self.client.put(url, params, content_type="application/json")
 
         # Assert
         assert result.status_code == 200
-        assert DataLogger.objects.first().display_name == "quack"
+        dl.refresh_from_db()
+        assert dl.display_name == "quack"
+        # The server-generated occupancy schedule is read-only
+        assert dl.is_occupied_data == schedule
 
     def test_update_data_logger_duplicate_display_name(self):
         # Set Up
@@ -501,3 +506,34 @@ class SensorReadingTests(AccessLevelBaseTestCase):
             sorted(SensorReading.objects.values_list("sensor_id", "reading")),
             [(self.sensor_1.id, 10.0), (self.sensor_2.id, 2.0)],
         )
+
+    def _save_readings(self, readings):
+        progress_data = ProgressData("save-sensor-readings-test", self.id())
+        progress_data.total = 1
+        progress_data.save()
+
+        return _save_sensor_readings_task(readings, self.data_logger.id, self.sensor_1.column_name, progress_data.key)
+
+    def test_save_sensor_readings_task_treats_reading_values_as_data(self):
+        injection = "1', false) RETURNING reading; UPDATE seed_sensor SET units = 'injected'; --"
+
+        result = self._save_readings([("2020-01-01 12:00:00", injection)])
+
+        self.assertEqual(result, {self.sensor_1.column_name: {"error": "Invalid readings. Ensure readings are numbers."}})
+        self.assertFalse(Sensor.objects.filter(units="injected").exists())
+        self.assertFalse(SensorReading.objects.exists())
+
+    def test_save_sensor_readings_task_treats_occupancy_states_as_data(self):
+        self.data_logger.is_occupied_data = [
+            [
+                datetime(2020, 1, 1, tzinfo=ZoneInfo(settings.TIME_ZONE)).isoformat(),
+                "t') RETURNING reading; UPDATE seed_sensor SET units = 'injected'; --",
+            ]
+        ]
+        self.data_logger.save()
+
+        result = self._save_readings([("2020-01-01 12:00:00", 1.0)])
+
+        self.assertEqual(result, {self.sensor_1.column_name: {"error": "Invalid readings."}})
+        self.assertFalse(Sensor.objects.filter(units="injected").exists())
+        self.assertFalse(SensorReading.objects.exists())

@@ -2831,6 +2831,11 @@ tags-input .tags .tag-item .remove-button {
   &:hover {
     opacity: 0.7;
   }
+
+  // Replaces angular-ui-notification's white links, which aren't visible on this background
+  a {
+    color: #337ab7;
+  }
 }
 
 /* OTHER */

@@ -37,6 +37,17 @@ describe('ColumnProfilesComponent profile settings', () => {
     component.ngOnDestroy()
   })
 
+  it('renders column display names as text, not HTML', () => {
+    const value = '<img src=x onerror=alert(1)>'
+
+    const plain = component.columnRenderer({ value, data: { is_extra_data: false } } as Parameters<typeof component.columnRenderer>[0])
+    const extra = component.columnRenderer({ value, data: { is_extra_data: true } } as Parameters<typeof component.columnRenderer>[0])
+
+    expect(plain).toBe('&lt;img src=x onerror=alert(1)&gt;')
+    expect((extra as HTMLElement).querySelector('img')).toBeNull()
+    expect((extra as HTMLElement).textContent).toContain(value)
+  })
+
   it('loads saved order and puts pinned columns first', () => {
     component.setRowData(new Set([1, 2, 3]), [
       { id: 3, order: 1, pinned: false },

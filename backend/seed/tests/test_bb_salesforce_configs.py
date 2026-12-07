@@ -16,7 +16,7 @@ class BBSalesforceConfigViewSetTests(AccessLevelBaseTestCase):
         super().setUp()
         self.maxDiff = None
 
-        self.salesforce_url = "http://test.com"
+        self.salesforce_url = "https://example.my.salesforce.com/services"
         self.bb_salesforce_config = BBSalesforceConfig.objects.create(
             organization=self.org,
             salesforce_url=self.salesforce_url,
@@ -67,6 +67,49 @@ class BBSalesforceConfigViewSetTests(AccessLevelBaseTestCase):
         assert updated_bb_config.client_id == "2"
         assert is_encrypted(updated_bb_config.client_secret)
         assert decrypt_secret(updated_bb_config.client_secret) == "2"
+
+    def test_salesforce_url_must_be_a_salesforce_api_url(self):
+        url = reverse_lazy("api:v3:bb_salesforce-configs-update-config") + "?organization_id=" + str(self.org.id)
+        create_url = reverse_lazy("api:v3:bb_salesforce-configs-list") + "?organization_id=" + str(self.org.id)
+
+        for salesforce_url in [
+            "http://example.my.salesforce.com/services",
+            "https://169.254.169.254/services",
+            "https://localhost/services",
+            "https://evil.example/services",
+            "https://salesforce.com.evil.example/services",
+            "https://evilsalesforce.com/services",
+            "https://evil.example\\.salesforce.com/services",
+            "https://evil.example@example.my.salesforce.com/services",
+            "https://example.my.salesforce.com:8443/services",
+            "https://example.my.salesforce.com/services?x=1",
+            "https://example.my.salesforce.com/services#x",
+            "https://example.my.salesforce.com/services/apexrest/x",
+            "https://example.my.salesforce.com",
+            # LATIN SMALL LETTER LONG S matches "s" case-insensitively, unless matching is limited to ASCII
+            "https://example.\u017falesforce.com/services",
+        ]:
+            with self.subTest(salesforce_url=salesforce_url):
+                # Action
+                response = self.client.put(url, {"salesforce_url": salesforce_url}, content_type="application/json")
+
+                # Assertion
+                assert response.status_code == 400
+                assert response.json()["message"] == "The Salesforce URL must be an HTTPS address ending in .salesforce.com/services"
+                self.bb_salesforce_config.refresh_from_db()
+                assert self.bb_salesforce_config.salesforce_url == self.salesforce_url
+
+        # Action & Assertion - the standard create endpoint validates it too
+        BBSalesforceConfig.objects.filter(organization=self.org).delete()
+        response = self.client.post(create_url, {"salesforce_url": "https://evil.example/services"}, content_type="application/json")
+        assert response.status_code == 400
+        assert not BBSalesforceConfig.objects.filter(organization=self.org).exists()
+
+        # Action & Assertion - sandbox URLs are allowed, and a trailing slash is removed since API paths are appended
+        sandbox_url = "https://example--dev.sandbox.my.salesforce.com/services"
+        response = self.client.put(url, {"salesforce_url": f"{sandbox_url}/"}, content_type="application/json")
+        assert response.status_code == 200
+        assert BBSalesforceConfig.objects.get(organization=self.org).salesforce_url == sandbox_url
 
     def test_delete(self):
         # Action

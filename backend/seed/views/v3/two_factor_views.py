@@ -13,14 +13,14 @@ from django_otp import devices_for_user
 from django_otp.plugins.otp_email.models import EmailDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import extend_schema
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 
 from seed.landing.models import SEEDUser as User
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
-from seed.utils.two_factor import generate_qr_code, send_token_email
+from seed.utils.two_factor import generate_qr_code
 
 optional_org_id_field = AutoSchemaHelper.query_org_id_field(
     required=False, description="Organization ID (defaults to the user's default organization)"
@@ -99,7 +99,7 @@ class TwoFactorViewSet(viewsets.ViewSet, OrgMixin):
             if email_device:
                 [device.delete() for device in devices]
                 # just for user confirmation
-                send_token_email(email_device)
+                email_device.generate_challenge()
 
         elif methods.get("token") is True and not token_active:
             # generate qr code
@@ -160,7 +160,10 @@ class TwoFactorViewSet(viewsets.ViewSet, OrgMixin):
         if not device or not isinstance(device, EmailDevice):
             return JsonResponse({"message": "Email two factor authentication not configured"})
 
-        send_token_email(device)
+        # django-otp waits for a cooldown between emails
+        if not device.generate_is_allowed()[0]:
+            return JsonResponse({"message": "A token email was just sent. Try again in a minute"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        device.generate_challenge()
         return JsonResponse({"message": "Token email sent"})
 
     @extend_schema(

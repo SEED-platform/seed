@@ -36,7 +36,7 @@ pnpm watch                # build to ../backend/collected_static/ng-app, served 
 pnpm build                # production build (AoT + template typecheck)
 pnpm lint                 # eslint + prettier check + stylelint, in parallel
 pnpm lint:fix             # auto-fix all three
-pnpm test                 # ng test (Karma + Jasmine)
+pnpm test                 # ng test (Karma + Jasmine), which watches for changes and never exits
 pnpm cspell "**/*"        # spell check (also enforced per-file by eslint via @cspell/eslint-plugin)
 pnpm update-translations  # pull translations from Lokalise (needs LOKALISE_TOKEN in ../.env)
 ```
@@ -46,9 +46,11 @@ pnpm update-translations  # pull translations from Lokalise (needs LOKALISE_TOKE
 - Spelling: add legitimate domain-specific words to `.spelling.dic`, not inline ignore comments.
 - **Lokalise is the source of truth** for translations — `update-translations` only *pulls*, it
   never pushes new keys.
-- To run a single spec: `pnpm test --include='**/some.component.spec.ts'`.
+- To run the specs once and exit, as CI does (and as scripts and agents must, or the command hangs),
+  use `pnpm test --watch=false --browsers=ChromeHeadless`.
+- To run a single spec: `pnpm test --watch=false --browsers=ChromeHeadless --include='**/some.component.spec.ts'`.
 - CI (the `frontend` job in the root `.github/workflows/ci.yml`) runs `pnpm install`, `pnpm lint`,
-  headless `pnpm test`, and `pnpm build`.
+  `pnpm test --watch=false --browsers=ChromeHeadless`, and `pnpm build`.
 - Tell me what keys to add to Lokalise in a simple list and I will add them and run update-translations so the public/i18n/*.json files are updated.
 
 ---
@@ -243,9 +245,9 @@ file is a flat `Record<string, string>` (no nesting).
 ## Definition of done
 
 ```bash
-pnpm lint      # eslint + prettier + stylelint (use pnpm lint:fix to auto-fix)
-pnpm test      # Karma + Jasmine (CI runs it headless)
-pnpm build     # AoT build + template typecheck
+pnpm lint                                         # eslint + prettier + stylelint (use pnpm lint:fix to auto-fix)
+pnpm test --watch=false --browsers=ChromeHeadless  # Karma + Jasmine, once, as CI runs it
+pnpm build                                         # AoT build + template typecheck
 ```
 
 All three must pass for the files you touched. When the developer says the change looks good (or

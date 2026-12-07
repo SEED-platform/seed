@@ -56,18 +56,23 @@ for loc in BOOL_ENV_VARS:
 # TLS certificate verification is optional
 EMAIL_VERIFY_TLS = yn(env_var("EMAIL_VERIFY_TLS", "true"))
 
-DEBUG = env_var("Debug", False)
+# parsed, so that, e.g., "False" turns these off
+DEBUG = yn(env_var("Debug", "false"))
 COMPRESS_ENABLED = True
 COMPRESS_OFFLINE = True
 COMPRESS_STORAGE = "compressor.storage.BrotliCompressorFileStorage"
 
 # Make sure to disable secure cookies and csrf when using Cloudflare
-SESSION_COOKIE_SECURE = env_var("SESSION_COOKIE_SECURE", False)
-CSRF_COOKIE_SECURE = env_var("CSRF_COOKIE_SECURE", False)
+SESSION_COOKIE_SECURE = yn(env_var("SESSION_COOKIE_SECURE", "false"))
+CSRF_COOKIE_SECURE = yn(env_var("CSRF_COOKIE_SECURE", "false"))
 
 # Trust the original request scheme forwarded by nginx so Django can perform
 # secure-origin and CSRF checks correctly behind reverse proxies.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# The bundled nginx is the one proxy in front of SEED, and it appends the client's address to X-Forwarded-For. Add the
+# number of other proxies (e.g., a load balancer) in front of it, or rate limits and login lockouts use their address
+REST_FRAMEWORK["NUM_PROXIES"] = int(env_var("NUM_PROXIES", "1"))
 
 ALLOWED_HOSTS_ENV = env_var("ALLOWED_HOSTS")
 if ALLOWED_HOSTS_ENV:
@@ -83,12 +88,13 @@ else:
 EMAIL_BACKEND = env_var("DJANGO_EMAIL_BACKEND", "django_ses.SESBackend")
 PASSWORD_RESET_EMAIL = SERVER_EMAIL
 DEFAULT_FROM_EMAIL = SERVER_EMAIL
+# extends common's settings, which include the engine for the email templates that users write
 POST_OFFICE = {
+    **POST_OFFICE,
     "BACKENDS": {
         "default": EMAIL_BACKEND,
         "post_office_backend": EMAIL_BACKEND,
     },
-    "CELERY_ENABLED": True,
 }
 
 # PostgreSQL DB config

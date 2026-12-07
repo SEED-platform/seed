@@ -13,7 +13,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_serializer, extend_schema_view
 from rest_framework import serializers, status
 from rest_framework.decorators import action
-from simple_salesforce import Salesforce
+from simple_salesforce import Salesforce, format_soql
 
 from seed.decorators import ajax_request, get_bb_salesforce_config
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
@@ -29,6 +29,7 @@ from seed.models import (
     Property,
     TaxLotProperty,
 )
+from seed.models.goals import is_salesforce_id
 from seed.serializers.cycles import CycleSerializer
 from seed.serializers.goals import CycleGoalSerializer, GoalSerializer
 from seed.serializers.pint import apply_display_unit_preferences
@@ -47,6 +48,7 @@ from seed.utils.goals import (
     percentage_difference,
     set_transaction_data,
 )
+from seed.utils.salesforce import refuse_redirects
 from seed.utils.search import FilterError, build_view_filters_and_sorts, filter_views_on_related
 from seed.utils.viewsets import ModelViewSetWithoutPatch
 
@@ -141,7 +143,7 @@ salesforce_annual_report_fields = {
 }
 
 salesforce_config_error_description = (
-    "If the organization's BB Salesforce connection is missing or incomplete, "
+    "If the organization's BB Salesforce connection is missing, incomplete, or invalid, "
     'the response is `{"status": "error", "valid": false, "response": "<message>"}` (also with HTTP 200).'
 )
 
@@ -433,11 +435,13 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         for cycle_goal in cycle_goals:
             summary[cycle_goal.current_cycle.name] = {"id": cycle_goal.id, "seed": get_portfolio_summary(org, cycle_goal), "salesforce": {}}
 
-        # get salesforce side summary
+        # get salesforce side summary. Members can edit the annual report IDs, so only real Salesforce IDs are queried
         cycle_name_by_salesforce_annual_report_id = {
-            cg.salesforce_annual_report_id: cg.current_cycle.name for cg in cycle_goals if cg.salesforce_annual_report_id
+            cg.salesforce_annual_report_id: cg.current_cycle.name for cg in cycle_goals if is_salesforce_id(cg.salesforce_annual_report_id)
         }
-        stringy_list_of_salesforce_annual_report_id = ", ".join([f"'{k}'" for k in cycle_name_by_salesforce_annual_report_id])
+        if not cycle_name_by_salesforce_annual_report_id:
+            # "WHERE Id IN ()" isn't valid SOQL
+            return JsonResponse(summary)
         access_token = get_cache_raw(f"access_token_{org_id}")
         salesforce_fields = [
             "Id",
@@ -459,9 +463,15 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         response = requests.get(
             f"{bb_salesforce_config.salesforce_url}/data/v64.0/query?",
             params={
-                "q": f"SELECT {', '.join(salesforce_fields)} FROM Annual_Report__c WHERE Id IN ({stringy_list_of_salesforce_annual_report_id})",  # noqa: S608 no fear of sql injection as the id comes from the db, and must be an int
+                # the annual report IDs are user-editable, so they're quoted and escaped
+                "q": format_soql(
+                    "SELECT {:literal} FROM Annual_Report__c WHERE Id IN {}",
+                    ", ".join(salesforce_fields),
+                    list(cycle_name_by_salesforce_annual_report_id),
+                ),
             },
             headers={"Authorization": f"Bearer {access_token}"},
+            allow_redirects=False,
             timeout=300,
         )
         # check response and handle errors
@@ -535,6 +545,11 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
             return JsonResponse({"status": "error", "message": "No such resource."})
         if cycle_goal.salesforce_annual_report_id is None:
             return JsonResponse({"status": "error", "message": f"CycleGoal {cycle_goal.id} has no attached salesforce annual report."})
+        # members can edit the IDs, which are put into the API paths
+        if not is_salesforce_id(cycle_goal.salesforce_annual_report_id):
+            return JsonResponse({"status": "error", "message": f"CycleGoal {cycle_goal.id} has an invalid Salesforce annual report ID."})
+        if not is_salesforce_id(goal.salesforce_goal_id):
+            return JsonResponse({"status": "error", "message": f"Goal {goal.id} has no valid Salesforce goal ID."})
 
         # login
         access_token = get_cache_raw(f"access_token_{org_id}")
@@ -543,6 +558,7 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
                 instance_url=bb_salesforce_config.salesforce_url,
                 session_id=access_token,
             )
+            refuse_redirects(sf.session)
         except Exception as e:
             logger.error(f"Error connecting to Salesforce: {e}")
             return JsonResponse(
@@ -623,6 +639,11 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
             salesforce_annual_report_id = cycle_goal.salesforce_annual_report_id
             if salesforce_annual_report_id is None:
                 return JsonResponse({"status": "error", "message": f"CycleGoal {cycle_goal.id} has no attached salesforce annual report."})
+            # members can edit the ID, which is put into the API path
+            if not is_salesforce_id(salesforce_annual_report_id):
+                return JsonResponse(
+                    {"status": "error", "message": f"CycleGoal {cycle_goal.id} has an invalid Salesforce annual report ID."}
+                )
 
         # login
         access_token = get_cache_raw(f"access_token_{org_id}")
@@ -631,6 +652,7 @@ class GoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
                 instance_url=bb_salesforce_config.salesforce_url,
                 session_id=access_token,
             )
+            refuse_redirects(sf.session)
         except Exception as e:
             logger.error(f"Error connecting to Salesforce: {e}")
             return JsonResponse(
@@ -708,10 +730,14 @@ class CycleGoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         current_cycle_id = request.data.get("current_cycle")
         if not Cycle.objects.filter(pk=current_cycle_id, organization_id=goal.organization_id).exists():
             return JsonResponse({"status": "error", "message": "No such cycle."}, status=status.HTTP_400_BAD_REQUEST)
+        # null means no annual report is attached
+        salesforce_annual_report_id = request.data.get("salesforce_annual_report_id")
+        if salesforce_annual_report_id is not None and not is_salesforce_id(salesforce_annual_report_id):
+            return JsonResponse({"status": "error", "message": "Invalid Salesforce annual report ID."}, status=status.HTTP_400_BAD_REQUEST)
         cycle_goal = CycleGoal.objects.create(
             goal=goal,
             current_cycle_id=current_cycle_id,
-            salesforce_annual_report_id=request.data.get("salesforce_annual_report_id"),
+            salesforce_annual_report_id=salesforce_annual_report_id,
             salesforce_annual_report_name=request.data.get("salesforce_annual_report_name"),
         )
 
@@ -790,6 +816,9 @@ class CycleGoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         salesforce_annual_report_id = cycle_goal.salesforce_annual_report_id
         if salesforce_annual_report_id is None:
             return JsonResponse({"status": "error", "message": "No attached salesforce annual report."})
+        # members can edit the ID, which is put into the SOQL
+        if not is_salesforce_id(salesforce_annual_report_id):
+            return JsonResponse({"status": "error", "message": "Invalid Salesforce annual report ID."})
 
         # get annual reports
         access_token = get_cache_raw(f"access_token_{org_id}")
@@ -810,9 +839,13 @@ class CycleGoalViewSet(ModelViewSetWithoutPatch, OrgMixin):
         response = requests.get(
             f"{bb_salesforce_config.salesforce_url}/data/v64.0/query?",
             params={
-                "q": f"SELECT {', '.join(salesforce_fields)} FROM Annual_Report__c WHERE Id = '{salesforce_annual_report_id}'",  # noqa: S608 no fear of sql injection as the id comes from the db, and must be an int
+                # the annual report ID is user-editable, so it's quoted and escaped
+                "q": format_soql(
+                    "SELECT {:literal} FROM Annual_Report__c WHERE Id = {}", ", ".join(salesforce_fields), salesforce_annual_report_id
+                ),
             },
             headers={"Authorization": f"Bearer {access_token}"},
+            allow_redirects=False,
             timeout=300,
         )
         annual_report = response.json()["records"][0]

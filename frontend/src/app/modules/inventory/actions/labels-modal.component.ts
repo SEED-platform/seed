@@ -13,6 +13,7 @@ import { LabelService } from '@seed/api'
 import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService, ConfirmationService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import { SEEDValidators } from '@seed/validators'
 import type { InventoryType } from '../inventory.types'
 
@@ -133,7 +134,7 @@ export class LabelsModalComponent implements OnInit, OnDestroy {
     }
     return `
       <div class="flex h-full items-center">
-        <div class="label compact ${data.color} whitespace-nowrap">${data.name}</div>${goalBadge}
+        <div class="label compact ${escapeHtml(data.color)} whitespace-nowrap">${escapeHtml(data.name)}</div>${goalBadge}
       </div>
     `
   }
@@ -157,9 +158,10 @@ export class LabelsModalComponent implements OnInit, OnDestroy {
   }
 
   confirmGoalLabelRemoval(labelName: string): Observable<boolean> {
+    // The confirmation dialog renders its message as HTML
     const message = this._translocoService.translate(
       '"{{labelName}}" was applied by a cross-cycle data quality check run from the Portfolio Summary page. Removing it here deletes that result. It will come back the next time the goal checks are run.',
-      { labelName },
+      { labelName: escapeHtml(labelName) },
     )
     return this._confirmationService
       .open({

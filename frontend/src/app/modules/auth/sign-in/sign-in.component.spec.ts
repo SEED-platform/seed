@@ -1,7 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute, Router } from '@angular/router'
-import { of } from 'rxjs'
+import { of, throwError } from 'rxjs'
 import { ConfigService } from '@seed/api'
 import { TermsService } from '@seed/services'
 import { AuthService } from 'app/core/auth/auth.service'
@@ -94,5 +95,16 @@ describe('AuthSignInComponent', () => {
 
     expect(recordTermsAcceptance).toHaveBeenCalledTimes(1)
     expect(navigateByUrl).toHaveBeenCalledOnceWith('/signed-in-redirect')
+  })
+
+  it('tells the user to wait when sign-ins are rate limited or locked out', () => {
+    signIn.and.returnValues(throwError(() => new HttpErrorResponse({ status: 429 })), throwError(() => new HttpErrorResponse({ status: 401 })))
+    createComponent()
+
+    for (const message of ['Too many attempts. Please wait a few minutes before trying again.', 'Incorrect email or password']) {
+      component.signInForm.setValue({ email: 'user@example.com', password: 'password', terms: true })
+      component.signIn()
+      expect(component.alert.message).toBe(message)
+    }
   })
 })

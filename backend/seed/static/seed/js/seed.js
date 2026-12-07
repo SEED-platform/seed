@@ -3106,6 +3106,21 @@
     }
   ]);
 
+  /**
+   * angular-ui-notification trusts every message and title as HTML, so sanitize them first.
+   * Simple markup (<br>, <b>, <a href>) still renders; scripts, event handlers, and unsafe URLs are removed.
+   */
+  SEED_app.decorator('Notification', [
+    '$delegate',
+    '$sanitize',
+    ($delegate, $sanitize) => {
+      const sanitize = (value) => (typeof value === 'string' ? $sanitize(value) : value);
+      const notify = (args, type) => $delegate(args !== null && typeof args === 'object' ? { ...args, message: sanitize(args.message), title: sanitize(args.title) } : sanitize(args), type);
+      // The shorthand methods (error, success, etc.) call `this(args, type)`, so once copied onto `notify` they are sanitized too
+      return Object.assign(notify, $delegate);
+    }
+  ]);
+
   SEED_app.config([
     '$translateProvider',
     ($translateProvider) => {

@@ -12,7 +12,7 @@ import { CycleService, DatasetService, UserService } from '@seed/api'
 import { AlertComponent, DeleteModalComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { naturalSort } from '@seed/utils'
+import { escapeHtml, naturalSort } from '@seed/utils'
 import { DataUploadModalComponent } from './data-upload/data-upload-modal.component'
 import { MeterDataUploadModalComponent } from './data-upload/meter-upload-modal.component'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -131,7 +131,7 @@ export class DatasetsComponent implements OnDestroy, OnInit {
   nameRenderer({ value }: { value: string }) {
     return `
       <div class="text-primary dark:text-primary-300 cursor-pointer" title="Dataset Detail" data-action="detail">
-        ${value}
+        ${escapeHtml(value)}
         <span class="material-icons text-secondary text-sm">open_in_new</span>
       </div>
     `

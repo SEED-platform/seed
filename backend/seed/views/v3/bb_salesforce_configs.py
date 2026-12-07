@@ -111,7 +111,7 @@ class BBSalesforceConfigsViewSet(OrgQuerySetMixin, ModelViewSetWithoutPatch):
             return JsonResponse(
                 {
                     "status": "error",
-                    "message": "Bad request",
+                    "message": " ".join(error for errors in bb_salesforce_configs.errors.values() for error in errors),
                     "errors": bb_salesforce_configs.errors,
                 },
                 status=status.HTTP_400_BAD_REQUEST,

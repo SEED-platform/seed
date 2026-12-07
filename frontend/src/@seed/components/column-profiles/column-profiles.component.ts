@@ -12,7 +12,7 @@ import { ColumnService, InventoryService, OrganizationService, UserService } fro
 import { DeleteModalComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { naturalSort } from '@seed/utils'
+import { escapeHtml, naturalSort } from '@seed/utils'
 import { ModalComponent } from 'app/modules/column-list-profile/modal/modal.component'
 import type { InventoryDisplayType, InventoryType, Profile, ProfileColumn, ProfileModalMode } from 'app/modules/inventory/inventory.types'
 
@@ -203,7 +203,7 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
   columnRenderer = (params: CellRendererParams) => {
     const value = params.value
     const { derived_column, is_extra_data } = params.data
-    if (!derived_column && !is_extra_data) return value
+    if (!derived_column && !is_extra_data) return escapeHtml(value)
 
     // add icon to extra data and derived columns
     const iconName = derived_column ? 'link' : is_extra_data ? 'emergency' : null

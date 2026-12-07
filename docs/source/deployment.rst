@@ -18,6 +18,40 @@ Migrations
 
 Migrations are handles through Django; however, various versions have customs actions for the migrations. See the :doc:`migrations page <migrations>` for more information.
 
+.. _login-rate-limits:
+
+Login Rate Limits and Lockouts
+------------------------------
+
+SEED limits login attempts and requests that email an account (password resets and sign-ups) for each client IP
+address, and locks out a username at an IP address after repeated failed logins (django-axes). Both count in the
+default cache, so use Redis (as the Docker settings do), or each web process counts separately. These environment
+variables configure them:
+
+* ``NUM_PROXIES``: the number of proxies in front of SEED, which decides the client IP address. With ``0`` (the
+  default), X-Forwarded-For is ignored. The Docker settings default to ``1``, for the bundled nginx.
+* ``LOGIN_THROTTLE_RATE``: login attempts per client IP address (default ``30/minute``).
+* ``ACCOUNT_EMAIL_THROTTLE_RATE``: password resets and sign-ups per client IP address (default ``10/hour``).
+* ``AXES_FAILURE_LIMIT`` and ``AXES_COOLOFF_MINUTES``: failed logins before a lockout (default ``10``), and how long
+  it lasts (default ``15``). A successful login clears the count.
+
+An empty rate disables that limit.
+
+``NUM_PROXIES`` must match your deployment. If it's too low, every client appears to have the proxy's address, so
+everyone shares one limit and anyone could lock out a user by their email. If it's too high, clients can choose their
+address by sending X-Forwarded-For. Each proxy must append the address it received the request from to
+X-Forwarded-For (nginx: ``proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;``), and clients must only be
+able to reach SEED through the proxies. For example:
+
+* Docker with nothing in front of nginx: ``1`` (the default).
+* Docker behind a load balancer, TLS terminator, or CDN that sets X-Forwarded-For: ``2``.
+* Hypercorn behind nginx without Docker (see :doc:`linux`): ``1``.
+* Kubernetes: a layer 4 load balancer (e.g., a ``LoadBalancer`` service) doesn't set X-Forwarded-For, and may replace
+  client addresses. Use an ingress controller that sets X-Forwarded-For, or ``externalTrafficPolicy: Local``.
+
+To unlock a user before the lockout ends, find their IP address in the ``AXES: Locking out`` log message, and run
+``./manage.py axes_reset_ip_username <ip address> <username>``.
+
 
 Monitoring
 ----------

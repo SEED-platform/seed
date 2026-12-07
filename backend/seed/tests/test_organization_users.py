@@ -65,3 +65,27 @@ class TestOrganizationPermissions(AccessLevelBaseTestCase):
         assert response.status_code == 200
         assert len(mail.outbox) == 1
         assert mail.outbox[0].to == [self.child_user1.email]
+
+    def test_owners_cannot_add_existing_users_by_id(self):
+        outsider = User.objects.create_user(username="outsider@demo.com", email="outsider@demo.com", password="outsider_pass")
+        missing_id = User.objects.order_by("-pk").first().pk + 1000
+
+        self.login_as_root_owner()
+        responses = [
+            self.client.put(reverse_lazy("api:v3:organization-users-add", args=[self.org.id, pk]), content_type="application/json")
+            for pk in (outsider.id, missing_id)
+        ]
+
+        assert [response.status_code for response in responses] == [403, 403]
+        assert responses[0].json() == responses[1].json()
+        assert not OrganizationUser.objects.filter(user=outsider).exists()
+        assert len(mail.outbox) == 0
+
+    def test_superuser_adding_a_missing_user_gets_a_404(self):
+        missing_id = User.objects.order_by("-pk").first().pk + 1000
+
+        response = self.client.put(
+            reverse_lazy("api:v3:organization-users-add", args=[self.org.id, missing_id]), content_type="application/json"
+        )
+
+        assert response.status_code == 404

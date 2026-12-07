@@ -328,19 +328,15 @@ Restoring a Database Dump
         --password=password \
         --organization=testorg
 
-If restoring a production backup to a different deployment update the site settings for password reset emails, and disable celerybeat Salesforce updates/emails.
+If restoring a production backup to a different deployment update the site settings, which set the domain of the links in invitation, account activation, and password reset emails, and disable celerybeat Salesforce updates/emails.
 
 Also, when copying a database between environments, preserve the source ``SECRET_KEY`` in the target application's web and Celery containers, or re-encrypt the stored credentials as described in `Changing the Secret Key`_. SEED derives the key that encrypts the third-party credentials stored in the database (the Audit Template, Salesforce, BETTER, and MapQuest passwords, tokens, and keys) from it. If the keys differ, the database will restore successfully but those credentials cannot be decrypted.
 
 .. code-block:: bash
 
-    ./manage.py shell
+    ./manage.py update_site --domain dev1.seed-platform.org --name 'SEED Dev1'
 
-    from django.contrib.sites.models import Site
-    site = Site.objects.first()
-    site.domain = 'dev1.seed-platform.org'
-    site.name = 'SEED Dev1'
-    site.save()
+    ./manage.py shell
 
     from seed.models import Organization
     Organization.objects.filter(salesforce_enabled=True).update(salesforce_enabled=False)

@@ -7,6 +7,7 @@ import json
 from datetime import timedelta
 
 import pyotp
+from django.core import mail
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -81,6 +82,14 @@ class TwoFactorViewsTests(AccessLevelBaseTestCase):
         response = self._post("resend-token-email", {"user_email": self.root_owner_user.email})
         self.assertEqual(response.json(), {"message": "Token email sent"})
 
+    def test_resend_token_email_waits_for_the_cooldown(self):
+        self.login_as_root_owner()
+        responses = [self._post("resend-token-email", {"user_email": self.root_owner_user.email}) for _ in range(2)]
+
+        self.assertEqual([response.status_code for response in responses], [200, 429])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Your Token for SEED-Platform login is: ", mail.outbox[0].body)
+
     def test_verify_code_without_secret_key(self):
         self.login_as_child_member()
         response = self._post("verify-code", {"user_email": self.child_member_user.email, "code": "123456"})
@@ -88,7 +97,8 @@ class TwoFactorViewsTests(AccessLevelBaseTestCase):
         self.assertEqual(response.json(), {"message": "Invalid request. Missing secret key"})
         self.assertFalse(TOTPDevice.objects.filter(user=self.child_member_user).exists())
 
-    @override_settings(OTP_EMAIL_TOKEN_VALIDITY=1800)
+    # Without a cooldown between emails, since this sends two right away
+    @override_settings(OTP_EMAIL_TOKEN_VALIDITY=1800, OTP_EMAIL_COOLDOWN_DURATION=0)
     def test_emailed_token_uses_configured_validity(self):
         min_valid_until = timezone.now() + timedelta(seconds=1700)
 

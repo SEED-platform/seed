@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 from django.http import HttpResponse, JsonResponse
+from django.utils.html import escape, format_html
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
@@ -13,6 +14,7 @@ from rest_framework.permissions import AllowAny
 from seed.models import Cycle, Organization
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.utils.public import (
+    PUBLIC_HTML_CSP,
     PUBLIC_HTML_DISABLED,
     PUBLIC_HTML_HEADER,
     PUBLIC_HTML_STYLE,
@@ -132,7 +134,7 @@ class PublicOrganizationViewSet(viewsets.ViewSet):
             return JsonResponse({"error": "Organization does not exist"}, status=status.HTTP_404_NOT_FOUND)
 
         if not org.public_feed_enabled:
-            return HttpResponse(PUBLIC_HTML_DISABLED.format(org.name, org.id))
+            return HttpResponse(format_html(PUBLIC_HTML_DISABLED, org.name, org.id), headers={"Content-Security-Policy": PUBLIC_HTML_CSP})
 
         query_params = request.GET.copy()
         base_url = f"/api/v3/public/organizations/{pk}/feed.html"
@@ -141,7 +143,7 @@ class PublicOrganizationViewSet(viewsets.ViewSet):
 
         page_header = f"""
             <div class="page_title">
-                <h1>Public Disclosure Data - {org.name}</h1>
+                <h1>Public Disclosure Data - {escape(org.name)}</h1>
             </div>
         """
 
@@ -181,10 +183,10 @@ class PublicOrganizationViewSet(viewsets.ViewSet):
                     {PUBLIC_HTML_HEADER}
                     {content}
                 </body>
-            </html
+            </html>
         """
 
-        return HttpResponse(html)
+        return HttpResponse(html, headers={"Content-Security-Policy": PUBLIC_HTML_CSP})
 
 
 class PublicCycleViewSet(viewsets.ViewSet):

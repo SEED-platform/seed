@@ -3,6 +3,7 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from django.contrib.sites.shortcuts import get_current_site
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import IntegrityError
 from django.http import JsonResponse
@@ -119,10 +120,17 @@ class OrganizationUserViewSet(viewsets.ViewSet):
     @action(detail=True, methods=["PUT"])
     def add(self, request, organization_pk, pk):
         """
-        Adds an existing user to an organization as an owner.
+        Adds an existing user to an organization as an owner. Only superusers can, e.g., to join an organization.
         """
+        if not request.user.is_superuser:
+            return JsonResponse(
+                {"status": "error", "message": "Only superusers can add existing users by ID"}, status=status.HTTP_403_FORBIDDEN
+            )
         org = Organization.objects.get(pk=organization_pk)
-        user = User.objects.get(pk=pk)
+        try:
+            user = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
 
         try:
             created = org.add_member(user, org.root.id)
@@ -132,11 +140,7 @@ class OrganizationUserViewSet(viewsets.ViewSet):
         # Send an email if a new user has been added to the organization, unless they added themselves (e.g. a
         # superuser joining an organization they are not a member of)
         if created and user != request.user:
-            try:
-                domain = request.get_host()
-            except Exception:
-                domain = "seed-platform.org"
-            invite_to_organization(domain, user, request.user.username, org)
+            invite_to_organization(get_current_site(request).domain, user, request.user.username, org)
 
         return JsonResponse({"status": "success"})
 
@@ -158,11 +162,6 @@ class OrganizationUserViewSet(viewsets.ViewSet):
         except Organization.DoesNotExist:
             return JsonResponse({"status": "error", "message": "organization does not exist"}, status=status.HTTP_404_NOT_FOUND)
 
-        try:
-            user = User.objects.get(pk=pk)
-        except User.DoesNotExist:
-            return JsonResponse({"status": "error", "message": "user does not exist"}, status=status.HTTP_404_NOT_FOUND)
-
         # A super user can remove a user. The superuser logic is also part of the decorator which
         # checks if super permissions have been limited per the ALLOW_SUPER_USER_PERMS setting.
         org_owner = OrganizationUser.objects.filter(user=request.user, organization=org, role_level=ROLE_OWNER).exists()
@@ -173,11 +172,12 @@ class OrganizationUserViewSet(viewsets.ViewSet):
             )
 
         try:
-            ou = OrganizationUser.objects.get(user=user, organization=org)
+            ou = OrganizationUser.objects.select_related("user").get(user_id=pk, organization=org)
         except OrganizationUser.DoesNotExist:
             return JsonResponse(
                 {"status": "error", "message": "user is not a member of the organization"}, status=status.HTTP_404_NOT_FOUND
             )
+        user = ou.user
 
         is_last_member = (
             not OrganizationUser.objects.filter(

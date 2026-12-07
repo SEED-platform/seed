@@ -39,6 +39,8 @@ services:
       # - REDIS_HOST=optional-need-to-configure-redis
       # - REDIS_PASSWORD=optional-need-to-configure-redis
       # - WEB_HOST=optional-if-web-container-not-named-web
+      # Proxies in front of SEED, which decide the client address for rate limits and login lockouts. Defaults to 1 (nginx)
+      # - NUM_PROXIES=2  # e.g., with a load balancer in front of nginx
       - SEED_ADMIN_USER=user@seed-platform.org
       - SEED_ADMIN_PASSWORD=super-secret-password
       - SEED_ADMIN_ORG=default

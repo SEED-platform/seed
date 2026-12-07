@@ -12,7 +12,7 @@ import type { Column, CurrentUser, GenericColumn, OrganizationUserSettings } fro
 import { InventoryService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { DIFFERENCE_CELL_STYLE, naturalSort, valuesDiffer } from '@seed/utils'
+import { DIFFERENCE_CELL_STYLE, escapeHtml, naturalSort, valuesDiffer } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryType, Profile, ProfileColumn, ValueGetterParamsData, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { EditStateModalComponent } from '../modal/edit-state.component'
@@ -135,9 +135,11 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
   }
 
   fieldRenderer = (params: CellRendererParams) => {
-    const value = params.value
+    const value = escapeHtml(params.value)
     const { derived_column, is_extra_data, changed } = params.data
-    const changedText = changed ? ` <span class="sr-only">(${this._transloco.translate('Values differ between records')})</span>` : ''
+    const changedText = changed
+      ? ` <span class="sr-only">(${escapeHtml(this._transloco.translate('Values differ between records'))})</span>`
+      : ''
     if (!derived_column && !is_extra_data) return `${value}${changedText}`
 
     // add icon to extra data and derived columns

@@ -10,6 +10,7 @@ import { PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
+import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { DeleteModalComponent, FormModalComponent } from './modal'
 
 @Component({
@@ -26,6 +27,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
   private _columnService = inject(ColumnService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _dialog = inject(MatDialog)
+  private _snackBar = inject(SnackBarService)
   passwordHidden = true
   tokenHidden = true
   bbClientSecretHidden = true
@@ -277,7 +279,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
   bbLogin(): void {
     this._bbSalesforceService.getLoginUrl(this.organization.id).subscribe((data) => {
       if (data.status === 'error') {
-        this.testConnectionMessage = data.response || 'Cannot login to Salesforce'
+        this._snackBar.alert(data.response || 'Cannot login to Salesforce')
       } else if (data.url) {
         window.location.href = data.url
       }

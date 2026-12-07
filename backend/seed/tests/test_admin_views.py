@@ -3,18 +3,22 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import io
 import json
+import re
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 from django.urls import reverse, reverse_lazy
 from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
 from seed.lib.superperms.orgs.models import ROLE_OWNER, Organization, OrganizationUser
 from seed.utils.organizations import create_organization
@@ -242,6 +246,47 @@ class AdminViewsTest(TestCase):
         # user is now has a working password
         self.assertTrue(user.has_usable_password())
 
+    def test_org_added_email_uses_the_site_domain_not_the_host_header(self):
+        site = Site.objects.get_current()
+        site.domain = "seed.test"
+        site.save()
+        self.addCleanup(Site.objects.clear_cache)
+        org, _, _ = create_organization(self.admin_user, "test-organization-a")
+
+        url = reverse("api:v3:organization-users-add", args=[org.id, self.user.id])
+        res = self.client.put(url, HTTP_HOST="attacker.example")
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(f"{settings.PROTOCOL}://seed.test", mail.outbox[0].body)
+        self.assertNotIn("attacker.example", mail.outbox[0].body)
+
+    def test_add_org_for_a_missing_user(self):
+        res = self._post_json(self.add_org_url, {"user_id": User.objects.order_by("-pk").first().pk + 1000, "organization_name": "New Org"})
+
+        self.assertEqual(res.status_code, 404)
+        self.assertFalse(Organization.objects.filter(name="New Org").exists())
+
+    def test_add_existing_user_to_new_org_emails_them_without_a_signup_link(self):
+        data = {"org_name": "Brand New Org", "first_name": "Test", "last_name": "User", "email": self.user.email}
+        res = self._post_json(self.add_user_url, data)
+
+        self.assertEqual(res.body["status"], "success")
+        self.assertTrue(self._is_org_owner(self.user, Organization.objects.get(name="Brand New Org")))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Your SEED account has been added to an organization")
+        self.assertNotIn("/accounts/setup/", mail.outbox[0].body)
+
+    def test_signup_link_uses_site_domain_not_request_host(self):
+        # From the reporter's PR (SEED-platform/seed#5434): a superuser inviting a user into a new organization
+        data = {"first_name": "New", "last_name": "User", "email": "new_user@testserver", "org_name": "New Org"}
+        res = self.client.post(self.add_user_url, json.dumps(data), content_type="application/json", HTTP_HOST="evil.example")
+        self.assertEqual(res.status_code, 200, res.content)
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(f"://{Site.objects.get_current().domain}/", mail.outbox[0].body)
+        self.assertNotIn("evil.example", mail.outbox[0].body)
+
     def test_signup_process_force_lowercase_email(self):
         """
         Simulates the signup and login forcing login username to lowercase
@@ -312,8 +357,163 @@ class OwnerAddUserViewsTest(TestCase):
         self.add_user_url = reverse_lazy("api:v3:user-list")
         self.new_user_data = {"first_name": "New", "last_name": "User", "email": "new_user@testserver", "role": "member"}
 
-    def _post_json(self, url, data):
-        return self.client.post(url, json.dumps(data), content_type="application/json")
+        site = Site.objects.get_current()
+        site.domain = "seed.test"
+        site.save()
+        self.addCleanup(Site.objects.clear_cache)
+
+    def _post_json(self, url, data, **extra):
+        return self.client.post(url, json.dumps(data), content_type="application/json", **extra)
+
+    def _invite(self, email, **extra):
+        data = {**self.new_user_data, "email": email, "access_level_instance_id": self.org.root.id}
+        res = self._post_json(self.add_user_url + f"?organization_id={self.org.id}", data, **extra)
+        self.assertEqual(res.json()["status"], "success")
+        return User.objects.get(username=email)
+
+    def _emailed_signup_url(self, user, email=-1):
+        """Return the signup URL and token in an invite email, checking that they're valid for the user on the Site"""
+        match = re.search(r"\S*/accounts/setup/(?P<uidb64>[^/]+)/(?P<token>[^/]+)/", mail.outbox[email].body)
+        assert match is not None
+        self.assertTrue(match[0].startswith(f"{settings.PROTOCOL}://seed.test/"), match[0])
+        self.assertEqual(urlsafe_base64_decode(match["uidb64"]).decode(), str(user.pk))
+        self.assertTrue(default_token_generator.check_token(user, match["token"]))
+        return match[0], match["token"]
+
+    def test_invite_link_uses_the_site_domain_not_the_host_header(self):
+        user = self._invite(self.new_user_data["email"], HTTP_HOST="attacker.example")
+
+        self.assertEqual(len(mail.outbox), 1)
+        self._emailed_signup_url(user)
+        self.assertNotIn("attacker.example", mail.outbox[0].body)
+
+    def test_invite_template_cannot_capture_the_signup_link_or_read_settings(self):
+        self.org.new_user_email_content = (
+            "Hi {{first_name}}, https://attacker.example/?t={{sign_up_link}} {{ sign_up_link|slice:'-10:' }}"
+            ' {% load settings_value %}{% settings_value "SECRET_KEY" %}'
+        )
+        self.org.save()
+
+        user = self._invite(self.new_user_data["email"])
+
+        url, token = self._emailed_signup_url(user)
+        # The link (or any part of its token) only appears on its own line
+        self.assertEqual([line for line in mail.outbox[0].body.splitlines() if token[-10:] in line], [url])
+        self.assertNotIn(settings.SECRET_KEY, mail.outbox[0].body)
+
+    def test_invite_email_is_plain_text(self):
+        # The owner's text and signature aren't HTML-escaped
+        self.org.new_user_email_content = "Hi {{first_name}}, Tom & Jerry's team invited you: {{sign_up_link}}"
+        self.org.new_user_email_signature = "R&D <team>"
+        self.org.save()
+
+        user = self._invite(self.new_user_data["email"])
+
+        self._emailed_signup_url(user)
+        body = mail.outbox[0].body
+        self.assertTrue(body.startswith("Hi New, Tom & Jerry's team invited you: \n"), body)
+        self.assertTrue(body.endswith("\n\nR&D <team>"), body)
+
+    def test_reinviting_a_pending_account_keeps_its_earlier_signup_link_valid(self):
+        user = self._invite(self.new_user_data["email"])
+        _, first_token = self._emailed_signup_url(user)
+
+        other_data = {**self.new_user_data, "access_level_instance_id": self.other_org.root.id}
+        self.client.force_login(User.objects.get(username="other_owner@testserver"))
+        self._post_json(self.add_user_url + f"?organization_id={self.other_org.id}", other_data)
+
+        user.refresh_from_db()
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertTrue(default_token_generator.check_token(user, first_token))
+
+    def test_creating_an_org_for_another_user_is_rejected_whether_or_not_they_exist(self):
+        add_org_url = reverse_lazy("api:v3:organizations-list")
+        missing_id = User.objects.order_by("-pk").first().pk + 1000
+
+        responses = [
+            self._post_json(add_org_url, {"user_id": user_id, "organization_name": f"Org {user_id}"})
+            for user_id in (User.objects.get(username="other_owner@testserver").pk, missing_id)
+        ]
+
+        self.assertEqual([res.status_code for res in responses], [403, 403])
+        self.assertEqual(responses[0].json(), responses[1].json())
+        self.assertFalse(Organization.objects.filter(name__startswith="Org ").exists())
+
+    def test_reset_all_passwords_skips_superusers_and_members_of_other_orgs(self):
+        # Valid email addresses, since password reset skips invalid ones (e.g., "@testserver")
+        requester, member, elsewhere = (
+            User.objects.create_user(username=f"{name}@seed.test", email=f"{name}@seed.test", password=f"{name}_passS1")
+            for name in ("requester", "member", "elsewhere")
+        )
+        superuser = User.objects.create_superuser(username="super@seed.test", email="super@seed.test", password="super_passS1")
+        org, _, _ = create_organization(requester, "Reset Org")
+        for user in (member, elsewhere, superuser):
+            org.add_member(user, org.root.id, ROLE_OWNER)
+        self.other_org.add_member(elsewhere, self.other_org.root.id, ROLE_OWNER)
+        self.client.force_login(requester)
+
+        res = self.client.post(reverse("api:v3:organizations-reset-all-passwords", args=[org.id]))
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            res.json()["message"], "Reset 2 passwords. Skipped 2 superusers or members of other organizations, who can reset their own"
+        )
+        # Only the accounts that belong to this organization alone are reset, including the requester's
+        self.assertEqual(sorted(address for msg in mail.outbox for address in msg.to), [member.email, requester.email])
+        self.assertFalse(User.objects.get(pk=member.pk).check_password("member_passS1"))
+        self.assertTrue(User.objects.get(pk=elsewhere.pk).check_password("elsewhere_passS1"))
+        self.assertTrue(User.objects.get(pk=superuser.pk).check_password("super_passS1"))
+
+    def test_owners_cannot_reactivate_a_deactivated_account(self):
+        deactivated = User.objects.get(username="other_owner@testserver")
+        deactivated.deactivate_user()
+
+        data = {**self.new_user_data, "email": deactivated.email, "access_level_instance_id": self.org.root.id}
+        res = self._post_json(self.add_user_url + f"?organization_id={self.org.id}", data)
+
+        self.assertEqual(res.status_code, 403)
+        deactivated.refresh_from_db()
+        self.assertFalse(deactivated.is_active)
+        self.assertTrue(deactivated.check_password("other_passS1"))
+        self.assertFalse(OrganizationUser.objects.filter(organization=self.org, user=deactivated).exists())
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_rejected_invite_still_clears_an_unverified_accounts_password(self):
+        User.objects.create_user(
+            username="unverified@testserver", email="unverified@testserver", password="squatter_passS1", is_active=False
+        )
+        self.org.access_level_names = ["root", "child"]
+        self.org.save()
+        child = self.org.add_new_access_level_instance(self.org.root.id, "child")
+
+        # Owners must be at the root, so adding one to a child is rejected after `add_member` reactivates the account
+        data = {**self.new_user_data, "email": "unverified@testserver", "role": "owner", "access_level_instance_id": child.id}
+        res = self._post_json(self.add_user_url + f"?organization_id={self.org.id}", data)
+
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(User.objects.get(username="unverified@testserver").has_usable_password())
+
+    def test_inviting_an_account_in_use_does_not_email_a_signup_link(self):
+        existing = User.objects.get(username="other_owner@testserver")
+
+        user = self._invite(existing.email)
+
+        self.assertTrue(OrganizationUser.objects.filter(organization=self.org, user=user).exists())
+        self.assertTrue(user.check_password("other_passS1"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Your SEED account has been added to an organization")
+        self.assertNotIn("/accounts/setup/", mail.outbox[0].body)
+
+    def test_inviting_an_unverified_account_clears_its_password(self):
+        # e.g., a self-registration that was never activated, whose password anyone could have chosen
+        User.objects.create_user(
+            username="unverified@testserver", email="unverified@testserver", password="squatter_passS1", is_active=False
+        )
+
+        user = self._invite("unverified@testserver")
+
+        self.assertFalse(user.has_usable_password())
+        self._emailed_signup_url(user)
 
     def test_owner_add_user_to_own_org(self):
         data = {**self.new_user_data, "access_level_instance_id": self.org.root.id}
@@ -367,3 +567,35 @@ class OwnerAddUserViewsTest(TestCase):
         user = User.objects.get(username=data["email"])
         self.assertEqual((user.first_name, user.last_name), ("New", "User"))
         self.assertTrue(OrganizationUser.objects.filter(organization=self.org, user=user, access_level_instance=child).exists())
+
+
+class UpdateSiteCommandTest(TestCase):
+    def setUp(self):
+        self.addCleanup(Site.objects.clear_cache)
+        self.original = Site.objects.values_list("domain", "name").get()
+
+    def test_update_site(self):
+        stdout = io.StringIO()
+        call_command("update_site", domain="seed.test:8443", name="SEED", stdout=stdout)
+
+        self.assertEqual(Site.objects.values_list("domain", "name").get(), ("seed.test:8443", "SEED"))
+        self.assertIn("seed.test:8443 (SEED)", stdout.getvalue())
+
+    def test_update_site_rejects_invalid_arguments(self):
+        for kwargs, message in (
+            ({}, "Provide --domain, --name, or both"),
+            ({"domain": "https://seed.test/"}, "The domain must be a host name, not a URL"),
+            ({"domain": "seed .test"}, "The domain name cannot contain any spaces or tabs."),
+        ):
+            with self.subTest(**kwargs), self.assertRaisesMessage(CommandError, message):
+                call_command("update_site", **kwargs)
+
+        self.assertEqual(Site.objects.values_list("domain", "name").get(), self.original)
+
+    def test_update_site_requires_exactly_one_site(self):
+        other = Site.objects.create(domain="other.test", name="Other")
+
+        with self.assertRaisesMessage(CommandError, "Expected one site, but found 2"):
+            call_command("update_site", domain="seed.test")
+
+        self.assertEqual(Site.objects.exclude(pk=other.pk).values_list("domain", "name").get(), self.original)

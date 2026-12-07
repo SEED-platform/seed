@@ -24,6 +24,8 @@ CACHES = {
     }
 }
 
+from config.settings._test_overrides import *  # noqa: E402, F403
+
 # salesforce testing
 if "SF_INSTANCE" not in vars():
     # use env vars

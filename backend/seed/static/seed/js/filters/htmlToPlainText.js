@@ -7,9 +7,6 @@
  */
 angular.module('htmlToPlainText', []).filter(
   'htmlToPlainText',
-  () => (html) => {
-    const temp = document.createElement('div');
-    temp.innerHTML = html;
-    return temp.textContent; // Or return temp.innerText if you need to return only visible text. It's slower.
-  }
+  // DOMParser documents never run scripts or handlers, unlike innerHTML on an element of the page
+  () => (html) => new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent
 );

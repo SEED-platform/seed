@@ -8,7 +8,6 @@
  */
 angular.module('SEED.controller.inventory_detail_analyses_modal', []).controller('inventory_detail_analyses_modal_controller', [
   '$scope',
-  '$sce',
   '$log',
   '$uibModalInstance',
   'Notification',
@@ -19,7 +18,7 @@ angular.module('SEED.controller.inventory_detail_analyses_modal', []).controller
   'cycles',
   'user',
   // eslint-disable-next-line func-names
-  function ($scope, $sce, $log, $uibModalInstance, Notification, analyses_service, inventory_ids, property_columns, current_cycle, cycles, user) {
+  function ($scope, $log, $uibModalInstance, Notification, analyses_service, inventory_ids, property_columns, current_cycle, cycles, user) {
     $scope.inventory_count = inventory_ids.length;
     // used to disable buttons on submit
     $scope.waiting_for_server = false;
@@ -177,9 +176,7 @@ angular.module('SEED.controller.inventory_detail_analyses_modal', []).controller
       // Regular expression matching any URL starting with http:// or https://
       const urlPattern = /(\b(https?):\/\/[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|])/ig;
 
-      // Add link html
-      const linkedText = text.replace(urlPattern, '<a href="$1" target="_blank">$1</a>');
-      return $sce.trustAsHtml(linkedText);
+      return text.replace(urlPattern, '<a href="$1" target="_blank">$1</a>');
     };
 
     /* User has cancelled dialog */

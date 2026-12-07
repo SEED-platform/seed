@@ -8,7 +8,8 @@ import logging
 from django.contrib.auth import SESSION_KEY, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.contrib.sites.shortcuts import get_current_site
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.http import JsonResponse
 from django.utils.decorators import method_decorator
@@ -24,7 +25,8 @@ from seed.lib.superperms.orgs.decorators import PERMS, has_perm
 from seed.lib.superperms.orgs.models import ROLE_MEMBER, ROLE_OWNER, AccessLevelInstance, Organization, OrganizationUser
 from seed.lib.superperms.orgs.permissions import get_org_or_id
 from seed.models.data_quality import Rule
-from seed.tasks import invite_to_seed
+from seed.serializers.users import UserUpdateSerializer
+from seed.tasks import invite_to_organization, invite_to_seed
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.utils.organizations import create_organization, org_name_conflicts_with_columns
@@ -118,17 +120,10 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
     queryset = User.objects.none()
 
     def validate_request_user(self, pk, request):
-        try:
-            user = User.objects.get(pk=pk)
-        except ObjectDoesNotExist:
-            return False, JsonResponse(
-                {"status": "error", "message": "Could not find user with pk = " + str(pk)}, status=status.HTTP_404_NOT_FOUND
-            )
-        if user != request.user:
-            return False, JsonResponse(
-                {"status": "error", "message": "Cannot access user with pk = " + str(pk)}, status=status.HTTP_403_FORBIDDEN
-            )
-        return True, user
+        # Users can only access themselves, respond with 404 otherwise
+        if str(pk) != str(request.user.pk):
+            return False, JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
+        return True, User.objects.get(pk=request.user.pk)
 
     @extend_schema(
         parameters=[
@@ -233,9 +228,25 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
             )
 
         user, created = User.objects.get_or_create(username=username.lower())
+        # Inactive accounts that still belong to organizations were deactivated by a superuser (unverified self-registrations
+        # belong to none), so only superusers can reactivate them
+        if not user.is_active and not request.user.is_superuser and OrganizationUser.objects.filter(user=user).exists():
+            return JsonResponse(
+                {"status": "error", "message": "This account was deactivated. Ask a superuser to reactivate it"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        # Only accounts that aren't in use get a link to set their password: emailing one for an account that is in use
+        # would let whoever obtains the link take it over
+        needs_setup = created or not user.is_active or not user.has_usable_password()
+        if needs_setup and user.has_usable_password():
+            # Clear the password, e.g., of an unverified self-registration, which anyone could have chosen. Do so before
+            # `add_member` reactivates the account, and only if it's usable, so that earlier setup links stay valid
+            user.set_unusable_password()
+            user.save()
+        added = False
 
         if not org_id:
-            org, _, _ = create_organization(user, org_name)
+            org, _, added = create_organization(user, org_name)
             access_level_instance_id = AccessLevelInstance.objects.get(organization=org, depth=1).id
             org_created = True
 
@@ -245,14 +256,13 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
 
         if not org.is_member(user):
             try:
-                org.add_member(user, access_level_instance_id, role)
+                added = org.add_member(user, access_level_instance_id, role)
             except IntegrityError as e:
                 if created:
                     user.delete()
                 return JsonResponse({"status": "error", "message": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
         if created:
-            user.set_unusable_password()
             user.email = email
             user.first_name = first_name
             user.last_name = last_name
@@ -260,11 +270,11 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
                 EmailDevice.objects.create(user=user, name="default")
         user.save()
 
-        try:
-            domain = request.get_host()
-        except Exception:
-            domain = "seed-platform.org"
-        invite_to_seed(domain, user.email, default_token_generator.make_token(user), org, user.pk, first_name)
+        domain = get_current_site(request).domain
+        if needs_setup:
+            invite_to_seed(domain, user.email, default_token_generator.make_token(user), org, user.pk, first_name)
+        elif added:
+            invite_to_organization(domain, user, request.user.username, org)
 
         return JsonResponse(
             {
@@ -488,23 +498,22 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         """
         Updates the user's first name, last name, and email
         """
-        body = request.data
         ok, content = self.validate_request_user(pk, request)
         if ok:
             user = content
         else:
             return content
-        json_user = body
-        email = json_user.get("email")
-        if not email or json_user.get("first_name") is None or json_user.get("last_name") is None:
+        serializer = UserUpdateSerializer(data=request.data)
+        if not serializer.is_valid():
             return JsonResponse(
-                {"status": "error", "message": "first_name, last_name, and email are required"}, status=status.HTTP_400_BAD_REQUEST
+                {"status": "error", "message": "Bad request", "errors": serializer.errors}, status=status.HTTP_400_BAD_REQUEST
             )
+        email = serializer.validated_data["email"]
         # the email is also the (unique) username
         if User.objects.filter(username=email.lower()).exclude(pk=user.pk).exists():
             return JsonResponse({"status": "error", "message": "A user with this email already exists"}, status=status.HTTP_400_BAD_REQUEST)
-        user.first_name = json_user.get("first_name")
-        user.last_name = json_user.get("last_name")
+        user.first_name = serializer.validated_data["first_name"]
+        user.last_name = serializer.validated_data["last_name"]
         user.email = email
         user.username = email.lower()
         user.save()

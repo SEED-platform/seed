@@ -4,15 +4,18 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import json
+from collections import defaultdict
 from datetime import datetime
 from unittest import mock
 
-from django.test import override_settings
+import responses
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse_lazy
 
 from seed.landing.models import SEEDUser as User
 from seed.lib.superperms.orgs.models import ROLE_VIEWER
 from seed.models import AccessLevelInstance, BBSalesforceConfig, Column, CycleGoal, Goal, GoalNote, HistoricalNote
+from seed.models.goals import is_salesforce_id
 from seed.test_helpers.fake import (
     FakeColumnFactory,
     FakeCycleFactory,
@@ -750,7 +753,9 @@ class GoalViewTests(AccessLevelBaseTestCase):
             organization=self.org, salesforce_url=salesforce_url, client_id="id", client_secret=encrypt_secret("secret")
         )
         set_cache_raw(f"access_token_{self.org.id}", "example_token")
-        self.child_cycle_goal.salesforce_annual_report_id = "example_annual_report_id"
+        self.child_goal.salesforce_goal_id = "a0C5f000002XyZwEAB"
+        self.child_goal.save()
+        self.child_cycle_goal.salesforce_annual_report_id = "a0B5f000001AbCdEAF"
         self.child_cycle_goal.save()
         self.child_goal.goalnote_set.update(passed_checks=True)
 
@@ -760,8 +765,9 @@ class GoalViewTests(AccessLevelBaseTestCase):
         assert response.status_code == 200
         mock_salesforce.assert_called_once_with(instance_url=salesforce_url, session_id="example_token")
         update_args = mock_salesforce.return_value.Annual_Report__c.update.call_args.args
-        assert update_args[0] == "example_annual_report_id"
+        assert update_args[0] == "a0B5f000001AbCdEAF"
         assert update_args[1]["BB_Portfolio_Average_EUI__c"] == 7
+        assert mock_salesforce.return_value.Goal__c.update.call_args.args[0] == "a0C5f000002XyZwEAB"
 
         mock_salesforce.reset_mock()
         url = reverse_lazy("api:v3:goals-update-salesforce-historical", args=[self.child_goal.id]) + "?organization_id=" + str(self.org.id)
@@ -770,6 +776,174 @@ class GoalViewTests(AccessLevelBaseTestCase):
         assert response.status_code == 200
         mock_salesforce.assert_called_once_with(instance_url=salesforce_url, session_id="example_token")
         mock_salesforce.return_value.Annual_Report__c.update.assert_called_once()
+
+    def test_salesforce_ids_must_be_salesforce_ids(self):
+        self.login_as_root_member()
+        org_query = "?organization_id=" + str(self.org.id)
+        goal_url = reverse_lazy("api:v3:goals-detail", args=[self.root_goal.id]) + org_query
+        cycle_goals_url = reverse_lazy("api:v3:goal-cycles-list", args=[self.root_goal.id]) + org_query
+        cycle_goal_url = reverse_lazy("api:v3:goal-cycles-detail", args=[self.root_goal.id, self.root_cycle_goal.id]) + org_query
+        cycle_goal_count = CycleGoal.objects.count()
+
+        def send(method, url, data):
+            return getattr(self.client, method)(url, data=json.dumps(data), content_type="application/json")
+
+        # Salesforce decodes "%2F" in an API path before it resolves "..", and the IDs are put into SOQL too
+        for invalid_id in ("..%2F..%2Flimits", "../../limits", "a0B5f000001AbCd' OR Id != '", "a0B5f000001AbCdE"):
+            for field in ("salesforce_partner_id", "salesforce_goal_id"):
+                response = send("put", goal_url, {field: invalid_id})
+                assert response.status_code == 400
+                assert response.json()["errors"][field] == ["Must be a Salesforce record ID of 15 or 18 letters and digits."]
+
+            data = {"current_cycle": self.cycle2.id, "salesforce_annual_report_id": invalid_id}
+            response = send("post", cycle_goals_url, data)
+            assert response.status_code == 400
+            assert response.json()["message"] == "Invalid Salesforce annual report ID."
+            assert send("put", cycle_goal_url, data).status_code == 400
+
+        self.root_goal.refresh_from_db()
+        self.root_cycle_goal.refresh_from_db()
+        assert (self.root_goal.salesforce_partner_id, self.root_goal.salesforce_goal_id) == (None, None)
+        assert self.root_cycle_goal.salesforce_annual_report_id is None
+        assert CycleGoal.objects.count() == cycle_goal_count
+
+        # 15- and 18-character IDs are saved, and nulls unlink the records
+        for salesforce_id in ("0015f000003PqRs", "0015f000003PqRsAAK", None):
+            response = send("put", goal_url, {"salesforce_partner_id": salesforce_id, "salesforce_goal_id": salesforce_id})
+            assert response.status_code == 200
+            assert (response.json()["salesforce_partner_id"], response.json()["salesforce_goal_id"]) == (salesforce_id, salesforce_id)
+
+            data = {"current_cycle": self.cycle2.id, "salesforce_annual_report_id": salesforce_id}
+            response = send("post", cycle_goals_url, data)
+            assert response.status_code == 201
+            assert response.json()["salesforce_annual_report_id"] == salesforce_id
+            response = send("put", cycle_goal_url, data)
+            assert response.status_code == 200
+            assert response.json()["salesforce_annual_report_id"] == salesforce_id
+
+    @override_settings(SEED_SALESFORCE_ENABLED=True)
+    @mock.patch("seed.views.v3.goals.Salesforce")
+    def test_salesforce_updates_refuse_ids_saved_before_validation(self, mock_salesforce):
+        BBSalesforceConfig.objects.create(
+            organization=self.org,
+            salesforce_url="https://example.my.salesforce.com/services",
+            client_id="id",
+            client_secret=encrypt_secret("secret"),
+        )
+        # saved without the serializer, like IDs saved before they were validated
+        self.child_goal.salesforce_goal_id = "a0C5f000002XyZwEAB"
+        self.child_goal.save()
+        self.child_cycle_goal.salesforce_annual_report_id = "..%2F..%2Flimits"
+        self.child_cycle_goal.save()
+        invalid_report_id = {
+            "status": "error",
+            "message": f"CycleGoal {self.child_cycle_goal.id} has an invalid Salesforce annual report ID.",
+        }
+
+        self.login_as_root_member()
+        org_query = "?organization_id=" + str(self.org.id)
+        current_url = reverse_lazy("api:v3:goals-update-salesforce-current", args=[self.child_goal.id]) + org_query
+        historical_url = reverse_lazy("api:v3:goals-update-salesforce-historical", args=[self.child_goal.id]) + org_query
+        current_data = json.dumps({"cycle_goal_id": self.child_cycle_goal.id})
+        response = self.client.put(current_url, data=current_data, content_type="application/json")
+        assert response.json() == invalid_report_id
+        historical_data = json.dumps({"cycle_goal_ids": [self.child_cycle_goal.id]})
+        response = self.client.put(historical_url, data=historical_data, content_type="application/json")
+        assert response.json() == invalid_report_id
+
+        # the goal's ID is checked too, before anything is updated
+        self.child_cycle_goal.salesforce_annual_report_id = "a0B5f000001AbCdEAF"
+        self.child_cycle_goal.save()
+        self.child_goal.salesforce_goal_id = "..%2F..%2Fcomposite%2Fsobjects"
+        self.child_goal.save()
+        response = self.client.put(current_url, data=current_data, content_type="application/json")
+        assert response.json() == {"status": "error", "message": f"Goal {self.child_goal.id} has no valid Salesforce goal ID."}
+        mock_salesforce.assert_not_called()
+
+    @override_settings(SEED_SALESFORCE_ENABLED=True)
+    @responses.activate
+    def test_salesforce_updates_refuse_redirects(self):
+        # Set Up - Salesforce's APIs don't redirect, but e.g. an Apex REST handler in an attacker's org could
+        BBSalesforceConfig.objects.create(
+            organization=self.org,
+            salesforce_url="https://example.my.salesforce.com/services",
+            client_id="id",
+            client_secret=encrypt_secret("secret"),
+        )
+        set_cache_raw(f"access_token_{self.org.id}", "example_token")
+        self.child_goal.salesforce_goal_id = "a0C5f000002XyZwEAB"
+        self.child_goal.save()
+        self.child_cycle_goal.salesforce_annual_report_id = "a0B5f000001AbCdEAF"
+        self.child_cycle_goal.save()
+        self.child_goal.goalnote_set.update(passed_checks=True)
+        record_url = "https://example.my.salesforce.com/services/data/v59.0/sobjects/Annual_Report__c/a0B5f000001AbCdEAF"
+        redirect = responses.add(responses.PATCH, record_url, status=307, headers={"Location": "http://169.254.169.254/"})
+        internal_host = responses.add(responses.PATCH, "http://169.254.169.254/", status=204)
+        self.login_as_root_member()
+
+        for requests_sent, (endpoint, data) in enumerate(
+            [
+                ("update-salesforce-current", {"cycle_goal_id": self.child_cycle_goal.id}),
+                ("update-salesforce-historical", {"cycle_goal_ids": [self.child_cycle_goal.id]}),
+            ],
+            start=1,
+        ):
+            with self.subTest(endpoint=endpoint):
+                # Action
+                url = reverse_lazy(f"api:v3:goals-{endpoint}", args=[self.child_goal.id]) + "?organization_id=" + str(self.org.id)
+                response = self.client.put(url, data=json.dumps(data), content_type="application/json")
+
+                # Assertion - the redirect isn't followed
+                assert response.status_code == 500
+                assert redirect.call_count == requests_sent
+                assert internal_host.call_count == 0
+
+    @override_settings(SEED_SALESFORCE_ENABLED=True)
+    @mock.patch("seed.views.v3.goals.requests.get")
+    def test_salesforce_summaries_only_query_salesforce_ids(self, mock_get):
+        BBSalesforceConfig.objects.create(
+            organization=self.org,
+            salesforce_url="https://example.my.salesforce.com/services",
+            client_id="id",
+            client_secret=encrypt_secret("secret"),
+        )
+        annual_report = defaultdict(lambda: None, BB_Goal__r=defaultdict(lambda: None))
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.side_effect = [{"records": []}, {"records": [annual_report]}]
+        self.root_cycle_goal.salesforce_annual_report_id = "a0B5f000001AbCdEAF"
+        self.root_cycle_goal.save()
+        # saved without the serializer, like IDs saved before they were validated
+        injected_cycle_goal = CycleGoal.objects.create(
+            current_cycle=self.cycle2, goal=self.root_goal, salesforce_annual_report_id="x') OR (Id != 'x"
+        )
+
+        self.login_as_root_member()
+        org_query = "?organization_id=" + str(self.org.id)
+        url = reverse_lazy("api:v3:goals-salesforce-summary", args=[self.root_goal.id]) + org_query
+        assert self.client.get(url).status_code == 200
+        cycle_goal_url = (
+            reverse_lazy("api:v3:goal-cycles-salesforce-summary", args=[self.root_goal.id, self.root_cycle_goal.id]) + org_query
+        )
+        assert self.client.get(cycle_goal_url).status_code == 200
+        queries = [call.kwargs["params"]["q"] for call in mock_get.call_args_list]
+        assert queries[0].endswith("FROM Annual_Report__c WHERE Id IN ('a0B5f000001AbCdEAF')")
+        assert queries[1].endswith("FROM Annual_Report__c WHERE Id = 'a0B5f000001AbCdEAF'")
+        assert all(call.kwargs["allow_redirects"] is False for call in mock_get.call_args_list)
+
+        # with no valid IDs, there's nothing to query
+        mock_get.reset_mock()
+        self.root_cycle_goal.salesforce_annual_report_id = None
+        self.root_cycle_goal.save()
+        response = self.client.get(url)
+        assert response.status_code == 200
+        assert response.json()[self.cycle2.name]["salesforce"] == {}
+        mock_get.assert_not_called()
+
+        # nor is a cycle goal's own annual report queried with an invalid ID
+        url = reverse_lazy("api:v3:goal-cycles-salesforce-summary", args=[self.root_goal.id, injected_cycle_goal.id]) + org_query
+        response = self.client.get(url)
+        assert response.json() == {"status": "error", "message": "Invalid Salesforce annual report ID."}
+        mock_get.assert_not_called()
 
     def test_portfolio_summary(self):
         self.login_as_child_member()
@@ -1149,3 +1323,24 @@ class TransactionGoalViewTests(AccessLevelBaseTestCase):
         assert properties[1]["current_transactions"] == 40
         assert properties[1]["eui_t_change"] is None
         assert properties[1]["transactions_change"] is None
+
+
+class IsSalesforceIdTests(SimpleTestCase):
+    def test_only_salesforce_record_ids_match(self):
+        for value in ("0015f000003PqRs", "0015f000003PqRsAAK"):
+            assert is_salesforce_id(value), value
+
+        arabic_indic_one = chr(0x661)  # a Unicode digit, which "\d" would match
+        for value in (
+            None,
+            12345,
+            "",
+            "0015f000003PqR",
+            "0015f000003PqRsA",
+            "0015f000003PqRsAAKx",
+            "0015f000003PqRs\n",
+            "0015f000003PqR" + arabic_indic_one,
+            "..%2F..%2Flimits",
+            "%2e%2e%2f%2e%2e%2f%2e",
+        ):
+            assert not is_salesforce_id(value), value

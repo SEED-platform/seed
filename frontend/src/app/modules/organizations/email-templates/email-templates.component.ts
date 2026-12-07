@@ -12,6 +12,7 @@ import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { FormModalComponent } from './modal/form-modal.component'
+import { sanitizeEmailHtml } from './sanitize-email-html'
 
 @Component({
   selector: 'seed-organizations-email-templates',
@@ -87,7 +88,7 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
   selectTemplate() {
     this.selectedTemplate = this.templates.find((t) => t.id === this.selectedTemplateForm.get('selectedTemplate').value)
     this.templateForm.get('subject').patchValue(this.selectedTemplate.subject)
-    this.templateForm.get('html_content').patchValue(this.selectedTemplate.html_content)
+    this.templateForm.get('html_content').patchValue(sanitizeEmailHtml(this.selectedTemplate.html_content))
   }
 
   refreshTemplates(selectedId: number | null): void {
@@ -157,9 +158,7 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
 
   save() {
     const html = this.templateForm.get('html_content').value
-    const div = document.createElement('div')
-    div.innerHTML = html
-    const text = div.textContent || div.innerText || ''
+    const text = new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent
     this.selectedTemplate.subject = this.templateForm.get('subject').value
     this.selectedTemplate.html_content = html
     this.selectedTemplate.content = text

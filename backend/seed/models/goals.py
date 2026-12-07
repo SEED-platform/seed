@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import logging
+import re
 
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -19,6 +20,18 @@ GOAL_TYPE_CHOICES = (
     ("standard", "standard"),
     ("transaction", "transaction"),
 )
+
+SALESFORCE_ID = re.compile(r"[0-9A-Za-z]{15}(?:[0-9A-Za-z]{3})?")
+
+
+def is_salesforce_id(value):
+    """Whether `value` is shaped like a Salesforce record ID: 15 letters and digits, or 18 with the checksum suffix
+
+    Members can edit the Salesforce IDs of goals, cycle goals, and benchmarks, and they're put into Salesforce API paths
+    and SOQL. Salesforce decodes "%2F" in a path before it resolves "..", so even a quoted ID like "..%2F..%2Flimits"
+    would reach another resource; only letters and digits are safe.
+    """
+    return isinstance(value, str) and SALESFORCE_ID.fullmatch(value) is not None
 
 
 class Goal(models.Model):

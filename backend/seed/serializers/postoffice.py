@@ -51,4 +51,6 @@ class PostOfficeEmailSerializer(serializers.ModelSerializer):
             "number_of_retries",
             "expires_at",
         )
-        extra_kwargs = {"user": {"read_only": True}, "organization": {"read_only": True}}
+        # post_office renders an email's template again when it's delivered if the email has a context, so SEED sends
+        # emails without one, already rendered
+        extra_kwargs = {"user": {"read_only": True}, "organization": {"read_only": True}, "context": {"read_only": True}}

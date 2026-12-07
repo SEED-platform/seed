@@ -11,6 +11,7 @@ import { AnalysisService, UserService } from '@seed/api'
 import { DeleteModalComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 
 @Component({
   selector: 'seed-analyses-grid',
@@ -94,7 +95,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   nameRenderer({ value }: { value: string }) {
     return `
       <div class="text-primary dark:text-primary-300 cursor-pointer" title="Analysis Detail" data-action="detail">
-        ${value}
+        ${escapeHtml(value)}
         <span class="material-icons text-secondary text-sm">open_in_new</span>
       </div>
     `
@@ -115,7 +116,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     const style = styleMap[value] ?? ''
     const classes = classMap[value] ?? ''
 
-    return `<div class="overflow-hidden ${classes} px-2" style="${style}">${value}</div>`
+    return `<div class="overflow-hidden ${classes} px-2" style="${style}">${escapeHtml(value)}</div>`
   }
 
   resultsRenderer = ({ data }: { data: Analysis }) => {
@@ -139,7 +140,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
             .map(
               (highlight) => `
             <li class="list-disc pl-4 space-y-1 text leading-snug">
-              <div class="truncate max-w-full whitespace-nowrap overflow-hidden"><span class="text-secondary">${highlight.name}:</span> ${highlight.value}</div>
+              <div class="truncate max-w-full whitespace-nowrap overflow-hidden"><span class="text-secondary">${escapeHtml(highlight.name)}:</span> ${escapeHtml(highlight.value)}</div>
             </li>
           `,
             )

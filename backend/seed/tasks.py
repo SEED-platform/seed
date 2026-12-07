@@ -5,6 +5,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import itertools
 import math
+import re
 import secrets
 import sys
 from datetime import UTC, datetime
@@ -100,11 +101,14 @@ def invite_to_seed(domain, email_address, token, organization, user_pk, first_na
         )
     )
 
-    content = Template(organization.new_user_email_content).render(Context({"first_name": first_name, "sign_up_link": sign_up_url}))
+    # Only allow documented placeholders to be replaced
+    content = re.sub(r"{{\s*first_name\s*}}", lambda _: str(first_name), organization.new_user_email_content)
+    content, link_count = re.subn(r"{{\s*sign_up_link\s*}}", lambda _: f"\n{sign_up_url}\n", content)
+    if not link_count:
+        content += f"\n\n{sign_up_url}"
 
-    body = Template("{{content}}\n\n{{signature}}").render(
-        Context({"content": content, "signature": organization.new_user_email_signature})
-    )
+    # a plain-text email, so nothing is HTML-escaped
+    body = f"{content}\n\n{organization.new_user_email_signature}"
 
     send_mail(organization.new_user_email_subject, body, organization.new_user_email_from, [email_address])
     try:

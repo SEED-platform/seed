@@ -76,6 +76,7 @@ from seed.models import (
     Goal,
     GoalNote,
     Meter,
+    MeterReading,
     PropertyAuditLog,
     PropertyState,
     PropertyView,
@@ -84,6 +85,7 @@ from seed.models import (
     TaxLotProperty,
     TaxLotState,
     TaxLotView,
+    bulk_upsert_meter_readings,
 )
 from seed.models.auditlog import AUDIT_IMPORT
 from seed.models.data_quality import DataQualityCheck, Rule
@@ -1113,20 +1115,20 @@ def _save_sensor_readings_task(readings_tuples, data_logger_id, sensor_column_na
                 [occupied_timestamps, is_occupied_arr] = list(zip(*is_occupied_data, strict=False))
                 occupied_timestamps = [_as_local_naive_datetime(t) for t in occupied_timestamps]
 
-                reading_strings = []
-                for timestamp, value in readings_tuples:
-                    is_occupied = _is_occupied_at_timestamp(occupied_timestamps, is_occupied_arr, timestamp)
-                    reading_strings.append(f"({sensor.id}, '{timestamp}', '{value}', '{is_occupied}')")
+                rows = [
+                    (sensor.id, timestamp, value, _is_occupied_at_timestamp(occupied_timestamps, is_occupied_arr, timestamp))
+                    for timestamp, value in readings_tuples
+                ]
 
                 sql = (
                     f"INSERT INTO seed_sensorreading(sensor_id, timestamp, reading, is_occupied)"  # noqa: S608
-                    f" VALUES {', '.join(reading_strings)}"
-                    f" ON CONFLICT (sensor_id, timestamp)"
-                    f" DO UPDATE SET reading = EXCLUDED.reading"
-                    f" RETURNING reading;"
+                    f" VALUES {', '.join(['(%s, %s, %s, %s)'] * len(rows))}"
+                    " ON CONFLICT (sensor_id, timestamp)"
+                    " DO UPDATE SET reading = EXCLUDED.reading"
+                    " RETURNING reading;"
                 )
                 with connection.cursor() as cursor:
-                    cursor.execute(sql)
+                    cursor.execute(sql, list(chain.from_iterable(rows)))
                     result[sensor_column_name] = {"count": len(cursor.fetchall())}
         except ProgrammingError as e:
             if "ON CONFLICT DO UPDATE command cannot affect row a second time" in str(e):
@@ -1253,7 +1255,7 @@ def _save_greenbutton_data_task(readings, meter_id, meter_usage_point_id, progre
     Meter. Each task returns the results of the import.
 
     The query creates or updates readings while associating them to the meter
-    via raw SQL upsert. Specifically, meter_id, start_time, and end_time must be
+    via an upsert. Specifically, meter_id, start_time, and end_time must be
     unique or an update occurs. Otherwise, a new reading entry is created.
 
     If the query leads to an error regarding trying to update the same row
@@ -1268,21 +1270,8 @@ def _save_greenbutton_data_task(readings, meter_id, meter_usage_point_id, progre
 
     try:
         with transaction.atomic():
-            reading_strings = [
-                f"({meter_id}, '{reading['start_time'].isoformat(' ')}', '{reading['end_time'].isoformat(' ')}', {reading['reading']}, '{reading['source_unit']}', {reading['conversion_factor']})"
-                for reading in readings
-            ]
-
-            sql = (
-                f"INSERT INTO seed_meterreading(meter_id, start_time, end_time, reading, source_unit, conversion_factor)"  # noqa: S608
-                f" VALUES {', '.join(reading_strings)}"
-                f" ON CONFLICT (meter_id, start_time, end_time)"
-                f" DO UPDATE SET reading = EXCLUDED.reading, source_unit = EXCLUDED.source_unit, conversion_factor = EXCLUDED.conversion_factor"
-                f" RETURNING reading;"
-            )
-            with connection.cursor() as cursor:
-                cursor.execute(sql)
-                result[result_summary_key] = {"count": len(cursor.fetchall())}
+            upserted = bulk_upsert_meter_readings(MeterReading(meter_id=meter_id, **reading) for reading in readings)
+            result[result_summary_key] = {"count": len(upserted)}
     except ProgrammingError as e:
         if "ON CONFLICT DO UPDATE command cannot affect row a second time" in str(e):
             result[result_summary_key] = {"error": "Import failed. Unable to import data with duplicate start and end date pairs."}
@@ -1306,7 +1295,7 @@ def _save_pm_meter_usage_data_task(meter_readings, file_pk, progress_key):
     corresponding MeterReadings. Each task returns the results of the import.
 
     Within the query, get or create the meter without it's readings. Then,
-    create or update readings while associating them to the meter via raw SQL upsert.
+    create or update readings while associating them to the meter via an upsert.
     Specifically, meter_id, start_time, and end_time must be unique or an update
     occurs. Otherwise, a new reading entry is created.
 
@@ -1325,22 +1314,9 @@ def _save_pm_meter_usage_data_task(meter_readings, file_pk, progress_key):
 
             meter, _created = Meter.objects.get_or_create(**meter_only_details)
 
-            reading_strings = [
-                f"({meter.id}, '{reading['start_time'].isoformat(' ')}', '{reading['end_time'].isoformat(' ')}', {reading['reading']}, '{reading['source_unit']}', {reading['conversion_factor']})"
-                for reading in readings
-            ]
-
-            sql = (
-                f"INSERT INTO seed_meterreading(meter_id, start_time, end_time, reading, source_unit, conversion_factor)"  # noqa: S608
-                f" VALUES {', '.join(reading_strings)}"
-                f" ON CONFLICT (meter_id, start_time, end_time)"
-                f" DO UPDATE SET reading = EXCLUDED.reading, source_unit = EXCLUDED.source_unit, conversion_factor = EXCLUDED.conversion_factor"
-                f" RETURNING reading;"
-            )
-            with connection.cursor() as cursor:
-                cursor.execute(sql)
-                key = f"{meter.property_id} - {meter.source_id} - {meter.get_type_display()}"
-                result[key] = {"count": len(cursor.fetchall())}
+            upserted = bulk_upsert_meter_readings(MeterReading(meter=meter, **reading) for reading in readings)
+            key = f"{meter.property_id} - {meter.source_id} - {meter.get_type_display()}"
+            result[key] = {"count": len(upserted)}
     except ProgrammingError as e:
         if "ON CONFLICT DO UPDATE command cannot affect row a second time" in str(e):
             type_lookup = dict(Meter.ENERGY_TYPES)
