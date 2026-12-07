@@ -70,7 +70,7 @@ the following to your local_untracked.py file otherwise.
     import sentry_sdk
     from sentry_sdk.integrations.django import DjangoIntegration
     from sentry_sdk.integrations.celery import CeleryIntegration
-    from sentry_sdk.integrations.logging import LoggingIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger_for_events
 
     sentry_sdk.init(
         dsn="https://<user>@<key>.ingest.sentry.io/<job>",
@@ -90,6 +90,9 @@ the following to your local_untracked.py file otherwise.
         # stack frames, as sentry-sdk 2.x did by default
         data_collection={"stack_frame_variables": {"mode": "denylist", "terms": ["cookie"]}},
     )
+    # Django answers requests for hosts that aren't in ALLOWED_HOSTS (e.g., scanners using the server's IP address)
+    # with a 400, but logs each one as an error
+    ignore_logger_for_events("django.security.DisallowedHost")
 
 To check that events reach Sentry, send one from a shell on the web container (``/sentry-debug/`` is only routed
 when ``DEBUG`` is on):

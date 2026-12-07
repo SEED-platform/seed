@@ -18,7 +18,24 @@ from django.test import SimpleTestCase
 from config.settings import common
 
 # Variables these tests set, so the ones of the environment running the tests don't leak in
-SETTINGS_VARIABLES = {"SECRET_KEY", "JWT_SIGNING_KEY", "ALLOWED_HOSTS", "REDIS_PASSWORD", "REDIS_HOST", "REDIS_AWS_ELASTICACHE"}
+SETTINGS_VARIABLES = {
+    "SECRET_KEY",
+    "JWT_SIGNING_KEY",
+    "ALLOWED_HOSTS",
+    "REDIS_PASSWORD",
+    "REDIS_HOST",
+    "REDIS_AWS_ELASTICACHE",
+    "SENTRY_DSN",
+    "SENTRY_RAVEN_DSN",
+}
+
+
+def run_python(code, **environment):
+    """Run Python code in a new process, with the given variables and the database ones that docker.py requires"""
+    env = {key: value for key, value in os.environ.items() if key not in SETTINGS_VARIABLES}
+    database = {"POSTGRES_DB": "seed", "POSTGRES_PORT": "5432", "POSTGRES_USER": "seed", "POSTGRES_PASSWORD": secrets.token_urlsafe()}
+    env.update({**database, **environment})
+    return subprocess.run([sys.executable, "-c", code], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True, check=False)
 
 
 def import_settings(module, local=None, **environment):
@@ -26,9 +43,6 @@ def import_settings(module, local=None, **environment):
 
     `local` replaces local_untracked.py (which dev.py imports) with a module that has the given settings
     """
-    env = {key: value for key, value in os.environ.items() if key not in SETTINGS_VARIABLES}
-    database = {"POSTGRES_DB": "seed", "POSTGRES_PORT": "5432", "POSTGRES_USER": "seed", "POSTGRES_PASSWORD": secrets.token_urlsafe()}
-    env.update({**database, **environment})
     names = ["ALLOWED_HOSTS", "CELERY_BROKER_URL", "SIMPLE_JWT"]
     code = f"import json, {module} as s; print(json.dumps({{name: getattr(s, name, None) for name in {names!r}}}, default=str))"
     if local is not None:
@@ -38,7 +52,7 @@ def import_settings(module, local=None, **environment):
             "m.__spec__ = importlib.machinery.ModuleSpec(m.__name__, None); "
             f"m.__dict__.update({local!r}); sys.modules[m.__name__] = m; " + code
         )
-    process = subprocess.run([sys.executable, "-c", code], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True, check=False)
+    process = run_python(code, **environment)
     values = json.loads(process.stdout.strip().splitlines()[-1]) if process.returncode == 0 else None
     return process, values
 
@@ -100,6 +114,22 @@ class DockerSettingsTests(SimpleTestCase):
             "config.settings.docker", SECRET_KEY=secrets.token_urlsafe(50), ALLOWED_HOSTS="seed.example.org, localhost"
         )
         self.assertEqual(values["ALLOWED_HOSTS"], ["seed.example.org", "localhost"])
+
+    def test_sentry_ignores_disallowed_host_errors(self):
+        # Django logs each request for a host outside ALLOWED_HOSTS (e.g., a scanner using the server's IP address) as an
+        # error. Record the events that Sentry would send instead of sending them
+        code = (
+            "import json, logging, sentry_sdk, config.settings.docker; "
+            "sent = []; sentry_sdk.get_client().transport.capture_envelope = sent.append; "
+            "logging.getLogger('django.security.DisallowedHost').error('Invalid HTTP_HOST header'); "
+            "logging.getLogger('seed').error('A real error'); "
+            "events = [item.payload.json for envelope in sent for item in envelope.items if item.type == 'event']; "
+            "print(json.dumps([event.get('logentry', {}).get('message') or event.get('message') for event in events]))"
+        )
+        process = run_python(code, SECRET_KEY=secrets.token_urlsafe(50), SENTRY_DSN="https://public@sentry.example.invalid/1")
+
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertEqual(json.loads(process.stdout.strip().splitlines()[-1]), ["A real error"])
 
 
 class TestSettingsTests(SimpleTestCase):
