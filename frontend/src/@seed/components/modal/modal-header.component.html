@@ -2,22 +2,27 @@
   <div class="m-2 flex items-center sm:flex-row sm:items-center">
     <div
       class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-primary-100 text-primary-600 sm:mr-4 dark:bg-primary-600 dark:text-primary-50"
+      aria-hidden="true"
     >
       <mat-icon class="icon-size-5 text-current" [svgIcon]="titleIcon"></mat-icon>
     </div>
 
     <div class="text-left sm:items-center">
-      <div class="text-xl leading-6 font-medium">{{ title }}</div>
+      <h2 class="text-xl leading-6 font-medium">{{ title }}</h2>
     </div>
   </div>
 
   @if (close) {
-    <div
-      class="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-full border hover:bg-gray-100 dark:hover:bg-gray-900"
+    <button
+      class="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-full border hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:hover:bg-gray-900"
+      #closeButton
+      [attr.aria-label]="'Close' | transloco"
+      [matTooltip]="'Close' | transloco"
       (click)="close()"
+      type="button"
     >
-      <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:xmark"></mat-icon>
-    </div>
+      <mat-icon class="icon-size-5 text-current" aria-hidden="true" svgIcon="fa-solid:xmark"></mat-icon>
+    </button>
   }
 </div>
 
