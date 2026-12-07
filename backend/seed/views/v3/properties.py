@@ -2082,6 +2082,9 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         except ValidationError as e:
             return JsonResponse({"success": False, "message": e.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
         file_type = InventoryDocument.str_to_file_type(request.data.get("file_type", "Unknown"))
+        if file_type is None:
+            names = ", ".join(name for _, name in InventoryDocument.FILE_TYPES)
+            return JsonResponse({"success": False, "message": f"file_type must be one of {names}"}, status=status.HTTP_400_BAD_REQUEST)
 
         # retrieve property ID from property_view
         org_id = self.get_organization(request)

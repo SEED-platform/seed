@@ -7,6 +7,7 @@ import ast
 import json
 import os
 import pathlib
+import tempfile
 import time
 import unittest
 from datetime import UTC, datetime
@@ -17,6 +18,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Q
+from django.test import override_settings
 from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import reverse
 from django.utils.timezone import (
@@ -324,6 +326,46 @@ class PropertyViewTests(DataMappingBaseTestCase):
         self.assertEqual(400, response.status_code)
         self.assertFalse(response.json()["success"])
         self.assertFalse(InventoryDocument.objects.filter(property=prprty).exists())
+
+    def test_upload_inventory_document_rejects_unknown_file_types(self):
+        state = self.property_state_factory.get_property_state()
+        prprty = self.property_factory.get_property()
+        view = PropertyView.objects.create(property=prprty, cycle=self.cycle, state=state)
+        url = reverse("api:v3:properties-detail", args=[view.id]) + f"upload_inventory_document/?organization_id={self.org.pk}"
+        # a media root of its own, which other tests (in parallel) don't write to
+        media_root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=media_root))
+
+        for file_type in ("html", "", "99", "-1", "undefined"):
+            document = SimpleUploadedFile("document.pdf", b"%PDF-")
+            response = self.client.put(
+                path=url,
+                data=encode_multipart(data={"file": document, "file_type": file_type}, boundary=BOUNDARY),
+                content_type=MULTIPART_CONTENT,
+            )
+            self.assertEqual(400, response.status_code, file_type)
+            self.assertEqual(response.json()["message"], "file_type must be one of Unknown, PDF, OSM, IDF, DXF")
+
+        # Nothing is saved, not even the file
+        self.assertFalse(InventoryDocument.objects.filter(property=prprty).exists())
+        self.assertEqual(list(pathlib.Path(media_root).rglob("*")), [])
+
+    def test_inventory_document_file_types(self):
+        for file_type, expected in [("0", 0), (0, 0), ("4", 4), ("pdf", 1), ("DXF", 4), ("99", None), ("-1", None), ("html", None)]:
+            self.assertEqual(InventoryDocument.str_to_file_type(file_type), expected, file_type)
+        self.assertIsNone(InventoryDocument.str_to_file_type(None))
+        self.assertIsNone(InventoryDocument.str_to_file_type(""))
+
+    def test_property_detail_shows_documents_with_file_types_saved_before_validation(self):
+        state = self.property_state_factory.get_property_state()
+        prprty = self.property_factory.get_property()
+        view = PropertyView.objects.create(property=prprty, cycle=self.cycle, state=state)
+        InventoryDocument.objects.create(property=prprty, filename="old.pdf", file_type=99)
+
+        response = self.client.get(reverse("api:v3:properties-detail", args=[view.id]) + f"?organization_id={self.org.pk}")
+
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(response.json()["property"]["inventory_documents"][0]["file_type"], 99)
 
     def test_upload_inventory_document_hides_error_detail(self):
         state = self.property_state_factory.get_property_state()

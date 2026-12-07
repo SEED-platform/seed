@@ -34,20 +34,14 @@ class InventoryDocument(models.Model):
         convert an integer or string of the file_type to the integer that will be saved
 
         :param file_type: integer or string, file type name
-        :return: integer, enum integer
+        :return: integer, enum integer, or None if it isn't one of FILE_TYPES
         """
-        if not file_type:
+        if file_type is None or file_type == "":
             return None
 
-        # If it is already an integer, then move along.
         try:
-            if int(file_type):
-                return int(file_type)
-        except ValueError:
-            pass
-
-        value = [y[0] for x, y in enumerate(cls.FILE_TYPES) if y[1].lower() == file_type.lower()]
-        if len(value) == 1:
-            return value[0]
-        else:
-            return None
+            value = int(file_type)
+        except (TypeError, ValueError):
+            return next((value for value, name in cls.FILE_TYPES if name.lower() == str(file_type).lower()), None)
+        # out-of-range values would break the detail pages that list the documents
+        return value if value in dict(cls.FILE_TYPES) else None

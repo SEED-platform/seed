@@ -277,6 +277,16 @@ class AdminViewsTest(TestCase):
         self.assertEqual(mail.outbox[0].subject, "Your SEED account has been added to an organization")
         self.assertNotIn("/accounts/setup/", mail.outbox[0].body)
 
+    def test_signup_link_uses_site_domain_not_request_host(self):
+        # From the reporter's PR (SEED-platform/seed#5434): a superuser inviting a user into a new organization
+        data = {"first_name": "New", "last_name": "User", "email": "new_user@testserver", "org_name": "New Org"}
+        res = self.client.post(self.add_user_url, json.dumps(data), content_type="application/json", HTTP_HOST="evil.example")
+        self.assertEqual(res.status_code, 200, res.content)
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(f"://{Site.objects.get_current().domain}/", mail.outbox[0].body)
+        self.assertNotIn("evil.example", mail.outbox[0].body)
+
     def test_signup_process_force_lowercase_email(self):
         """
         Simulates the signup and login forcing login username to lowercase

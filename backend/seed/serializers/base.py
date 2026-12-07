@@ -50,7 +50,9 @@ class ChoiceField(serializers.Field):
         super().__init__(**kwargs)
 
     def to_representation(self, obj):
-        return self._choices[obj]
+        # A stored value that isn't a choice (e.g., an inventory document's file_type saved before it was validated)
+        # is shown as is, rather than breaking the response of everything that includes it
+        return self._choices.get(obj, obj)
 
     def to_internal_value(self, data):
         for i in self._choices:

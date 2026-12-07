@@ -56,14 +56,15 @@ for loc in BOOL_ENV_VARS:
 # TLS certificate verification is optional
 EMAIL_VERIFY_TLS = yn(env_var("EMAIL_VERIFY_TLS", "true"))
 
-DEBUG = env_var("Debug", False)
+# parsed, so that, e.g., "False" turns these off
+DEBUG = yn(env_var("Debug", "false"))
 COMPRESS_ENABLED = True
 COMPRESS_OFFLINE = True
 COMPRESS_STORAGE = "compressor.storage.BrotliCompressorFileStorage"
 
 # Make sure to disable secure cookies and csrf when using Cloudflare
-SESSION_COOKIE_SECURE = env_var("SESSION_COOKIE_SECURE", False)
-CSRF_COOKIE_SECURE = env_var("CSRF_COOKIE_SECURE", False)
+SESSION_COOKIE_SECURE = yn(env_var("SESSION_COOKIE_SECURE", "false"))
+CSRF_COOKIE_SECURE = yn(env_var("CSRF_COOKIE_SECURE", "false"))
 
 # Trust the original request scheme forwarded by nginx so Django can perform
 # secure-origin and CSRF checks correctly behind reverse proxies.
