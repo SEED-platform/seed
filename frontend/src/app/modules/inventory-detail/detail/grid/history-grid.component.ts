@@ -137,7 +137,9 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
   fieldRenderer = (params: CellRendererParams) => {
     const value = escapeHtml(params.value)
     const { derived_column, is_extra_data, changed } = params.data
-    const changedText = changed ? ` <span class="sr-only">(${escapeHtml(this._transloco.translate('Values differ between records'))})</span>` : ''
+    const changedText = changed
+      ? ` <span class="sr-only">(${escapeHtml(this._transloco.translate('Values differ between records'))})</span>`
+      : ''
     if (!derived_column && !is_extra_data) return `${value}${changedText}`
 
     // add icon to extra data and derived columns

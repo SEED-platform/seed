@@ -16,7 +16,13 @@ import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { DIFFERENCE_CELL_STYLE, DIFFERENCE_HEADER_STYLE, escapeHtml, naturalSort, valuesDiffer } from '@seed/utils'
-import type { CrossCyclesResponse, FilterSortChip, InventoryDisplayType, InventoryType, Profile } from 'app/modules/inventory/inventory.types'
+import type {
+  CrossCyclesResponse,
+  FilterSortChip,
+  InventoryDisplayType,
+  InventoryType,
+  Profile,
+} from 'app/modules/inventory/inventory.types'
 
 ModuleRegistry.registerModules([AllCommunityModule])
 
