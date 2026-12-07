@@ -77,3 +77,7 @@ if local_untracked_spec is None:
     raise RuntimeError("Unable to find the local_untracked in config/settings/local_untracked.py")
 else:
     from config.settings.local_untracked import *  # noqa: F403
+
+# DEBUG off means a production install (see docs/source/linux.rst), which must not use a key anyone can read
+if not DEBUG:
+    refuse_insecure_keys(SECRET_KEY, SIMPLE_JWT)

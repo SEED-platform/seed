@@ -12,7 +12,8 @@ services:
     volumes:
       - seed_pgdata:/home/postgres/pgdata
     ports:
-      - "5432:5432"
+      # loopback only
+      - "127.0.0.1:5432:5432"
     logging:
       options:
         max-size: 50m
@@ -37,14 +38,20 @@ services:
       - POSTGRES_USER=seed
       - POSTGRES_PASSWORD=super-secret-password
       # - REDIS_HOST=optional-need-to-configure-redis
+      # must match db-redis's --requirepass (see docs/source/docker.rst)
       # - REDIS_PASSWORD=optional-need-to-configure-redis
       # - WEB_HOST=optional-if-web-container-not-named-web
       # Proxies in front of SEED, which decide the client address for rate limits and login lockouts. Defaults to 1 (nginx)
       # - NUM_PROXIES=2  # e.g., with a load balancer in front of nginx
-      - SEED_ADMIN_USER=user@seed-platform.org
-      - SEED_ADMIN_PASSWORD=super-secret-password
+      # Set these in docker-compose.override.yml (see docs/source/docker.rst). SEED refuses to start without a
+      # SECRET_KEY of your own, and creates the admin user only if both SEED_ADMIN_* values are set
+      - SECRET_KEY
+      - JWT_SIGNING_KEY
+      - SEED_ADMIN_USER
+      - SEED_ADMIN_PASSWORD
       - SEED_ADMIN_ORG=default
-      - SECRET_KEY=ARQV8qGuJKH8sGnBf6ZeEdJQRKLTUhsvEcp8qG9X9sCPXvGLhdxqnNXpZcy6HEyf
+      # Comma-separated host names that SEED serves, plus localhost for the health check
+      - ALLOWED_HOSTS
       - COOKIE_EXPIRATION
       - SEED_BRAND_LOGO_URL
       - SEED_HOME_HERO_IMAGE_URL
@@ -95,7 +102,8 @@ services:
       - POSTGRES_USER=seed
       - POSTGRES_PASSWORD=super-secret-password
       # - REDIS_PASSWORD=optional-need-to-configure-redis
-      - SECRET_KEY=ARQV8qGuJKH8sGnBf6ZeEdJQRKLTUhsvEcp8qG9X9sCPXvGLhdxqnNXpZcy6HEyf
+      - SECRET_KEY
+      - ALLOWED_HOSTS
       - DJANGO_SETTINGS_MODULE=config.settings.docker
       # Sentry configuration if you want to use it (make sure to enable on web container too)
       # - SENTRY_DSN=https://<userid>@<ordid>.ingest.sentry.io/<jobid>

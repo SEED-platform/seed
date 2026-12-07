@@ -8,6 +8,8 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import logging
 import os
+import sys
+from urllib.parse import quote
 
 from kombu import Exchange, Queue
 
@@ -76,9 +78,14 @@ REST_FRAMEWORK["NUM_PROXIES"] = int(env_var("NUM_PROXIES", "1"))
 
 ALLOWED_HOSTS_ENV = env_var("ALLOWED_HOSTS")
 if ALLOWED_HOSTS_ENV:
-    ALLOWED_HOSTS = ALLOWED_HOSTS_ENV.split(",")
+    ALLOWED_HOSTS = [host.strip() for host in ALLOWED_HOSTS_ENV.split(",") if host.strip()]
 else:
     ALLOWED_HOSTS = ["*"]
+    print(
+        "WARNING: ALLOWED_HOSTS isn't set, so SEED accepts any Host header. Set it to the host names that SEED serves, "
+        "plus localhost for the health check (see docs/source/docker.rst)",
+        file=sys.stderr,  # stdout may be a manage.py command's data
+    )
 
 # By default we are using SES as our email client. If you would like to use
 # another backend (e.g., SMTP), then please update this model to support both and
@@ -114,7 +121,7 @@ REDIS_KEY_TIMEOUT = 900
 
 # Redis / Celery config
 if "REDIS_AWS_ELASTICACHE" in os.environ:
-    CELERY_BROKER_URL = f"rediss://:{env_var('REDIS_PASSWORD')}@{env_var('REDIS_HOST')}:6379/1?ssl_cert_reqs=required"
+    CELERY_BROKER_URL = f"rediss://:{quote(env_var('REDIS_PASSWORD', ''), safe='')}@{env_var('REDIS_HOST')}:6379/1?ssl_cert_reqs=required"
 
     CACHES = {
         "default": {
@@ -124,7 +131,7 @@ if "REDIS_AWS_ELASTICACHE" in os.environ:
         }
     }
 elif "REDIS_PASSWORD" in os.environ:
-    CELERY_BROKER_URL = f"redis://:{env_var('REDIS_PASSWORD')}@{env_var('REDIS_HOST', 'db-redis')}:6379/1"
+    CELERY_BROKER_URL = f"redis://:{quote(env_var('REDIS_PASSWORD'), safe='')}@{env_var('REDIS_HOST', 'db-redis')}:6379/1"
 
     CACHES = {
         "default": {
@@ -160,8 +167,7 @@ LOGGING = {
     },
 }
 
-if "default" in SECRET_KEY:
-    print("WARNING: SECRET_KEY is defaulted. Makes sure to override SECRET_KEY in local_untracked or env var")
+refuse_insecure_keys(SECRET_KEY, SIMPLE_JWT)
 
 # SENTRY_RAVEN_DSN is the deprecated name of SENTRY_DSN, from before Raven was replaced by sentry-sdk
 sentry_dsn = env_var("SENTRY_DSN") or env_var("SENTRY_RAVEN_DSN")

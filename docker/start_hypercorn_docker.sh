@@ -29,7 +29,8 @@ else
 fi
 
 # collect static resources before starting
-./manage.py collectstatic --no-input -i package.json -i package-lock.json -i pnpm-lock.yaml -i pnpm-workspace.yaml -i node_modules/ol-ext/index.html
+# the files it leaves out are listed in config/staticfiles.py
+./manage.py collectstatic --no-input
 
 # clean up previously-generated assets and re-compress
 rm -rf /seed/collected_static/CACHE
@@ -41,8 +42,12 @@ chown -R 1000 /seed/collected_static
 # Run any migrations before starting -- always for now
 ./manage.py migrate
 
-echo "Creating default user"
-./manage.py create_default_user --username=$SEED_ADMIN_USER --password=$SEED_ADMIN_PASSWORD --organization=$SEED_ADMIN_ORG
+if [[ -n "${SEED_ADMIN_USER}" && -n "${SEED_ADMIN_PASSWORD}" ]]; then
+    echo "Creating default user"
+    ./manage.py create_default_user --username="${SEED_ADMIN_USER}" --password="${SEED_ADMIN_PASSWORD}" --organization="${SEED_ADMIN_ORG:-default}"
+else
+    echo "SEED_ADMIN_USER and SEED_ADMIN_PASSWORD aren't both set, so no default user was created"
+fi
 
 WORKERS="${HYPERCORN_WORKERS:-$(($(nproc) / 2))}"
 WORKERS=$(($WORKERS > 1 ? $WORKERS : 1))

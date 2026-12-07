@@ -28,7 +28,30 @@ jobs:
             --cache-from type=local,src=/tmp/.buildx-cache-arm64 \
             --cache-to type=local,dest=/tmp/.buildx-cache-arm64,mode=max \
             --file Dockerfile \
+            --load \
+            --tag seedplatform/seed:ci \
             .
+      # nginx only inherits add_header from the enclosing block when a block sets none of its own, so check that each
+      # location sends every security header once. Only nginx runs, so proxied paths get its 502 page
+      - name: Check the production image's security headers
+        run: |
+          docker run --detach --name seed_nginx --publish 127.0.0.1:8080:80 seedplatform/seed:ci nginx
+          for _ in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:8080/ng-app/ && break; sleep 1; done
+          failed=0
+          for path in / /api/version/ /ng-app /ng-app/ /static/ng-app/browser/index.html /static/node_modules/missing.html /branding/missing.png /favicon.ico /protected/x; do
+            headers="$(curl -s -o /dev/null -D - "http://127.0.0.1:8080${path}")"
+            for header in Content-Security-Policy Cross-Origin-Opener-Policy Cross-Origin-Resource-Policy Permissions-Policy Referrer-Policy Strict-Transport-Security X-Content-Type-Options X-Frame-Options X-XSS-Protection; do
+              count="$(grep -ci "^${header}:" <<< "${headers}" || true)"
+              if [ "${count}" != "1" ]; then
+                echo "::error::${path} sent ${header} ${count} times"
+                failed=1
+              fi
+            done
+          done
+          if [ "${failed}" != "0" ]; then
+            docker logs seed_nginx
+            exit 1
+          fi
 
   # Build the dev image once and hand it to the jobs that run the stack as an
   # artifact.

@@ -3,6 +3,7 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import hashlib
 import os
 from datetime import timedelta
 from urllib.parse import urlsplit
@@ -99,7 +100,7 @@ DJANGO_CORE_APPS = (
     "django.contrib.sites",
     "django.contrib.humanize",
     "django.contrib.admin",
-    "django.contrib.staticfiles",
+    "config.staticfiles.StaticFilesConfig",
     "django.contrib.gis",
     "django.contrib.postgres",
     "compressor",
@@ -360,6 +361,11 @@ SIMPLE_JWT = {
     "TOKEN_OBTAIN_SERIALIZER": "seed.landing.serializers.SeedTokenObtainPairSerializer",
     "ROTATE_REFRESH_TOKENS": True,
 }
+# Logins (JWTs) are signed with SECRET_KEY (including one set in local_untracked.py) unless JWT_SIGNING_KEY is set. A key of
+# their own can be rotated without re-encrypting the stored credentials; changing it signs everyone out of the Angular app,
+# but API keys keep working
+if jwt_signing_key := os.environ.get("JWT_SIGNING_KEY"):
+    SIMPLE_JWT["SIGNING_KEY"] = jwt_signing_key
 
 
 def env_var(key, default=None):
@@ -372,6 +378,40 @@ def yn(s: bool | str) -> bool:
     if isinstance(s, str):
         return s.lower() in ["y", "yes", "t", "true", "on", "1"]
     return False
+
+
+# SHA-256 digests of example SECRET_KEYs that SEED published (to prevent them from ever being used by a production instance)
+PUBLISHED_SECRET_KEY_DIGESTS = {
+    "9f98077041502d69cd7870b5177bb1be017d4be58d94200ddfd7047df335a439",
+    "b1a72bccd56a852db644d4c56fd636732f1ced7b428e0a812a4ef95a70af3323",
+    "c29a47ecb305801324b7a0d22b3105685cdf64f70831717b80768ca96f0575f2",
+    "cdade06089ce74a92c96c4f90959699dc2110b693d1ae4509b6712c584bdc8df",
+}
+
+
+def is_insecure_secret_key(key: str) -> bool:
+    """Whether `key` is unset, this file's fallback, a placeholder like `<secret key>`, or a published example"""
+    return not key or key.startswith(("default", "<")) or hashlib.sha256(key.encode()).hexdigest() in PUBLISHED_SECRET_KEY_DIGESTS
+
+
+INSECURE_KEY_MESSAGE = (
+    "{name} isn't a key of your own (it's unset, a placeholder, or a published example), so anyone could sign in as "
+    "any user. Set a new one "
+    '(e.g., from `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`). See docs/source/docker.rst, and '
+    "'Changing the Secret Key' in docs/source/developer_resources.rst for re-encrypting the stored credentials"
+)
+
+
+def refuse_insecure_keys(secret_key: str, simple_jwt: dict) -> None:
+    """Refuse to start with a SECRET_KEY, or a JWT_SIGNING_KEY if it's set, that anyone could know
+
+    SECRET_KEY signs sessions, password reset links, and (unless JWT_SIGNING_KEY is set) logins, and the stored
+    third-party credentials are encrypted with it
+    """
+    if is_insecure_secret_key(secret_key):
+        raise RuntimeError(INSECURE_KEY_MESSAGE.format(name="SECRET_KEY"))
+    if "SIGNING_KEY" in simple_jwt and is_insecure_secret_key(simple_jwt["SIGNING_KEY"]):
+        raise RuntimeError(INSECURE_KEY_MESSAGE.format(name="JWT_SIGNING_KEY"))
 
 
 EEEJ_LOAD_SMALL_TEST_DATASET = yn(os.environ.get("EEEJ_LOAD_SMALL_TEST_DATASET", "False"))

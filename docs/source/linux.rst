@@ -213,16 +213,30 @@ Generate static files:
 
 .. code-block:: console
 
-    $ python3 manage.py collectstatic --settings=config.settings.prod -i package.json -i package-lock.json -i node_modules/ol-ext/index.html
+    $ python3 manage.py collectstatic --no-input
 
-Update ``config/settings/local_untracked.py``:
+It leaves out the lockfiles, package manifests, and other files listed in ``config/staticfiles.py``. Delete any that
+earlier commands collected, such as ``collected_static/pnpm-lock.yaml`` and ``collected_static/seed/AGENTS.md``. Don't
+add ``--clear``, which also deletes the Angular app's build in ``collected_static/ng-app``.
+
+Update ``config/settings/local_untracked.py``. With ``DEBUG`` off, SEED refuses to start unless ``SECRET_KEY`` is set
+to a key of your own:
 
 .. code-block:: python
 
     DEBUG = False
+    # e.g., from `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`
+    SECRET_KEY = '<secret key>'
     # static files
     STATIC_ROOT = 'collected_static'
     STATIC_URL = '/static/'
+    # served over HTTPS
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+SEED's security headers come from its nginx configuration, so start from ``docker/nginx/nginx.conf.template``. It
+includes ``seed-security-headers.conf`` and ``seed-csp.conf`` from ``docker/nginx/``, and defines the
+``$csp_for_html`` map that the CSP needs.
 
 Start the web server (this also starts celery):
 

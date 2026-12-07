@@ -1,0 +1,108 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+"""
+
+import hashlib
+import json
+import os
+import secrets
+import subprocess
+import sys
+from pathlib import Path
+from unittest import mock
+
+from django.conf import settings
+from django.test import SimpleTestCase
+
+from config.settings import common
+
+# Variables these tests set, so the ones of the environment running the tests don't leak in
+SETTINGS_VARIABLES = {"SECRET_KEY", "JWT_SIGNING_KEY", "ALLOWED_HOSTS", "REDIS_PASSWORD", "REDIS_HOST", "REDIS_AWS_ELASTICACHE"}
+
+
+def import_settings(module, local=None, **environment):
+    """Import a settings module in a new process with the given variables, returning the process and a few settings
+
+    `local` replaces local_untracked.py (which dev.py imports) with a module that has the given settings
+    """
+    env = {key: value for key, value in os.environ.items() if key not in SETTINGS_VARIABLES}
+    database = {"POSTGRES_DB": "seed", "POSTGRES_PORT": "5432", "POSTGRES_USER": "seed", "POSTGRES_PASSWORD": secrets.token_urlsafe()}
+    env.update({**database, **environment})
+    names = ["ALLOWED_HOSTS", "CELERY_BROKER_URL", "SIMPLE_JWT"]
+    code = f"import json, {module} as s; print(json.dumps({{name: getattr(s, name, None) for name in {names!r}}}, default=str))"
+    if local is not None:
+        code = (
+            "import importlib.machinery, sys, types; "
+            "m = types.ModuleType('config.settings.local_untracked'); "
+            "m.__spec__ = importlib.machinery.ModuleSpec(m.__name__, None); "
+            f"m.__dict__.update({local!r}); sys.modules[m.__name__] = m; " + code
+        )
+    process = subprocess.run([sys.executable, "-c", code], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True, check=False)
+    values = json.loads(process.stdout.strip().splitlines()[-1]) if process.returncode == 0 else None
+    return process, values
+
+
+class SecretKeyTests(SimpleTestCase):
+    def test_insecure_secret_keys(self):
+        for key in ("", "default-from-common", "<replace-secret-key>", "<secret key>"):
+            self.assertTrue(common.is_insecure_secret_key(key), key)
+        self.assertFalse(common.is_insecure_secret_key(secrets.token_urlsafe(50)))
+
+        # Published examples are recognized by their digests
+        with mock.patch.object(common, "PUBLISHED_SECRET_KEY_DIGESTS", {hashlib.sha256(b"published").hexdigest()}):
+            self.assertTrue(common.is_insecure_secret_key("published"))
+
+    def test_docker_settings_refuse_insecure_secret_keys(self):
+        for environment in ({}, {"SECRET_KEY": "<replace-secret-key>"}):
+            process, _ = import_settings("config.settings.docker", **environment)
+            self.assertNotEqual(process.returncode, 0, environment)
+            self.assertIn("SECRET_KEY isn't a key of your own", process.stderr)
+
+        process, _ = import_settings("config.settings.docker", SECRET_KEY=secrets.token_urlsafe(50))
+        self.assertEqual(process.returncode, 0, process.stderr)
+
+        # JWT_SIGNING_KEY, if it's set, is checked the same way
+        process, _ = import_settings("config.settings.docker", SECRET_KEY=secrets.token_urlsafe(50), JWT_SIGNING_KEY="<jwt-signing-key>")
+        self.assertNotEqual(process.returncode, 0)
+        self.assertIn("JWT_SIGNING_KEY isn't a key of your own", process.stderr)
+
+    def test_dev_settings_refuse_insecure_secret_keys_without_debug(self):
+        # DEBUG off means a production install
+        process, _ = import_settings("config.settings.dev", local={"DEBUG": False})
+        self.assertNotEqual(process.returncode, 0)
+        self.assertIn("SECRET_KEY isn't a key of your own", process.stderr)
+
+        for local in ({"DEBUG": False, "SECRET_KEY": secrets.token_urlsafe(50)}, {"DEBUG": True}):
+            process, _ = import_settings("config.settings.dev", local=local)
+            self.assertEqual(process.returncode, 0, process.stderr)
+
+    def test_jwt_signing_key_is_optional(self):
+        _, values = import_settings("config.settings.common")
+        self.assertIsNone(values["SIMPLE_JWT"].get("SIGNING_KEY"))
+
+        _, values = import_settings("config.settings.common", JWT_SIGNING_KEY="jwt-key")
+        self.assertEqual(values["SIMPLE_JWT"].get("SIGNING_KEY"), "jwt-key")
+
+
+class DockerSettingsTests(SimpleTestCase):
+    def test_redis_password_is_quoted(self):
+        _, values = import_settings("config.settings.docker", SECRET_KEY=secrets.token_urlsafe(50), REDIS_PASSWORD="a@b/c:d")
+
+        self.assertEqual(values["CELERY_BROKER_URL"], "redis://:a%40b%2Fc%3Ad@db-redis:6379/1")
+
+    def test_allowed_hosts(self):
+        process, values = import_settings("config.settings.docker", SECRET_KEY=secrets.token_urlsafe(50))
+        self.assertEqual(values["ALLOWED_HOSTS"], ["*"])
+        self.assertIn("WARNING: ALLOWED_HOSTS isn't set", process.stderr)
+
+        _, values = import_settings(
+            "config.settings.docker", SECRET_KEY=secrets.token_urlsafe(50), ALLOWED_HOSTS="seed.example.org, localhost"
+        )
+        self.assertEqual(values["ALLOWED_HOSTS"], ["seed.example.org", "localhost"])
+
+
+class TestSettingsTests(SimpleTestCase):
+    def test_media_root_is_temporary(self):
+        # Files that tests upload don't go into backend/media
+        self.assertFalse(Path(settings.MEDIA_ROOT).resolve().is_relative_to(Path(settings.BASE_DIR).resolve()))

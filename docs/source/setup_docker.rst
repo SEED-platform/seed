@@ -53,7 +53,10 @@ If you do not need the old data, recreate the database volume instead.
 
         docker compose build
 
-    `Be Patient`_ ... If the containers build successfully, then start the containers
+    `Be Patient`_ ... If the containers build successfully, create a ``docker-compose.override.yml`` with your own
+    ``SECRET_KEY`` and database password, and optionally ``SEED_ADMIN_USER`` and ``SEED_ADMIN_PASSWORD`` for an admin
+    user, as described in :doc:`docker`. The web and Celery containers refuse to start without a ``SECRET_KEY`` of
+    your own. Then start the containers:
 
     .. code-block:: bash
 
@@ -63,21 +66,8 @@ If you do not need the old data, recreate the database volume instead.
 
     **Note that you may need to build the containers a couple times for everything to converge**
 
-* Login to container
-
-    The Docker Compose file creates a default user and password. Below are the defaults but can
-    be overridden by setting environment variables.
-
-    .. code-block:: bash
-
-        username: user@seed-platform.org
-        password: super-secret-password
-
-
-.. note::
-
-    Don't forget that you need to reset your default username and password if you are going
-    to use these Docker images in production mode!
+* Log in with the ``SEED_ADMIN_USER`` and ``SEED_ADMIN_PASSWORD`` you set. Without them, no admin user is created;
+  create one with ``docker exec -it seed_web ./manage.py create_default_user --username=<email> --password=<password>``.
 
 Using Docker for Development
 ----------------------------

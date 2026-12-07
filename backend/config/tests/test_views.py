@@ -6,10 +6,15 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import tempfile
 from pathlib import Path
 
+import pytest
+from django.apps import apps
+from django.contrib.staticfiles.finders import AppDirectoriesFinder
 from django.core.management import call_command
-from django.test import TestCase
-from django.urls import reverse
+from django.http import Http404
+from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.urls import Resolver404, resolve, reverse
 
+from config.views import debug_static_serve
 from seed.landing.models import SEEDUser as User
 
 
@@ -17,6 +22,29 @@ class RobotsTests(TestCase):
     def test_robots(self):
         response = self.client.get(reverse("robots_txt"))
         self.assertEqual(200, response.status_code)
+
+    def test_sentry_debug_is_only_routed_in_debug(self):
+        # It raises an error on purpose, so anyone could use up the Sentry quota. The test runner turns DEBUG off
+        with pytest.raises(Resolver404):
+            resolve("/sentry-debug/")
+
+
+class DebugStaticServeTests(SimpleTestCase):
+    """The test runner turns DEBUG off before the URLconf is loaded, so call the view directly"""
+
+    def test_serves_only_what_collectstatic_collects(self):
+        request = RequestFactory().get("/static/")
+        for path in ("pnpm-lock.yaml", "package.json", "seed/AGENTS.md", "node_modules/ol-ext/index.html", ".git/config"):
+            with self.subTest(path=path), pytest.raises(Http404):
+                debug_static_serve(request, path)
+        self.assertEqual(200, debug_static_serve(request, "seed/js/seed.js").status_code)
+
+        collected = [
+            path.replace("\\", "/")
+            for path, _ in AppDirectoriesFinder(app_names=["seed"]).list(apps.get_app_config("staticfiles").ignore_patterns)
+        ]
+        self.assertIn("seed/js/seed.js", collected)
+        self.assertNotIn("seed/AGENTS.md", collected)
 
 
 class ApiSchemaTests(TestCase):

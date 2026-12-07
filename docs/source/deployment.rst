@@ -90,3 +90,10 @@ the following to your local_untracked.py file otherwise.
         # stack frames, as sentry-sdk 2.x did by default
         data_collection={"stack_frame_variables": {"mode": "denylist", "terms": ["cookie"]}},
     )
+
+To check that events reach Sentry, send one from a shell on the web container (``/sentry-debug/`` is only routed
+when ``DEBUG`` is on):
+
+.. code-block:: console
+
+    docker exec seed_web ./manage.py shell -c "import sentry_sdk; sentry_sdk.capture_message('SEED Sentry test')"

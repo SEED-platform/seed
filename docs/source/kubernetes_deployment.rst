@@ -116,8 +116,17 @@ This chart contains the deployment specification for the SEED web container.  Re
         # Django Variables
         - name: DJANGO_SETTINGS_MODULE
           value: config.settings.docker
+        # Required, and the same for the Celery container: SEED refuses to start with an unset, placeholder, or published
+        # key. Generate one with: python3 -c "import secrets; print(secrets.token_urlsafe(50))"
         - name: SECRET_KEY
           value: <replace-secret-key>
+        # Optional: signs logins with a key of their own, which can be rotated without re-encrypting stored credentials.
+        # Like SECRET_KEY, it's refused if it's a placeholder
+        # - name: JWT_SIGNING_KEY
+        #   value: <jwt-signing-key>
+        # The host names that SEED serves, plus localhost for health checks. Without it, any Host header is accepted
+        - name: ALLOWED_HOSTS
+          value: <seed.example.org>,localhost
         - name: SEED_ADMIN_ORG
           value: default
         - name: SEED_ADMIN_PASSWORD

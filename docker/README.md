@@ -1,6 +1,7 @@
 ## Run Docker Compose
 
-Resetting the containers can be accomplished by running:
+Set your own `SECRET_KEY` in a `docker-compose.override.yml` first (see docs/source/docker.rst): the web and Celery
+containers refuse to start without one. Resetting the containers can be accomplished by running:
 
 ```
 docker compose rm -f

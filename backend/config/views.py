@@ -7,8 +7,10 @@ import mimetypes
 import posixpath
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.contrib.staticfiles import finders
+from django.contrib.staticfiles.utils import matches_patterns
 from django.http import Http404, HttpResponse, HttpResponseNotModified
 from django.utils.http import http_date
 from django.views.static import was_modified_since
@@ -47,6 +49,12 @@ def _serve_file_bytes(request, fullpath):
 
 def debug_static_serve(request, path):
     normalized_path = posixpath.normpath(path).lstrip("/")
+    # serve only what collectstatic would collect (see config/staticfiles.py)
+    ignore_patterns = apps.get_app_config("staticfiles").ignore_patterns
+    if matches_patterns(normalized_path, ignore_patterns) or any(
+        matches_patterns(segment, ignore_patterns) for segment in normalized_path.split("/")
+    ):
+        raise Http404(f"{path} could not be found")
     absolute_path = finders.find(normalized_path)
     if not absolute_path:
         if path.endswith("/") or path == "":

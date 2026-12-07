@@ -9,6 +9,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 # use importlib module to find the local_untracked file rather than a hard-coded path
 import importlib
 import os
+from urllib.parse import quote
 
 from kombu import Exchange, Queue
 
@@ -58,7 +59,7 @@ DATABASES = {
 
 # Redis / Celery config
 if "REDIS_PASSWORD" in os.environ:
-    CELERY_BROKER_URL = f"redis://:{env_var('REDIS_PASSWORD')}@{env_var('REDIS_HOST', 'db-redis')}:6379/1"
+    CELERY_BROKER_URL = f"redis://:{quote(env_var('REDIS_PASSWORD'), safe='')}@{env_var('REDIS_HOST', 'db-redis')}:6379/1"
 else:
     CELERY_BROKER_URL = f"redis://{env_var('REDIS_HOST', 'db-redis')}:6379/1"
 

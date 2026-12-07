@@ -351,6 +351,8 @@ Changing the Secret Key
 
 The third-party credentials stored in the database are encrypted with a key derived from ``SECRET_KEY`` (not ``SECRET_KEY_FALLBACKS``), so after ``SECRET_KEY`` changes they cannot be decrypted until they are re-encrypted with the new key. Set the new ``SECRET_KEY`` for the web and Celery containers and redeploy them (restarting a container doesn't change its environment). Then turn on maintenance mode (see `NGINX Notes`_), run the ``reencrypt_credentials`` command in the web container, and turn maintenance mode off. Only run the command in maintenance mode while the API is inaccessible: a request that loaded a credential before the command re-encrypted it could otherwise save the old value back. Redeploying the web container turns maintenance mode off so turn it on after redeploying. The command prompts for the old key (or reads it from the ``OLD_SECRET_KEY`` environment variable), re-encrypts every credential that the old key decrypts, and lists the records whose credentials neither key decrypts, which must be re-entered. Add ``--dry-run`` to report what would change without saving it.
 
+Changing ``SECRET_KEY`` also signs everyone out, because it signs sessions and, unless ``JWT_SIGNING_KEY`` is set, the Angular app's logins. API keys keep working. ``JWT_SIGNING_KEY`` can be changed on its own, without re-encrypting anything.
+
 .. code-block:: bash
 
     docker exec seed_web ./docker/maintenance.sh on
