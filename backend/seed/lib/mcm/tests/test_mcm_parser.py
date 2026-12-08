@@ -5,6 +5,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import locale
 import os
+import struct
 import tempfile
 import zipfile
 from datetime import datetime, time, timedelta
@@ -228,6 +229,29 @@ class ExcelParserTest(TestCase):
         path = self.workbook(("Sheet", [["Date"], [5487001]]), number_format="yyyy-mm-dd")
         with pytest.raises(ValueError, match=r"^Cannot parse file: .*A2.*outside the limits for dates"):
             self.parse(path)
+        with pytest.raises(ValueError, match=r"^Cannot parse file: .*A2.*outside the limits for dates"):
+            excel_first_row(path.read_bytes())
+
+    def test_excel_2_files(self):
+        # Excel 2.x to 4.x saved bare BIFF streams, without the OLE2 container of later .xls files
+        def record(record_type, data):
+            return struct.pack("<HH", record_type, len(data)) + data
+
+        def label(row, column, text):
+            return record(0x0004, struct.pack("<HH3xB", row, column, len(text)) + text.encode("latin-1"))
+
+        path = self.directory / "excel2.xls"
+        path.write_bytes(
+            record(0x0009, struct.pack("<HH", 0x0007, 0x0010))  # the beginning of a BIFF2 worksheet
+            + record(0x0042, struct.pack("<H", 1252))  # its code page
+            + label(0, 0, "Property Id")
+            + label(0, 1, "Name")
+            + record(0x0003, struct.pack("<HH3xd", 1, 0, 5487))  # a number
+            + label(1, 1, "Two Franklin Square")
+            + record(0x000A, b"")  # the end
+        )
+        expected = (["Property Id", "Name"], self.typed({"Property Id": 5487, "Name": "Two Franklin Square"}))
+        self.assertEqual(self.parse(path), expected)
 
     def test_sheets(self):
         path = self.workbook(("First", [["A"], [1]]), ("Second", [["B"], [2]]))

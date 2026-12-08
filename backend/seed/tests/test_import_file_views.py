@@ -9,8 +9,10 @@ import os
 import pathlib
 from ast import literal_eval
 from datetime import datetime
+from io import BytesIO
 from unittest.mock import patch
 
+import openpyxl
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse, reverse_lazy
 from django.utils.timezone import get_current_timezone
@@ -508,6 +510,17 @@ class TestMeterViewSet(DataMappingBaseTestCase):
         self.assertCountEqual(result_dict.get("unlinkable_pm_ids"), expectation)
 
 
+def date_out_of_range_xlsx():
+    """returns an .xlsx file with a date after 9999, which Excel can't show"""
+    workbook = openpyxl.Workbook()
+    workbook.active.append(["Date"])
+    workbook.active.append([5487001])
+    workbook.active["A2"].number_format = "yyyy-mm-dd"
+    data = BytesIO()
+    workbook.save(data)
+    return data.getvalue()
+
+
 def first_five_rows_helper(headers, raw_data):
     save_format = "\n".join([ROW_DELIMITER.join(row) for row in raw_data])
     expected = [dict(zip(headers, row, strict=False)) for row in raw_data]
@@ -527,6 +540,15 @@ class DataImporterViewTests(DataMappingBaseTestCase):
         self.user = User.objects.create_user(email="test_user@demo.com", **user_details)
         self.org, _, _ = create_organization(self.user, "my org")
         self.client.login(**user_details)
+
+    def test_upload_of_unreadable_spreadsheet(self):
+        import_record = ImportRecord.objects.create(super_organization=self.org, access_level_instance=self.org.root)
+        url = reverse_lazy("api:v3:upload-list") + f"?organization_id={self.org.id}&import_record={import_record.id}"
+        response = self.client.post(url, {"file": SimpleUploadedFile("dates.xlsx", date_out_of_range_xlsx())})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("outside the limits for dates", response.json()["message"])
+        self.assertFalse(ImportFile.objects.filter(import_record=import_record).exists())
 
     def test_get_raw_column_names(self):
         """Make sure we get column names back in a format we expect."""

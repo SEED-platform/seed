@@ -109,8 +109,13 @@ class UploadViewSet(viewsets.ViewSet, OrgMixin):
             os.makedirs(os.path.dirname(path))
 
         extension = the_file.name.split(".")[-1]
-        if extension in {"xls", "xlsx"} and excel_first_row(the_file.read()) is None:
-            return JsonResponse({"success": False, "message": f"Import {the_file.name} was empty"})
+        if extension in {"xls", "xlsx"}:
+            try:
+                first_row = excel_first_row(the_file.read())
+            except ValueError as e:
+                return JsonResponse({"success": False, "message": f"Import {the_file.name}: {e}"}, status=status.HTTP_400_BAD_REQUEST)
+            if first_row is None:
+                return JsonResponse({"success": False, "message": f"Import {the_file.name} was empty"})
 
         # save the file
         with open(path, "wb+") as temp_file:

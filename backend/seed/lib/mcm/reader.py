@@ -27,9 +27,15 @@ from seed.data_importer.utils import kbtu_thermal_conversion_factors
 from seed.lib.mcm.cleaners import normalize_unicode_and_characters
 from seed.utils.xml import EXPAT_WITHOUT_DOCTYPE
 
-# The pandas engines for spreadsheets, by their files' first bytes: .xlsx files are zip archives, and .xls files are
-# OLE2 compound documents
-EXCEL_ENGINES = {b"PK\x03\x04": "openpyxl", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1": "xlrd"}
+# The pandas engines for spreadsheets, by their files' first bytes, as pandas detects them: .xlsx files are zip
+# archives, and .xls files are OLE2 compound documents, or BIFF2, BIFF3, or BIFF4 streams (from Excel 2.x to 4.x)
+EXCEL_ENGINES = {
+    b"PK\x03\x04": "openpyxl",
+    b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1": "xlrd",
+    b"\x09\x00\x04\x00\x07\x00\x10\x00": "xlrd",
+    b"\x09\x02\x06\x00\x00\x00\x10\x00": "xlrd",
+    b"\x09\x04\x06\x00\x00\x00\x10\x00": "xlrd",
+}
 # How dates and times from spreadsheets are imported
 EXCEL_DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 # A character escaped in an .xlsx file's text, e.g., _x000D_ for a carriage return
@@ -74,12 +80,17 @@ def excel_engine(contents):
 def excel_first_row(contents):
     """returns the first row of the first sheet with data in an .xls or .xlsx file, or None if every sheet is empty
 
+    Raises ValueError for a file that can't be read, e.g., one that is corrupt or has a date outside Excel's range.
+
     :param contents: bytes, the file's contents
     """
-    with pd.ExcelFile(BytesIO(contents), engine=excel_engine(contents)) as workbook:
-        for sheet_name in workbook.sheet_names:
-            if rows := _read_sheet(workbook, sheet_name):
-                return rows[0]
+    try:
+        with pd.ExcelFile(BytesIO(contents), engine=excel_engine(contents)) as workbook:
+            for sheet_name in workbook.sheet_names:
+                if rows := _read_sheet(workbook, sheet_name):
+                    return rows[0]
+    except Exception as e:
+        raise ValueError(f"Cannot parse file: {e}") from e
     return None
 
 

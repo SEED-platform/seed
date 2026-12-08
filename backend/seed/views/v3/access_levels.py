@@ -361,7 +361,10 @@ class AccessLevelViewSet(viewsets.ViewSet):
 
         extension = the_file.name.split(".")[-1]
         if extension in {"xls", "xlsx"}:
-            first_row = excel_first_row(the_file.read())
+            try:
+                first_row = excel_first_row(the_file.read())
+            except ValueError as e:
+                return JsonResponse({"success": False, "message": f"Import File {the_file.name}: {e}"}, status=status.HTTP_400_BAD_REQUEST)
             if first_row is None:
                 return JsonResponse({"success": False, "message": f"Import File {the_file.name} was empty"})
             headers = [str(value).strip() for value in first_row]
