@@ -2498,7 +2498,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
 
 
 def _row_from_views(views):
-    data = pd.Series(dtype=object)
+    data = {}
 
     def mode(field, extra_data=False):
         if not extra_data:
@@ -2546,7 +2546,7 @@ def _row_from_views(views):
     # Annual Facility Water Use
     data["Annual Facility Energy Use"] = sum([v.state.extra_data.get("Sum of Modeled/MDMS Total Water Usage", 0) for v in views])
 
-    return pd.Series(data)
+    return pd.Series(data, dtype=object)
 
 
 def diffupdate(old, new):
