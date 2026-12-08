@@ -74,6 +74,26 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
       };
     }
 
+    // Save the editor's content to `template`, the one selected when Save was clicked (another may be selected before the
+    // server responds). The template keeps its saved content, and the editor its edits, if the server rejects them (e.g.,
+    // template tags), so they can be fixed
+    const saveContent = (template) => {
+      const content = {
+        ..._.omit(template, 'id'),
+        subject: $scope.temp.subject,
+        html_content: $scope.temp.html_content,
+        content: $filter('htmlToPlainText')($scope.temp.html_content)
+      };
+      return postoffice_service
+        .update_template(template.id, content, $scope.org.id)
+        .then(() => {
+          Object.assign(template, _.pick(content, ['subject', 'html_content', 'content']));
+          modified_service.resetModified();
+          Notification.primary('Template saved');
+        })
+        .catch((response) => Notification.error(postoffice_service.error_message(response, 'Error saving the template')));
+    };
+
     $scope.saveTemplate = () => {
       if (!$scope.selected_template) {
         // if no template exists, asks user to create one first
@@ -89,31 +109,12 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
         modalInstance.result.then((newTemplate) => {
           Notification.primary(`Created ${newTemplate.name}`);
 
-          newTemplate.subject = $scope.temp.subject;
-          newTemplate.html_content = $scope.temp.html_content;
-          newTemplate.content = $filter('htmlToPlainText')(newTemplate.html_content);
-
           $scope.available_templates.push(newTemplate);
           $scope.selected_template = $scope.available_templates[0]; // no need to search
-
-          const { id } = newTemplate;
-          postoffice_service.update_template(id, newTemplate, $scope.org.id);
-
-          modified_service.resetModified();
-          Notification.primary('Template saved');
+          saveContent(newTemplate);
         });
       } else {
-        const { id } = $scope.selected_template;
-        const newTemplate = _.omit($scope.selected_template, 'id');
-        newTemplate.subject = $scope.temp.subject;
-        $scope.selected_template.subject = newTemplate.subject;
-        newTemplate.html_content = $scope.temp.html_content;
-        $scope.selected_template.html_content = newTemplate.html_content;
-        newTemplate.content = $filter('htmlToPlainText')(newTemplate.html_content);
-        postoffice_service.update_template(id, newTemplate, $scope.org.id);
-
-        modified_service.resetModified();
-        Notification.primary('Template saved');
+        saveContent($scope.selected_template);
       }
     };
 

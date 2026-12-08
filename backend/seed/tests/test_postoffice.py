@@ -5,9 +5,11 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 from unittest import mock
 
+import pytest
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.template import TemplateSyntaxError
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from post_office.models import Email
 
@@ -16,6 +18,18 @@ from seed.lib.superperms.orgs.models import Organization
 from seed.models import Measure, PostOfficeEmail, PostOfficeEmailTemplate, PropertyMeasure
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.utils.organizations import create_organization
+from seed.utils.user_templates import MAX_FILLED_LENGTH, fill_placeholders, validate_placeholders
+
+# Template syntax other than {{ field_name }} placeholders, which can take unbounded memory and time, or reach other data
+UNSUPPORTED_SYNTAX = [
+    "{% load debugger_tags %}{{ owner|pdb }}",
+    '{{ owner|ljust:"1000000000" }}',
+    "{% lorem 100000000 w %}",
+    "{% for a in owner %}{% for b in owner %}{% for c in owner %}{% endfor %}{% endfor %}{% endfor %}",
+    '{% include "seed/base.html" %}',
+    "{# note #}",
+    "{% if 1 %}" * 2000,
+]
 
 
 class TestPostOffice(TestCase):
@@ -31,6 +45,43 @@ class TestPostOffice(TestCase):
         self.assertEqual(PostOfficeEmailTemplate.objects.count(), 0)
 
 
+class TestUserTemplates(SimpleTestCase):
+    def test_only_placeholders_are_supported(self):
+        for source in [*UNSUPPORTED_SYNTAX, "{{ owner", "{{ a\nb }}", "{{" + " " * 100_000, "{{a" + " " * 100_000, "{{" * 50_000]:
+            with self.subTest(source=source[:40]), pytest.raises(ValidationError):
+                validate_placeholders(source)
+
+        # Extra data column names have spaces, and CSS in the HTML part has "}}" and "%}"
+        for source in (
+            "Hello {{ owner }}",
+            "{{owner}}",
+            "{{ Lot Area }}",
+            "{{ extra_data.Lot Area }}",
+            "a { b: c }}",
+            "td { width:100%}",
+            None,
+        ):
+            validate_placeholders(source)
+
+    def test_fill_placeholders(self):
+        values = {"owner": "Jane & O'Brien", "gross_floor_area": 1000, "lot_number": None, "Lot Area": "5 acres"}
+
+        self.assertEqual(
+            fill_placeholders("{{ owner }}|{{gross_floor_area}}|{{ lot_number }}|{{ unknown }}", values), "Jane & O'Brien|1000||"
+        )
+        # extra data columns, also the way templates written for Django referred to them
+        self.assertEqual(fill_placeholders("{{ Lot Area }}|{{ extra_data.Lot Area }}", values), "5 acres|5 acres")
+        self.assertEqual(fill_placeholders("<p>{{ owner }}</p>", values, html=True), "<p>Jane &amp; O&#x27;Brien</p>")
+        # values aren't templates
+        self.assertEqual(fill_placeholders("{{ owner }}", {"owner": "{{ secret }}"}), "{{ secret }}")
+
+    def test_filled_values_are_limited(self):
+        values = {"notes": "x" * 1000}
+        fill_placeholders("{{ notes }}" * (MAX_FILLED_LENGTH // 1000), values)
+        with pytest.raises(ValidationError):
+            fill_placeholders("{{ notes }}" * (MAX_FILLED_LENGTH // 1000 + 1), values)
+
+
 class TestPostOfficeEmailPermissions(AccessLevelBaseTestCase):
     def setUp(self):
         super().setUp()
@@ -40,21 +91,13 @@ class TestPostOfficeEmailPermissions(AccessLevelBaseTestCase):
             from_email="me@me.com",
         )
 
-        self.success_code = {
-            self.client.get: 200,
-            self.client.post: 201,
-            self.client.delete: 204,
-            self.client.put: 200,
-            self.client.patch: 200,
-        }
-
-    def _test_permissions(self, client_method, url, params=None):
-        # root owner user can
+    def _test_permissions(self, client_method, url, owner_status, params=None):
         if params is None:
             params = {}
+        # root owner user can
         self.login_as_root_owner()
         response = client_method(url, params, content_type="application/json")
-        assert self.success_code[client_method]
+        assert response.status_code == owner_status
 
         # root member user cannot
         self.login_as_root_member()
@@ -63,27 +106,30 @@ class TestPostOfficeEmailPermissions(AccessLevelBaseTestCase):
 
     def test_postoffice_email_list(self):
         url = reverse("api:v3:postoffice_email-list") + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.get, url)
+        self._test_permissions(self.client.get, url, 200)
 
     def test_postoffice_email_create(self):
         url = reverse("api:v3:postoffice_email-list") + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.post, url)
+        self._test_permissions(self.client.post, url, 201, {"from_email": "dummy@example.com", "inventory_type": "properties"})
 
     def test_postoffice_email_retrieve(self):
         url = reverse("api:v3:postoffice_email-detail", args=[self.postoffice_email.id]) + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.get, url)
-
-    def test_postoffice_email_put(self):
-        url = reverse("api:v3:postoffice_email-detail", args=[self.postoffice_email.id]) + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.put, url)
-
-    def test_postoffice_email_patch(self):
-        url = reverse("api:v3:postoffice_email-detail", args=[self.postoffice_email.id]) + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.patch, url)
+        self._test_permissions(self.client.get, url, 200)
 
     def test_postoffice_email_destroy(self):
         url = reverse("api:v3:postoffice_email-detail", args=[self.postoffice_email.id]) + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.delete, url)
+        self._test_permissions(self.client.delete, url, 204)
+
+    def test_postoffice_emails_cannot_be_changed(self):
+        # Changing a sent email (e.g., its headers or context) and queueing it again would resend it
+        self.login_as_root_owner()
+        url = reverse("api:v3:postoffice_email-detail", args=[self.postoffice_email.id]) + "?organization_id=" + str(self.org.id)
+        for method in (self.client.put, self.client.patch):
+            response = method(url, {"subject": "changed", "headers": {"From": "x@example.com"}}, content_type="application/json")
+            assert response.status_code == 405
+
+        self.postoffice_email.refresh_from_db()
+        assert (self.postoffice_email.subject, self.postoffice_email.headers) == ("", None)
 
     def test_postoffice_email_is_scoped_to_org(self):
         other_org = Organization.objects.create(name="other org")
@@ -95,13 +141,11 @@ class TestPostOfficeEmailPermissions(AccessLevelBaseTestCase):
         assert response.status_code == 200
         assert [email["id"] for email in response.json()["data"]] == [self.postoffice_email.id]
 
-        # another organization's emails cannot be retrieved, changed, or deleted
+        # another organization's emails cannot be retrieved or deleted
         url = reverse("api:v3:postoffice_email-detail", args=[other_email.id]) + "?organization_id=" + str(self.org.id)
         assert self.client.get(url).status_code == 404
-        assert self.client.patch(url, {"subject": "changed"}, content_type="application/json").status_code == 404
         assert self.client.delete(url).status_code == 404
-        other_email.refresh_from_db()
-        assert other_email.subject != "changed"
+        assert PostOfficeEmail.objects.filter(pk=other_email.pk).exists()
 
         url = reverse("api:v3:postoffice_email-detail", args=[self.postoffice_email.id]) + "?organization_id=" + str(self.org.id)
         assert self.client.get(url).status_code == 200
@@ -144,93 +188,121 @@ class TestPostOfficeEmailPermissions(AccessLevelBaseTestCase):
         data = {"from_email": "dummy@example.com", "template_id": template_id, "inventory_id": inventory_id, "inventory_type": "properties"}
         return self.client.post(url, data, content_type="application/json")
 
-    def _template(self, content, organization=None):
+    def _template(self, content, organization=None, subject="Hello"):
+        # saved without the serializer's validation, like templates saved before it
         return PostOfficeEmailTemplate.objects.create(
-            organization=organization or self.org, name="template", subject="Hello", content=content
+            organization=organization or self.org, name="template", subject=subject, content=content
         ).id
+
+    def _sent_emails(self):
+        return Email.objects.exclude(pk=self.postoffice_email.pk)
 
     def test_postoffice_email_templates_cannot_read_settings(self):
         # Owners write these templates, and sent emails are returned by the API
         response = self._send(self._template('{% load settings_value %}{% settings_value "SECRET_KEY" %}'))
 
         assert response.status_code == 400
-        assert "'settings_value' is not a registered tag library" in response.json()["message"]["template_id"][0]
+        assert "Only field placeholders are supported" in response.json()["message"]["template_id"][0]
         assert not Email.objects.filter(message__contains=settings.SECRET_KEY).exists()
 
     @mock.patch("pdb.set_trace")
-    def test_postoffice_email_templates_only_use_builtin_tags_and_filters(self, set_trace):
-        # Saved before templates were validated. e.g., django-extensions' debugger_tags filters start pdb
-        library = self._template("{% load debugger_tags %}{{ owner|pdb }}")
-        cases = [
-            (library, [], "The email template can't be used: 'debugger_tags' is not a registered tag library"),
-            # with no loaders, templates can't include files
-            (self._template('{% include "seed/base.html" %}'), [], "The email template can't be used: seed/base.html"),
-            (self._template('{% url "missing" %}'), [], "The email template can't be rendered."),
-            # every email is rendered before any is sent
-            (
-                self._template('{% if address_line_1 == "2 Main St" %}{% include "seed/base.html" %}{% endif %}'),
-                [self._state(address_line_1="1 Main St"), self._state(address_line_1="2 Main St")],
-                "The email template can't be used: seed/base.html",
-            ),
-            (self._template("Hello", organization=Organization.objects.create(name="other org")), [], "No such email template."),
-        ]
+    def test_postoffice_email_templates_only_fill_placeholders(self, set_trace):
+        for content in UNSUPPORTED_SYNTAX:
+            with self.subTest(content=content[:40]):
+                response = self._send(self._template(content))
+                assert response.status_code == 400
+                assert "Only field placeholders are supported" in response.json()["message"]["template_id"][0]
 
-        for template_id, states, error in cases:
-            response = self._send(template_id, *states)
-            assert response.status_code == 400
-            assert error in response.json()["message"]["template_id"][0], response.json()
+        response = self._send(self._template("Hello", organization=Organization.objects.create(name="other org")))
+        assert response.json()["message"]["template_id"] == ["No such email template."]
         set_trace.assert_not_called()
-        assert not Email.objects.exclude(pk=self.postoffice_email.pk).exists()
+        assert not self._sent_emails().exists()
 
-        # post_office renders a queued email again on delivery if it has a template and a context, with the same engine
+        # post_office renders a queued email again on delivery if it has a template and a context, with only Django's
+        # built-in tags and filters
+        library = self._template("{% load debugger_tags %}{{ owner|pdb }}")
         email = Email.objects.create(to=["owner@example.com"], from_email="dummy@example.com", template_id=library, context={"owner": "x"})
         with self.assertRaisesMessage(TemplateSyntaxError, "'debugger_tags' is not a registered tag library"):
             email.prepare_email_message()
         set_trace.assert_not_called()
 
-    @mock.patch("pdb.set_trace")
-    def test_postoffice_email_templates_only_get_plain_values(self, set_trace):
-        # Templates can follow relations and call methods: a measure's organization would lead to its users' API keys
-        self.root_owner_user.api_key = "a" * 40
-        self.root_owner_user.save()
-        Measure.populate_measures(self.org.id)
-        state = self._state(owner="{% load debugger_tags %}{{ owner|pdb }}")
-        PropertyMeasure.objects.create(measure=Measure.objects.filter(organization=self.org).first(), property_state=state)
-        content = "{% for user in measures.0.organization.users.all %}{{ user.api_key }}{% endfor %}|{{ owner }}"
-
-        response = self._send(self._template(content), state)
-
-        assert response.status_code == 201
-        # nor are the values parsed as templates
-        assert Email.objects.exclude(pk=self.postoffice_email.pk).get().message == "|{% load debugger_tags %}{{ owner|pdb }}"
-        set_trace.assert_not_called()
-
-    def test_postoffice_email_templates_render_builtin_tags_and_filters(self):
+    def test_postoffice_email_templates_fill_placeholders(self):
         template = PostOfficeEmailTemplate.objects.create(
             organization=self.org,
             name="template",
-            subject="Hello {{ owner|upper }}",
-            content="{% if address_line_1 %}About {{ address_line_1 }}{% endif %}",
+            subject="Hello {{ owner }}",
+            content="{{address_line_1}}|{{ Region }}|{{ Lot Area }}|{{ unknown }}",
             html_content="<p>{{ owner }}</p>",
         )
+        state = self._state(owner="Jane & O'Brien", address_line_1="1 Main St", extra_data={"Region": "North", "Lot Area": "5 acres"})
 
-        response = self._send(template.id, self._state(owner="Jane Doe", address_line_1="1 Main St"))
+        response = self._send(template.id, state)
 
         assert response.status_code == 201
-        email = Email.objects.exclude(pk=self.postoffice_email.pk).get()
-        assert (email.subject, email.message, email.html_message) == ("Hello JANE DOE", "About 1 Main St", "<p>Jane Doe</p>")
+        email = self._sent_emails().get()
+        # only the HTML part is escaped
+        assert (email.subject, email.message, email.html_message) == (
+            "Hello Jane & O'Brien",
+            "1 Main St|North|5 acres|",
+            "<p>Jane &amp; O&#x27;Brien</p>",
+        )
         recorded = PostOfficeEmail.objects.exclude(pk=self.postoffice_email.pk).get()
-        assert (recorded.subject, recorded.message, recorded.template_id) == ("Hello JANE DOE", "About 1 Main St", template.id)
+        assert (recorded.subject, recorded.message, recorded.template_id) == (email.subject, email.message, template.id)
 
-    def test_postoffice_email_context_is_read_only(self):
-        # post_office would render the email's template again on delivery with a context
+    @mock.patch("pdb.set_trace")
+    def test_postoffice_email_values_are_text(self, set_trace):
+        # A measure's organization would lead to its users and their API keys, so many-to-many fields are left out
+        Measure.populate_measures(self.org.id)
+        state = self._state(owner="{% load debugger_tags %}{{ owner|pdb }}", address_line_1="a\nb")
+        PropertyMeasure.objects.create(measure=Measure.objects.filter(organization=self.org).first(), property_state=state)
+
+        response = self._send(self._template("{{ measures }}|{{ owner }}", subject="Hello {{ address_line_1 }}"), state)
+
+        assert response.status_code == 201
+        email = self._sent_emails().get()
+        # nor are the values parsed as templates, and a subject is one line
+        assert (email.subject, email.message) == ("Hello a b", "|{% load debugger_tags %}{{ owner|pdb }}")
+        set_trace.assert_not_called()
+
+    def test_postoffice_emails_are_only_sent_to_property_owners(self):
+        # tax lots have no owner email
+        taxlot_state = self.taxlot_view_factory.get_taxlot_view().state
         self.login_as_root_owner()
-        url = reverse("api:v3:postoffice_email-detail", args=[self.postoffice_email.id]) + "?organization_id=" + str(self.org.id)
-        response = self.client.patch(url, {"context": {"owner": "x"}}, content_type="application/json")
+        url = reverse("api:v3:postoffice_email-list") + "?organization_id=" + str(self.org.id)
+        data = {
+            "from_email": "dummy@example.com",
+            "template_id": self._template("Hello"),
+            "inventory_id": [taxlot_state.id],
+            "inventory_type": "taxlots",
+        }
 
-        assert response.status_code == 200
-        self.postoffice_email.refresh_from_db()
-        assert self.postoffice_email.context is None
+        response = self.client.post(url, data, content_type="application/json")
+
+        assert response.status_code == 400
+        assert response.json()["message"]["inventory_type"] == ["Emails can only be sent to property owners: tax lots have no owner email."]
+        assert not self._sent_emails().exists()
+
+    def test_postoffice_email_size_is_limited(self):
+        notes = {"Notes": "x" * 1000}
+        too_long_message = self._template("{{ Notes }}" * (MAX_FILLED_LENGTH // 1000 + 1))
+        too_long_subject = self._template("Hello", subject="{{ Notes }}")
+
+        for template_id, error in [
+            (too_long_message, "The email would be too long."),
+            (too_long_subject, "The email's subject would be too long."),
+        ]:
+            with self.subTest(error=error):
+                response = self._send(template_id, self._state(extra_data=notes))
+                assert response.status_code == 400
+                assert response.json()["message"]["template_id"] == [error]
+
+        # If any email can't be filled in, none is sent or recorded
+        with self.captureOnCommitCallbacks() as callbacks:
+            response = self._send(too_long_message, self._state(), self._state(extra_data=notes))
+        assert response.status_code == 400
+        assert callbacks == []
+        assert not self._sent_emails().exists()
+        assert not PostOfficeEmail.objects.exclude(pk=self.postoffice_email.pk).exists()
 
 
 class TestPostOfficePermissions(AccessLevelBaseTestCase):
@@ -241,63 +313,62 @@ class TestPostOfficePermissions(AccessLevelBaseTestCase):
             user=self.root_owner_user,
         )
 
-        self.success_code = {
-            self.client.get: 200,
-            self.client.post: 201,
-            self.client.delete: 204,
-            self.client.put: 200,
-            self.client.patch: 200,
-        }
-
-    def _test_permissions(self, client_method, url, params=None):
-        # root owner user can
+    def _test_permissions(self, client_method, url, owner_status, params=None):
         if params is None:
             params = {}
+        # root owner user can
         self.login_as_root_owner()
         response = client_method(url, params, content_type="application/json")
-        assert self.success_code[client_method]
+        assert response.status_code == owner_status
 
         # root member user cannot
         self.login_as_root_member()
         response = client_method(url, params, content_type="application/json")
         assert response.status_code == 403
 
-    def test_postoffice_templates_can_only_load_builtin_tags_and_filters(self):
+    def test_postoffice_templates_only_allow_placeholders(self):
         self.login_as_root_owner()
         url = reverse("api:v3:postoffice-list") + "?organization_id=" + str(self.org.id)
         template_count = PostOfficeEmailTemplate.objects.count()
 
         for field in ("subject", "content", "html_content"):
-            for library in ("debugger_tags", "static"):
-                data = {"name": "template", field: f"{{% load {library} %}}"}
-                response = self.client.post(url, data, content_type="application/json")
-                assert response.status_code == 400
-                assert f"'{library}' is not a registered tag library" in response.json()["message"][field][0]
+            for source in UNSUPPORTED_SYNTAX:
+                with self.subTest(field=field, source=source[:40]):
+                    response = self.client.post(url, {"name": "template", field: source}, content_type="application/json")
+                    assert response.status_code == 400
+                    assert "Only field placeholders are supported" in response.json()["message"][field][0]
         assert PostOfficeEmailTemplate.objects.count() == template_count
 
-        data = {"name": "template", "subject": "Hello {{ owner|title }}", "content": "{% if owner %}{{ owner }}{% endif %}"}
+        data = {"name": "template", "subject": "Hello {{ owner }}", "content": "{{owner}}"}
         assert self.client.post(url, data, content_type="application/json").status_code == 201
+
+        # an update is validated too, and leaves the template as it was
+        url = reverse("api:v3:postoffice-detail", args=[self.postoffice.id]) + "?organization_id=" + str(self.org.id)
+        response = self.client.put(url, {"name": "template", "html_content": "{{ owner|upper }}"}, content_type="application/json")
+        assert response.status_code == 400
+        self.postoffice.refresh_from_db()
+        assert self.postoffice.html_content == ""
 
     def test_postoffice_list(self):
         url = reverse("api:v3:postoffice-list") + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.get, url)
+        self._test_permissions(self.client.get, url, 200)
 
     def test_postoffice_create(self):
         url = reverse("api:v3:postoffice-list") + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.post, url)
+        self._test_permissions(self.client.post, url, 201, {"name": "template"})
 
     def test_postoffice_retrieve(self):
         url = reverse("api:v3:postoffice-detail", args=[self.postoffice.id]) + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.get, url)
+        self._test_permissions(self.client.get, url, 200)
 
     def test_postoffice_put(self):
         url = reverse("api:v3:postoffice-detail", args=[self.postoffice.id]) + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.put, url)
+        self._test_permissions(self.client.put, url, 200, {"name": "template"})
 
     def test_postoffice_patch(self):
         url = reverse("api:v3:postoffice-detail", args=[self.postoffice.id]) + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.patch, url)
+        self._test_permissions(self.client.patch, url, 200)
 
     def test_postoffice_destroy(self):
         url = reverse("api:v3:postoffice-detail", args=[self.postoffice.id]) + "?organization_id=" + str(self.org.id)
-        self._test_permissions(self.client.delete, url)
+        self._test_permissions(self.client.delete, url, 204)

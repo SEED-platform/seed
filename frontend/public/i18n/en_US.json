@@ -632,7 +632,7 @@
   "EI Annual Improvement": "EI Annual Improvement",
   "EMAIL_TEMPLATE_EXAMPLE": "\"Your building's latitude and longitude is \\{\\{latitude\\}\\}, \\{\\{longitude\\}\\}!\"",
   "EMAIL_TEMPLATE_INSTRUCTIONS_1": "Custom emails can be sent to Building Owners using the templates defined below. The email will be sent to the SEED record's Owner Email address and is currently not configurable. The email 'from' address is the same as the server email address which is also used to email users their account information.",
-  "EMAIL_TEMPLATE_INSTRUCTIONS_2": "The email supports brace templating to pull in data from the SEED property record. For example, the snippet below will replace the latitude and longitude from the SEED record. Other fields can be added, but make sure to use the SEED field name not the display name.",
+  "EMAIL_TEMPLATE_INSTRUCTIONS_2": "The email can include values from the SEED property record: put a field's name in double braces, as in the example below, which inserts the property's latitude and longitude. Use the SEED field name or an extra data column's name, not the display name. Template tags and filters aren't supported, and missing values are left blank.",
   "ENABLED": "ENABLED",
   "ENABLE_PUBLIC_FEED": "to enable or disable Public Feed functionality",
   "ENERGY STAR Score": "ENERGY STAR Score",

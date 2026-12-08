@@ -18,7 +18,16 @@ import { sanitizeEmailHtml } from './sanitize-email-html'
   selector: 'seed-organizations-email-templates',
   templateUrl: './email-templates.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, NgxWigModule, NotFoundComponent, PageComponent, ReactiveFormsModule, TranslocoDirective, TranslocoPipe],
+  imports: [
+    CommonModule,
+    MaterialImports,
+    NgxWigModule,
+    NotFoundComponent,
+    PageComponent,
+    ReactiveFormsModule,
+    TranslocoDirective,
+    TranslocoPipe,
+  ],
 })
 export class EmailTemplatesComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
@@ -159,10 +168,11 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
   save() {
     const html = this.templateForm.get('html_content').value
     const text = new DOMParser().parseFromString(html ?? '', 'text/html').body.textContent
-    this.selectedTemplate.subject = this.templateForm.get('subject').value
-    this.selectedTemplate.html_content = html
-    this.selectedTemplate.content = text
-    this._postOfficeService.update(this._orgId, this.selectedTemplate).subscribe(() => {
+    const target = this.selectedTemplate
+    const template = { ...target, subject: this.templateForm.get('subject').value, html_content: html, content: text }
+    // the edits stay in the form if the server rejects them (e.g., template tags), so they can be fixed
+    this._postOfficeService.update(this._orgId, template).subscribe(() => {
+      Object.assign(target, template)
       this.refreshTemplates(this.selectedTemplate.id)
       this._snackBarService.success('Template Updated')
     })
