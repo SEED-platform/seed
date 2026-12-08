@@ -51,6 +51,8 @@ describe('controller: email_templates_controller', () => {
     edit('<p>First</p>');
     $scope.saveTemplate();
     expect(modified_service.isModified()).toBe(false);
+    // one save at a time, so a failed save can't overwrite a later one
+    expect($scope.saving).toBe(true);
 
     edit('<p>Second</p>');
     saving.resolve({});
@@ -58,6 +60,7 @@ describe('controller: email_templates_controller', () => {
 
     expect(template).toEqual(jasmine.objectContaining({ html_content: '<p>First</p>', content: 'First' }));
     expect(modified_service.isModified()).toBe(true);
+    expect($scope.saving).toBe(false);
     expect(Notification.primary).toHaveBeenCalledWith('Template saved');
   });
 
@@ -70,6 +73,7 @@ describe('controller: email_templates_controller', () => {
     expect(template).toEqual(jasmine.objectContaining({ subject: 'Hello', html_content: '<p>Saved</p>', content: 'Saved' }));
     expect($scope.temp.html_content).toBe('<p>{% if 1 %}</p>');
     expect(modified_service.isModified()).toBe(true);
+    expect($scope.saving).toBe(false);
     expect(Notification.error).toHaveBeenCalledWith('Only field placeholders are supported.');
   });
 

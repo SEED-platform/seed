@@ -13,9 +13,9 @@ from django.template.base import render_value_in_context
 
 # A {{ field_name }} placeholder, the only syntax in the email templates that users write. Extra data column names can
 # have spaces and punctuation (e.g., "Unit #" or "75% Energy Usage"), but not braces, filters ("|"), or line breaks. The
-# name starts and ends with a non-blank character, so the blanks around it can only match one way, and its length is
-# limited: matching stays linear
-FIELD_NAME = r"[^{}|\s](?:[^{}|\r\n]{0,198}[^{}|\s])?"
+# name starts and ends with a non-blank character, so the blanks around it can only match one way, and it has no
+# braces, so the attempts to match at each "{{" don't overlap: matching stays linear without limiting the name's length
+FIELD_NAME = r"[^{}|\s](?:[^{}|\r\n]*[^{}|\s])?"
 PLACEHOLDER = re.compile(r"\{\{\s*(" + FIELD_NAME + r")\s*\}\}")
 # Any other template syntax: a tag, a comment, or a variable with filters. A "{%" or "{#" that ends a "{{" starts a
 # placeholder's name instead, as in {{# of Units}}. CSS's "}}" and "%}" are fine

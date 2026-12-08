@@ -35,6 +35,7 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
     $scope.org = organization_payload.organization;
     $scope.auth = auth_payload.auth;
     $scope.canceled = false;
+    $scope.saving = false;
 
     $scope.available_templates = templates_payload;
     $scope.selected_template = current_template;
@@ -82,8 +83,10 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
 
     // Save the editor's content to `template`, the one selected when Save was clicked; edits made while saving stay
     // unsaved. If the server rejects the content (e.g., template tags), the template gets its saved content back, and the
-    // editor keeps the edits, still unsaved, so they can be fixed
+    // editor keeps the edits, still unsaved, so they can be fixed. Save is disabled while saving, so a failed save can't
+    // overwrite a later one
     const saveContent = (template) => {
+      $scope.saving = true;
       const saved = _.pick(template, ['subject', 'html_content', 'content']);
       Object.assign(template, {
         subject: $scope.temp.subject,
@@ -100,6 +103,9 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
             modified_service.setModified();
           }
           Notification.error(postoffice_service.error_message(response, 'Error saving the template'));
+        })
+        .finally(() => {
+          $scope.saving = false;
         });
     };
 

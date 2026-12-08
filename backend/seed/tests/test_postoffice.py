@@ -99,6 +99,14 @@ class TestUserTemplates(SimpleTestCase):
         self.assertEqual(fill_placeholders("<p>{{ owner }}</p>", values, html=True), "<p>Jane &amp; O&#x27;Brien</p>")
         # values aren't templates
         self.assertEqual(fill_placeholders("{{ owner }}", {"owner": "{{ secret }}"}), "{{ secret }}")
+        # column names have up to 512 characters, which the prefix and the HTML editors' encoding lengthen
+        name = "&" * 512
+        source = "{{ " + name + " }}|{{ extra_data." + name + " }}"
+        html = "{{ " + "&amp;" * 512 + " }}"
+        validate_placeholders(source)
+        validate_placeholders(html)
+        self.assertEqual(fill_placeholders(source, {name: "long"}), "long|long")
+        self.assertEqual(fill_placeholders(html, {name: "long"}, html=True), "long")
 
     def test_filled_values_are_limited(self):
         values = {"notes": "x" * 1000}
