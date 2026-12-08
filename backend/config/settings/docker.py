@@ -175,7 +175,7 @@ if sentry_dsn:
     import sentry_sdk
     from sentry_sdk.integrations.celery import CeleryIntegration
     from sentry_sdk.integrations.django import DjangoIntegration
-    from sentry_sdk.integrations.logging import LoggingIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger_for_events
 
     sentry_sdk.init(
         dsn=sentry_dsn,
@@ -193,3 +193,6 @@ if sentry_dsn:
         # stack frames, as sentry-sdk 2.x did by default
         data_collection={"stack_frame_variables": {"mode": "denylist", "terms": ["cookie"]}},
     )
+    # Django answers requests for hosts that aren't in ALLOWED_HOSTS (e.g., scanners using the server's IP address) with
+    # a 400, but logs each one as an error. ignore_logger only filters Sentry Logs, not events
+    ignore_logger_for_events("django.security.DisallowedHost")
