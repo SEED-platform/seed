@@ -9,7 +9,6 @@ import logging
 import os
 
 import pint
-import xlrd
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.http import JsonResponse
@@ -22,6 +21,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 
 from seed.data_importer.models import ImportFile, ImportRecord
 from seed.decorators import ajax_request
+from seed.lib.mcm.reader import excel_first_row
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
 from seed.models import PORTFOLIO_RAW, SEED_DATA_SOURCES
 from seed.utils.api import OrgMixin, api_endpoint
@@ -109,20 +109,8 @@ class UploadViewSet(viewsets.ViewSet, OrgMixin):
             os.makedirs(os.path.dirname(path))
 
         extension = the_file.name.split(".")[-1]
-        if extension in {"xls", "xlsx"}:
-            workbook = xlrd.open_workbook(file_contents=the_file.read())
-            all_sheets_empty = True
-            for sheet_name in workbook.sheet_names():
-                try:
-                    sheet = workbook.sheet_by_name(sheet_name)
-                    if sheet.nrows > 0:
-                        all_sheets_empty = False
-                        break
-                except xlrd.biffh.XLRDError:
-                    pass
-
-            if all_sheets_empty:
-                return JsonResponse({"success": False, "message": f"Import {the_file.name} was empty"})
+        if extension in {"xls", "xlsx"} and excel_first_row(the_file.read()) is None:
+            return JsonResponse({"success": False, "message": f"Import {the_file.name} was empty"})
 
         # save the file
         with open(path, "wb+") as temp_file:

@@ -8,12 +8,13 @@ import json
 import secrets
 import time
 from datetime import UTC, datetime
+from io import BytesIO
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 from django.urls import reverse_lazy
-from xlrd import open_workbook
+from openpyxl import load_workbook
 
 from seed.landing.models import SEEDUser as User
 from seed.lib.progress_data.progress_data import ProgressData
@@ -293,14 +294,14 @@ class TestTaxLotProperty(DataMappingBaseTestCase):
         data = get_task_result(unique_id)[0]["data"]
 
         xlsx_bytes = base64.b64decode(data)
-        wb = open_workbook(file_contents=xlsx_bytes)
+        sheet = load_workbook(BytesIO(xlsx_bytes)).worksheets[0]
 
-        data = [row.value for row in wb.sheet_by_index(0).row(0)]
+        data = [cell.value for cell in sheet[1]]
 
         self.assertTrue("Address Line 1" in data)
         self.assertTrue("Property Labels" in data)
 
-        self.assertEqual(len(list(wb.sheet_by_index(0).get_rows())), 52)
+        self.assertEqual(sheet.max_row, 52)
 
     def test_json_export(self):
         """Test to make sure get_related returns the fields"""

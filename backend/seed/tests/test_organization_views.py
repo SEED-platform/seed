@@ -6,10 +6,11 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import json
 import re
 from datetime import UTC, datetime
+from io import BytesIO
 from unittest import mock
 
 from django.urls import reverse
-from xlrd import open_workbook
+from openpyxl import load_workbook
 
 from seed.data_importer.models import ImportFile, ImportRecord
 from seed.data_importer.tasks import geocode_and_match_buildings_task
@@ -242,14 +243,12 @@ class TestOrganizationPermissions(AccessLevelBaseTestCase):
         # child user cannot
         self.login_as_child_member()
         resp = self.client.get(url, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        wb = open_workbook(file_contents=resp.content)
-        assert wb.sheet_by_index(0).cell(1, 2).value == 0.0
+        assert load_workbook(BytesIO(resp.content)).worksheets[0].cell(2, 3).value == 0
 
         # root users can
         self.login_as_root_member()
         resp = self.client.get(url, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        wb = open_workbook(file_contents=resp.content)
-        assert wb.sheet_by_index(0).cell(1, 2).value == 1.0
+        assert load_workbook(BytesIO(resp.content)).worksheets[0].cell(2, 3).value == 1
 
     def test_reports_exclude_other_organization_cycles(self):
         other_org, _, _ = create_organization(self.root_owner_user, "other org")
@@ -488,11 +487,11 @@ class TestOrganizationViewsWithFilters(AccessLevelBaseTestCase):
 
         report = self.get_report("report", filter_group).json()["data"]
         aggregated_report = self.get_report("report-aggregated", filter_group).json()["aggregated_data"]
-        export = open_workbook(file_contents=self.get_report("report-export", filter_group).content)
+        export = load_workbook(BytesIO(self.get_report("report-export", filter_group).content))
         return (
             report["property_counts"][0]["num_properties"],
             aggregated_report["property_counts"][0]["num_properties"],
-            export.sheet_by_index(0).cell(1, 2).value,
+            export.worksheets[0].cell(2, 3).value,
         )
 
     def test_filtered_reports_with_grid_filters(self):

@@ -20,7 +20,7 @@ import pytest
 import xmltodict
 from django.test import TestCase
 from django.urls import reverse_lazy
-from xlrd import open_workbook
+from openpyxl import load_workbook
 
 from seed.data_importer.models import ImportRecord
 from seed.landing.models import SEEDUser as User
@@ -545,14 +545,13 @@ class PortfolioManagerSingleReportXSLX(TestCase):
         self.assertTrue(new_file.exists())
 
         # TODO: load the xlsx file and ensure that it has the right tabs
-        workbook = open_workbook(new_file)
-        self.assertIn("Property", workbook.sheet_names())
-        self.assertIn("Meters", workbook.sheet_names())
-        self.assertIn("Meter Entries", workbook.sheet_names())
+        workbook = load_workbook(new_file)
+        self.assertIn("Property", workbook.sheetnames)
+        self.assertIn("Meters", workbook.sheetnames)
+        self.assertIn("Meter Entries", workbook.sheetnames)
 
         # verify that the Property worksheet has the PM id in it
-        sheet = workbook.sheet_by_name("Property")
-        self.assertTrue(str(pm_id) in str(sheet._cell_values))
+        self.assertTrue(str(pm_id) in str(list(workbook["Property"].values)))
 
     @pm_skip_test_check
     def test_single_report_view(self):

@@ -7,7 +7,6 @@ import logging
 import os
 from pathlib import Path
 
-import xlrd
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
@@ -22,6 +21,7 @@ from rest_framework.response import Response
 from seed.data_importer.models import ImportRecord
 from seed.data_importer.tasks import save_raw_access_level_instances_data as task_save_raw
 from seed.decorators import ajax_request
+from seed.lib.mcm.reader import excel_first_row
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization, OrganizationUser
 from seed.models import Analysis, Property, PropertyState, TaxLot, TaxLotState
@@ -361,21 +361,10 @@ class AccessLevelViewSet(viewsets.ViewSet):
 
         extension = the_file.name.split(".")[-1]
         if extension in {"xls", "xlsx"}:
-            workbook = xlrd.open_workbook(file_contents=the_file.read())
-            all_sheets_empty = True
-            headers = []
-            for sheet_name in workbook.sheet_names():
-                try:
-                    sheet = workbook.sheet_by_name(sheet_name)
-                    if sheet.nrows > 0:
-                        all_sheets_empty = False
-                        headers = [str(cell.value).strip() for cell in sheet.row(0)]
-                        break
-                except xlrd.biffh.XLRDError:
-                    pass
-
-            if all_sheets_empty:
+            first_row = excel_first_row(the_file.read())
+            if first_row is None:
                 return JsonResponse({"success": False, "message": f"Import File {the_file.name} was empty"})
+            headers = [str(value).strip() for value in first_row]
 
             # compare headers with access levels
             # we can accept if headers are a subset of access levels
