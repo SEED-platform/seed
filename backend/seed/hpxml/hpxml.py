@@ -17,13 +17,12 @@ from lxml import etree, objectify
 from nameparser import parse
 from quantityfield.units import ureg
 
-from seed.utils.xml import has_doctype, secure_objectify_parser
+from seed.utils.xml import parse_untrusted_xml, secure_objectify_parser
 
 _log = logging.getLogger(__name__)
 
 here = os.path.dirname(os.path.abspath(__file__))
 hpxml_schema = etree.XMLSchema(etree.parse(os.path.join(here, "schemas", "HPXML.xsd")))
-hpxml_parser = secure_objectify_parser()
 
 
 class HPXMLError(Exception):
@@ -87,10 +86,9 @@ class HPXML:
 
     def import_file(self, filename):
         self.filename = filename
-        self.tree = objectify.parse(self.filename, parser=hpxml_parser)
-
-        if has_doctype(self.tree):
-            raise HPXMLError("XML DTD/DOCTYPE declarations are not allowed")
+        # parse the open file, since libxml2 before 2.15 inflates gzip files that it opens by name
+        with open(filename, "rb") as f:
+            self.tree = parse_untrusted_xml(f, secure_objectify_parser(), HPXMLError)
 
         try:
             hpxml_schema.assertValid(self.tree)
@@ -111,7 +109,7 @@ class HPXML:
             return f.getvalue()
 
         if self.tree is None:
-            tree = objectify.parse(os.path.join(here, "schemas", "blank.xml"), parser=hpxml_parser)
+            tree = objectify.parse(os.path.join(here, "schemas", "blank.xml"), parser=secure_objectify_parser())
             root = tree.getroot()
         else:
             root = deepcopy(self.root)

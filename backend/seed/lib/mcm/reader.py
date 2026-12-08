@@ -13,17 +13,15 @@ import mmap
 import operator
 import re
 from csv import DictReader, Sniffer
-from io import BytesIO
 
 import xmltodict
-from lxml import etree
 from shapely.geometry import shape
 from xlrd import XLRDError, empty_cell, open_workbook, xldate
 from xlrd.xldate import XLDateAmbiguous
 
 from seed.data_importer.utils import kbtu_thermal_conversion_factors
 from seed.lib.mcm.cleaners import normalize_unicode_and_characters
-from seed.utils.xml import has_doctype, secure_xml_parser
+from seed.utils.xml import EXPAT_WITHOUT_DOCTYPE
 
 # Create a list of Excel cell types. This is copied
 # directly from the xlrd source code.
@@ -139,13 +137,13 @@ class GreenButtonParser:
         if self._cache_data is None:
             self._cache_data = []
             xml_string = self._xml_file.read()
-            xml_bytes = xml_string.encode() if isinstance(xml_string, str) else xml_string
-            if has_doctype(etree.parse(BytesIO(xml_bytes), secure_xml_parser())):
-                raise ValueError("XML DTD/DOCTYPE declarations are not allowed")
-            raw_data = xmltodict.parse(xml_string, disable_entities=True)
+            raw_data = xmltodict.parse(xml_string, expat=EXPAT_WITHOUT_DOCTYPE, disable_entities=True)
 
             # we don't know which "entry" the interval data is in
-            r_entries = raw_data["feed"]["entry"]
+            feed = raw_data.get("feed")
+            r_entries = feed.get("entry") if isinstance(feed, dict) else None
+            if not r_entries:
+                raise ValueError("The file is not a Green Button feed")
             # find the interval reading entry
             for readings_entry in r_entries:
                 try:

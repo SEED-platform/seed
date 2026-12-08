@@ -7,7 +7,9 @@ from os import path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from lxml import etree
 
+from seed.building_sync.building_sync import BuildingSync
 from seed.models import User
 from seed.models.building_file import BuildingFile
 from seed.models.meters import Meter, MeterReading
@@ -59,7 +61,42 @@ class TestBuildingFiles(TestCase):
         status, property_state, _property_view, messages = bf.process(self.org.id, self.org.cycles.first())
         self.assertFalse(status)
         self.assertIsNone(property_state)
-        self.assertIn("DOCTYPE", str(messages))
+        self.assertEqual(messages, {"errors": ["XML DTD/DOCTYPE declarations are not allowed"], "warnings": []})
+
+    def test_buildingsync_reports_unreadable_files(self):
+        # truncated XML, and a byte that is invalid in UTF-8 and in Windows' default encoding
+        for content in (b"<auc:BuildingSync>", b"<r>\x81</r>"):
+            with self.subTest(content=content):
+                bf = BuildingFile.objects.create(
+                    file=SimpleUploadedFile("bad.xml", content), filename="bad.xml", file_type=BuildingFile.BUILDINGSYNC
+                )
+
+                status, property_state, _property_view, messages = bf.process(self.org.id, self.org.cycles.first())
+                self.assertFalse(status)
+                self.assertIsNone(property_state)
+                self.assertEqual(len(messages["errors"]), 1)
+                self.assertEqual(messages["warnings"], [])
+
+    def test_buildingsync_hardens_the_default_parser(self):
+        # the asset extractor and the exports parse with the thread's default parser
+        filename = path.join(path.dirname(__file__), "data", "ex_1.xml")
+        with open(filename, "rb") as f:
+            BuildingSync().import_file(f)
+
+        xml = etree.fromstring(b'<!DOCTYPE r [<!ENTITY i "INTERNAL">]>\n<r>\n  <a>&i;</a>\n</r>')
+        self.assertEqual(etree.tostring(xml), b"<r><a>&i;</a></r>")
+
+    def test_unknown_file_type_is_reported(self):
+        filename = path.join(path.dirname(__file__), "data", "ex_1.xml")
+        with open(filename, "rb") as f:
+            simple_uploaded_file = SimpleUploadedFile(f.name, f.read())
+
+        bf = BuildingFile.objects.create(file=simple_uploaded_file, filename=filename, file_type=BuildingFile.UNKNOWN)
+
+        status, property_state, _property_view, messages = bf.process(self.org.id, self.org.cycles.first())
+        self.assertFalse(status)
+        self.assertIsNone(property_state)
+        self.assertEqual(messages, {"errors": ["File format was not one of: HPXML, BuildingSync"], "warnings": []})
 
     def test_buildingsync_constructor_diff_ns(self):
         filename = path.join(path.dirname(__file__), "data", "ex_1_different_namespace.xml")

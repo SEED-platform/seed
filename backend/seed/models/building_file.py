@@ -183,7 +183,7 @@ class BuildingFile(models.Model):
         Parser = self.BUILDING_FILE_PARSERS.get(self.file_type, None)
         if not Parser:
             acceptable_file_types = ", ".join(map(dict(self.BUILDING_FILE_TYPES).get, list(self.BUILDING_FILE_PARSERS.keys())))
-            return False, None, None, f"File format was not one of: {acceptable_file_types}"
+            return False, None, None, {"errors": [f"File format was not one of: {acceptable_file_types}"], "warnings": []}
 
         parser = Parser()
         bsync_version = None
@@ -199,7 +199,7 @@ class BuildingFile(models.Model):
                 bsync_version = parser.version
 
         except (ParsingError, HPXMLError) as e:
-            return False, None, None, [str(e)]
+            return False, None, None, {"errors": [str(e)], "warnings": []}
 
         if len(messages["errors"]) > 0 or not data:
             return False, None, None, messages

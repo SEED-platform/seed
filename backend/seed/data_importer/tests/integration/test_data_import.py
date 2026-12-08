@@ -12,17 +12,22 @@ import os.path as osp
 import pathlib
 import zipfile
 from datetime import date
+from io import BytesIO
 from unittest.mock import patch
 
 from dateutil import parser
+from django.conf import settings
 from django.core.files import File
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 
 from config.settings.common import BASE_DIR
+from seed.building_sync import validation_client
 from seed.data_importer import tasks
 from seed.data_importer.models import ImportFile, ImportRecord
 from seed.data_importer.tasks import map_data, save_raw_data
 from seed.data_importer.tests.util import FAKE_EXTRA_DATA, FAKE_MAPPINGS, FAKE_ROW
+from seed.lib.progress_data.progress_data import ProgressData
 from seed.lib.xml_mapping.mapper import default_buildingsync_profile_mappings
 from seed.models import (
     ASSESSED_BS,
@@ -250,6 +255,15 @@ class TestBuildingSyncImportZip(DataMappingBaseTestCase):
         ).latest("id")
         self.assertEqual(raw_saved.organization, self.org)
 
+    @override_settings(ZIP_UPLOAD_MAX_MEMBER_SIZE=1000)
+    def test_save_raw_data_zip_over_the_limits(self):
+        with patch.object(ImportFile, "cache_first_rows", return_value=None):
+            progress_info = tasks.save_raw_data(self.import_file.pk)
+
+        self.assertEqual("error", progress_info["status"])
+        self.assertIn("is larger than", progress_info["message"])
+        self.assertFalse(PropertyState.objects.filter(import_file=self.import_file).exists())
+
     def test_map_data_zip(self):
         # -- Setup
         with patch.object(ImportFile, "cache_first_rows", return_value=None):
@@ -298,6 +312,51 @@ class TestBuildingSyncImportZip(DataMappingBaseTestCase):
         # check that scenarios were created
         scenarios = Scenario.objects.all()
         self.assertEqual(scenarios.count(), 31)
+
+
+class TestValidateUseCases(DataMappingBaseTestCase):
+    def setUp(self):
+        selfvars = self.set_up(BUILDINGSYNC_RAW)
+        self.user, self.org, self.import_file, self.import_record, self.cycle = selfvars
+
+        ex_1 = pathlib.Path(BASE_DIR, "seed", "building_sync", "tests", "data", "ex_1.xml").read_bytes()
+        data = BytesIO()
+        with zipfile.ZipFile(data, "w") as archive:
+            archive.mkdir("folder")
+            archive.writestr("__MACOSX/._ex_1.xml", "x")
+            archive.writestr("readme.txt", "x")
+            # the old code extracted this as ex_1.xml, but then read <temp_dir>/../../ex_1.xml, outside the directory
+            archive.writestr("../../ex_1.xml", ex_1)
+
+        # like the uploads view, store the file under its absolute path
+        path = pathlib.Path(settings.MEDIA_ROOT, "uploads", "use_cases.zip")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data.getvalue())
+        self.import_file.file = str(path)
+        self.import_file.uploaded_filename = path.name
+        self.import_file.save()
+
+    def validate(self):
+        progress_data = ProgressData(func_name="validate_use_cases", unique_id=self.import_file.pk)
+        with patch.object(validation_client, "validate_use_case", return_value=(True, [])) as validate_use_case:
+            tasks._validate_use_cases(self.import_file.pk, progress_data.key)
+        return validate_use_case, ProgressData.from_key(progress_data.key).result()
+
+    def test_validate_use_cases_reads_the_xml_files_in_the_archive(self):
+        validate_use_case, result = self.validate()
+
+        self.assertEqual(result["status"], "success", result)
+        validate_use_case.assert_called_once()
+        self.assertEqual(validate_use_case.call_args.kwargs["schema_version"], "2.0")
+
+    @override_settings(ZIP_UPLOAD_MAX_MEMBER_SIZE=1000)
+    def test_validate_use_cases_over_the_limits(self):
+        validate_use_case, result = self.validate()
+
+        self.assertEqual(result["status"], "error")
+        self.assertIn("is larger than", result["message"])
+        validate_use_case.assert_not_called()
+        self.assertFalse(ImportFile.objects.filter(pk=self.import_file.pk).exists())
 
 
 class TestBuildingSyncImportXml(DataMappingBaseTestCase):
