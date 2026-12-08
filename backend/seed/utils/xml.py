@@ -92,6 +92,18 @@ def parse_untrusted_xml(source, parser, error):
         raise error(str(e)) from e
 
 
+def open_zip(file):
+    """Open a zip archive, raising BadZipFile for any that zipfile can't read
+
+    zipfile raises UnicodeDecodeError for a name marked as UTF-8 that isn't, and NotImplementedError for a zip version
+    it doesn't support.
+    """
+    try:
+        return zipfile.ZipFile(file)
+    except (UnicodeDecodeError, NotImplementedError) as e:
+        raise zipfile.BadZipFile(f"The archive can't be read: {e}") from e
+
+
 def zip_xml_members(archive):
     """Return the XML files in a zip archive, raising BadZipFile if there are none or they can't be read within limits
 

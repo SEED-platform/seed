@@ -21,7 +21,7 @@ from seed.serializers.building_file import BuildingFileSerializer
 from seed.serializers.properties import PropertyViewAsStateSerializer
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.utils.viewsets import SEEDOrgReadOnlyModelViewSet
-from seed.utils.xml import read_zip_member, zip_xml_members
+from seed.utils.xml import open_zip, read_zip_member, zip_xml_members
 
 
 @extend_schema_view(
@@ -116,7 +116,7 @@ class BuildingFileViewSet(SEEDOrgReadOnlyModelViewSet):
         if file_extension == ".zip":
             # ZIP FILE, extract and process the XML files one by one
             try:
-                with zipfile.ZipFile(the_file, "r", zipfile.ZIP_STORED) as openzip:
+                with open_zip(the_file) as openzip:
                     for f in zip_xml_members(openzip):
                         with NamedTemporaryFile() as data_file:
                             data_file.write(read_zip_member(openzip, f))

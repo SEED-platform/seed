@@ -264,6 +264,13 @@ class InventoryViewTests(DeleteModelsTestCase):
         # and one whose deflate data is corrupt, after the 30-byte local header and the file name
         corrupt = bytearray(self.archive({"ex_1.xml": (data / "ex_1.xml").read_bytes()}))
         corrupt[38:58] = b"\xff" * 20
+        # and ones that zipfile can't open: a name marked as UTF-8 that isn't, and an unsupported zip version (6.4)
+        bad_name = bytearray(self.archive({"ex_1.xml": "<r/>"}))
+        directory = bad_name.find(b"PK\x01\x02")
+        bad_name[directory + 9] |= 0x08  # the UTF-8 flag, 0x800
+        bad_name[directory + 46] = 0xFF
+        bad_version = bytearray(self.archive({"ex_1.xml": "<r/>"}))
+        bad_version[directory + 6] = 64
 
         for name, content, error in (
             # libxml2's message varies by version
@@ -275,6 +282,8 @@ class InventoryViewTests(DeleteModelsTestCase):
             ("forged.zip", bytes(forged), "Bad CRC-32"),
             ("corrupt.zip", bytes(corrupt), "ex_1.xml"),
             ("bzip2.zip", self.archive({"ex_1.xml": "<r/>"}, zipfile.ZIP_BZIP2), "ex_1.xml is encrypted or compressed with an unsupported"),
+            ("name.zip", bytes(bad_name), "The archive can't be read: 'utf-8' codec can't decode"),
+            ("version.zip", bytes(bad_version), "The archive can't be read: zip file version 6.4"),
         ):
             with self.subTest(name=name):
                 response = self.upload(name, content)
