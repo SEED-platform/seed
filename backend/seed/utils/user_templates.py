@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import re
+from html import unescape
 
 from django.core.exceptions import ValidationError
 from django.template import Context
@@ -11,12 +12,14 @@ from django.template.backends.django import DjangoTemplates
 from django.template.base import render_value_in_context
 
 # A {{ field_name }} placeholder, the only syntax in the email templates that users write. Extra data column names can
-# have spaces and punctuation, but not braces, filters ("|"), or line breaks. The name starts and ends with a non-blank
-# character, so the blanks around it can only match one way, and its length is limited: matching stays linear
-FIELD_NAME = r"[^{}|%#\s](?:[^{}|%#\r\n]{0,198}[^{}|%#\s])?"
+# have spaces and punctuation (e.g., "Unit #" or "75% Energy Usage"), but not braces, filters ("|"), or line breaks. The
+# name starts and ends with a non-blank character, so the blanks around it can only match one way, and its length is
+# limited: matching stays linear
+FIELD_NAME = r"[^{}|\s](?:[^{}|\r\n]{0,198}[^{}|\s])?"
 PLACEHOLDER = re.compile(r"\{\{\s*(" + FIELD_NAME + r")\s*\}\}")
-# Any other template syntax: a tag, a comment, or a variable with filters. CSS's "}}" and "%}" are fine
-TEMPLATE_SYNTAX = re.compile(r"\{%|\{#|\{\{(?!\s*" + FIELD_NAME + r"\s*\}\})")
+# Any other template syntax: a tag, a comment, or a variable with filters. A "{%" or "{#" that ends a "{{" starts a
+# placeholder's name instead, as in {{# of Units}}. CSS's "}}" and "%}" are fine
+TEMPLATE_SYNTAX = re.compile(r"(?<!\{)\{[%#]|\{\{(?!\s*" + FIELD_NAME + r"\s*\}\})")
 # How many characters the filled-in values may add to each part of an email
 MAX_FILLED_LENGTH = 100_000
 
@@ -43,7 +46,8 @@ def fill_placeholders(source, values, *, html=False):
 
     def fill(match):
         nonlocal filled
-        name = match[1].strip()
+        # The HTML editors encode the names' text, e.g., "Heating &amp; Cooling" or "&nbsp;Lot Area"
+        name = (unescape(match[1]) if html else match[1]).strip()
         # templates written for Django used {{ extra_data.column }}
         value = values.get(name.removeprefix("extra_data."))
         text = "" if value is None else render_value_in_context(value, context)

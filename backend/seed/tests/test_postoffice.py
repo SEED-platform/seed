@@ -47,16 +47,27 @@ class TestPostOffice(TestCase):
 
 class TestUserTemplates(SimpleTestCase):
     def test_only_placeholders_are_supported(self):
-        for source in [*UNSUPPORTED_SYNTAX, "{{ owner", "{{ a\nb }}", "{{" + " " * 100_000, "{{a" + " " * 100_000, "{{" * 50_000]:
+        for source in [
+            *UNSUPPORTED_SYNTAX,
+            "{{ owner",
+            "{{ a\nb }}",
+            "{{{% lorem 100000000 w %}}}",
+            "{{" + " " * 100_000,
+            "{{a" + " " * 100_000,
+            "{{" * 50_000,
+        ]:
             with self.subTest(source=source[:40]), pytest.raises(ValidationError):
                 validate_placeholders(source)
 
-        # Extra data column names have spaces, and CSS in the HTML part has "}}" and "%}"
+        # Extra data column names have spaces and punctuation, and CSS in the HTML part has "}}" and "%}"
         for source in (
             "Hello {{ owner }}",
             "{{owner}}",
             "{{ Lot Area }}",
             "{{ extra_data.Lot Area }}",
+            "{{ Unit # }}|{{ Covered Building (75% Energy Usage) }}",
+            "{{# of Units}}|{{% Occupied}}",
+            "{{ Heating &amp; Cooling }}",
             "a { b: c }}",
             "td { width:100%}",
             None,
@@ -64,13 +75,27 @@ class TestUserTemplates(SimpleTestCase):
             validate_placeholders(source)
 
     def test_fill_placeholders(self):
-        values = {"owner": "Jane & O'Brien", "gross_floor_area": 1000, "lot_number": None, "Lot Area": "5 acres"}
+        values = {
+            "owner": "Jane & O'Brien",
+            "gross_floor_area": 1000,
+            "lot_number": None,
+            "Lot Area": "5 acres",
+            "Unit #": "4B",
+            "# of Units": 12,
+            "Covered Building (75% Energy Usage)": "Yes",
+            "Heating & Cooling": "Gas",
+        }
 
         self.assertEqual(
             fill_placeholders("{{ owner }}|{{gross_floor_area}}|{{ lot_number }}|{{ unknown }}", values), "Jane & O'Brien|1000||"
         )
         # extra data columns, also the way templates written for Django referred to them
         self.assertEqual(fill_placeholders("{{ Lot Area }}|{{ extra_data.Lot Area }}", values), "5 acres|5 acres")
+        self.assertEqual(fill_placeholders("{{ Unit # }}|{{ Covered Building (75% Energy Usage) }}|{{# of Units}}", values), "4B|Yes|12")
+        # the HTML editors encode the names' text, like the rest of the HTML part
+        html = "<p>{{ Heating &amp; Cooling }}|{{&nbsp;Lot Area&nbsp;}}</p>"
+        self.assertEqual(fill_placeholders(html, values, html=True), "<p>Gas|5 acres</p>")
+        self.assertEqual(fill_placeholders("{{ Heating &amp; Cooling }}", values), "")
         self.assertEqual(fill_placeholders("<p>{{ owner }}</p>", values, html=True), "<p>Jane &amp; O&#x27;Brien</p>")
         # values aren't templates
         self.assertEqual(fill_placeholders("{{ owner }}", {"owner": "{{ secret }}"}), "{{ secret }}")
@@ -231,10 +256,11 @@ class TestPostOfficeEmailPermissions(AccessLevelBaseTestCase):
             organization=self.org,
             name="template",
             subject="Hello {{ owner }}",
-            content="{{address_line_1}}|{{ Region }}|{{ Lot Area }}|{{ unknown }}",
-            html_content="<p>{{ owner }}</p>",
+            content="{{address_line_1}}|{{ Region }}|{{ Lot Area }}|{{ Covered Building (75% Energy Usage) }}|{{ unknown }}",
+            html_content="<p>{{ owner }}|{{ Heating &amp; Cooling }}</p>",
         )
-        state = self._state(owner="Jane & O'Brien", address_line_1="1 Main St", extra_data={"Region": "North", "Lot Area": "5 acres"})
+        extra_data = {"Region": "North", "Lot Area": "5 acres", "Covered Building (75% Energy Usage)": "Yes", "Heating & Cooling": "Gas"}
+        state = self._state(owner="Jane & O'Brien", address_line_1="1 Main St", extra_data=extra_data)
 
         response = self._send(template.id, state)
 
@@ -243,8 +269,8 @@ class TestPostOfficeEmailPermissions(AccessLevelBaseTestCase):
         # only the HTML part is escaped
         assert (email.subject, email.message, email.html_message) == (
             "Hello Jane & O'Brien",
-            "1 Main St|North|5 acres|",
-            "<p>Jane &amp; O&#x27;Brien</p>",
+            "1 Main St|North|5 acres|Yes|",
+            "<p>Jane &amp; O&#x27;Brien|Gas</p>",
         )
         recorded = PostOfficeEmail.objects.exclude(pk=self.postoffice_email.pk).get()
         assert (recorded.subject, recorded.message, recorded.template_id) == (email.subject, email.message, template.id)

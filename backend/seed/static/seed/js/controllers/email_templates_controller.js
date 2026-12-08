@@ -74,24 +74,33 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
       };
     }
 
-    // Save the editor's content to `template`, the one selected when Save was clicked (another may be selected before the
-    // server responds). The template keeps its saved content, and the editor its edits, if the server rejects them (e.g.,
-    // template tags), so they can be fixed
+    // A save that fails after the page is left shouldn't mark another page as modified
+    let destroyed = false;
+    $scope.$on('$destroy', () => {
+      destroyed = true;
+    });
+
+    // Save the editor's content to `template`, the one selected when Save was clicked; edits made while saving stay
+    // unsaved. If the server rejects the content (e.g., template tags), the template gets its saved content back, and the
+    // editor keeps the edits, still unsaved, so they can be fixed
     const saveContent = (template) => {
-      const content = {
-        ..._.omit(template, 'id'),
+      const saved = _.pick(template, ['subject', 'html_content', 'content']);
+      Object.assign(template, {
         subject: $scope.temp.subject,
         html_content: $scope.temp.html_content,
         content: $filter('htmlToPlainText')($scope.temp.html_content)
-      };
+      });
+      modified_service.resetModified();
       return postoffice_service
-        .update_template(template.id, content, $scope.org.id)
-        .then(() => {
-          Object.assign(template, _.pick(content, ['subject', 'html_content', 'content']));
-          modified_service.resetModified();
-          Notification.primary('Template saved');
-        })
-        .catch((response) => Notification.error(postoffice_service.error_message(response, 'Error saving the template')));
+        .update_template(template.id, _.omit(template, 'id'), $scope.org.id)
+        .then(() => Notification.primary('Template saved'))
+        .catch((response) => {
+          Object.assign(template, saved);
+          if (!destroyed && $scope.selected_template === template) {
+            modified_service.setModified();
+          }
+          Notification.error(postoffice_service.error_message(response, 'Error saving the template'));
+        });
     };
 
     $scope.saveTemplate = () => {
