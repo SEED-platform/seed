@@ -7,10 +7,19 @@
 angular.module('SEED.service.postoffice', []).factory('postoffice_service', [
   '$http',
   '$q',
+  'Notification',
   'user_service',
   'naturalSort',
-  ($http, $q, user_service, naturalSort) => {
+  ($http, $q, Notification, user_service, naturalSort) => {
     const template_factory = {};
+
+    // The validation errors of a failed request, e.g., {"subject": ["Only field placeholders are supported. ..."]}
+    template_factory.error_message = (response, fallback) => {
+      const message = response?.data?.message;
+      if (_.isString(message)) return message;
+      if (_.isObject(message)) return _.flatten(_.values(message)).join(' ');
+      return fallback;
+    };
 
     template_factory.sort_templates = (response) => response.data.data.sort((a, b) => naturalSort(a.name, b.name));
 
@@ -92,8 +101,7 @@ angular.module('SEED.service.postoffice', []).factory('postoffice_service', [
             organization_id
           }
         })
-        .then((response) => response.data)
-        .catch(() => 'Error fetching templates');
+        .then((response) => response.data);
     };
 
     template_factory.get_last_template = (organization_id) => (JSON.parse(localStorage.getItem('template')) || {})[organization_id];

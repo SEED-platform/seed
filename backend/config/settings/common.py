@@ -140,8 +140,8 @@ POST_OFFICE = {
         "post_office_backend": "django.core.mail.backends.console.EmailBackend",
     },
     "CELERY_ENABLED": True,
-    # Organization owners write the email templates. post_office validates them with this engine and uses it to render
-    # emails on delivery, but `mail.send` renders with the default engine, so SEED renders them itself (postoffice.py)
+    # Organization owners write the email templates, and SEED fills in their placeholders itself (views/v3/postoffice.py).
+    # post_office still renders queued emails that have a template and a context, so it uses this restricted engine
     "TEMPLATE_ENGINE": "user_templates",
 }
 

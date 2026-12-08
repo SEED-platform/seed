@@ -7,6 +7,7 @@ from rest_framework import serializers
 
 from seed.models import PostOfficeEmail as Email
 from seed.models import PostOfficeEmailTemplate as EmailTemplate
+from seed.utils.user_templates import validate_placeholders
 
 
 class PostOfficeSerializer(serializers.ModelSerializer):
@@ -24,7 +25,14 @@ class PostOfficeSerializer(serializers.ModelSerializer):
             "default_template_id",
             "language",
         )
-        extra_kwargs = {"user": {"read_only": True}, "organization": {"read_only": True}}
+        # Only {{ field_name }} placeholders, which SEED fills in when sending (replacing post_office's Django syntax check)
+        extra_kwargs = {
+            "user": {"read_only": True},
+            "organization": {"read_only": True},
+            "subject": {"validators": [validate_placeholders]},
+            "content": {"validators": [validate_placeholders]},
+            "html_content": {"validators": [validate_placeholders]},
+        }
 
 
 class PostOfficeEmailSerializer(serializers.ModelSerializer):

@@ -4,18 +4,19 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.forms.models import model_to_dict
-from django.template import TemplateDoesNotExist, TemplateSyntaxError, engines
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from post_office import mail
 from rest_framework.exceptions import ValidationError
 
 from seed.lib.superperms.orgs.decorators import has_perm
-from seed.models import PostOfficeEmail, PostOfficeEmailTemplate, PropertyState, TaxLotState
+from seed.models import PostOfficeEmail, PostOfficeEmailTemplate, PropertyState
 from seed.serializers.postoffice import PostOfficeEmailSerializer, PostOfficeSerializer
 from seed.utils.api_schema import AutoSchemaHelper, extend_schema_org_query_param
-from seed.utils.user_templates import ENGINE_NAME
+from seed.utils.user_templates import fill_placeholders, validate_placeholders
 from seed.utils.viewsets import SEEDOrgModelViewSet
 
 
@@ -82,12 +83,6 @@ class PostOfficeViewSet(SEEDOrgModelViewSet):
     [
         has_perm("requires_owner"),
     ],
-    name="update",
-)
-@method_decorator(
-    [
-        has_perm("requires_owner"),
-    ],
     name="destroy",
 )
 @method_decorator(
@@ -99,7 +94,7 @@ class PostOfficeViewSet(SEEDOrgModelViewSet):
 @extend_schema_org_query_param
 @extend_schema_view(
     create=extend_schema(
-        description="Send the template's email to the owner of each property or tax lot state, recording each sent email. "
+        description="Send the template's email to the owner of each property state, recording each sent email. "
         "Responds with the last recorded email.",
         request=AutoSchemaHelper.json_body(
             {"from_email": "string", "template_id": "integer", "inventory_id": ["integer"], "inventory_type": "string"},
@@ -107,8 +102,8 @@ class PostOfficeViewSet(SEEDOrgModelViewSet):
             description="""
                 - from_email: required by validation, but replaced by the server's email address
                 - template_id: ID of the email template to send
-                - inventory_id: IDs of the property or tax lot states whose owners are emailed
-                - inventory_type: "properties" for property states; any other value for tax lot states
+                - inventory_id: IDs of the property states whose owners are emailed
+                - inventory_type: "properties" (tax lots have no owner email)
             """,
         ),
     ),
@@ -119,6 +114,8 @@ class PostOfficeEmailViewSet(SEEDOrgModelViewSet):
     model = PostOfficeEmail
     serializer_class = PostOfficeEmailSerializer
     pagination_class = None
+    # Sent emails are a record. Changing one and queueing it again would send it with, e.g., another From header
+    http_method_names = ["get", "post", "delete", "head", "options"]
 
     def get_queryset(self):
         return PostOfficeEmail.objects.filter(organization_id=self.get_organization(self.request))
@@ -126,76 +123,76 @@ class PostOfficeEmailViewSet(SEEDOrgModelViewSet):
     def perform_create(self, serializer):
         template_id = self.request.data.get("template_id")
         inventory_id = self.request.data.get("inventory_id", [])
-        if self.request.data.get("inventory_type") == "properties":
-            state = PropertyState
-            org_filter = "propertyview__property__organization_id"
-        else:
-            state = TaxLotState
-            org_filter = "taxlotview__taxlot__organization_id"
+        if self.request.data.get("inventory_type") != "properties":
+            raise ValidationError({"inventory_type": ["Emails can only be sent to property owners: tax lots have no owner email."]})
 
         org_id = self.get_organization(self.request)
-        properties = state.objects.filter(id__in=inventory_id, **{org_filter: org_id})
+        properties = PropertyState.objects.filter(id__in=inventory_id, propertyview__property__organization_id=org_id)
         if not properties:
             return
         template = PostOfficeEmailTemplate.objects.filter(id=template_id, organization_id=org_id).first()
         if template is None:
             raise ValidationError({"template_id": ["No such email template."]})
 
-        # Include the details of each property or tax lot in its email. Templates can follow relations and call methods
-        # of the objects they're given, so leave out the many-to-many fields (e.g., measures, whose organization leads
-        # to its users), which model_to_dict returns as model instances. The other values are plain data
-        contexts = [
-            (prop.owner_email, model_to_dict(prop, exclude=[field.name for field in state._meta.many_to_many])) for prop in properties
-        ]
-
-        # Owners write the templates, so they're rendered with only Django's built-in tags and filters. mail.send would
-        # render them with the default engine, which can load any installed tag library. Every email is rendered before
-        # any is sent, so a template that can't be rendered sends none
-        engine = engines[ENGINE_NAME]
+        # Owners write the templates, so they may only have {{ field_name }} placeholders, which SEED fills in itself
         try:
-            templates = [engine.from_string(source) for source in (template.subject, template.content, template.html_content)]
-            emails = [(owner_email, [t.render(context) for t in templates]) for owner_email, context in contexts]
-        except (TemplateDoesNotExist, TemplateSyntaxError) as e:
-            raise ValidationError({"template_id": [f"The email template can't be used: {e}"]}) from e
-        except Exception as e:
-            # Any other error is from the template too, e.g., a {% url %} that doesn't exist or a filter's bad argument
-            raise ValidationError({"template_id": ["The email template can't be rendered."]}) from e
+            for source in (template.subject, template.content, template.html_content):
+                validate_placeholders(source)
+        except DjangoValidationError as e:
+            raise ValidationError({"template_id": e.messages}) from e
+        subject_length = PostOfficeEmail._meta.get_field("subject").max_length
+        many_to_many = [field.name for field in PropertyState._meta.many_to_many]
 
-        for owner_email, (subject, message, html_message) in emails:
-            ptr = mail.send(
-                owner_email,
-                settings.SERVER_EMAIL,
-                subject=subject,
-                message=message,
-                html_message=html_message,
-                backend="post_office_backend",
-            )
+        # A template that can't be filled in for one of the records sends none: the queued emails are rolled back
+        with transaction.atomic():
+            for prop in properties:
+                # The record's fields and extra data columns, which the fields win over. Many-to-many fields (e.g.,
+                # measures) are left out: they're model instances, not data
+                values = {**(prop.extra_data or {}), **model_to_dict(prop, exclude=many_to_many)}
+                try:
+                    # a header can't have line breaks
+                    subject = " ".join(fill_placeholders(template.subject, values).split())
+                    message = fill_placeholders(template.content, values)
+                    html_message = fill_placeholders(template.html_content, values, html=True)
+                except DjangoValidationError as e:
+                    raise ValidationError({"template_id": e.messages}) from e
+                if len(subject) > subject_length:
+                    raise ValidationError({"template_id": ["The email's subject would be too long."]})
 
-            user = self.request.user
+                ptr = mail.send(
+                    prop.owner_email,
+                    settings.SERVER_EMAIL,
+                    subject=subject,
+                    message=message,
+                    html_message=html_message,
+                    backend="post_office_backend",
+                )
 
-            # Assigning all the fields inside of postoffice to seed_postoffice
-            email_data = {
-                "email_ptr_id": ptr.id,
-                "from_email": settings.SERVER_EMAIL,
-                "to": ptr.to,
-                "cc": ptr.cc,
-                "bcc": ptr.bcc,
-                "subject": ptr.subject,
-                "message": ptr.message,
-                "html_message": ptr.html_message,
-                "status": ptr.status,
-                "priority": ptr.priority,
-                "created": ptr.created,
-                "last_updated": ptr.last_updated,
-                "scheduled_time": ptr.scheduled_time,
-                "headers": ptr.headers,
-                "context": ptr.context,
-                "template_id": template.id,
-                "backend_alias": ptr.backend_alias,
-                "number_of_retries": ptr.number_of_retries,
-                "expires_at": ptr.expires_at,
-            }
+                user = self.request.user
 
-            # record each email separately, rather than updating (and overwriting the email of) the previously saved record
-            serializer.instance = None
-            serializer.save(**email_data, organization_id=org_id, user=user)
+                # Assigning all the fields inside of postoffice to seed_postoffice
+                email_data = {
+                    "email_ptr_id": ptr.id,
+                    "from_email": settings.SERVER_EMAIL,
+                    "to": ptr.to,
+                    "cc": ptr.cc,
+                    "bcc": ptr.bcc,
+                    "subject": ptr.subject,
+                    "message": ptr.message,
+                    "html_message": ptr.html_message,
+                    "status": ptr.status,
+                    "priority": ptr.priority,
+                    "created": ptr.created,
+                    "last_updated": ptr.last_updated,
+                    "scheduled_time": ptr.scheduled_time,
+                    "headers": ptr.headers,
+                    "context": ptr.context,
+                    "template_id": template.id,
+                    "backend_alias": ptr.backend_alias,
+                    "number_of_retries": ptr.number_of_retries,
+                    "expires_at": ptr.expires_at,
+                }
+
+                # record each email separately, rather than updating (and overwriting the email of) the previously saved record
+                serializer.instance = None
+                serializer.save(**email_data, organization_id=org_id, user=user)

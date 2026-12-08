@@ -632,7 +632,7 @@
   "EI Annual Improvement": "Amélioration annuelle de l'EI",
   "EMAIL_TEMPLATE_EXAMPLE": "\"La latitude et la longitude de votre bâtiment sont \\{\\{latitude\\}\\}, \\{\\{longitude\\}\\}!\"",
   "EMAIL_TEMPLATE_INSTRUCTIONS_1": "Des courriers électroniques personnalisés peuvent être envoyés aux propriétaires de bâtiments à l'aide des modèles définis ci-dessous. Le courrier électronique sera envoyé à l'adresse électronique du propriétaire de l'enregistrement SEED et n'est actuellement pas configurable. L'adresse e-mail \"de\" est la même que l'adresse e-mail du serveur qui est également utilisée pour envoyer aux utilisateurs les informations relatives à leur compte.",
-  "EMAIL_TEMPLATE_INSTRUCTIONS_2": "Le courrier électronique prend en charge le modèle brace pour extraire les données de l'enregistrement de propriété SEED. Par exemple, l'extrait ci-dessous remplacera la latitude et la longitude de l'enregistrement SEED. D'autres champs peuvent être ajoutés, mais veillez à utiliser le nom du champ SEED et non le nom affiché.",
+  "EMAIL_TEMPLATE_INSTRUCTIONS_2": "Le courrier électronique peut inclure des valeurs de l'enregistrement de propriété SEED : écrivez le nom d'un champ entre doubles accolades, comme dans l'exemple ci-dessous, qui insère la latitude et la longitude de la propriété. Utilisez le nom du champ SEED ou le nom d'une colonne de données supplémentaires, et non le nom d'affichage. Les balises et les filtres de modèle ne sont pas pris en charge, et les valeurs manquantes restent vides.",
   "ENABLED": "ACTIVÉ",
   "ENABLE_PUBLIC_FEED": "pour activer ou désactiver la fonctionnalité de flux public",
   "ENERGY STAR Score": "Compte ENERGY STAR",

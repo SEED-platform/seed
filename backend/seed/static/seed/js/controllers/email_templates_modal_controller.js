@@ -4,13 +4,14 @@
  */
 angular.module('SEED.controller.email_templates_modal', []).controller('email_templates_modal_controller', [
   '$scope',
+  'Notification',
   'postoffice_service',
   '$uibModalInstance',
   'action',
   'data',
   'org_id',
   // eslint-disable-next-line func-names
-  function ($scope, postoffice_service, $uibModalInstance, action, data, org_id) {
+  function ($scope, Notification, postoffice_service, $uibModalInstance, action, data, org_id) {
     $scope.action = action;
     $scope.data = data;
     $scope.org_id = org_id;
@@ -25,7 +26,9 @@ angular.module('SEED.controller.email_templates_modal', []).controller('email_te
           .then((result) => {
             $uibModalInstance.close(result.name);
           })
-          .catch(() => {
+          .catch((response) => {
+            // e.g., the template has syntax other than field placeholders, which must be fixed before it's saved
+            Notification.error(postoffice_service.error_message(response, 'Error renaming the template'));
             $uibModalInstance.dismiss();
           });
       }

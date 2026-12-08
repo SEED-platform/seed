@@ -35,6 +35,7 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
     $scope.org = organization_payload.organization;
     $scope.auth = auth_payload.auth;
     $scope.canceled = false;
+    $scope.saving = false;
 
     $scope.available_templates = templates_payload;
     $scope.selected_template = current_template;
@@ -74,6 +75,40 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
       };
     }
 
+    // A save that fails after the page is left shouldn't mark another page as modified
+    let destroyed = false;
+    $scope.$on('$destroy', () => {
+      destroyed = true;
+    });
+
+    // Save the editor's content to `template`, the one selected when Save was clicked; edits made while saving stay
+    // unsaved. If the server rejects the content (e.g., template tags), the template gets its saved content back, and the
+    // editor keeps the edits, still unsaved, so they can be fixed. Save is disabled while saving, so a failed save can't
+    // overwrite a later one
+    const saveContent = (template) => {
+      $scope.saving = true;
+      const saved = _.pick(template, ['subject', 'html_content', 'content']);
+      Object.assign(template, {
+        subject: $scope.temp.subject,
+        html_content: $scope.temp.html_content,
+        content: $filter('htmlToPlainText')($scope.temp.html_content)
+      });
+      modified_service.resetModified();
+      return postoffice_service
+        .update_template(template.id, _.omit(template, 'id'), $scope.org.id)
+        .then(() => Notification.primary('Template saved'))
+        .catch((response) => {
+          Object.assign(template, saved);
+          if (!destroyed && $scope.selected_template === template) {
+            modified_service.setModified();
+          }
+          Notification.error(postoffice_service.error_message(response, 'Error saving the template'));
+        })
+        .finally(() => {
+          $scope.saving = false;
+        });
+    };
+
     $scope.saveTemplate = () => {
       if (!$scope.selected_template) {
         // if no template exists, asks user to create one first
@@ -89,31 +124,12 @@ angular.module('SEED.controller.email_templates', []).controller('email_template
         modalInstance.result.then((newTemplate) => {
           Notification.primary(`Created ${newTemplate.name}`);
 
-          newTemplate.subject = $scope.temp.subject;
-          newTemplate.html_content = $scope.temp.html_content;
-          newTemplate.content = $filter('htmlToPlainText')(newTemplate.html_content);
-
           $scope.available_templates.push(newTemplate);
           $scope.selected_template = $scope.available_templates[0]; // no need to search
-
-          const { id } = newTemplate;
-          postoffice_service.update_template(id, newTemplate, $scope.org.id);
-
-          modified_service.resetModified();
-          Notification.primary('Template saved');
+          saveContent(newTemplate);
         });
       } else {
-        const { id } = $scope.selected_template;
-        const newTemplate = _.omit($scope.selected_template, 'id');
-        newTemplate.subject = $scope.temp.subject;
-        $scope.selected_template.subject = newTemplate.subject;
-        newTemplate.html_content = $scope.temp.html_content;
-        $scope.selected_template.html_content = newTemplate.html_content;
-        newTemplate.content = $filter('htmlToPlainText')(newTemplate.html_content);
-        postoffice_service.update_template(id, newTemplate, $scope.org.id);
-
-        modified_service.resetModified();
-        Notification.primary('Template saved');
+        saveContent($scope.selected_template);
       }
     };
 
