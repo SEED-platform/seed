@@ -34,7 +34,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.renderers import JSONRenderer
 
-from seed.building_sync.building_sync import BuildingSync
+from seed.building_sync.building_sync import BuildingSync, ParsingError
 from seed.data_importer import tasks
 from seed.data_importer.match import save_state_match
 from seed.data_importer.meters_parser import MetersParser
@@ -42,7 +42,7 @@ from seed.data_importer.models import ImportFile, ImportRecord
 from seed.data_importer.tasks import _save_pm_meter_usage_data_task
 from seed.data_importer.utils import kbtu_thermal_conversion_factors, kgal_water_conversion_factors
 from seed.decorators import ajax_request
-from seed.hpxml.hpxml import HPXML
+from seed.hpxml.hpxml import HPXML, HPXMLError
 from seed.lib.mcm.reader import SheetDoesNotExistError
 from seed.lib.progress_data.progress_data import ProgressData
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
@@ -1692,7 +1692,12 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         # Tie-break on id so "latest" selection is deterministic on created ties.
         bs_file = property_view.state.building_files.order_by("-created", "-id").first()
         if bs_file is not None and os.path.exists(bs_file.file.path):
-            bs.import_file(bs_file.file.path)
+            try:
+                bs.import_file(bs_file.file.path)
+            except ParsingError as e:
+                return JsonResponse(
+                    {"success": False, "message": f"Could not read the stored BuildingSync file: {e}"}, status=status.HTTP_400_BAD_REQUEST
+                )
 
         try:
             xml = bs.export_using_profile(property_view.state, column_mapping_profile.mappings)
@@ -1730,7 +1735,12 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         hpxml_file = property_view.state.building_files.filter(file_type=BuildingFile.HPXML).order_by("-created", "-id").first()
         # otherwise, create a new XML from the record
         if hpxml_file is not None and os.path.exists(hpxml_file.file.path):
-            hpxml.import_file(hpxml_file.file.path)
+            try:
+                hpxml.import_file(hpxml_file.file.path)
+            except HPXMLError as e:
+                return JsonResponse(
+                    {"success": False, "message": f"Could not read the stored HPXML file: {e}"}, status=status.HTTP_400_BAD_REQUEST
+                )
         return _xml_attachment(hpxml.export(property_view.state), f"hpxml_property_{property_view.id}.xml")
 
     @extend_schema(

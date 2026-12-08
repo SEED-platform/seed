@@ -468,6 +468,26 @@ class TestMeterViewSet(DataMappingBaseTestCase):
         refreshed_import_file = ImportFile.objects.get(pk=xml_import_file.id)
         self.assertEqual(refreshed_import_file.matching_results_data, {"property_id": self.property_view_1.property_id, "system_id": None})
 
+    def test_green_button_preview_of_unparsable_file(self):
+        for content, error in (
+            (b"<!DOCTYPE feed [<!ATTLIST entry a CDATA 'x'>]><feed><entry/></feed>", "XML DTD/DOCTYPE declarations are not allowed"),
+            (b"<feed><entry>", "no element found: line 1, column 13"),
+            (b"<r/>", "The file is not a Green Button feed"),
+        ):
+            with self.subTest(error=error):
+                xml_import_file = ImportFile.objects.create(
+                    import_record=self.import_record,
+                    source_type=SEED_DATA_SOURCES[GREEN_BUTTON][1],
+                    uploaded_filename="greenbutton.xml",
+                    file=SimpleUploadedFile(name="greenbutton.xml", content=content),
+                    cycle=self.cycle,
+                )
+
+                url = reverse("api:v3:import_files-greenbutton-meters-preview", kwargs={"pk": xml_import_file.id})
+                result = self.client.get(url, {"organization_id": self.org.pk, "view_id": self.property_view_1.id})
+                self.assertEqual(result.status_code, 400)
+                self.assertEqual(result.json()["message"], f"Could not parse the Green Button file: {error}")
+
     def test_parsed_meters_confirmation_returns_unlinkable_pm_property_ids(self):
         PropertyState.objects.all().delete()
 

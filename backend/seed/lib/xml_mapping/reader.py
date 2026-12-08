@@ -11,6 +11,7 @@ from buildingsync_asset_extractor.processor import BSyncProcessor
 
 from seed.building_sync.building_sync import BuildingSync
 from seed.building_sync.mappings import xpath_to_column_map
+from seed.utils.xml import read_zip_member, zip_xml_members
 
 
 class BuildingSyncParser:
@@ -29,10 +30,8 @@ class BuildingSyncParser:
         self.data = []
         if file_extension == ".zip":
             with zipfile.ZipFile(file_, "r", zipfile.ZIP_STORED) as openzip:
-                filelist = openzip.infolist()
-                for f in filelist:
-                    if ".xml" in f.filename and "__MACOSX" not in f.filename:
-                        self._add_property_to_data(openzip.read(f), f.filename)
+                for f in zip_xml_members(openzip):
+                    self._add_property_to_data(read_zip_member(openzip, f), f.filename)
         elif file_extension == ".xml":
             self._add_property_to_data(file_.read(), filename)
 

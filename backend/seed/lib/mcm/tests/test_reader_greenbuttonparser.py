@@ -14,10 +14,15 @@ from seed.lib.mcm.reader import GreenButtonParser
 
 class GreenButtonParserTest(TestCase):
     def test_data_rejects_doctype(self):
-        xml = '<?xml version="1.0"?><!DOCTYPE feed [ <!ENTITY xxe SYSTEM "file:///etc/hostname"> ]><feed><entry/></feed>'
-        parser = GreenButtonParser(StringIO(xml))
-        with pytest.raises(ValueError, match="DOCTYPE"):
-            _ = parser.data
+        for xml in (
+            '<?xml version="1.0"?><!DOCTYPE feed [ <!ENTITY xxe SYSTEM "file:///etc/hostname"> ]><feed><entry/></feed>',
+            # expat would give every entry these default attributes
+            "<!DOCTYPE feed [<!ATTLIST entry a CDATA 'x' b CDATA 'y'>]><feed><entry/><entry/></feed>",
+        ):
+            with self.subTest(xml=xml):
+                parser = GreenButtonParser(StringIO(xml))
+                with pytest.raises(ValueError, match="DOCTYPE"):
+                    _ = parser.data
 
     def test_data_property_can_handle_electricity_wh(self):
         # Case when powerOfTenMultiplier + base unit = exact match of known unit
