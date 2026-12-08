@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 from datetime import datetime, time, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import openpyxl
@@ -219,7 +220,7 @@ class ExcelParserTest(TestCase):
         # in .xls files too, which pandas doesn't trim
         frame = pd.DataFrame(rows, dtype=object)
         with patch("seed.lib.mcm.reader.pd.read_excel", return_value=frame):
-            self.assertEqual(_read_sheet(None, "Sheet"), [["A", "B"], [1, 2], ["", ""], [3, 4]])
+            self.assertEqual(_read_sheet(SimpleNamespace(engine="xlrd"), "Sheet"), [["A", "B"], [1, 2], ["", ""], [3, 4]])
 
         # a merged title wider than the table isn't part of it
         rows = [["Title"], ["A", "B"], [1, 2]]
@@ -265,8 +266,9 @@ class ExcelParserTest(TestCase):
         self.assertEqual(excel_sheet_names(self.data / "test_csv.csv"), [])
 
     def test_first_row(self):
-        path = self.workbook(("Empty", []), ("Data", [["A", "B"], [1, 2]]))
-        self.assertEqual(excel_first_row(path.read_bytes()), ["A", "B"])
+        # with .xlsx escapes decoded, as the access level importer compares the headers after stripping them
+        path = self.workbook(("Empty", []), ("Data", [["A", "B_x000D_"], [1, 2]]))
+        self.assertEqual(excel_first_row(path.read_bytes()), ["A", "B\r"])
         self.assertIsNone(excel_first_row(self.workbook(("Empty", [])).read_bytes()))
 
     def test_other_zip_archives_are_not_spreadsheets(self):

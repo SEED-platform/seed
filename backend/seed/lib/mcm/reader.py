@@ -94,6 +94,10 @@ def excel_first_row(contents):
     return None
 
 
+def _unescape(match):
+    return chr(int(match[1], 16))
+
+
 def _read_sheet(workbook, sheet_name):
     """returns a sheet's cell values by row, all padded to the same length, with "" for empty cells
 
@@ -110,6 +114,10 @@ def _read_sheet(workbook, sheet_name):
     # openpyxl reads a date outside Excel's range as an error, with a warning for each cell, where xlrd refused the file
     if out_of_range := next((w for w in caught if "outside the limits for dates" in str(w.message)), None):
         raise ValueError(str(out_of_range.message))
+
+    # openpyxl leaves the characters that .xlsx files escape in text, such as _x000D_ for a carriage return
+    if workbook.engine == "openpyxl":
+        rows = [[XLSX_ESCAPE.sub(_unescape, value) if isinstance(value, str) else value for value in row] for row in rows]
 
     # pandas leaves these out of .xlsx files only
     while rows and all(value == "" for value in rows[-1]):
@@ -535,9 +543,6 @@ class ExcelParser:
             return value.strftime(EXCEL_DATETIME_FORMAT)
 
         if isinstance(value, str):
-            if self.engine == "openpyxl":
-                # characters that .xlsx files escape, such as _x000D_ for a carriage return
-                value = XLSX_ESCAPE.sub(lambda match: chr(int(match[1], 16)), value)
             if trim_and_clean_strings:
                 # remove leading, trailing, and repeated whitespace
                 value = " ".join(value.split())
