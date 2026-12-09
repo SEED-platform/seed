@@ -97,16 +97,23 @@ class PortfolioManagerImportTest(TestCase):
                 return e, get
 
     @staticmethod
-    def _download(total, property_ids, meter_ids=10):
-        """returns a custom download, whose Meters sheet counts its properties and lists those with meters"""
+    def _download(total, property_ids, meter_ids=10, readings=()):
+        """returns a custom download, whose Meters sheet counts its properties and lists those with meters, and whose
+        Meter Entries sheet has each property's readings, as (start, end) dates"""
         workbook = openpyxl.Workbook()
-        sheet = workbook.active
-        sheet.title = "Meters"
-        header = ["Property Name", "Portfolio Manager ID", "Portfolio Manager Meter ID"]
-        for row in (["My Portfolio: Test"], ["12/09/2026 11:57 AM EST"], [f"Total Properties: {total}"], [None], [None], header):
-            sheet.append(row)
+        meters = workbook.active
+        meters.title = "Meters"
+        entries = workbook.create_sheet("Meter Entries")
+        for sheet, header in (
+            (meters, ["Property Name", "Portfolio Manager ID", "Portfolio Manager Meter ID"]),
+            (entries, ["Property Name", "Portfolio Manager ID", "Portfolio Manager Meter ID", "Start Date", "End Date"]),
+        ):
+            for row in (["My Portfolio: Test"], ["12/09/2026 11:57 AM EST"], [f"Total Properties: {total}"], [None], [None], header):
+                sheet.append(row)
         for property_id in property_ids:
-            sheet.append(["Building", float(property_id), float(property_id * meter_ids)])
+            meters.append(["Building", float(property_id), float(property_id * meter_ids)])
+            for start, end in readings:
+                entries.append(["Building", float(property_id), float(property_id * meter_ids), start, end])
         content = BytesIO()
         workbook.save(content)
         return mock.Mock(status_code=200, content=content.getvalue())
@@ -166,6 +173,20 @@ class PortfolioManagerImportTest(TestCase):
         result, get = self._run_meter_download(self._pages(3), downloads=downloads, property_ids=(1, 2))
         assert result == downloads[2].content
         assert get.call_count == 6
+
+    def test_meter_download_retries_a_download_for_other_dates(self):
+        # the requested dates are 2023, and a download doesn't say which dates it was requested for, but its readings do
+        other = self._download(1, [1], readings=[(datetime(2022, 1, 1), datetime(2022, 2, 1))])
+        own = self._download(
+            1, [1], readings=[(datetime(2022, 12, 15), datetime(2023, 1, 15)), (datetime(2023, 1, 15), datetime(2023, 2, 15))]
+        )
+        result, get = self._run_meter_download(self._pages(2), downloads=[other, own])
+        assert result == own.content
+        assert get.call_count == 4
+
+        # even if it comes twice
+        result, _ = self._run_meter_download(self._pages(3), downloads=[other, other, own])
+        assert result == own.content
 
     def test_meter_download_returns_a_malformed_download_unchecked(self):
         # a read-only workbook's sheets are only parsed when they're read

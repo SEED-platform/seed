@@ -9,7 +9,7 @@ import logging
 import re
 import secrets
 import time
-from datetime import datetime
+from datetime import date, datetime
 from io import BytesIO
 
 import openpyxl
@@ -41,37 +41,47 @@ class _DownloadFailedError(PMError):
     """The custom download's file couldn't be fetched, e.g., while another request regenerated it"""
 
 
-def _download_properties(content):
+def _inspect_download(content, start_date, end_date):
     """returns what identifies a custom download: how many properties it has, the ids of those with meters (from its
-    Meters sheet), and a digest of its sheets' rows
+    Meters sheet), whether all its meter readings overlap the dates, and a digest of its sheets' rows
 
     The count includes properties without meters, which aren't listed, but not requested ids that Portfolio Manager left
-    out (e.g., ones that aren't in the account). The digest leaves out each sheet's first rows, which say when the
-    download was made. Returns None if the download isn't in that format.
+    out (e.g., ones that aren't in the account). The download doesn't say which dates it was requested for, so a reading
+    outside them is the only sign of another request's dates. The digest leaves out each sheet's first rows, which say
+    when the download was made. Returns None if the download isn't in that format.
 
     :param content: bytes, the downloaded .xlsx file
-    :returns: (int, frozenset of ints, str), or None
+    :returns: (int, frozenset of ints, bool, str), or None
     """
+
+    def day(value):
+        return value.date() if isinstance(value, datetime) else value if isinstance(value, date) else None
+
     try:
         workbook = openpyxl.load_workbook(BytesIO(content), read_only=True)
     except Exception:
         return None
     try:
-        total, ids, listed, digest = None, set(), False, hashlib.sha256()
+        total, ids, listed, in_range, digest = None, set(), False, True, hashlib.sha256()
         for sheet in workbook.worksheets:
-            id_column = None
+            header = None
             for row in sheet.iter_rows(values_only=True):
-                if id_column is not None:
+                if header is not None:
                     digest.update(repr(row).encode())
-                    value = row[id_column] if id_column < len(row) else None
+                    cells = dict(zip(header, row, strict=False))
+                    value = cells.get("Portfolio Manager ID")
                     if sheet.title == "Meters" and (isinstance(value, (int, float)) or (isinstance(value, str) and value.isdigit())):
                         ids.add(int(value))
+                    # Portfolio Manager only includes readings within the dates, but overlapping them is enough here
+                    first, last = (day(cells.get(column) or cells.get("Delivery Date")) for column in ("Start Date", "End Date"))
+                    if (first and first > end_date.date()) or (last and last < start_date.date()):
+                        in_range = False
                 elif "Portfolio Manager ID" in row:
-                    id_column = row.index("Portfolio Manager ID")
+                    header = row
                     listed = listed or sheet.title == "Meters"
                 elif sheet.title == "Meters" and (match := re.fullmatch(r"Total Properties: (\d+)", str(row[0] if row else "").strip())):
                     total = int(match[1])
-        return None if total is None or not listed else (total, frozenset(ids), digest.hexdigest())
+        return None if total is None or not listed else (total, frozenset(ids), in_range, digest.hexdigest())
     except Exception:
         # a read-only workbook's sheets are parsed as they're read, so a malformed one fails here
         return None
@@ -718,17 +728,18 @@ class PortfolioManagerImport:
             except _DownloadFailedError as e:
                 error = e
             else:
-                properties = _download_properties(content)
-                if properties is None:
+                download = _inspect_download(content, start_date, end_date)
+                if download is None:
                     # a format that can't be checked
                     return content
-                total, ids, _ = properties
-                # A download that lists every requested property is the requested one. But properties without meters
-                # aren't listed, and Portfolio Manager leaves out ids that aren't in the account, so otherwise it's the
-                # requested one only if another attempt gives the same rows. One with more properties is another's
-                if ids <= requested and total <= len(requested) and (ids == requested or properties == previous):
+                total, ids, in_range, _ = download
+                # A download that lists every requested property, with readings within the dates, is the requested one.
+                # But properties without meters aren't listed, and Portfolio Manager leaves out ids that aren't in the
+                # account, so otherwise it's the requested one only if another attempt gives the same rows. One with more
+                # properties is another's
+                if in_range and ids <= requested and total <= len(requested) and (ids == requested or download == previous):
                     return content
-                previous = properties
+                previous = download
                 error = PMError("Portfolio Manager returned another request's custom download from this account; try again.")
             if attempt < METER_DOWNLOAD_ATTEMPTS:
                 # with jitter, so that overlapping requests stop overlapping
