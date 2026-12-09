@@ -624,7 +624,7 @@ class PortfolioManagerCustomDownloadTest(TestCase):
         xl = pd.ExcelFile(BytesIO(excel_b))
         assert xl.sheet_names == ["Meters", "Meter Entries"]
 
-        meters_df = xl.parse("Meters", header=5)
+        meters_df = pd.read_excel(xl, sheet_name="Meters", header=5)
         assert meters_df[["Portfolio Manager ID", "Portfolio Manager Meter ID"]].to_dict("records") == [
             {"Portfolio Manager ID": 16731961, "Portfolio Manager Meter ID": 110290980},
             {"Portfolio Manager ID": 16731961, "Portfolio Manager Meter ID": 110290981},
@@ -632,7 +632,7 @@ class PortfolioManagerCustomDownloadTest(TestCase):
             {"Portfolio Manager ID": 16731961, "Portfolio Manager Meter ID": 110291022},
         ]
 
-        meter_readings_df = xl.parse("Meter Entries", header=5)
+        meter_readings_df = pd.read_excel(xl, sheet_name="Meter Entries", header=5)
         assert meter_readings_df["Portfolio Manager Meter ID"].value_counts().to_dict() == {110291021: 11, 110291022: 11}
 
     def test_custom_download(self):
@@ -659,7 +659,7 @@ class PortfolioManagerCustomDownloadTest(TestCase):
         xl = pd.ExcelFile(BytesIO(resp.content))
         assert xl.sheet_names == ["Meters", "Meter Entries"]
 
-        meters_df = xl.parse("Meters", header=5)
+        meters_df = pd.read_excel(xl, sheet_name="Meters", header=5)
         assert meters_df[["Portfolio Manager ID", "Portfolio Manager Meter ID"]].to_dict("records") == [
             {"Portfolio Manager ID": 16731961, "Portfolio Manager Meter ID": 110290980},
             {"Portfolio Manager ID": 16731961, "Portfolio Manager Meter ID": 110290981},
@@ -667,7 +667,7 @@ class PortfolioManagerCustomDownloadTest(TestCase):
             {"Portfolio Manager ID": 16731961, "Portfolio Manager Meter ID": 110291022},
         ]
 
-        meter_readings_df = xl.parse("Meter Entries", header=5)
+        meter_readings_df = pd.read_excel(xl, sheet_name="Meter Entries", header=5)
         assert meter_readings_df["Portfolio Manager Meter ID"].value_counts().to_dict() == {110291021: 11, 110291022: 11}
 
     def test_custom_download_multiple(self):
@@ -694,7 +694,7 @@ class PortfolioManagerCustomDownloadTest(TestCase):
         xl = pd.ExcelFile(BytesIO(resp.content))
         assert xl.sheet_names == ["Meters", "Meter Entries"]
 
-        meters_df = xl.parse("Meters", header=5)
+        meters_df = pd.read_excel(xl, sheet_name="Meters", header=5)
         assert meters_df[["Portfolio Manager ID", "Portfolio Manager Meter ID"]].to_dict("records") == [
             {"Portfolio Manager ID": 22178849, "Portfolio Manager Meter ID": 139067336},
             {"Portfolio Manager ID": 22178849, "Portfolio Manager Meter ID": 139067339},
@@ -704,7 +704,7 @@ class PortfolioManagerCustomDownloadTest(TestCase):
             {"Portfolio Manager ID": 16731961, "Portfolio Manager Meter ID": 110291022},
         ]
 
-        meter_readings_df = xl.parse("Meter Entries", header=5)
+        meter_readings_df = pd.read_excel(xl, sheet_name="Meter Entries", header=5)
         assert meter_readings_df["Portfolio Manager Meter ID"].value_counts().to_dict() == {
             139067336: 12,
             139067339: 12,
