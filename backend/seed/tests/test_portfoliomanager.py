@@ -9,6 +9,7 @@ import json
 import locale
 import os
 import tempfile
+import zipfile
 from datetime import datetime
 from io import BytesIO
 from os import path
@@ -96,7 +97,7 @@ class PortfolioManagerImportTest(TestCase):
                 return e, get
 
     @staticmethod
-    def _download(total, property_ids):
+    def _download(total, property_ids, meter_ids=10):
         """returns a custom download, whose Meters sheet counts its properties and lists those with meters"""
         workbook = openpyxl.Workbook()
         sheet = workbook.active
@@ -105,7 +106,7 @@ class PortfolioManagerImportTest(TestCase):
         for row in (["My Portfolio: Test"], ["12/09/2026 11:57 AM EST"], [f"Total Properties: {total}"], [None], [None], header):
             sheet.append(row)
         for property_id in property_ids:
-            sheet.append(["Building", float(property_id), float(property_id * 10)])
+            sheet.append(["Building", float(property_id), float(property_id * meter_ids)])
         content = BytesIO()
         workbook.save(content)
         return mock.Mock(status_code=200, content=content.getvalue())
@@ -147,6 +148,37 @@ class PortfolioManagerImportTest(TestCase):
             with self.subTest(failure=failure):
                 result, _ = self._run_meter_download(self._pages(2), downloads=[failure, own])
                 assert result == own.content
+
+    def test_meter_download_confirms_a_download_without_every_requested_property(self):
+        # properties without meters aren't listed, so this could be another request's, e.g., for properties 1 and 3,
+        # where 3 has no meters
+        other, own = self._download(2, [1]), self._download(2, [1, 2])
+        result, _ = self._run_meter_download(self._pages(2), downloads=[other, own], property_ids=(1, 2))
+        assert result == own.content
+
+        # or this request's, where 2 has no meters, if another attempt gives the same rows
+        downloads = [self._download(2, [1]), self._download(2, [1])]
+        result, _ = self._run_meter_download(self._pages(2), downloads=downloads, property_ids=(1, 2))
+        assert result == downloads[1].content
+
+        # but not if the rows differ, as for another request with other dates
+        downloads = [self._download(1, [1], meter_ids=11), self._download(1, [1]), self._download(1, [1])]
+        result, get = self._run_meter_download(self._pages(3), downloads=downloads, property_ids=(1, 2))
+        assert result == downloads[2].content
+        assert get.call_count == 6
+
+    def test_meter_download_returns_a_malformed_download_unchecked(self):
+        # a read-only workbook's sheets are only parsed when they're read
+        valid = BytesIO(self._download(1, [1]).content)
+        malformed = BytesIO()
+        with zipfile.ZipFile(valid) as source, zipfile.ZipFile(malformed, "w") as target:
+            for item in source.infolist():
+                data = source.read(item)
+                # cut off part way through its rows
+                target.writestr(item, data[: len(data) // 2] if item.filename == "xl/worksheets/sheet1.xml" else data)
+        download = mock.Mock(status_code=200, content=malformed.getvalue())
+        result, _ = self._run_meter_download(self._pages(1), downloads=[download])
+        assert result == download.content
 
     def test_meter_download_retries_a_larger_download(self):
         # a download with more properties than requested is another request's, even if it comes twice

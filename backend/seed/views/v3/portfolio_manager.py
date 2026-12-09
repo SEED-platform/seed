@@ -3,6 +3,7 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import hashlib
 import json
 import logging
 import re
@@ -41,30 +42,39 @@ class _DownloadFailedError(PMError):
 
 
 def _download_properties(content):
-    """returns how many properties a custom download has, and the ids of those with meters, from its Meters sheet
+    """returns what identifies a custom download: how many properties it has, the ids of those with meters (from its
+    Meters sheet), and a digest of its sheets' rows
 
-    The count includes properties without meters, but not requested ids that Portfolio Manager left out (e.g., ones that
-    aren't in the account). Returns None if the download isn't in that format.
+    The count includes properties without meters, which aren't listed, but not requested ids that Portfolio Manager left
+    out (e.g., ones that aren't in the account). The digest leaves out each sheet's first rows, which say when the
+    download was made. Returns None if the download isn't in that format.
 
     :param content: bytes, the downloaded .xlsx file
-    :returns: (int, frozenset of ints), or None
+    :returns: (int, frozenset of ints, str), or None
     """
     try:
         workbook = openpyxl.load_workbook(BytesIO(content), read_only=True)
     except Exception:
         return None
     try:
-        total, id_column, ids = None, None, set()
-        for row in workbook["Meters"].iter_rows(values_only=True) if "Meters" in workbook.sheetnames else ():
-            if id_column is not None:
-                value = row[id_column] if id_column < len(row) else None
-                if isinstance(value, (int, float)) or (isinstance(value, str) and value.isdigit()):
-                    ids.add(int(value))
-            elif row and isinstance(row[0], str) and (match := re.fullmatch(r"Total Properties: (\d+)", row[0].strip())):
-                total = int(match[1])
-            elif "Portfolio Manager ID" in row:
-                id_column = row.index("Portfolio Manager ID")
-        return None if total is None or id_column is None else (total, frozenset(ids))
+        total, ids, listed, digest = None, set(), False, hashlib.sha256()
+        for sheet in workbook.worksheets:
+            id_column = None
+            for row in sheet.iter_rows(values_only=True):
+                if id_column is not None:
+                    digest.update(repr(row).encode())
+                    value = row[id_column] if id_column < len(row) else None
+                    if sheet.title == "Meters" and (isinstance(value, (int, float)) or (isinstance(value, str) and value.isdigit())):
+                        ids.add(int(value))
+                elif "Portfolio Manager ID" in row:
+                    id_column = row.index("Portfolio Manager ID")
+                    listed = listed or sheet.title == "Meters"
+                elif sheet.title == "Meters" and (match := re.fullmatch(r"Total Properties: (\d+)", str(row[0] if row else "").strip())):
+                    total = int(match[1])
+        return None if total is None or not listed else (total, frozenset(ids), digest.hexdigest())
+    except Exception:
+        # a read-only workbook's sheets are parsed as they're read, so a malformed one fails here
+        return None
     finally:
         workbook.close()
 
@@ -712,10 +722,11 @@ class PortfolioManagerImport:
                 if properties is None:
                     # a format that can't be checked
                     return content
-                total, ids = properties
-                # Portfolio Manager leaves out ids that aren't in the account, so a download with fewer properties is
-                # the requested one if another attempt gives the same. One with more is always another request's
-                if ids <= requested and (total == len(requested) or (total < len(requested) and properties == previous)):
+                total, ids, _ = properties
+                # A download that lists every requested property is the requested one. But properties without meters
+                # aren't listed, and Portfolio Manager leaves out ids that aren't in the account, so otherwise it's the
+                # requested one only if another attempt gives the same rows. One with more properties is another's
+                if ids <= requested and total <= len(requested) and (ids == requested or properties == previous):
                     return content
                 previous = properties
                 error = PMError("Portfolio Manager returned another request's custom download from this account; try again.")
