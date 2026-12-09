@@ -15,6 +15,7 @@ from os import path
 from pathlib import Path
 from unittest import mock, skipUnless
 
+import openpyxl
 import pandas as pd
 import pytest
 import xmltodict
@@ -61,14 +62,15 @@ class PortfolioManagerImportTest(TestCase):
             "notificationParameters": [{"url": ""}, {"url": url}],
         }
 
-    def _run_meter_download(self, notification_pages):
+    def _run_meter_download(self, notification_pages, downloads=None, property_ids=(1,)):
         """Run generate_and_download_meter_data against mocked PM responses.
 
         notification_pages: what each notifications.json call returns, in order (the first is the pre-submit baseline).
+        downloads: the responses to each attempt's download, by default one that can't be checked
         Returns (result or raised PMError, mocked requests.get).
         """
         csrf_page = mock.Mock(text='<meta name="_csrf_header" content="X-CSRF"/><meta name="_csrf" content="token"/>')
-        download = mock.Mock(status_code=200, content=b"excel")
+        downloads = downloads or [mock.Mock(status_code=200, content=b"excel")]
         notification_responses = iter(
             mock.Mock(status_code=200, json=mock.Mock(return_value={"result": {"items": page}})) for page in notification_pages
         )
@@ -83,14 +85,66 @@ class PortfolioManagerImportTest(TestCase):
         pm = PortfolioManagerImport("un", "pw")
         pm.authenticated_headers = {"Cookie": "SESSION=x"}
         with (
-            mock.patch("seed.views.v3.portfolio_manager.requests.get", side_effect=[csrf_page, download]) as get,
+            mock.patch("seed.views.v3.portfolio_manager.requests.get", side_effect=[r for d in downloads for r in (csrf_page, d)]) as get,
             mock.patch("seed.views.v3.portfolio_manager.requests.post", side_effect=fake_post),
             mock.patch("seed.views.v3.portfolio_manager.time.sleep"),
         ):
             try:
-                return pm.generate_and_download_meter_data([1], datetime(2023, 1, 1), datetime(2023, 12, 31)), get
+                return pm.generate_and_download_meter_data(list(property_ids), datetime(2023, 1, 1), datetime(2023, 12, 31)), get
             except PMError as e:
                 return e, get
+
+    @staticmethod
+    def _download(total, property_ids):
+        """returns a custom download, whose Meters sheet counts its properties and lists those with meters"""
+        workbook = openpyxl.Workbook()
+        sheet = workbook.active
+        sheet.title = "Meters"
+        header = ["Property Name", "Portfolio Manager ID", "Portfolio Manager Meter ID"]
+        for row in (["My Portfolio: Test"], ["12/09/2026 11:57 AM EST"], [f"Total Properties: {total}"], [None], [None], header):
+            sheet.append(row)
+        for property_id in property_ids:
+            sheet.append(["Building", float(property_id), float(property_id * 10)])
+        content = BytesIO()
+        workbook.save(content)
+        return mock.Mock(status_code=200, content=content.getvalue())
+
+    def _pages(self, attempts):
+        """returns notifications.json pages for attempts that each find their new notice on the first poll"""
+        pages, seen = [], self._notification(1, "CUSTOMPORTFOLIODOWNLOAD")
+        for attempt in range(attempts):
+            new = self._notification(100 + attempt, "CUSTOMPORTFOLIODOWNLOAD", url=f"/{attempt}")
+            pages += [[seen], [new]]
+            seen = new
+        return pages
+
+    def test_meter_download_retries_another_requests_download(self):
+        # an account has one custom download, which another request regenerated: first with a property this one didn't
+        # request, then with fewer properties
+        own = self._download(2, [1, 2])
+        for other in (self._download(2, [2, 3]), self._download(1, [1])):
+            with self.subTest(other=other):
+                result, get = self._run_meter_download(self._pages(2), downloads=[other, own], property_ids=(1, 2))
+                assert result == own.content
+                assert get.call_count == 4  # a csrf page and a download for each attempt
+
+    def test_meter_download_accepts_ids_portfolio_manager_leaves_out(self):
+        # Portfolio Manager leaves out ids that aren't in the account, so the same download twice is this one's
+        downloads = [self._download(1, [1]), self._download(1, [1])]
+        result, _ = self._run_meter_download(self._pages(2), downloads=downloads, property_ids=(1, 99))
+        assert result == downloads[1].content
+
+    def test_meter_download_retries_a_failed_download(self):
+        own = self._download(1, [1])
+        result, _ = self._run_meter_download(self._pages(2), downloads=[mock.Mock(status_code=500), own])
+        assert result == own.content
+
+    def test_meter_download_gives_up_on_other_requests_downloads(self):
+        downloads = [self._download(2, [1, 2]) for _ in range(3)]
+        result, get = self._run_meter_download(self._pages(3), downloads=downloads)
+        assert isinstance(result, PMError)
+        assert "another request's custom download" in str(result)
+        assert get.call_count == 6
 
     def test_meter_download_finds_new_notice_with_over_100_notifications(self):
         # an account with a long history, whose newest notice is a download from an earlier request
@@ -655,7 +709,7 @@ class PortfolioManagerCustomDownloadTest(TestCase):
         )
 
         # Assertion
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.content[:500]
         xl = pd.ExcelFile(BytesIO(resp.content))
         assert xl.sheet_names == ["Meters", "Meter Entries"]
 
@@ -690,7 +744,7 @@ class PortfolioManagerCustomDownloadTest(TestCase):
         )
 
         # Assertion
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.content[:500]
         xl = pd.ExcelFile(BytesIO(resp.content))
         assert xl.sheet_names == ["Meters", "Meter Entries"]
 
@@ -736,6 +790,6 @@ class PortfolioManagerMeterDownloadDateTest(TestCase):
 
         body = {**self.body, "start_date": "01/01/2019", "end_date": "12/31/2019"}
         resp = self.client.post(url, json.dumps(body), content_type="application/json")
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.content[:500]
         assert resp.content == b"excel"
         mock_download.assert_called_once_with(["16731961"], datetime(2019, 1, 1), datetime(2019, 12, 31))
