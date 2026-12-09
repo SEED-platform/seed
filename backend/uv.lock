@@ -3247,7 +3247,7 @@ dev = [
     { name = "sphinx", specifier = "==9.1.0" },
     { name = "sphinx-rtd-theme", specifier = "==3.1.0" },
     { name = "sphinxcontrib-spelling", specifier = "==8.0.2" },
-    { name = "tox-uv-bare", specifier = "==1.37.10" },
+    { name = "tox-uv-bare", specifier = "==1.37.11" },
     { name = "types-markdown", specifier = ">=3.10.2.20260408" },
     { name = "types-python-dateutil", specifier = ">=2.9.0.20261122" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20260408" },
@@ -3595,15 +3595,15 @@ wheels = [
 
 [[package]]
 name = "tox-uv-bare"
-version = "1.37.10"
+version = "1.37.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
     { name = "tox" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1f/2c/f662d7faa203425cdea912287e0c58f399caa60a1293f0e1eddf115939b0/tox_uv_bare-1.37.10.tar.gz", hash = "sha256:5efd1b2d4ca72eb61968a1747d6acb4f0542b530fc000d6caa9a31aedb8cb499", size = 42919, upload-time = "2026-11-27T20:55:04.208Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f3/f4/0c1df32a487c68f5744acd0a79edbebcbf876f0372b93498b3887149915e/tox_uv_bare-1.37.11.tar.gz", hash = "sha256:c1d0cada065c6e0268d234230ca12a03c681065d161f832bc761626f93a690df", size = 43236, upload-time = "2026-12-04T15:42:55.916Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/50/44f7abd84421ae94bed094e54fcf812bf4ba62d746b4760a0726fc0685ac/tox_uv_bare-1.37.10-py3-none-any.whl", hash = "sha256:a883cdd80a8cada86fda2305cba3748a4ac38c929c458e92cc48971ad7c9b59a", size = 84078, upload-time = "2026-11-27T20:55:03.064Z" },
+    { url = "https://files.pythonhosted.org/packages/66/e8/3d91d4944c70c44a8beb79662a41c06f84d6c4871d61c9d2c6ee1db6e907/tox_uv_bare-1.37.11-py3-none-any.whl", hash = "sha256:c6eaa1edcab1cf3a181e28f734ff2f36742a94283909141eed384cfabefb9bc5", size = 84292, upload-time = "2026-12-04T15:42:54.872Z" },
 ]
 
 [[package]]
