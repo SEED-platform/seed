@@ -72,8 +72,9 @@ def _inspect_download(content, start_date, end_date):
                     value = cells.get("Portfolio Manager ID")
                     if sheet.title == "Meters" and (isinstance(value, (int, float)) or (isinstance(value, str) and value.isdigit())):
                         ids.add(int(value))
-                    # Portfolio Manager only includes readings within the dates, but overlapping them is enough here
-                    first, last = (day(cells.get(column) or cells.get("Delivery Date")) for column in ("Start Date", "End Date"))
+                    # Portfolio Manager only includes readings within the dates, but overlapping them is enough here.
+                    # Delivered meters' readings have a delivery date instead, and "Not Available" for the others
+                    first, last = (day(cells.get(column)) or day(cells.get("Delivery Date")) for column in ("Start Date", "End Date"))
                     if (first and first > end_date.date()) or (last and last < start_date.date()):
                         in_range = False
                 elif "Portfolio Manager ID" in row:
