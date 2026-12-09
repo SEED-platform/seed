@@ -682,9 +682,8 @@ class PortfolioManagerImport:
                 raise PMError("Unsuccessful response from report template rows query; aborting.")
             return response.json()["result"]["items"]
 
-        # notification ids increase, so anything at or below this id predates our request (e.g. a previous download)
-        existing_notifications = get_newest_notifications()
-        newest_existing_id = max((n["id"] for n in existing_notifications), default=0)
+        # The notice ids aren't necessarily in order, so the new download is the one with an id not seen here
+        existing_ids = {n["id"] for n in get_newest_notifications()}
 
         # create custom download
         response = requests.post(
@@ -726,7 +725,7 @@ class PortfolioManagerImport:
                 (
                     n
                     for n in get_newest_notifications()
-                    if n["id"] > newest_existing_id and n["notificationTypeCode"]["code"] == "CUSTOMPORTFOLIODOWNLOAD"
+                    if n["id"] not in existing_ids and n["notificationTypeCode"]["code"] == "CUSTOMPORTFOLIODOWNLOAD"
                 ),
                 None,
             )

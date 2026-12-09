@@ -103,6 +103,17 @@ class PortfolioManagerImportTest(TestCase):
         assert result == b"excel"
         assert get.call_args_list[-1].args[0] == "https://portfoliomanager.energystar.gov/pm/new"
 
+    def test_meter_download_finds_new_notice_with_a_lower_id(self):
+        # ESPM replaces the previous download's notice, and the new one's id can be lower, so `53609131` can be followed
+        # by `53609103`
+        stale = self._notification(53609131, "CUSTOMPORTFOLIODOWNLOAD", url="/stale")
+        new_download = self._notification(53609103, "CUSTOMPORTFOLIODOWNLOAD", url="/new")
+
+        result, get = self._run_meter_download([[stale], [stale], [new_download]])
+
+        assert result == b"excel"
+        assert get.call_args_list[-1].args[0] == "https://portfoliomanager.energystar.gov/pm/new"
+
     def test_meter_download_raises_without_fetching_when_no_new_notice(self):
         history = [self._notification(500, "CUSTOMPORTFOLIODOWNLOAD", url="/stale")]
 
