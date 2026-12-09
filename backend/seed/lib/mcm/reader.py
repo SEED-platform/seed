@@ -9,31 +9,37 @@ elsewhere.
 
 import json
 import logging
+import math
 import mmap
 import operator
 import re
+import warnings
 from csv import DictReader, Sniffer
+from datetime import date, datetime, time, timedelta
+from io import BytesIO
 
+import pandas as pd
 import xmltodict
 from shapely.geometry import shape
-from xlrd import XLRDError, empty_cell, open_workbook, xldate
-from xlrd.xldate import XLDateAmbiguous
+from xlrd import xldate
 
 from seed.data_importer.utils import kbtu_thermal_conversion_factors
 from seed.lib.mcm.cleaners import normalize_unicode_and_characters
 from seed.utils.xml import EXPAT_WITHOUT_DOCTYPE
 
-# Create a list of Excel cell types. This is copied
-# directly from the xlrd source code.
-(
-    XL_CELL_EMPTY,
-    XL_CELL_TEXT,
-    XL_CELL_NUMBER,
-    XL_CELL_DATE,
-    XL_CELL_BOOLEAN,
-    XL_CELL_ERROR,
-    XL_CELL_BLANK,
-) = range(7)
+# The pandas engines for spreadsheets, by their files' first bytes, as pandas detects them: .xlsx files are zip
+# archives, and .xls files are OLE2 compound documents, or BIFF2, BIFF3, or BIFF4 streams (from Excel 2.x to 4.x)
+EXCEL_ENGINES = {
+    b"PK\x03\x04": "openpyxl",
+    b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1": "xlrd",
+    b"\x09\x00\x04\x00\x07\x00\x10\x00": "xlrd",
+    b"\x09\x02\x06\x00\x00\x00\x10\x00": "xlrd",
+    b"\x09\x04\x06\x00\x00\x00\x10\x00": "xlrd",
+}
+# How dates and times from spreadsheets are imported
+EXCEL_DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+# A character escaped in an .xlsx file's text, e.g., _x000D_ for a carriage return
+XLSX_ESCAPE = re.compile(r"_x([0-9A-Fa-f]{4})_")
 
 ROW_DELIMITER = "|#*#|"
 SEED_GENERATED_HEADER_PREFIX = "SEED Generated Header"
@@ -61,6 +67,80 @@ def clean_fieldnames(fieldnames):
 
         new_fieldnames.append(new_fieldname)
     return new_fieldnames, num_generated_headers > 0
+
+
+def excel_engine(contents):
+    """returns the pandas engine that reads an .xls or .xlsx file, or None for other files (e.g., CSV)
+
+    :param contents: the file's contents, or at least its first 8 bytes
+    """
+    return next((engine for signature, engine in EXCEL_ENGINES.items() if contents[: len(signature)] == signature), None)
+
+
+def excel_first_row(contents):
+    """returns the first row of the first sheet with data in an .xls or .xlsx file, or None if every sheet is empty
+
+    Raises ValueError for a file that can't be read, e.g., one that is corrupt or has a date outside Excel's range.
+
+    :param contents: bytes, the file's contents
+    """
+    try:
+        with pd.ExcelFile(BytesIO(contents), engine=excel_engine(contents)) as workbook:
+            for sheet_name in workbook.sheet_names:
+                if rows := _read_sheet(workbook, sheet_name):
+                    return rows[0]
+    except Exception as e:
+        raise ValueError(f"Cannot parse file: {e}") from e
+    return None
+
+
+def _unescape(match):
+    return chr(int(match[1], 16))
+
+
+def _read_sheet(workbook, sheet_name):
+    """returns a sheet's cell values by row, all padded to the same length, with "" for empty cells
+
+    Trailing rows and columns of empty cells, or of cells holding "" (e.g., from a formula), are left out.
+
+    :param workbook: pd.ExcelFile
+    :param sheet_name: str
+    :returns: list of lists
+    """
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        # keep each cell's value, without guessing the columns' types or reading text such as "NA" as missing
+        rows = pd.read_excel(workbook, sheet_name=sheet_name, header=None, dtype=object, na_filter=False).to_numpy().tolist()
+    # openpyxl reads a date outside Excel's range as an error, with a warning for each cell, where xlrd refused the file
+    if out_of_range := next((w for w in caught if "outside the limits for dates" in str(w.message)), None):
+        raise ValueError(str(out_of_range.message))
+
+    # openpyxl leaves the characters that .xlsx files escape in text, such as _x000D_ for a carriage return
+    if workbook.engine == "openpyxl":
+        rows = [[XLSX_ESCAPE.sub(_unescape, value) if isinstance(value, str) else value for value in row] for row in rows]
+
+    # pandas leaves these out of .xlsx files only
+    while rows and all(value == "" for value in rows[-1]):
+        rows.pop()
+    width = max((next((j for j in range(len(row), 0, -1) if row[j - 1] != ""), 0) for row in rows), default=0)
+    return [row[:width] for row in rows]
+
+
+def excel_sheet_names(path):
+    """returns the sheet names of an .xls or .xlsx file, or [] for other files (e.g., CSV) and unreadable ones
+
+    :param path: the file's path
+    """
+    with open(path, "rb") as f:
+        engine = excel_engine(f.read(8))
+    if engine is None:
+        return []
+    try:
+        with pd.ExcelFile(path, engine=engine) as workbook:
+            return workbook.sheet_names
+    except Exception:
+        # e.g., a zip archive that isn't a spreadsheet, such as one of BuildingSync files
+        return []
 
 
 class SheetDoesNotExistError(Exception):
@@ -383,6 +463,10 @@ class GeoJSONParser:
 class ExcelParser:
     """MS Excel (.xls, .xlsx) file parser for MCMParser
 
+    pandas reads .xls files with xlrd, and .xlsx files with openpyxl. The values are those xlrd 1.2 gave, except that:
+    merged cells no longer widen a sheet; cells holding "" (e.g., from a formula) count as empty; and in .xlsx files,
+    numbers formatted as only an elapsed unit, such as [h], are dates, as [h]:mm already were.
+
     usage:
             f = open('data.xls', 'rb')
             reader = MCMParser(f)
@@ -395,117 +479,83 @@ class ExcelParser:
     """
 
     def __init__(self, excel_file, sheet_name=None, *args, **kwargs):
-        self.cache_headers = []
         self.excel_file = excel_file
-        self.sheet = self._get_sheet(excel_file, sheet_name)
-        self.header_row = self._get_header_row(self.sheet)
-        self.excelreader = self.excel_dict_reader(self.sheet, self.header_row)
+        self.rows = self._get_rows(excel_file, sheet_name)
+        self.header_row = self._get_header_row(self.rows)
+        self.cache_headers = (
+            [self.get_value(value, trim_and_clean_strings=True) for value in self.rows[self.header_row]] if self.rows else []
+        )
+        self.excelreader = self.excel_dict_reader()
 
-    def _get_sheet(self, f, sheet_name=None, sheet_index=0):
-        """returns a xlrd sheet
+    def _get_rows(self, f, sheet_name=None):
+        """returns a sheet's cell values by row, all padded to the same length, with "" for empty cells
 
-        :param f: an open file of type ``file``
-        :param sheet_index: the excel sheet with a 0-index
-        :returns: xlrd Sheet
+        :param f: an open file, in binary or text mode
+        :param sheet_name: the sheet's name, or None for the first sheet
+        :returns: list of lists
         """
-        data = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
-        book = open_workbook(file_contents=data, on_demand=True)
-        self._workbook = book  # needed to determine datemode
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            self.engine = excel_engine(data)
+            workbook = pd.ExcelFile(BytesIO(data), engine=self.engine)
+        with workbook:
+            if sheet_name is None:
+                sheet_name = workbook.sheet_names[0]
+            elif sheet_name not in workbook.sheet_names:
+                raise SheetDoesNotExistError(f"No sheet named <{sheet_name!r}>")
 
-        if sheet_name is None:
-            return book.sheet_by_index(sheet_index)
-        else:
-            return book.sheet_by_name(sheet_name)
+            # the workbook's date system, which starts in 1904 or 1900
+            self._datemode = int(workbook.book.datemode == 1 if self.engine == "xlrd" else workbook.book.epoch.year == 1904)
+            return _read_sheet(workbook, sheet_name)
 
-    def _get_header_row(self, sheet):
-        """returns the best guess for the header row
+    @staticmethod
+    def _get_header_row(rows):
+        """returns the best guess for the header row: the first one without empty cells, or else the first one
 
-        :param sheet: xlrd sheet
+        :param rows: list of lists, from _get_rows
         :returns: index of header row
         """
-        for row in range(sheet.nrows):
-            row_contains_empty_cells = False
-            for col in range(sheet.ncols):
-                if sheet.cell(row, col).ctype == empty_cell.ctype:
-                    row_contains_empty_cells = True
-                    break
-            if not row_contains_empty_cells:
-                return row
-        # default to first row
-        return 0
+        return next((i for i, row in enumerate(rows) if "" not in row), 0)
 
-    def get_value(self, item, **kwargs):
-        """Handle different value types for XLS.
+    def get_value(self, value, trim_and_clean_strings=False):
+        """Handle different value types for XLS and XLSX.
 
-        :param item: xlrd cell object
-        :kwargs:
-            :trim_and_clean_strings: boolean, default False, strip whitespace before and after, remove
-                                     multiple whitespaces within string. Used specifically for headers
-        :returns: items value with dates parsed properly
+        :param value: a cell's value from pandas
+        :param trim_and_clean_strings: boolean, default False, strip whitespace before and after, remove multiple
+            whitespaces within string. Used specifically for headers
+        :returns: the value, with dates formatted, as xlrd 1.2 gave it
         """
+        if isinstance(value, bool):
+            return int(value)
 
-        if item.ctype == XL_CELL_DATE:
-            try:
-                date = xldate.xldate_as_datetime(item.value, self._workbook.datemode)
-                return date.strftime("%Y-%m-%d %H:%M:%S")
-            except XLDateAmbiguous as e:
-                raise ValueError(
-                    "Date fields are not in a format that SEED can interpret. A possible solution is to save as a CSV file and reimport."
-                ) from e
+        if isinstance(value, float):
+            # If Excel reports an ERROR (typically the #VALUE! or #NAME! in the cell), then return None,
+            # otherwise the error code would be saved in SEED incorrectly.
+            if math.isnan(value):
+                return None
+            return int(value) if value.is_integer() else value
 
-        if item.ctype == XL_CELL_NUMBER:
-            if item.value % 1 == 0:  # integers
-                return int(item.value)
-            else:
-                return item.value
+        # xlrd read durations (e.g., in [hh]:mm:ss format) and times alone as dates, from the date system's start
+        if isinstance(value, timedelta):
+            value = xldate.xldate_as_datetime(value / timedelta(days=1), self._datemode)
+        if isinstance(value, time):
+            value = datetime.combine(date(1904, 1, 1) if self._datemode else date(1899, 12, 31), value)
+        if isinstance(value, date):
+            return value.strftime(EXCEL_DATETIME_FORMAT)
 
-        # If Excel reports an ERROR (typically the #VALUE! or #NAME! in the cell), then return None,
-        # otherwise the item.value will be the error code and saved in SEED incorrectly.
-        if item.ctype in {XL_CELL_ERROR}:
-            return None
-
-        # If it is blank or empty, then return empty string
-        if item.ctype in {XL_CELL_EMPTY, XL_CELL_BLANK}:
-            return ""
-
-        # XL_CELL_TEXT
-        if isinstance(item.value, str):
-            if kwargs.get("trim_and_clean_strings", False):
-                # remove leading and trailing whitespace
-                value = item.value.strip()
-                # remove any double spaces within the string
+        if isinstance(value, str):
+            if trim_and_clean_strings:
+                # remove leading, trailing, and repeated whitespace
                 value = " ".join(value.split())
-            else:
-                value = item.value
             return normalize_unicode_and_characters(value)
 
-        # only remaining items should be booleans
-        return item.value
+        return value
 
-    def excel_dict_reader(self, sheet, header_row=0):
-        """returns a generator yielding a dict per row from the XLS/XLSX file
-        https://gist.github.com/mdellavo/639082
+    def excel_dict_reader(self):
+        """returns a generator yielding a dict per row after the header row, keyed by the headers
 
-        :param sheet: xlrd Sheet
-        :param header_row: the row index to start with
         :returns: Generator yielding a row as Dict
         """
-
-        # save off the headers into a member variable. Only do this once. If excel_dict_reader is
-        # called later (which it is in `seek_to_beginning` then don't reparse the headers
-        if not self.cache_headers:
-            for j in range(sheet.ncols):
-                self.cache_headers.append(self.get_value(sheet.cell(header_row, j), trim_and_clean_strings=True))
-
-        def item(i, j):
-            """returns a tuple (column header, cell value)"""
-            # self.cache_headers[j],
-            return (self.get_value(sheet.cell(header_row, j), trim_and_clean_strings=True), self.get_value(sheet.cell(i, j)))
-
-        # return a generator, using yield here wouldn't run until the first
-        # usage causing the try/except in MCMParser _get_reader to return
-        # ExcelReader for csv files
-        return (dict(item(i, j) for j in range(sheet.ncols)) for i in range(header_row + 1, sheet.nrows))
+        return (dict(zip(self.cache_headers, map(self.get_value, row), strict=True)) for row in self.rows[self.header_row + 1 :])
 
     def seek_to_beginning(self):
         """seeks to the beginning of the file
@@ -514,11 +564,11 @@ class ExcelParser:
         parsed again when the excel_dict_reader is loaded
         """
         self.excel_file.seek(0)
-        self.excelreader = self.excel_dict_reader(self.sheet, self.header_row)
+        self.excelreader = self.excel_dict_reader()
 
     def num_columns(self):
         """gets the number of columns for the file"""
-        return self.sheet.ncols
+        return len(self.cache_headers)
 
     @property
     def headers(self):
@@ -617,15 +667,16 @@ class MCMParser:
 
     def _get_reader(self, import_file, sheet_name=None):
         """returns a CSV or XLS/XLSX reader or raises an exception"""
+        with mmap.mmap(import_file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            if excel_engine(data) is None:
+                return CSVParser(import_file)
         try:
             return ExcelParser(import_file, sheet_name)
-        except XLRDError as e:
-            if "Unsupported format" in str(e):
-                return CSVParser(import_file)
-            elif "No sheet named" in str(e):
-                raise SheetDoesNotExistError(str(e)) from e
-            else:
-                raise ValueError("Cannot parse file") from e
+        except SheetDoesNotExistError:
+            raise
+        except Exception as e:
+            # e.g., a corrupt file, or a zip archive that isn't a spreadsheet
+            raise ValueError(f"Cannot parse file: {e}") from e
 
     def __next__(self):
         """calls the reader's next"""

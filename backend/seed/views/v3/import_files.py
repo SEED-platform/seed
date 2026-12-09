@@ -7,7 +7,6 @@ import logging
 from datetime import datetime
 from xml.parsers.expat import ExpatError
 
-import xlrd
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
 from django.http import JsonResponse
@@ -240,11 +239,8 @@ class ImportFileViewSet(viewsets.ViewSet, OrgMixin):
             resp = {"status": "error", "message": "Could not find import file with pk=" + str(pk)}
             return JsonResponse(resp, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            has_meter_tab = bool({"Meter Entries", "Monthly Usage"} & set(xlrd.open_workbook(import_file.file.path).sheet_names()))
-            return JsonResponse({"status": "success", "data": has_meter_tab})
-        except xlrd.XLRDError:
-            return JsonResponse({"status": "success", "data": False})
+        has_meter_tab = bool({"Meter Entries", "Monthly Usage"} & set(reader.excel_sheet_names(import_file.file.path)))
+        return JsonResponse({"status": "success", "data": has_meter_tab})
 
     @extend_schema(
         parameters=[

@@ -20,7 +20,7 @@ import pytest
 import xmltodict
 from django.test import TestCase
 from django.urls import reverse_lazy
-from xlrd import open_workbook
+from openpyxl import load_workbook
 
 from seed.data_importer.models import ImportRecord
 from seed.landing.models import SEEDUser as User
@@ -99,6 +99,17 @@ class PortfolioManagerImportTest(TestCase):
         new_download = self._notification(600, "CUSTOMPORTFOLIODOWNLOAD", url="/new")
 
         result, get = self._run_meter_download([history, history, [new_download, *history]])
+
+        assert result == b"excel"
+        assert get.call_args_list[-1].args[0] == "https://portfoliomanager.energystar.gov/pm/new"
+
+    def test_meter_download_finds_new_notice_with_a_lower_id(self):
+        # ESPM replaces the previous download's notice, and the new one's id can be lower, so `53609131` can be followed
+        # by `53609103`
+        stale = self._notification(53609131, "CUSTOMPORTFOLIODOWNLOAD", url="/stale")
+        new_download = self._notification(53609103, "CUSTOMPORTFOLIODOWNLOAD", url="/new")
+
+        result, get = self._run_meter_download([[stale], [stale], [new_download]])
 
         assert result == b"excel"
         assert get.call_args_list[-1].args[0] == "https://portfoliomanager.energystar.gov/pm/new"
@@ -545,14 +556,13 @@ class PortfolioManagerSingleReportXSLX(TestCase):
         self.assertTrue(new_file.exists())
 
         # TODO: load the xlsx file and ensure that it has the right tabs
-        workbook = open_workbook(new_file)
-        self.assertIn("Property", workbook.sheet_names())
-        self.assertIn("Meters", workbook.sheet_names())
-        self.assertIn("Meter Entries", workbook.sheet_names())
+        workbook = load_workbook(new_file)
+        self.assertIn("Property", workbook.sheetnames)
+        self.assertIn("Meters", workbook.sheetnames)
+        self.assertIn("Meter Entries", workbook.sheetnames)
 
         # verify that the Property worksheet has the PM id in it
-        sheet = workbook.sheet_by_name("Property")
-        self.assertTrue(str(pm_id) in str(sheet._cell_values))
+        self.assertTrue(str(pm_id) in str(list(workbook["Property"].values)))
 
     @pm_skip_test_check
     def test_single_report_view(self):
