@@ -714,8 +714,8 @@ class PortfolioManagerImport:
                     return content
                 total, ids = properties
                 # Portfolio Manager leaves out ids that aren't in the account, so a download with fewer properties is
-                # the requested one if another attempt gives the same
-                if ids <= requested and (total == len(requested) or properties == previous):
+                # the requested one if another attempt gives the same. One with more is always another request's
+                if ids <= requested and (total == len(requested) or (total < len(requested) and properties == previous)):
                     return content
                 previous = properties
                 error = PMError("Portfolio Manager returned another request's custom download from this account; try again.")
@@ -823,6 +823,9 @@ class PortfolioManagerImport:
             )
         except requests.exceptions.SSLError as e:
             raise PMError("SSL Error in Portfolio Manager Query; check VPN/Network/Proxy.") from e
+        except requests.exceptions.RequestException as e:
+            # e.g., an interrupted download, while another request regenerated the file
+            raise _DownloadFailedError(f"Couldn't download the generated report: {e}") from e
         if response.status_code != status.HTTP_200_OK:
             error_message = "Unsuccessful response from GET trying to download generated report;"
             error_message += f"Returned with a status code = {response.status_code};"

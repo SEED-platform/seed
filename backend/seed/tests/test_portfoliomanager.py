@@ -18,6 +18,7 @@ from unittest import mock, skipUnless
 import openpyxl
 import pandas as pd
 import pytest
+import requests
 import xmltodict
 from django.test import TestCase
 from django.urls import reverse_lazy
@@ -136,7 +137,21 @@ class PortfolioManagerImportTest(TestCase):
 
     def test_meter_download_retries_a_failed_download(self):
         own = self._download(1, [1])
-        result, _ = self._run_meter_download(self._pages(2), downloads=[mock.Mock(status_code=500), own])
+        for failure in (
+            mock.Mock(status_code=500),
+            # e.g., while another request regenerated the file
+            requests.exceptions.ChunkedEncodingError("Response ended prematurely"),
+            requests.exceptions.ConnectionError(),
+            requests.exceptions.Timeout(),
+        ):
+            with self.subTest(failure=failure):
+                result, _ = self._run_meter_download(self._pages(2), downloads=[failure, own])
+                assert result == own.content
+
+    def test_meter_download_retries_a_larger_download(self):
+        # a download with more properties than requested is another request's, even if it comes twice
+        other, own = self._download(2, [1]), self._download(1, [1])
+        result, _ = self._run_meter_download(self._pages(3), downloads=[other, other, own])
         assert result == own.content
 
     def test_meter_download_gives_up_on_other_requests_downloads(self):
