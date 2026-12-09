@@ -3,12 +3,16 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import hashlib
 import json
 import logging
 import re
+import secrets
 import time
-from datetime import datetime
+from datetime import date, datetime
+from io import BytesIO
 
+import openpyxl
 import requests
 import xmltodict
 from django.http import HttpResponse, JsonResponse
@@ -25,8 +29,65 @@ _log = logging.getLogger(__name__)
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
+# How many times to ask Portfolio Manager for a meter download that another request replaced
+METER_DOWNLOAD_ATTEMPTS = 3
+
+
 class PMError(Exception):
     pass
+
+
+class _DownloadFailedError(PMError):
+    """The custom download's file couldn't be fetched, e.g., while another request regenerated it"""
+
+
+def _inspect_download(content, start_date, end_date):
+    """returns what identifies a custom download: how many properties it has, the ids of those with meters (from its
+    Meters sheet), whether all its meter readings overlap the dates, and a digest of its sheets' rows
+
+    The count includes properties without meters, which aren't listed, but not requested ids that Portfolio Manager left
+    out (e.g., ones that aren't in the account). The download doesn't say which dates it was requested for, so a reading
+    outside them is the only sign of another request's dates. The digest leaves out each sheet's first rows, which say
+    when the download was made. Returns None if the download isn't in that format.
+
+    :param content: bytes, the downloaded .xlsx file
+    :returns: (int, frozenset of ints, bool, str), or None
+    """
+
+    def day(value):
+        return value.date() if isinstance(value, datetime) else value if isinstance(value, date) else None
+
+    try:
+        workbook = openpyxl.load_workbook(BytesIO(content), read_only=True)
+    except Exception:
+        return None
+    try:
+        total, ids, listed, in_range, digest = None, set(), False, True, hashlib.sha256()
+        for sheet in workbook.worksheets:
+            header = None
+            for row in sheet.iter_rows(values_only=True):
+                if header is not None:
+                    digest.update(repr(row).encode())
+                    cells = dict(zip(header, row, strict=False))
+                    value = cells.get("Portfolio Manager ID")
+                    if sheet.title == "Meters" and (isinstance(value, (int, float)) or (isinstance(value, str) and value.isdigit())):
+                        ids.add(int(value))
+                    # Portfolio Manager only includes readings within the dates, but overlapping them is enough here.
+                    # Delivered meters' readings have a delivery date instead, and "Not Available" for the others
+                    first, last = (day(cells.get(column)) or day(cells.get("Delivery Date")) for column in ("Start Date", "End Date"))
+                    if (first and first > end_date.date()) or (last and last < start_date.date()):
+                        in_range = False
+                elif "Portfolio Manager ID" in row:
+                    header = row
+                    listed = listed or sheet.title == "Meters"
+                elif sheet.title == "Meters" and (match := re.fullmatch(r"Total Properties: (\d+)", str(row[0] if row else "").strip())):
+                    total = int(match[1])
+        return None if total is None or not listed else (total, frozenset(ids), in_range, digest.hexdigest())
+    except Exception:
+        # a read-only workbook's sheets are parsed as they're read, so a malformed one fails here
+        return None
+    finally:
+        workbook.close()
 
 
 class PortfolioManagerSerializer(serializers.Serializer):
@@ -648,6 +709,46 @@ class PortfolioManagerImport:
             raise PMError("SSL Error in Portfolio Manager Query; check VPN/Network/Proxy.") from e
 
     def generate_and_download_meter_data(self, pm_property_ids: list[int], start_date: datetime, end_date: datetime):
+        """returns the Portfolio Manager custom download (an .xlsx file) of the properties' meters, with their readings
+        between the dates
+
+        An account has one custom download, which every request regenerates. So a request that overlaps another one on
+        the same account (e.g., from another client) can get the other request's file, or fail to fetch one. Either way,
+        the download is requested again, a few seconds later.
+        """
+        try:
+            requested = {int(i) for i in pm_property_ids}
+        except (TypeError, ValueError):
+            # ids that aren't numbers can't be compared with the download's, so it's returned unchecked
+            return self._request_meter_download(pm_property_ids, start_date, end_date)
+
+        previous = None
+        for attempt in range(1, METER_DOWNLOAD_ATTEMPTS + 1):
+            try:
+                content = self._request_meter_download(pm_property_ids, start_date, end_date)
+            except _DownloadFailedError as e:
+                error = e
+            else:
+                download = _inspect_download(content, start_date, end_date)
+                if download is None:
+                    # a format that can't be checked
+                    return content
+                total, ids, in_range, _ = download
+                # A download that lists every requested property, with readings within the dates, is the requested one.
+                # But properties without meters aren't listed, and Portfolio Manager leaves out ids that aren't in the
+                # account, so otherwise it's the requested one only if another attempt gives the same rows. One with more
+                # properties is another's
+                if in_range and ids <= requested and total <= len(requested) and (ids == requested or download == previous):
+                    return content
+                previous = download
+                error = PMError("Portfolio Manager returned another request's custom download from this account; try again.")
+            if attempt < METER_DOWNLOAD_ATTEMPTS:
+                # with jitter, so that overlapping requests stop overlapping
+                time.sleep(5 * attempt + secrets.randbelow(5000) / 1000)
+        raise error
+
+    def _request_meter_download(self, pm_property_ids, start_date, end_date):
+        """returns a new Portfolio Manager custom download of the properties' meters, which isn't checked"""
         # login if needed
         if not self.authenticated_headers:
             self.login_and_set_cookie_header()
@@ -745,10 +846,13 @@ class PortfolioManagerImport:
             )
         except requests.exceptions.SSLError as e:
             raise PMError("SSL Error in Portfolio Manager Query; check VPN/Network/Proxy.") from e
+        except requests.exceptions.RequestException as e:
+            # e.g., an interrupted download, while another request regenerated the file
+            raise _DownloadFailedError(f"Couldn't download the generated report: {e}") from e
         if response.status_code != status.HTTP_200_OK:
             error_message = "Unsuccessful response from GET trying to download generated report;"
             error_message += f"Returned with a status code = {response.status_code};"
-            raise PMError(error_message)
+            raise _DownloadFailedError(error_message)
 
         return response.content
 
