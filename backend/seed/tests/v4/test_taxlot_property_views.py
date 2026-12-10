@@ -125,6 +125,24 @@ class TaxLotPropertyViewTests(DataMappingBaseTestCase):
         self.assertEqual(list(column_defs[-1].keys()), ["field", "headerName", "sortable", "context"])
         self.assertIn(column_defs[0]["context"]["filterType"], {"text", "number", "date", "boolean"})
 
+    def test_inventory_filter_column_defs_mark_derived_columns(self):
+        """The grid shows an icon in derived columns' headers"""
+        derived_column = DerivedColumn.objects.create(
+            name="Half EUI", expression="$a / 2", organization=self.org, inventory_type=DerivedColumn.PROPERTY_TYPE
+        )
+        derived_name = ColumnSerializer(derived_column.column).data["name"]
+        url = (
+            reverse("api:v4:tax_lot_properties-filter")
+            + f"?inventory_type=property&cycle_id={self.cycle.pk}&organization_id={self.org.pk}&page=1&per_page=10"
+        )
+
+        column_defs = self.client.post(url, content_type="application/json").json()["column_defs"]
+
+        derived = [c["field"] for c in column_defs if c.get("context", {}).get("derived")]
+        self.assertEqual(derived, [derived_name])
+        # and still with its filter type
+        self.assertEqual(next(c for c in column_defs if c["field"] == derived_name)["context"]["filterType"], "number")
+
     def test_inventory_filter_column_defs_use_only_organization_profiles(self):
         url = (
             reverse("api:v4:tax_lot_properties-filter")

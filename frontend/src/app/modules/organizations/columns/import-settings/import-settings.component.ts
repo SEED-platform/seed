@@ -1,13 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject, type OnDestroy, ViewEncapsulation } from '@angular/core'
+import type { FormGroupDirective } from '@angular/forms'
 import { FormControl, FormGroup, Validators } from '@angular/forms'
-import { MatDialog } from '@angular/material/dialog'
 import { Router } from '@angular/router'
-import { Subject, takeUntil } from 'rxjs'
-import type { Column, ProgressResponse } from '@seed/api'
+import { TranslocoService } from '@jsverse/transloco'
+import { finalize, Subject } from 'rxjs'
+import type { Column } from '@seed/api'
 import { ColumnService } from '@seed/api'
 import { SharedImports } from '@seed/directives'
+import { UploaderService } from '@seed/services/uploader/uploader.service'
 import { naturalSort } from '@seed/utils'
-import { UpdateModalComponent } from '../modal/update-modal.component'
+import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { saveColumnChanges } from '../column-update'
 
 type ColumnChangeSet = {
   is_excluded_from_hash: boolean;
@@ -24,8 +27,10 @@ type ColumnChangeSet = {
 export class ImportSettingsComponent implements OnDestroy {
   protected _columnService = inject(ColumnService)
   protected readonly _unsubscribeAll$ = new Subject<void>()
-  private _dialog = inject(MatDialog)
   private _router = inject(Router)
+  private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
+  private _uploaderService = inject(UploaderService)
   columns: Column[]
   excludedColumns: Column[]
   emptyColumns: Column[]
@@ -34,6 +39,7 @@ export class ImportSettingsComponent implements OnDestroy {
   removedEmptyColumns: Column[] = []
   removedMergeProtectedColumns: Column[] = []
   dirty = false
+  isSaving = false
   type: string
   addEmptyForm = new FormGroup({
     column: new FormControl<number | null>(null, [Validators.required]),
@@ -63,17 +69,29 @@ export class ImportSettingsComponent implements OnDestroy {
     for (const column of this.columns.filter((c) => this.columnChanged(c))) {
       changes[column.id] = this.columnChangeset(column)
     }
-    if (Object.keys(changes).length > 0) {
-      this._columnService
-        .updateMultipleColumns(this.columns[0].organization_id, this.type, changes)
-        .subscribe((response: ProgressResponse) => {
-          const dialogRef = this._dialog.open(UpdateModalComponent, {
-            width: '40rem',
-            data: { progressResponse: response },
-          })
-          dialogRef.afterClosed().pipe(takeUntil(this._unsubscribeAll$)).subscribe()
-        })
-    }
+    this.dirty = false
+    if (!Object.keys(changes).length) return
+
+    this.isSaving = true
+    // Not stopped on destroy, since leaving the page saves the changes too
+    saveColumnChanges({
+      columnService: this._columnService,
+      snackBar: this._snackBar,
+      transloco: this._transloco,
+      uploaderService: this._uploaderService,
+      organizationId: this.columns[0].organization_id,
+      tableName: this.type,
+      changes,
+    })
+      .pipe(
+        finalize(() => {
+          this.isSaving = false
+        }),
+      )
+      .subscribe((saved) => {
+        // Keep the changes to try again
+        if (!saved) this.dirty = true
+      })
   }
 
   columnChanged(column: Column): boolean {
@@ -120,7 +138,11 @@ export class ImportSettingsComponent implements OnDestroy {
     return changeset
   }
 
+  // Also after saving, when the reloaded columns have the saved settings
   prepareColumns(columns: Column[]) {
+    this.removedExcludedColumns = []
+    this.removedEmptyColumns = []
+    this.removedMergeProtectedColumns = []
     this.columns = columns.sort((a, b) => naturalSort(a.display_name, b.display_name))
     this.excludedColumns = columns.filter((c) => c.is_excluded_from_hash)
     this.emptyColumns = columns.filter((c) => c.recognize_empty)
@@ -139,25 +161,29 @@ export class ImportSettingsComponent implements OnDestroy {
     return this.columns.filter((c) => c.merge_protection !== 'Favor Existing')
   }
 
-  addExcluded() {
+  // Resets the form's submitted state too, so its empty required column isn't shown as an error
+  addExcluded(formDirective?: FormGroupDirective) {
     this.excludedColumns.push(this.columns.find((c) => c.id === this.addExcludeForm.get('column').value))
     this.excludedColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
     this.dirty = true
-    this.addExcludeForm.reset()
+    if (formDirective) formDirective.resetForm()
+    else this.addExcludeForm.reset()
   }
 
-  addEmpty() {
+  addEmpty(formDirective?: FormGroupDirective) {
     this.emptyColumns.push(this.columns.find((c) => c.id === this.addEmptyForm.get('column').value))
     this.emptyColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
     this.dirty = true
-    this.addEmptyForm.reset()
+    if (formDirective) formDirective.resetForm()
+    else this.addEmptyForm.reset()
   }
 
-  addMerge() {
+  addMerge(formDirective?: FormGroupDirective) {
     this.mergeProtectedColumns.push(this.columns.find((c) => c.id === this.addMergeProtectedForm.get('column').value))
     this.mergeProtectedColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
     this.dirty = true
-    this.addMergeProtectedForm.reset()
+    if (formDirective) formDirective.resetForm()
+    else this.addMergeProtectedForm.reset()
   }
 
   removeExcluded(column: Column) {

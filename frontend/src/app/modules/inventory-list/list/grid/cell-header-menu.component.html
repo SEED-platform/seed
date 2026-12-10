@@ -1,7 +1,13 @@
 <!-- TRIGGER -->
 <div class="flex w-full justify-between gap-4 overflow-hidden" #trigger *transloco="let t">
   <div class="flex gap-4">
-    <span class="my-auto">{{ params.displayName }}</span>
+    <span class="my-auto flex items-center gap-1">
+      {{ params.displayName }}
+      @if (isDerived) {
+        <span class="material-icons text-base text-secondary" [matTooltip]="t('Derived Column')" aria-hidden="true">link</span>
+        <span class="sr-only">({{ t('Derived Column') }})</span>
+      }
+    </span>
     @if (sortIcon) {
       <mat-icon class="scale-50" [svgIcon]="sortIcon"></mat-icon>
     }

@@ -29,6 +29,7 @@ export class CellHeaderMenuComponent implements IHeaderAngularComp, AfterViewIni
   private _vcr = inject(ViewContainerRef)
   column: Column<unknown>
   gridApi: GridApi
+  isDerived = false
   opened = false
   orgId: number
   orgUserId: number
@@ -44,6 +45,7 @@ export class CellHeaderMenuComponent implements IHeaderAngularComp, AfterViewIni
   agInit(params: IHeaderParams & { currentUser: CurrentUser; getUserSettings: () => OrganizationUserSettings; type: InventoryType }): void {
     this.params = params
     this.column = params.column
+    this.setDerived(params)
     this.gridApi = params.api
     this.type = params.type
     const { org_id, org_user_id } = params.currentUser
@@ -207,7 +209,14 @@ export class CellHeaderMenuComponent implements IHeaderAngularComp, AfterViewIni
     }
   }
 
-  refresh() {
+  // The API marks derived columns, which the header shows with the same icon as the detail page
+  setDerived(params: IHeaderParams) {
+    this.isDerived = (params.column.getColDef().context as { derived?: boolean } | undefined)?.derived === true
+  }
+
+  refresh(params: IHeaderParams) {
+    this.params = params
+    this.setDerived(params)
     return true
   }
 

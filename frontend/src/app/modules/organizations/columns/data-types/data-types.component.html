@@ -32,10 +32,13 @@
       </div>
       <mat-paginator [pageSizeOptions]="[10, 20]" showFirstLastButtons aria-label="Select page"></mat-paginator>
 
-      <div class="my-4">
-        <button [disabled]="dataTypesForm.invalid" mat-flat-button color="primary">
-          <span>{{ t('Save Changes') }}</span>
+      <div class="my-4 flex items-center gap-2">
+        <button [disabled]="dataTypesForm.invalid || isSaving" mat-flat-button color="primary">
+          {{ isSaving ? t('Saving…') : t('Save Changes') }}
         </button>
+        @if (isSaving) {
+          <mat-progress-spinner [diameter]="24" mode="indeterminate" aria-hidden="true"></mat-progress-spinner>
+        }
       </div>
     </form>
   </seed-page-table-container>
