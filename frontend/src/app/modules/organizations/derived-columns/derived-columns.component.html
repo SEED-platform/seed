@@ -26,10 +26,21 @@
         <ng-container matColumnDef="actions">
           <th class="pr-24 text-right select-none" *matHeaderCellDef mat-header-cell>Actions</th>
           <td class="w-50 text-right" *matCellDef="let dc" mat-cell>
-            <button class="mr-2" (click)="editDerivedColumn(dc)" mat-icon-button>
+            <button
+              class="mr-2"
+              [attr.aria-label]="'Edit derived column' | transloco"
+              [matTooltip]="'Edit derived column' | transloco"
+              (click)="editDerivedColumn(dc)"
+              mat-icon-button
+            >
               <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
             </button>
-            <button (click)="deleteDerivedColumn(dc)" mat-icon-button>
+            <button
+              [attr.aria-label]="'Delete derived column' | transloco"
+              [matTooltip]="'Delete derived column' | transloco"
+              (click)="deleteDerivedColumn(dc)"
+              mat-icon-button
+            >
               <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
             </button>
           </td>

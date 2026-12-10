@@ -52,7 +52,13 @@
     <mat-form-field class="w-full">
       <mat-label>{{ t('ESPM Password') }}</mat-label>
       <input [(ngModel)]="password" [type]="showPassword ? 'text' : 'password'" [disabled]="busy" matInput autocomplete="new-password" />
-      <button (click)="showPassword = !showPassword" mat-icon-button matSuffix type="button">
+      <button
+        [attr.aria-label]="(showPassword ? 'Hide password' : 'Show password') | transloco"
+        (click)="showPassword = !showPassword"
+        mat-icon-button
+        matSuffix
+        type="button"
+      >
         <mat-icon [svgIcon]="showPassword ? 'fa-solid:eye-slash' : 'fa-solid:eye'"></mat-icon>
       </button>
     </mat-form-field>

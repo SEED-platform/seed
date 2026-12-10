@@ -10,7 +10,11 @@
 >
   <!-- Navigation header hook -->
   <ng-container verticalNavigationContentHeader>
-    <div class="flex h-20 cursor-pointer items-center justify-center" [routerLink]="['/']" aria-label="Dashboard" role="button">
+    <a
+      class="flex h-20 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      [routerLink]="['/']"
+      [attr.aria-label]="'Dashboard' | transloco"
+    >
       <div
         class="rounded-md bg-white p-0.5"
         [class.w-14]="!brandingLogoUrl || navigationAppearance === 'dense'"
@@ -19,18 +23,18 @@
         <img
           class="pointer-events-none max-h-14 w-full object-contain select-none"
           [src]="brandingLogoUrl || 'images/logo.svg'"
-          [alt]="brandingLogoUrl ? '' : 'SEED Platform logo'"
+          [alt]="brandingLogoUrl ? '' : ('SEED Platform logo' | transloco)"
         />
       </div>
-    </div>
+    </a>
   </ng-container>
 
   <!-- Navigation footer hook -->
   <ng-container verticalNavigationFooter>
     <div class="hidden p-5 md:flex">
       <button
-        [attr.aria-label]="navigationAppearance === 'default' ? 'Collapse navigation' : 'Expand navigation'"
-        [title]="navigationAppearance === 'default' ? 'Collapse navigation' : 'Expand navigation'"
+        [attr.aria-label]="(navigationAppearance === 'default' ? 'Collapse navigation' : 'Expand navigation') | transloco"
+        [matTooltip]="(navigationAppearance === 'default' ? 'Collapse navigation' : 'Expand navigation') | transloco"
         (click)="toggleNavigationAppearance()"
         mat-icon-button
       >
@@ -48,7 +52,12 @@
   >
     <div class="flex items-center gap-2 pr-2">
       <!-- Navigation toggle button -->
-      <button class="inline-flex md:hidden" (click)="toggleNavigation('mainNavigation')" mat-icon-button>
+      <button
+        class="inline-flex md:hidden"
+        [attr.aria-label]="'Toggle navigation' | transloco"
+        (click)="toggleNavigation('mainNavigation')"
+        mat-icon-button
+      >
         <mat-icon svgIcon="heroicons-outline:bars-3"></mat-icon>
       </button>
 

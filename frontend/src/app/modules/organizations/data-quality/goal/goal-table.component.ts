@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { DataQualityService, LabelService, OrganizationService } from '@seed/api'
@@ -18,7 +18,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-data-quality-goal-table',
   templateUrl: './goal-table.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
+  imports: [TranslocoPipe, CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
 })
 export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnInit {
   @Input() currentRules: Rule[]

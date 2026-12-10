@@ -34,7 +34,13 @@
     @for (prop of selectedProperties; track prop.property_id) {
       <div class="flex items-center justify-between rounded-sm border border-gray-200 px-3 py-1.5 text-sm">
         <span>{{ prop.property_display_name || 'Property ' + prop.property_id }}</span>
-        <button class="scale-75" (click)="removeProperty(prop)" mat-icon-button matTooltip="Remove">
+        <button
+          class="scale-75"
+          [attr.aria-label]="'Remove property' | transloco"
+          [matTooltip]="'Remove' | transloco"
+          (click)="removeProperty(prop)"
+          mat-icon-button
+        >
           <mat-icon class="text-red-600" svgIcon="fa-solid:xmark"></mat-icon>
         </button>
       </div>

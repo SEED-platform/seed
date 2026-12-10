@@ -12,7 +12,12 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button (click)="removeExcluded(c)" mat-icon-button>
+              <button
+                [attr.aria-label]="'Remove column' | transloco"
+                [matTooltip]="'Remove column' | transloco"
+                (click)="removeExcluded(c)"
+                mat-icon-button
+              >
                 <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
               </button>
             </div>
@@ -49,7 +54,12 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button (click)="removeEmpty(c)" mat-icon-button>
+              <button
+                [attr.aria-label]="'Remove column' | transloco"
+                [matTooltip]="'Remove column' | transloco"
+                (click)="removeEmpty(c)"
+                mat-icon-button
+              >
                 <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
               </button>
             </div>
@@ -87,7 +97,12 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button (click)="removeMergeProtected(c)" mat-icon-button>
+              <button
+                [attr.aria-label]="'Remove column' | transloco"
+                [matTooltip]="'Remove column' | transloco"
+                (click)="removeMergeProtected(c)"
+                mat-icon-button
+              >
                 <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
               </button>
             </div>

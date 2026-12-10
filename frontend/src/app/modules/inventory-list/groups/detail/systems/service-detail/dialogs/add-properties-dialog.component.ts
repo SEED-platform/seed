@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, type OnInit } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { tap } from 'rxjs'
 import type { GroupProperty } from '@seed/api'
 import { GroupsService } from '@seed/api'
@@ -17,7 +18,7 @@ export type AddPropertiesDialogData = {
   selector: 'seed-add-properties-dialog',
   templateUrl: './add-properties-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule],
+  imports: [TranslocoPipe, MaterialImports, ReactiveFormsModule],
 })
 export class AddPropertiesDialogComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<AddPropertiesDialogComponent>)

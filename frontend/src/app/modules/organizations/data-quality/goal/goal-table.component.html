@@ -48,10 +48,21 @@
     <ng-container matColumnDef="actions">
       <th class="pr-24 text-right select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
       <td class="w-50 text-right" *matCellDef="let rule" mat-cell>
-        <button class="mr-2" (click)="editRule(rule)" mat-icon-button>
+        <button
+          class="mr-2"
+          [attr.aria-label]="'Edit rule' | transloco"
+          [matTooltip]="'Edit rule' | transloco"
+          (click)="editRule(rule)"
+          mat-icon-button
+        >
           <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
         </button>
-        <button (click)="deleteRule(rule)" mat-icon-button>
+        <button
+          [attr.aria-label]="'Delete rule' | transloco"
+          [matTooltip]="'Delete rule' | transloco"
+          (click)="deleteRule(rule)"
+          mat-icon-button
+        >
           <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
         </button>
       </td>
