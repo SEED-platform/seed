@@ -21,6 +21,7 @@ from seed.serializers.building_file import BuildingFileSerializer
 from seed.serializers.properties import PropertyViewAsStateSerializer
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.utils.viewsets import SEEDOrgReadOnlyModelViewSet
+from seed.utils.xml import open_zip, read_zip_member, zip_xml_members
 
 
 @extend_schema_view(
@@ -113,18 +114,12 @@ class BuildingFileViewSet(SEEDOrgReadOnlyModelViewSet):
         messages = {"errors": [], "warnings": []}
 
         if file_extension == ".zip":
-            # ZIP FILE, extract and process files one by one
-            # print("This file is a ZIP")
-
-            with zipfile.ZipFile(the_file, "r", zipfile.ZIP_STORED) as openzip:
-                filelist = openzip.infolist()
-                for f in filelist:
-                    # print("FILE: {}".format(f.filename))
-                    # process xml files
-                    if ".xml" in f.filename and "__MACOSX" not in f.filename:
-                        # print("PROCESSING file: {}".format(f.filename))
+            # ZIP FILE, extract and process the XML files one by one
+            try:
+                with open_zip(the_file) as openzip:
+                    for f in zip_xml_members(openzip):
                         with NamedTemporaryFile() as data_file:
-                            data_file.write(openzip.read(f))
+                            data_file.write(read_zip_member(openzip, f))
                             data_file.seek(0)
                             size = os.path.getsize(data_file.name)
                             content_type = "text/xml"
@@ -153,6 +148,11 @@ class BuildingFileViewSet(SEEDOrgReadOnlyModelViewSet):
                         else:
                             # capture a real property_state (not None)
                             property_state = property_state_tmp
+            except zipfile.BadZipFile as e:
+                return JsonResponse(
+                    {"success": False, "status": "error", "message": {"errors": [str(e)], "warnings": []}},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         else:
             # just an XML

@@ -10,13 +10,13 @@ import json
 import locale
 import os
 import secrets
-import tempfile
 import traceback
 import zipfile
 from _csv import Error
 from bisect import bisect_right
 from collections import defaultdict, namedtuple
 from datetime import UTC, date, datetime
+from io import BytesIO
 from itertools import chain
 from math import ceil
 from uuid import uuid4
@@ -97,6 +97,7 @@ from seed.utils.goals import get_state_pairs
 from seed.utils.import_file import get_import_file_table_mappings
 from seed.utils.match import update_sub_progress_total
 from seed.utils.ubid import decode_unique_ids
+from seed.utils.xml import read_zip_member, zip_xml_members
 
 _log = get_task_logger(__name__)
 
@@ -492,9 +493,8 @@ def map_row_chunk(ids, file_pk, source_type, prog_key, **kwargs):
                             # else, the user uploaded a sole xml file and we can just use that one.
                             if from_zipfile:
                                 with zipfile.ZipFile(import_file.file, "r", zipfile.ZIP_STORED) as openzip:
-                                    new_file = SimpleUploadedFile(
-                                        name=xml_filename, content=openzip.read(xml_filename), content_type="application/xml"
-                                    )
+                                    content = read_zip_member(openzip, openzip.getinfo(xml_filename))
+                                    new_file = SimpleUploadedFile(name=xml_filename, content=content, content_type="application/xml")
                             else:
                                 xml_filename = import_file.uploaded_filename
                                 if xml_filename == "":
@@ -2029,11 +2029,10 @@ def _validate_use_cases(file_pk, progress_key):
 
         # if this is a zip, ensure all zipped versions are the same...
         if zipfile.is_zipfile(import_file.file.name):
-            with zipfile.ZipFile(import_file.file, "r") as zip_file, tempfile.TemporaryDirectory() as temp_dir:
-                zip_file.extractall(path=temp_dir)
-                for file_name in zip_file.namelist():
+            with zipfile.ZipFile(import_file.file, "r") as zip_file:
+                for info in zip_xml_members(zip_file):
                     bs = BuildingSync()
-                    bs.import_file(f"{temp_dir}/{file_name}")
+                    bs.import_file(BytesIO(read_zip_member(zip_file, info)))
                     if found_version == 0:
                         found_version = bs.version
                     elif found_version != bs.version:

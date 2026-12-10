@@ -5,8 +5,8 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import logging
 from datetime import datetime
+from xml.parsers.expat import ExpatError
 
-import xlrd
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
 from django.http import JsonResponse
@@ -239,11 +239,8 @@ class ImportFileViewSet(viewsets.ViewSet, OrgMixin):
             resp = {"status": "error", "message": "Could not find import file with pk=" + str(pk)}
             return JsonResponse(resp, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            has_meter_tab = bool({"Meter Entries", "Monthly Usage"} & set(xlrd.open_workbook(import_file.file.path).sheet_names()))
-            return JsonResponse({"status": "success", "data": has_meter_tab})
-        except xlrd.XLRDError:
-            return JsonResponse({"status": "success", "data": False})
+        has_meter_tab = bool({"Meter Entries", "Monthly Usage"} & set(reader.excel_sheet_names(import_file.file.path)))
+        return JsonResponse({"status": "success", "data": has_meter_tab})
 
     @extend_schema(
         parameters=[
@@ -1107,9 +1104,14 @@ class ImportFileViewSet(viewsets.ViewSet, OrgMixin):
             return JsonResponse({"status": "error", "message": "Must pass view_id or system_id"}, status=status.HTTP_400_BAD_REQUEST)
 
         result = {}
-        meters_parser = MetersParser.factory(
-            import_file.local_file, org_id, source_type=Meter.GREENBUTTON, property_id=property_id, system_id=system_id
-        )
+        try:
+            meters_parser = MetersParser.factory(
+                import_file.local_file, org_id, source_type=Meter.GREENBUTTON, property_id=property_id, system_id=system_id
+            )
+        except (ValueError, ExpatError) as e:
+            return JsonResponse(
+                {"status": "error", "message": f"Could not parse the Green Button file: {e}"}, status=status.HTTP_400_BAD_REQUEST
+            )
         result["validated_type_units"] = meters_parser.validated_type_units()
         result["proposed_imports"] = meters_parser.proposed_imports
 

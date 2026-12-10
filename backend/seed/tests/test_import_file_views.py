@@ -9,8 +9,10 @@ import os
 import pathlib
 from ast import literal_eval
 from datetime import datetime
+from io import BytesIO
 from unittest.mock import patch
 
+import openpyxl
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse, reverse_lazy
 from django.utils.timezone import get_current_timezone
@@ -468,6 +470,26 @@ class TestMeterViewSet(DataMappingBaseTestCase):
         refreshed_import_file = ImportFile.objects.get(pk=xml_import_file.id)
         self.assertEqual(refreshed_import_file.matching_results_data, {"property_id": self.property_view_1.property_id, "system_id": None})
 
+    def test_green_button_preview_of_unparsable_file(self):
+        for content, error in (
+            (b"<!DOCTYPE feed [<!ATTLIST entry a CDATA 'x'>]><feed><entry/></feed>", "XML DTD/DOCTYPE declarations are not allowed"),
+            (b"<feed><entry>", "no element found: line 1, column 13"),
+            (b"<r/>", "The file is not a Green Button feed"),
+        ):
+            with self.subTest(error=error):
+                xml_import_file = ImportFile.objects.create(
+                    import_record=self.import_record,
+                    source_type=SEED_DATA_SOURCES[GREEN_BUTTON][1],
+                    uploaded_filename="greenbutton.xml",
+                    file=SimpleUploadedFile(name="greenbutton.xml", content=content),
+                    cycle=self.cycle,
+                )
+
+                url = reverse("api:v3:import_files-greenbutton-meters-preview", kwargs={"pk": xml_import_file.id})
+                result = self.client.get(url, {"organization_id": self.org.pk, "view_id": self.property_view_1.id})
+                self.assertEqual(result.status_code, 400)
+                self.assertEqual(result.json()["message"], f"Could not parse the Green Button file: {error}")
+
     def test_parsed_meters_confirmation_returns_unlinkable_pm_property_ids(self):
         PropertyState.objects.all().delete()
 
@@ -486,6 +508,17 @@ class TestMeterViewSet(DataMappingBaseTestCase):
         ]
 
         self.assertCountEqual(result_dict.get("unlinkable_pm_ids"), expectation)
+
+
+def date_out_of_range_xlsx():
+    """returns an .xlsx file with a date after 9999, which Excel can't show"""
+    workbook = openpyxl.Workbook()
+    workbook.active.append(["Date"])
+    workbook.active.append([5487001])
+    workbook.active["A2"].number_format = "yyyy-mm-dd"
+    data = BytesIO()
+    workbook.save(data)
+    return data.getvalue()
 
 
 def first_five_rows_helper(headers, raw_data):
@@ -507,6 +540,15 @@ class DataImporterViewTests(DataMappingBaseTestCase):
         self.user = User.objects.create_user(email="test_user@demo.com", **user_details)
         self.org, _, _ = create_organization(self.user, "my org")
         self.client.login(**user_details)
+
+    def test_upload_of_unreadable_spreadsheet(self):
+        import_record = ImportRecord.objects.create(super_organization=self.org, access_level_instance=self.org.root)
+        url = reverse_lazy("api:v3:upload-list") + f"?organization_id={self.org.id}&import_record={import_record.id}"
+        response = self.client.post(url, {"file": SimpleUploadedFile("dates.xlsx", date_out_of_range_xlsx())})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("outside the limits for dates", response.json()["message"])
+        self.assertFalse(ImportFile.objects.filter(import_record=import_record).exists())
 
     def test_get_raw_column_names(self):
         """Make sure we get column names back in a format we expect."""

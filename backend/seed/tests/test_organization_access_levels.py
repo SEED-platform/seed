@@ -9,13 +9,16 @@ import shutil
 import time
 from unittest.mock import patch
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
+from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse_lazy
 
 from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import Column, Organization, Property, TaxLot
 from seed.test_helpers.fake import FakePropertyFactory, FakePropertyViewFactory
+from seed.tests.test_import_file_views import date_out_of_range_xlsx
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.views.v3 import access_levels
 from seed.views.v3.access_levels import _uploads_subdir
@@ -584,6 +587,13 @@ class TestOrganizationViews(AccessLevelBaseTestCase):
         delete = next(i for i, sql in enumerate(sqls) if sql.startswith("DELETE") and f'"{ali_table}"' in sql)
         assert lock < delete
         assert not AccessLevelInstance.objects.filter(organization=self.org, depth__gt=1).exists()
+
+    def test_importer_rejects_unreadable_spreadsheets(self):
+        url = reverse_lazy("api:v3:organization-access_levels-importer", args=[self.org.id])
+        body = encode_multipart(BOUNDARY, {"file": SimpleUploadedFile("levels.xlsx", date_out_of_range_xlsx())})
+        response = self.client.put(url, data=body, content_type=MULTIPART_CONTENT)
+        assert response.status_code == 400
+        assert "outside the limits for dates" in response.json()["message"]
 
     def test_add_alis_from_file_rejects_files_outside_uploads(self):
         self.org.access_level_names = ["top level", "Sector", "Sub Sector", "Partner"]

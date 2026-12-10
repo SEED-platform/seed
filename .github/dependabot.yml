@@ -18,8 +18,6 @@ updates:
       - "Maintenance"
     ignore:
       - dependency-name: "buildingid"
-      - dependency-name: "pandas"
-      - dependency-name: "xlrd"
 
   - package-ecosystem: "github-actions"
     directory: "/"

@@ -3,13 +3,16 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import gzip
+import pathlib
 from datetime import datetime
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
 from seed.landing.models import SEEDUser as User
-from seed.models import PropertyView, StatusLabel
+from seed.models import BuildingFile, PropertyView, StatusLabel
 from seed.test_helpers.fake import (
     FakeColumnFactory,
     FakeCycleFactory,
@@ -50,3 +53,22 @@ class InventoryViewTests(DeleteModelsTestCase):
         self.assertIn(f"<GrossFloorArea>{state.gross_floor_area}.0</GrossFloorArea>", response.content.decode("utf-8"))
         # the XML includes uploaded files' elements, so it is downloaded rather than shown in the browser
         self.assertEqual(response["Content-Disposition"], f'attachment; filename="hpxml_property_{pv.id}.xml"')
+
+    def test_get_hpxml_of_unreadable_stored_file(self):
+        data = pathlib.Path(__file__).parent / "data"
+        for name, content, error in (
+            # files stored before DOCTYPEs and gzip were rejected on upload
+            ("internal_entity.xml", (data / "internal_entity.xml").read_bytes(), "XML DTD/DOCTYPE declarations are not allowed"),
+            # libxml2's message varies by version
+            ("audit.xml", gzip.compress((data / "audit.xml").read_bytes()), ""),
+        ):
+            with self.subTest(name=name):
+                state = self.property_state_factory.get_property_state()
+                pv = PropertyView.objects.create(property=self.property_factory.get_property(), cycle=self.cycle, state=state)
+                BuildingFile.objects.create(
+                    file=SimpleUploadedFile(name, content), filename=name, file_type=BuildingFile.HPXML, property_state=state
+                )
+
+                response = self.client.get(reverse("api:v3:properties-hpxml", args=[pv.id]), {"organization_id": self.org.pk})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(f"Could not read the stored HPXML file: {error}", response.json()["message"])

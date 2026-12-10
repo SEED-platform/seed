@@ -3,9 +3,11 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import gzip
 import pathlib
 from os import path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -50,7 +52,35 @@ class TestBuildingFiles(TestCase):
         status, property_state, _property_view, messages = bf.process(self.org.id, self.org.cycles.first())
         self.assertFalse(status)
         self.assertIsNone(property_state)
-        self.assertIn("DOCTYPE", str(messages))
+        self.assertEqual(messages, {"errors": ["XML DTD/DOCTYPE declarations are not allowed"], "warnings": []})
+
+    def test_hpxml_is_validated_after_it_is_parsed(self):
+        # validating while parsing takes quadratic time on some documents
+        with patch("seed.hpxml.hpxml.hpxml_schema", spec=etree.XMLSchema) as schema:
+            hpxml = HPXML()
+            hpxml.import_file(path.join(path.dirname(__file__), "data", "audit.xml"))
+        schema.assertValid.assert_called_once_with(hpxml.tree)
+
+    def test_hpxml_reports_unreadable_and_invalid_files(self):
+        audit = pathlib.Path(path.dirname(__file__), "data", "audit.xml").read_bytes()
+        # libxml2's messages vary by version, so only the schema error's is checked
+        for case, content, error in (
+            # libxml2 before 2.15 would inflate this if it opened the file by name
+            ("gzip", gzip.compress(audit), ""),
+            ("truncated", audit[:200], ""),
+            ("invalid", audit.replace(b"<XMLTransactionHeaderInformation>", b"<Unknown/><XMLTransactionHeaderInformation>"), "Unknown"),
+        ):
+            with self.subTest(case=case):
+                bf = BuildingFile.objects.create(
+                    file=SimpleUploadedFile("bad.xml", content), filename="bad.xml", file_type=BuildingFile.HPXML
+                )
+
+                status, property_state, _property_view, messages = bf.process(self.org.id, self.org.cycles.first())
+                self.assertFalse(status)
+                self.assertIsNone(property_state)
+                self.assertEqual(len(messages["errors"]), 1)
+                self.assertIn(error, messages["errors"][0])
+                self.assertEqual(messages["warnings"], [])
 
     def test_hpxml_export_parses_owner_name(self):
         property_state = SimpleNamespace(

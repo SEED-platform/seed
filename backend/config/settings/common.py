@@ -22,6 +22,11 @@ PROTOCOL = os.environ.get("PROTOCOL", "https")
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = None
 
+# Limits on the XML files in uploaded zip archives (e.g., of BuildingSync files), by their uncompressed sizes in bytes
+ZIP_UPLOAD_MAX_MEMBERS = int(os.environ.get("ZIP_UPLOAD_MAX_MEMBERS", "1000"))
+ZIP_UPLOAD_MAX_MEMBER_SIZE = int(os.environ.get("ZIP_UPLOAD_MAX_MEMBER_SIZE", str(100 * 1024 * 1024)))
+ZIP_UPLOAD_MAX_SIZE = int(os.environ.get("ZIP_UPLOAD_MAX_SIZE", str(500 * 1024 * 1024)))
+
 ASGI_APPLICATION = "config.asgi.seed"
 
 TIME_ZONE = "America/Los_Angeles"

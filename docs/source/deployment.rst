@@ -52,6 +52,19 @@ able to reach SEED through the proxies. For example:
 To unlock a user before the lockout ends, find their IP address in the ``AXES: Locking out`` log message, and run
 ``./manage.py axes_reset_ip_username <ip address> <username>``.
 
+Zip Upload Limits
+-----------------
+
+SEED checks the XML files in uploaded zip archives (e.g., of BuildingSync files) against these limits before it reads
+them, using their uncompressed sizes. Set these environment variables on the web and Celery containers to change them:
+
+* ``ZIP_UPLOAD_MAX_MEMBERS``: XML files per archive (default ``1000``).
+* ``ZIP_UPLOAD_MAX_MEMBER_SIZE``: bytes per XML file (default ``104857600``, 100 MB).
+* ``ZIP_UPLOAD_MAX_SIZE``: bytes for all of an archive's XML files (default ``524288000``, 500 MB).
+
+The XML files must be stored or deflated (the usual zip compression), without a password. In Docker, nginx also limits
+each upload to 75 MB (``client_max_body_size``).
+
 
 Monitoring
 ----------
