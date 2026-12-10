@@ -13,10 +13,10 @@ import { HistoryGridComponent } from './history-grid.component'
 describe('HistoryGridComponent', () => {
   let component: HistoryGridComponent
 
-  const column = (column_name: string, display_name: string, extra: Partial<Column> = {}) =>
-    ({ column_name, display_name, is_extra_data: false, derived_column: null, ...extra }) as Column
-  const profileColumn = (column_name: string, display_name: string, order: number) =>
-    ({ column_name, display_name, order }) as ProfileColumn
+  const column = (id: number, column_name: string, display_name: string, extra: Partial<Column> = {}) =>
+    ({ id, column_name, display_name, is_extra_data: false, derived_column: null, ...extra }) as Column
+  const profileColumn = (id: number, column_name: string, display_name: string, order: number) =>
+    ({ id, column_name, display_name, order }) as ProfileColumn
   const state = (values: Record<string, unknown>) => ({ extra_data: {}, derived_data: {}, ...values }) as unknown as State
 
   beforeEach(() => {
@@ -32,10 +32,10 @@ describe('HistoryGridComponent', () => {
     })
     component = TestBed.runInInjectionContext(() => new HistoryGridComponent())
     component.columns = [
-      column('site_eui', 'Site EUI'),
-      column('address_line_1', 'Address Line 1'),
-      column('format', 'Format', { is_extra_data: true }),
-      column('Score', 'Score', { derived_column: 1 }),
+      column(1, 'site_eui', 'Site EUI'),
+      column(2, 'address_line_1', 'Address Line 1'),
+      column(3, 'format', 'Format', { is_extra_data: true }),
+      column(4, 'Score', 'Score', { derived_column: 1 }),
     ]
     component.view = {
       state: state({ site_eui: 12.5, address_line_1: '1 Main St', extra_data: { format: 'Store' }, derived_data: { Score: -3 } }),
@@ -47,7 +47,7 @@ describe('HistoryGridComponent', () => {
 
   it("shows a profile's fields in the profile's order", () => {
     component.currentProfile = {
-      columns: [profileColumn('address_line_1', 'Address Line 1', 3), profileColumn('site_eui', 'Site EUI', 1), profileColumn('format', 'Format', 2)],
+      columns: [profileColumn(2, 'address_line_1', 'Address Line 1', 3), profileColumn(1, 'site_eui', 'Site EUI', 1), profileColumn(3, 'format', 'Format', 2)],
     } as Profile
     component.getHistory()
 
@@ -74,11 +74,30 @@ describe('HistoryGridComponent', () => {
   })
 
   it("shows extra data and derived columns' values", () => {
-    component.currentProfile = { columns: [profileColumn('format', 'Format', 1), profileColumn('Score', 'Score', 2)] } as Profile
+    component.currentProfile = { columns: [profileColumn(3, 'format', 'Format', 1), profileColumn(4, 'Score', 'Score', 2)] } as Profile
     component.getHistory()
 
     expect(component.rowData.map(({ state }) => state)).toEqual(['Store', -3])
     expect(component.rowData[1]['import.csv']).toBe(4)
     expect(component.rowData[1].changed).toBeTrue()
+  })
+
+  it('identifies derived columns by ID when different tables have the same column name', () => {
+    component.columns.push(column(5, 'site_eui', 'Tax Lot Site EUI', { table_name: 'TaxLotState', derived_column: 2 }))
+    component.view.state.derived_data = { ...component.view.state.derived_data, site_eui: 99 }
+    component.view.history[0].state.derived_data = { ...component.view.history[0].state.derived_data, site_eui: 88 }
+
+    for (const profile of [
+      null,
+      { columns: [profileColumn(1, 'site_eui', 'Site EUI', 1), profileColumn(5, 'site_eui', 'Tax Lot Site EUI', 2)] } as Profile,
+    ]) {
+      component.currentProfile = profile
+      component.getHistory()
+
+      const property = component.rowData.find((row) => row.field === 'Site EUI')
+      const taxLot = component.rowData.find((row) => row.field === 'Tax Lot Site EUI')
+      expect([property.state, property['import.csv'], property.derived_column]).toEqual([12.5, 10, false])
+      expect([taxLot.state, taxLot['import.csv'], taxLot.derived_column]).toEqual([99, 88, true])
+    }
   })
 })

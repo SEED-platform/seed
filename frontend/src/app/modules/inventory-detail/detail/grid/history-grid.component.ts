@@ -8,7 +8,7 @@ import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, FirstDataRenderedEvent, GridApi, GridReadyEvent, RowClassParams, RowStyle } from 'ag-grid-community'
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
 import { finalize, map, Subject, tap } from 'rxjs'
-import type { Column, CurrentUser, GenericColumn, OrganizationUserSettings } from '@seed/api'
+import type { Column, CurrentUser, OrganizationUserSettings } from '@seed/api'
 import { InventoryService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
@@ -45,7 +45,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
   private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   columnDefs: ColDef[]
-  derivedColumnNames: Set<string>
+  derivedColumnIds: Set<number>
   extraDataColumnNames: Set<string>
   gridApi: GridApi
   gridColumns: (Column | ProfileColumn)[]
@@ -85,7 +85,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
     } else {
       this.gridColumns = this.columns.filter((c) => !c.is_extra_data)
     }
-    this.derivedColumnNames = new Set(this.columns.filter((c) => c.derived_column).map((c) => c.column_name))
+    this.derivedColumnIds = new Set(this.columns.filter((c) => c.derived_column).map((c) => c.id))
     this.extraDataColumnNames = new Set(this.columns.filter((c) => c.is_extra_data).map((c) => c.column_name))
   }
 
@@ -154,7 +154,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
    * A profile's columns in its order, as the old UI showed them, or all canonical columns alphabetically when there's
    * no profile. Copies, rather than sorting the profile's own columns in place
    */
-  sortedGridColumns(): GenericColumn[] {
+  sortedGridColumns(): (Column | ProfileColumn)[] {
     if (this.currentProfile?.columns) {
       return [...(this.gridColumns as ProfileColumn[])].sort((a, b) => a.order - b.order)
     }
@@ -164,9 +164,9 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
   setRowData() {
     // Transposed data. Each row is a column name (address line 1, address line 2, etc.)
     this.rowData = []
-    for (const { column_name, display_name } of this.sortedGridColumns()) {
+    for (const { id, column_name, display_name } of this.sortedGridColumns()) {
       const isExtraData = this.extraDataColumnNames.has(column_name)
-      const isDerived = this.derivedColumnNames.has(column_name)
+      const isDerived = this.derivedColumnIds.has(id)
       const getValue = (state: State) => {
         if (isExtraData) return state.extra_data?.[column_name]
         if (isDerived) return state.derived_data?.[column_name]
