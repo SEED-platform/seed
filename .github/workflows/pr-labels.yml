@@ -2,12 +2,20 @@ name: Verify Pull Request Labeling
 
 on:
   pull_request:
-    types: [opened, labeled, unlabeled, synchronize]
+    types: [opened, reopened, labeled, unlabeled, synchronize]
 
 jobs:
   check_pr_labels:
     runs-on: ubuntu-24.04
     steps:
+      - name: Verify no blocking labels
+        uses: mheap/github-action-required-labels@v5
+        with:
+          mode: exactly
+          count: 0
+          labels: "DO NOT MERGE"
+          message: "Remove the DO NOT MERGE label before merging this PR."
+
       - name: Verify PR label action
         uses: mheap/github-action-required-labels@v5
         with:
