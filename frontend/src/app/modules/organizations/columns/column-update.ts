@@ -57,7 +57,11 @@ export const saveColumnChanges = ({
         switchMap(({ status }) => {
           if (status !== 'success') return taskFailed()
           snackBar.success(transloco.translate('Columns Updated'))
-          return reloadColumns().pipe(map(() => true))
+          return reloadColumns().pipe(
+            map(() => true),
+            // A refresh error is already reported by the column service; the update still succeeded
+            catchError(() => of(true)),
+          )
         }),
         catchError(taskFailed),
       )

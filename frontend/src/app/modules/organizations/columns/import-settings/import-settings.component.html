@@ -12,7 +12,12 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button [attr.aria-label]="t('Remove') + ' ' + c.display_name" (click)="removeExcluded(c)" mat-icon-button>
+              <button
+                [attr.aria-label]="t('Remove') + ' ' + c.display_name"
+                [disabled]="isSaving"
+                (click)="removeExcluded(c)"
+                mat-icon-button
+              >
                 <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
               </button>
             </div>
@@ -35,7 +40,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addExcludeForm.invalid || addExcludeForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addExcludeForm.invalid || addExcludeForm.pending" mat-stroked-button>
               <span class="">Exclude Column</span>
             </button>
           </div>
@@ -54,7 +59,7 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button [attr.aria-label]="t('Remove') + ' ' + c.display_name" (click)="removeEmpty(c)" mat-icon-button>
+              <button [attr.aria-label]="t('Remove') + ' ' + c.display_name" [disabled]="isSaving" (click)="removeEmpty(c)" mat-icon-button>
                 <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
               </button>
             </div>
@@ -72,7 +77,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addEmptyForm.invalid || addEmptyForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addEmptyForm.invalid || addEmptyForm.pending" mat-stroked-button>
               <span class="">Recognize Column as Empty</span>
             </button>
           </div>
@@ -92,7 +97,12 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button [attr.aria-label]="t('Remove') + ' ' + c.display_name" (click)="removeMergeProtected(c)" mat-icon-button>
+              <button
+                [attr.aria-label]="t('Remove') + ' ' + c.display_name"
+                [disabled]="isSaving"
+                (click)="removeMergeProtected(c)"
+                mat-icon-button
+              >
                 <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
               </button>
             </div>
@@ -115,7 +125,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addMergeProtectedForm.invalid || addMergeProtectedForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addMergeProtectedForm.invalid || addMergeProtectedForm.pending" mat-stroked-button>
               <span class="">Add Merge Protection</span>
             </button>
           </div>

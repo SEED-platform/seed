@@ -39,6 +39,17 @@ describe('saveColumnChanges', () => {
     expect(columnService.getTaxLotColumns).toHaveBeenCalledWith(1)
   })
 
+  for (const tableName of ['PropertyState', 'TaxLotState']) {
+    it(`preserves a successful ${tableName} update when refreshing fails`, async () => {
+      const { columnService, snackBar, save } = setup()
+      columnService.getPropertyColumns.and.returnValue(throwError(() => new Error('Refresh failed')))
+      columnService.getTaxLotColumns.and.returnValue(throwError(() => new Error('Refresh failed')))
+      expect(await save(tableName)).toBeTrue()
+      expect(snackBar.success).toHaveBeenCalledWith('Columns Updated')
+      expect(snackBar.alert).not.toHaveBeenCalled()
+    })
+  }
+
   it('reports a failed update task', async () => {
     const { columnService, snackBar, save } = setup({ status: 'error' })
     expect(await save()).toBeFalse()
