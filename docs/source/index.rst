@@ -15,9 +15,8 @@ and availability of data to help demonstrate the economic and environmental
 benefits of energy efficiency, to implement programs, and to target investment
 activity.
 
-The SEED application is written in Python/Django, with AngularJS, Bootstrap,
-and other JavaScript libraries used for the front-end. The back-end database
-is required to be PostgreSQL.
+The SEED application is written in Python/Django. The front end includes the legacy AngularJS application and a newer
+Angular application. The back-end database is PostgreSQL with the PostGIS and TimescaleDB extensions.
 
 The SEED web application provides both a browser-based interface for users to
 upload and manage their building data, as well as a full set of APIs that app

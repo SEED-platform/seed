@@ -1,6 +1,44 @@
 Data Model
 ==========
 
+Inventory Model
+---------------
+
+SEED stores an organization's building inventory as properties and tax lots. Each one is split into an identity, the
+values of its attributes, and a view that places those values in a cycle. The models are in ``backend/seed/models/``.
+
+* A ``Property`` (``properties.py``) is the persistent identity of a building. It stays the same as the building's
+  data changes over time. It belongs to an organization and an access level instance, and can reference a parent
+  property.
+* A ``PropertyState`` holds the values of the building's attributes at a point in time, including the ``extra_data``
+  for fields that are not model fields.
+* A ``PropertyView`` connects a ``Property``, a ``PropertyState``, and a ``Cycle``. A property has at most one view
+  per cycle. Labels and notes belong to the view, not to the state or the property.
+* ``TaxLot``, ``TaxLotState``, and ``TaxLotView`` (``tax_lots.py``) work the same way for tax lots.
+* ``TaxLotProperty`` (``tax_lot_properties.py``) links a property view to a tax lot view in a cycle. Its ``primary``
+  flag marks the main tax lot that a property is reported under.
+* A ``Cycle`` (``cycles.py``) is a reporting period of an organization, with a name, a start date, and an end date.
+* A ``Column`` (``columns.py``) describes a field for an organization and an inventory type (properties or tax
+  lots). A field is either a model field or an entry in a state's ``extra_data``.
+
+.. code-block:: text
+
+    Property <-- PropertyView --> Cycle
+                      |
+                      v
+                PropertyState
+
+The primary keys of properties, views, and states are independent of each other, so always join through the actual
+foreign key. See :doc:`matching` for how imported records merge into existing states and how views in different
+cycles are linked.
+
+Legacy BuildingSnapshot Model
+-----------------------------
+
+.. note:: The rest of this page describes the original ``BuildingSnapshot`` and ``CanonicalBuilding`` models, which no
+   longer exist in SEED. Some of it, such as ``extra_data``, still applies to the current states, but the page needs
+   to be rewritten.
+
 .. image:: images/case-a.webp
 
 .. image:: images/case-b.webp
@@ -10,9 +48,6 @@ Data Model
 .. image:: images/case-d.webp
 
 .. image:: images/data-model.webp
-
-
-.. todo:: Documentation below is out of state and needs updated.
 
 Our primary data model is based on a tree structure with BuildingSnapshot
 instances as nodes of the tree and the tip of the tree referenced by a

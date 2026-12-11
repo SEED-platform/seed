@@ -1,9 +1,48 @@
 Deployment Guide
 ================
 
-SEED is intended to be installed on Linux instances in the cloud (e.g., AWS), and on local hardware. SEED Platform does not officially support Windows for production deployment. If this is desired, see the Django `notes`_.
+The SEED Platform™ is a server-based web application that people use through a web browser; it is not desktop
+software. SEED is intended to be installed on Linux servers, in the cloud (e.g., AWS) or on local hardware. SEED
+Platform does not officially support Windows for production deployment. If this is desired, see the Django `notes`_.
+For a development environment (including on Windows, through WSL 2), see :doc:`getting_started`.
 
-.. _notes: https://docs.djangoproject.com/en/1.7/howto/windows/
+.. _notes: https://docs.djangoproject.com/en/stable/howto/windows/
+
+What SEED Needs
+---------------
+
+* The Django application in ``backend/`` (see ``backend/pyproject.toml`` for the dependency versions), which serves
+  both the legacy AngularJS UI and the new Angular UI built from ``frontend/``.
+* PostgreSQL with the PostGIS and TimescaleDB extensions. The repository's Docker Compose files use the
+  ``timescale/timescaledb-ha`` image, which provides both.
+* Redis, which is the cache and the Celery message broker.
+* A Celery worker for the background tasks.
+* Optionally, AWS SES for sending email.
+
+Choosing an Installation Type
+-----------------------------
+
+* **Docker Compose (recommended).** The Compose files in the repository root run the web, Celery, PostgreSQL, and
+  Redis containers. See "Building and Running Containers for Non-Development" in :doc:`setup_docker`, and set the
+  secrets and host names described in :doc:`docker` before the first launch.
+* **Kubernetes with Helm.** See :doc:`kubernetes_deployment`. The AWS (EKS) specific steps are marked.
+* **Manual installation on a Linux server.** See :doc:`aws` and :doc:`linux`. These guides are older than the Docker
+  guide, which is the preferred route. PostgreSQL and Redis should come from a managed service or from the
+  repository's Docker images, not be installed directly on the host.
+
+AWS is the preferred hosting platform. The guides describe using EC2 (or EKS for Kubernetes), ElastiCache for Redis,
+and SES for email; none of these managed services is required. Amazon RDS for PostgreSQL cannot host the SEED
+database because it does not offer the TimescaleDB extension that SEED requires. Run PostgreSQL with the
+repository's Docker image (for example, on the EC2 instance), or use another PostgreSQL service that provides both
+PostGIS and TimescaleDB.
+
+Sizing
+------
+
+Sizing depends on how many people use the instance and how much data you load. As a starting point for a small
+installation, run all the services on one EC2 instance with Docker Compose. The :doc:`docker` guide suggests an
+``m5ad.xlarge`` (4 vCPUs, 16 GiB of memory) for production. If you use SES, verify the email senders (or domains) you
+send from.
 
 .. toctree::
     :maxdepth: 2

@@ -31,7 +31,7 @@ documentation link in the sidebar.
 
 ### Installation
 
-- Production on Amazon Web Service: See [Installation Notes][production-aws-url]
+- Production (Docker Compose, Kubernetes, or a Linux server, for example on AWS): See the [Deployment Guide][production-url]
 - Development on macOS or Windows: [Installation Notes][development-local]
 - Development using Docker: [Installation Notes][development-docker]
 
@@ -135,7 +135,7 @@ See the information in the [LICENSE.md](LICENSE.md) file.
 [code-documentation-links]: https://seed-platform.org/developer_resources/
 [development-docker]: https://github.com/SEED-platform/seed/blob/develop/docs/source/setup_docker.rst
 [development-local]: https://github.com/SEED-platform/seed/blob/develop/docs/source/setup_osx.rst
-[production-aws-url]: https://github.com/seed-platform/seed/wiki/Installation
+[production-url]: https://github.com/SEED-platform/seed/blob/develop/docs/source/deployment.rst
 [developer-resources]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst
 [developer-testing-notes]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst#testing
 [build-img]: https://github.com/SEED-platform/seed/workflows/CI/badge.svg?branch=develop

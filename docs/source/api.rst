@@ -61,9 +61,17 @@ API Endpoints
 -------------
 
 A list of interactive endpoints are available by accessing the API menu item on the left navigation
-pane within you account on your SEED instance.
+pane within your account on your SEED instance.
 
-To view a list of non-interactive endpoints without an account, view swagger_ on the development server.
+Every running SEED server also serves swagger documentation at ``/api/swagger/``. To view a list of
+non-interactive endpoints without an account, view swagger_ on the development server.
 The OpenAPI 3 schema itself is available at ``/api/schema/`` (YAML by default, or JSON with ``?format=json``).
 
 .. _swagger: https://seed-platform.org/api/swagger/
+
+Python Client
+-------------
+
+`py-seed`_ is a Python client for the SEED API.
+
+.. _py-seed: https://github.com/SEED-platform/py-seed
