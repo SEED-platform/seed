@@ -430,6 +430,36 @@ class ColumnsViewPermissionsTests(AccessLevelBaseTestCase, DeleteModelsTestCase)
         footprint.refresh_from_db()
         assert not footprint.is_matching_criteria
 
+    def test_column_update_multiple_merge_protection(self):
+        url = reverse_lazy("api:v3:columns-update-multiple") + "?organization_id=" + str(self.org.id)
+        self.login_as_root_member()
+
+        def update_merge_protection(value):
+            payload = {"table_name": "PropertyState", "changes": {self.column.id: {"merge_protection": value}}}
+            return self.client.post(url, data=json.dumps(payload), content_type="application/json")
+
+        # the legacy column settings send the labels that the API returns
+        assert update_merge_protection("Favor Existing").status_code == 200
+        self.column.refresh_from_db()
+        assert self.column.merge_protection == Column.COLUMN_MERGE_FAVOR_EXISTING
+
+        assert update_merge_protection("Favor New").status_code == 200
+        self.column.refresh_from_db()
+        assert self.column.merge_protection == Column.COLUMN_MERGE_FAVOR_NEW
+
+        # the new Angular app sends the stored values
+        assert update_merge_protection(Column.COLUMN_MERGE_FAVOR_EXISTING).status_code == 200
+        self.column.refresh_from_db()
+        assert self.column.merge_protection == Column.COLUMN_MERGE_FAVOR_EXISTING
+
+        # anything else is rejected before the background task saves it
+        for value in ["Favor Nobody", 2, None, ["Favor New"]]:
+            response = update_merge_protection(value)
+            assert response.status_code == 400
+            assert "merge_protection" in response.json()["message"]
+        self.column.refresh_from_db()
+        assert self.column.merge_protection == Column.COLUMN_MERGE_FAVOR_EXISTING
+
     def test_column_mappable_invalid_inventory_type(self):
         url = reverse_lazy("api:v3:columns-mappable")
         self.login_as_child_member()
