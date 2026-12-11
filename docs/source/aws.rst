@@ -11,40 +11,41 @@ understanding of this project's layout.
 
 .. _AWS: https://aws.amazon.com/
 
+.. note:: The recommended ways to deploy SEED on AWS are Docker Compose on an EC2 instance (see :doc:`docker`) and
+   Kubernetes (see :doc:`kubernetes_deployment`). This page describes installing SEED directly on a Linux server.
+
 Prerequisites
 ^^^^^^^^^^^^^
 
-Ubuntu server 18.04 LTS
-
-.. note:: These instructions have not been updated for Ubuntu 18.04. It is recommended to use Docker-based deployments.
+Ubuntu Server 24.04 LTS (these steps were tested on it) or another currently supported release.
 
 .. code-block:: console
 
     sudo apt-get update
-    sudo apt-get upgrade
-    sudo apt-get install -y libpq-dev python-dev libatlas-base-dev \
-    gfortran build-essential g++ npm libxml2-dev libxslt1-dev git mercurial \
-    libssl-dev libffi-dev curl nginx
+    sudo apt-get install -y curl ca-certificates gdal-bin nginx
 
+Install `uv`_, which also installs the Python version that SEED needs (``backend/.python-version``), and Node.js
+(24.15 or newer 24.x, or 26 and newer). Node 26 and newer do not bundle Corepack, so install pnpm another way (see
+:ref:`JavaScript Dependencies <aws-javascript-dependencies>` below).
 
-PostgreSQL and Redis are not included in the above commands. Use AWS hosted
-services, such as RDS for PostgreSQL and ElastiCache for Redis, or run the
-repository's Docker Compose services with the configured PostgreSQL/PostGIS/
-TimescaleDB and Redis images. Do not install PostgreSQL, PostGIS, TimescaleDB,
-or Redis directly on the host for a new SEED deployment.
+.. note:: Django warns (``gis.W001``) when GDAL is older than 3.9, as it is on Ubuntu 24.04 (GDAL 3.8). The warning
+   does not stop SEED from running; use a release with a newer GDAL to remove it.
 
-.. note:: postgresql ``>=9.4`` is required to support `JSON Type`_
-
-.. _`JSON Type`: https://www.postgresql.org/docs/9.4/datatype-json.html
+SEED needs PostgreSQL with the PostGIS and TimescaleDB extensions, and Redis. Do not install PostgreSQL, PostGIS,
+TimescaleDB, or Redis directly on the host for a new SEED deployment. Run the repository's Docker Compose services
+(see :doc:`linux`), or use managed services.
 
 Amazon Web Services (AWS) Dependencies
 ++++++++++++++++++++++++++++++++++++++
 
 The following AWS services can be used for **SEED** but are not required:
 
-* RDS (PostgreSQL >=9.4)
 * ElastiCache (redis)
 * SES
+
+.. note:: Amazon RDS for PostgreSQL cannot host the SEED database. SEED's migrations create the ``timescaledb``
+   extension, and RDS does not offer it. Run PostgreSQL with the repository's Docker image (for example, on the EC2
+   instance), or use another PostgreSQL service that provides both PostGIS and TimescaleDB.
 
 
 Python Dependencies
@@ -56,9 +57,9 @@ Clone the **SEED** repository from **github**
 
     $ git clone git@github.com:SEED-platform/seed.git
 
-enter the repo and sync the Python environment with `uv`_
+enter the Django project and sync the Python environment with `uv`_
 
-.. _uv: https://docs.astral.sh/uv/
+.. _uv: https://docs.astral.sh/uv/getting-started/installation/
 
 .. code-block:: console
 
@@ -66,29 +67,40 @@ enter the repo and sync the Python environment with `uv`_
     $ uv sync --frozen --no-dev
 
 
+.. _aws-javascript-dependencies:
+
 JavaScript Dependencies
 ^^^^^^^^^^^^^^^^^^^^^^^
 
-``npm`` is required to install the JS dependencies.
+SEED's JavaScript packages are installed with ``pnpm``. Each project pins its pnpm version in its
+``package.json``, which Corepack uses. Run ``corepack enable`` once (Node 24 includes Corepack; with Node 26 or newer,
+install pnpm another way, for example ``npm install --global pnpm``, and it switches to the pinned version).
+
+Install the libraries for the legacy AngularJS application from ``backend/``:
 
 .. code-block:: console
 
-    $ sudo apt-get install build-essential
-    $ sudo apt-get install curl
+    $ corepack enable
+    $ pnpm install --prod --frozen-lockfile --ignore-scripts
 
+Then build the new Angular application. The build is written to ``backend/collected_static/ng-app``, which Django
+serves at ``/ng-app/``:
 
 .. code-block:: console
 
-    $ npm install
+    $ cd ../frontend
+    $ pnpm install --frozen-lockfile
+    $ pnpm build
+    $ cd ../backend
 
 
 Database Configuration
 ^^^^^^^^^^^^^^^^^^^^^^
 
-Copy the ``local_untracked.py.dist`` file in the ``config/settings`` directory to
-``config/settings/local_untracked.py``, and add a ``DATABASES`` configuration with your database username,
-password, host, and port. Your database configuration can point to an AWS RDS instance or a PostgreSQL 9.4 database
-instance you have manually installed within your infrastructure.
+Copy the ``local_untracked.py.dist`` file in the ``backend/config/settings`` directory to
+``backend/config/settings/local_untracked.py``, and add a ``DATABASES`` configuration with your database username,
+password, host, and port. Your database configuration points to a PostgreSQL server that provides the PostGIS and
+TimescaleDB extensions, such as the repository's Docker image (see the note above about RDS).
 
 .. code-block:: python
 
@@ -109,8 +121,9 @@ instance you have manually installed within your infrastructure.
 
     In the above database configuration, ``seed`` is the database name, this
     is arbitrary and any valid name can be used as long as the database exists.
+    The Docker image creates its ``seed`` database for you.
 
-create the database within the postgres ``psql`` shell:
+If the database does not exist yet, create it within the postgres ``psql`` shell:
 
 .. code-block:: psql
 
@@ -122,19 +135,21 @@ or from the command line:
 
     createdb seed
 
+The migrations create the ``timescaledb`` extension, and Django creates ``postgis``, so the database user that runs
+the migrations must be allowed to create extensions (or create them beforehand).
 
 create the database tables and migrations:
 
 .. code-block:: console
 
-    python manage.py migrate
+    $ uv run manage.py migrate
 
 
 create a superuser to access the system
 
 .. code-block:: console
 
-    $ python manage.py create_default_user --username=demo@example.com --organization=example --password=demo123
+    $ uv run manage.py create_default_user --username=demo@example.com --organization=example --password=demo123
 
 
 .. note::
@@ -168,11 +183,24 @@ Running Celery the Background Task Worker
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 `Celery`_ is used for background tasks (saving data, matching, data quality checks, etc.)
-and must be connected to the message broker queue. From the project directory, ``celery``
+and must be connected to the message broker queue. From the ``backend`` directory, ``celery``
 can be started:
 
 .. code-block:: console
 
-    celery -A seed worker -l INFO -c 2 --max-tasks-per-child 1000 -EBS django_celery_beat.schedulers:DatabaseScheduler
+    $ uv run celery -A seed worker -l INFO -c 2 --max-tasks-per-child 1000 -EBS django_celery_beat.schedulers:DatabaseScheduler
 
 .. _Celery: https://docs.celeryq.dev/en/stable/
+
+Running the Web Server
+^^^^^^^^^^^^^^^^^^^^^^
+
+Run Hypercorn behind nginx. From the ``backend`` directory, ``bin/start_hypercorn.sh`` starts Hypercorn on
+``127.0.0.1:8000``:
+
+.. code-block:: console
+
+    $ bin/start_hypercorn.sh
+
+The production settings (``DEBUG``, ``SECRET_KEY``, and static files), the nginx configuration, and the mail
+services (including SES) are described in :doc:`linux`.
