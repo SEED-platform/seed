@@ -58,7 +58,7 @@ The contribution process for SEED is composed of three steps:
 
     We want SEED to adhere to our established quality standards. As such, we ask that you follow
     our Agile development process - particularly with respect to
-    [coding standards](https://github.com/SEED-platform/seed/wiki/Coding-Standards),
+    [coding standards](https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst#coding-standards),
     code review, unit tests, and code coverage. These items are explained further below.
     Smaller, non-code contributions may not require as much review as code contributions,
     but all contributions will be reviewed. Code contributions will initially be in a source

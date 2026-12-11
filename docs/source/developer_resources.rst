@@ -12,6 +12,33 @@ General Notes
 The Django project lives in ``backend/`` and the Angular UI in ``frontend/``.
 Unless noted otherwise, run the commands in this guide from ``backend/``.
 
+Coding Standards
+^^^^^^^^^^^^^^^^
+
+Formatting and lint rules are enforced by tools. Run them before you open a pull request; CI runs the same checks. The
+repository's ``.editorconfig`` sets the basics: use spaces, not tabs; indent HTML, JavaScript, and JSON with 2 spaces
+and Python with 4; use UTF-8; trim trailing whitespace; and end files with a newline.
+
+* **Python (backend/):** Ruff does the linting and formatting (``backend/ruff.toml``, with a line length of 140) and
+  ty does the type checking, both through pre-commit. See the sections below. Follow the style of the surrounding code
+  and reuse the existing helpers instead of adding new abstractions. New Python files start with this header:
+
+  .. code-block:: python
+
+      """
+      SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+      See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+      """
+
+* **Legacy AngularJS application (backend/seed/static/seed/):** ESLint, Prettier, and Stylelint check this code. Run
+  ``pnpm lint`` from ``backend/`` (see :ref:`Testing <developer-resources-testing>`).
+* **Angular application (frontend/):** follow the conventions in the `Angular Developer Guide`_, such as standalone
+  components, strict typing without ``any``, and Tailwind for styling. Run ``pnpm lint`` from ``frontend/``.
+
+Add tests for the behavior you add or fix, and update the documentation that describes it.
+
+.. _Angular Developer Guide: https://github.com/SEED-platform/seed/blob/develop/frontend/DEVELOPER.md
+
 Pre-commit
 ^^^^^^^^^^
 We use precommit commits for formatting. Set it up locally with
@@ -367,6 +394,8 @@ Migrating the Database
 Migrations are handles through Django; however, various versions have customs actions for the migrations. See the :doc:`migrations page <migrations>` for more information based on the version of SEED.
 
 
+.. _developer-resources-testing:
+
 Testing
 -------
 
@@ -416,7 +445,9 @@ For releasing, copy the ``htmlout`` directory into the seed-platform's website r
 Contribution Instructions / Best Practices
 ------------------------------------------
 
-If this is the first time contributing and you are outside of the DOE National Lab system, then you will need to review and fill out the contribution agreement which is found in `SEED's Contribution Agreement in the GitHub repository`_
+You can contribute to SEED in many ways: by using the software, reporting issues, contributing documentation, or contributing code. The GitHub `Contributing to Open Source`_ guide provides a good overview.
+
+If this is the first time contributing and you are outside of the DOE National Lab system, then you will need to review and fill out the contribution agreement which is found in `SEED's Contribution Agreement in the GitHub repository`_. A new feature or other larger contribution also needs a written proposal, and approval of its scope and timeline, before work starts. The agreement describes how.
 
 The desired workflow for development and submitting changes is the following:
 
@@ -440,6 +471,38 @@ The desired workflow for development and submitting changes is the following:
 #. If the reviewer requests changes, then addresses changes and re-assign the reviewer as needed.
 #. Once approved, merge the PR!
 #. Move the related ticket(s)/issue(s) to the 'Ready to Deploy' column in the GitHub project tracker.
+
+Reporting Issues and Getting Help
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+If you find a bug, first make sure it is not an already known issue, then report it in the `issue tracker`_ for this
+repository. The bug report and feature request templates ask for the details the team needs. Do not include protected
+data such as passwords. The :doc:`help` page lists the resources for SEED users and developers.
+
+Code Review
+^^^^^^^^^^^
+
+Before you ask for a review, fill in the pull request template (background, what the PR does, how to test it manually,
+the relevant tickets, and screenshots when they help), add the label, and run the checks described under
+`Coding Standards`_ and `Testing`_.
+
+The CI workflow (``.github/workflows/ci.yml``) runs on every pull request. It builds the Docker images, runs the
+Django tests (split into shards), the legacy AngularJS tests, and the API tests, runs the documentation, pre-commit, and
+lint checks, and lints, tests, and builds the Angular application. The pull request needs to pass these checks.
+
+Reviewers look for code that follows the coding standards, is clear, readable, and maintainable, and does what it is
+supposed to do. They look for errors, style issues, and missing comments. They expect unit tests with adequate
+coverage of the code you submit, and user documentation for new functionality. If the functionality is complex, they
+may ask for a written design document. Expect to make changes and to have the code re-reviewed.
+
+To learn the codebase, start with the `backend guide`_, which maps the Django code (API routing, inventory models,
+organizations and roles, import, mapping and matching, analyses, and tests) and lists the invariants to preserve, and
+the `Angular Developer Guide`_ for the new frontend. The :doc:`data_model`, :doc:`mapping`, and :doc:`matching` pages
+describe the core data flow.
+
+.. _Contributing to Open Source: https://opensource.guide/how-to-contribute/
+.. _issue tracker: https://github.com/SEED-platform/seed/issues
+.. _backend guide: https://github.com/SEED-platform/seed/blob/develop/backend/AGENTS.md
 
 Release Instructions
 --------------------
