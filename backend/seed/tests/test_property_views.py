@@ -283,6 +283,32 @@ class PropertyViewTests(DataMappingBaseTestCase):
             datetime.strptime(db_updated_time, "%Y-%m-%dT%H:%M:%S.%fZ"),
         )
 
+    def test_edit_area_with_thousands_separator(self):
+        """Editing a number with commas (e.g., '67,936') saves the number, rather than blanking the field"""
+        state = self.property_state_factory.get_property_state(gross_floor_area=49340)
+        view = PropertyView.objects.create(property=self.property_factory.get_property(), cycle=self.cycle, state=state)
+        url = reverse("api:v3:properties-detail", args=[view.id]) + f"?organization_id={self.org.pk}"
+
+        response = self.client.put(url, json.dumps({"state": {"gross_floor_area": "67,936"}}), content_type="application/json")
+
+        self.assertEqual(response.status_code, 200)
+        view = PropertyView.objects.get(pk=response.json()["view_id"])
+        self.assertEqual(view.state.gross_floor_area.magnitude, 67936)
+
+    def test_edit_area_with_invalid_number(self):
+        """Text that isn't a number is an error, rather than saved as blank"""
+        state = self.property_state_factory.get_property_state(gross_floor_area=49340)
+        view = PropertyView.objects.create(property=self.property_factory.get_property(), cycle=self.cycle, state=state)
+        url = reverse("api:v3:properties-detail", args=[view.id]) + f"?organization_id={self.org.pk}"
+
+        for value in ["lots", "6,79,36"]:
+            response = self.client.put(url, json.dumps({"state": {"gross_floor_area": value}}), content_type="application/json")
+
+            self.assertEqual(response.status_code, 422, value)
+            self.assertIn("A valid number is required.", response.json()["message"])
+            view.refresh_from_db()
+            self.assertEqual(view.state.gross_floor_area.magnitude, 49340)
+
     def test_upload_inventory_document_and_delete(self):
         state = self.property_state_factory.get_property_state()
         prprty = self.property_factory.get_property()

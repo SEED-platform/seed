@@ -34,10 +34,21 @@
         <ng-container matColumnDef="actions">
           <th class="pr-24 text-right select-none" *matHeaderCellDef mat-header-cell>Actions</th>
           <td class="w-50 text-right" *matCellDef="let cycle" mat-cell>
-            <button class="mr-2" (click)="editCycle(cycle)" mat-icon-button>
+            <button
+              class="mr-2"
+              [attr.aria-label]="'Edit cycle' | transloco"
+              [matTooltip]="'Edit cycle' | transloco"
+              (click)="editCycle(cycle)"
+              mat-icon-button
+            >
               <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
             </button>
-            <button (click)="deleteCycle(cycle)" mat-icon-button>
+            <button
+              [attr.aria-label]="'Delete cycle' | transloco"
+              [matTooltip]="'Delete cycle' | transloco"
+              (click)="deleteCycle(cycle)"
+              mat-icon-button
+            >
               <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
             </button>
           </td>

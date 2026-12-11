@@ -7,7 +7,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import type { GridApi } from 'ag-grid-community'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Organization } from '@seed/api'
-import { AuditTemplateService, InventoryService, OrganizationService } from '@seed/api'
+import { AuditTemplateService, ConfigService, InventoryService, OrganizationService } from '@seed/api'
 import { DeleteModalComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -59,6 +59,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   @Output() toggleAccessLevels = new EventEmitter<void>()
   @ViewChild(MatMenuTrigger) private _menuTrigger: MatMenuTrigger
   private _auditTemplateService = inject(AuditTemplateService)
+  private _configService = inject(ConfigService)
   private _document = inject(DOCUMENT)
   private _inventoryService = inject(InventoryService)
   private _organizationService = inject(OrganizationService)
@@ -67,7 +68,13 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   private readonly _unsubscribeAll$ = new Subject<void>()
   hasSelection: boolean
   organization: Organization | null = null
+  salesforceDeploymentEnabled = false
   showAccessLevelInstances = true
+
+  // The property-level Salesforce integration, not Building Benchmarking (bb_salesforce_enabled), which is for the portfolio summary
+  get showSalesforceUpdate(): boolean {
+    return !this.groupMode && this.type === 'properties' && this.salesforceDeploymentEnabled && this.organization?.salesforce_enabled === true
+  }
 
   get canEmailSelection(): boolean {
     return this.hasSelection && this.selectedStateIds.length === this.selectedViewIds.length
@@ -76,6 +83,9 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   ngOnInit(): void {
     this._organizationService.currentOrganization$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((org) => {
       this.organization = org
+    })
+    this._configService.config$.pipe(takeUntil(this._unsubscribeAll$)).subscribe(({ integrations }) => {
+      this.salesforceDeploymentEnabled = integrations.salesforce
     })
   }
 

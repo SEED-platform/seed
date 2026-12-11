@@ -10,6 +10,7 @@ Tests for serializers used by GreenAssessments/Energy Certifications
 import datetime as dt
 import json
 from collections import OrderedDict
+from decimal import Decimal
 from unittest import mock
 
 import pytest
@@ -22,6 +23,7 @@ from seed.serializers.properties import (
     PropertyAuditLogReadOnlySerializer,
     PropertyListSerializer,
     PropertyMinimalSerializer,
+    PropertyStateSerializer,
     PropertyViewAsStateSerializer,
     PropertyViewListSerializer,
     PropertyViewSerializer,
@@ -327,3 +329,42 @@ class TestMisc(DeleteModelsTestCase):
             unflatten_values(test_dict, ["a", "bus", "sub"])
         with pytest.raises(ValueError, match=r"^unflatten_values: {.+} has fields named in \[.+\]$"):
             unflatten_values(test_dict, ["a", "sub", "foo"])
+
+
+class TestPintQuantitySerializerField(DeleteModelsTestCase):
+    """Area and EUI fields, which manual edits send as text"""
+
+    def setUp(self):
+        self.user = User.objects.create_superuser(email="test_user@demo.com", username="test_user@demo.com", password="test_pass")
+        self.org, _, _ = create_organization(self.user)
+        self.state = FakePropertyStateFactory(organization=self.org).get_property_state(gross_floor_area=100)
+
+    def gross_floor_area(self, value):
+        serializer = PropertyStateSerializer(self.state, data={"gross_floor_area": value}, partial=True)
+        return serializer, serializer.is_valid()
+
+    def test_numbers(self):
+        for value, expected in [
+            (67936, 67936),
+            (1234.5, 1234.5),
+            (Decimal("12.5"), 12.5),
+            ("67936", 67936),
+            (" 67,936 ", 67936),
+            ("1,234,567.89", 1234567.89),
+            ("-1,234", -1234),
+        ]:
+            serializer, valid = self.gross_floor_area(value)
+            self.assertTrue(valid, value)
+            self.assertAlmostEqual(serializer.validated_data["gross_floor_area"].magnitude, expected, msg=value)
+
+    def test_blank(self):
+        for value in [None, "", "  "]:
+            serializer, valid = self.gross_floor_area(value)
+            self.assertTrue(valid, value)
+            self.assertIsNone(serializer.validated_data["gross_floor_area"], value)
+
+    def test_invalid(self):
+        for value in ["lots", "1,23", "6,79,36", "67,936 ft2", True]:
+            serializer, valid = self.gross_floor_area(value)
+            self.assertFalse(valid, value)
+            self.assertEqual(serializer.errors["gross_floor_area"], ["A valid number is required."], value)

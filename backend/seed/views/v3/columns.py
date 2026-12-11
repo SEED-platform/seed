@@ -28,6 +28,8 @@ from seed.utils.viewsets import SEEDOrgNoPatchOrOrgCreateModelViewSet
 
 # Column attributes that `update_multiple` must not change, since they would move or overwrite another organization's column
 PROTECTED_COLUMN_ATTRIBUTES = {"id", "pk", "organization", "organization_id"}
+# Column attributes with choices, which the API represents by their labels (e.g., merge_protection's "Favor New")
+CHOICE_COLUMN_ATTRIBUTES = {field.name: field.flatchoices for field in Column._meta.concrete_fields if field.choices}
 
 TABLE_NAME_SCHEMA = {"type": "string", "enum": ["PropertyState", "TaxLotState"]}
 # The request body may provide the organization instead of the query string
@@ -340,6 +342,17 @@ class ColumnViewSet(OrgValidateMixin, SEEDOrgNoPatchOrOrgCreateModelViewSet, Org
                 {"status": "error", "message": f"Column changes must be objects that do not change {sorted(PROTECTED_COLUMN_ATTRIBUTES)}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # The background task saves changes as is, so convert choice labels (as the API returns them) to their stored values
+        for attributes in changes.values():
+            for attribute in CHOICE_COLUMN_ATTRIBUTES.keys() & attributes.keys():
+                choices = CHOICE_COLUMN_ATTRIBUTES[attribute]
+                value = next((stored for stored, label in choices if attributes[attribute] in (stored, label)), None)
+                if value is None:
+                    return JsonResponse(
+                        {"status": "error", "message": f"{attribute} must be one of {[label for _, label in choices]}"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                attributes[attribute] = value
         # Columns are saved in a background task, so reject geometry matching criteria up front
         columns = Column.objects.filter(organization_id=org_id, pk__in=changes).in_bulk()
         if any(

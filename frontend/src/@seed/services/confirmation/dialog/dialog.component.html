@@ -2,7 +2,7 @@
   <!-- Dismiss button -->
   @if (data.dismissible) {
     <div class="absolute top-0 right-0 pt-4 pr-4">
-      <button [matDialogClose]="undefined" mat-icon-button>
+      <button [attr.aria-label]="'Close' | transloco" [matDialogClose]="undefined" mat-icon-button>
         <mat-icon class="text-secondary" svgIcon="heroicons-outline:x-mark"></mat-icon>
       </button>
     </div>

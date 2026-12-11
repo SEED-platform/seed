@@ -9,6 +9,7 @@ that's where the display preference lives.
 """
 
 import re
+from decimal import Decimal
 
 from django.core.serializers.json import DjangoJSONEncoder
 from quantityfield.units import ureg
@@ -167,10 +168,16 @@ class PintJSONEncoder(DjangoJSONEncoder):
         return super().default(obj)
 
 
+# e.g., '67,936', '-1,234.5'
+NUMBER_WITH_THOUSANDS_REGEX = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$")
+
+
 class PintQuantitySerializerField(serializers.Field):
     """
     Serialize the Pint quantity for use in rest framework
     """
+
+    default_error_messages = {"invalid": "A valid number is required."}
 
     def to_representation(self, obj):
         if isinstance(obj, ureg.Quantity):
@@ -195,6 +202,9 @@ class PintQuantitySerializerField(serializers.Field):
     def to_internal_value(self, data):
         # get the field off of the database table to get the base units
         field = self.root.Meta.model._meta.get_field(self.field_name)
+        data = self._parse_number(data)
+        if data is None:
+            return None
 
         try:
             org = self.root.instance.organization
@@ -214,7 +224,26 @@ class PintQuantitySerializerField(serializers.Field):
                 data = float(data) * ureg(field.base_units)
         except AttributeError:
             data = float(data) * ureg(field.base_units)
-        except ValueError:
-            data = None
 
         return data
+
+    def _parse_number(self, data):
+        """
+        A number from a number or text, which may group thousands with commas (e.g., '67,936'), or None for blank text.
+        Other text is a validation error, rather than saved as blank
+        """
+        if isinstance(data, bool):
+            self.fail("invalid")
+        if isinstance(data, int | float | Decimal):
+            return float(data)
+        if isinstance(data, str):
+            text = data.strip()
+            if not text:
+                return None
+            if NUMBER_WITH_THOUSANDS_REGEX.match(text):
+                text = text.replace(",", "")
+            try:
+                return float(text)
+            except ValueError:
+                pass
+        self.fail("invalid")

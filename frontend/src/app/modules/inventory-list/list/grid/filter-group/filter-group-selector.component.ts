@@ -2,7 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco'
 import { filter, Subject, take, takeUntil, tap } from 'rxjs'
 import type { CurrentUser, FilterGroup, FilterGroupInventoryType, Label } from '@seed/api'
 import { FilterGroupService } from '@seed/api'
@@ -24,7 +24,7 @@ export type LabelSelections = {
   selector: 'seed-filter-group-selector',
   templateUrl: './filter-group-selector.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, TranslocoDirective],
+  imports: [TranslocoPipe, FormsModule, MaterialImports, TranslocoDirective],
 })
 export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)

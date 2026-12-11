@@ -1,5 +1,10 @@
 <!-- Button -->
-<button [matMenuTriggerFor]="languages" mat-icon-button>
+<button
+  [attr.aria-label]="'Change language' | transloco"
+  [matTooltip]="'Change language' | transloco"
+  [matMenuTriggerFor]="languages"
+  mat-icon-button
+>
   <ng-container *ngTemplateOutlet="flagImage; context: { $implicit: activeLang }"></ng-container>
 </button>
 

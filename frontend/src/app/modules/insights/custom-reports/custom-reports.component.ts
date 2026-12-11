@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import { FormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
+import { TranslocoPipe } from '@jsverse/transloco'
 import type { Chart } from 'chart.js'
 import { combineLatest, finalize, skip, Subject, take, takeUntil, tap } from 'rxjs'
 import type { Column, CustomReport, CustomReportEvaluateResponse, Cycle, FilterGroup, SimpleCartesianScale, UserAuth } from '@seed/api'
@@ -46,7 +47,7 @@ const COLORS = [
   templateUrl: './custom-reports.component.html',
   styleUrl: './custom-reports.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FormsModule, MaterialImports, PageComponent, RouterLink],
+  imports: [TranslocoPipe, CommonModule, FormsModule, MaterialImports, PageComponent, RouterLink],
 })
 export class CustomReportsComponent implements OnDestroy, OnInit {
   @ViewChild('chartCanvas', { static: false }) canvas!: ElementRef<HTMLCanvasElement>
