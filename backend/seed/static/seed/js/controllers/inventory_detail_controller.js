@@ -524,8 +524,10 @@ angular.module('SEED.controller.inventory_detail', []).controller('inventory_det
       }
     };
 
-    const save_item_reject = () => {
-      $scope.edit_form_showing = false;
+    // Keep the form open with the user's edits, so they can correct what the server rejected (e.g., an invalid number)
+    const save_item_reject = (response) => {
+      const message = response?.data?.message ?? 'Please check your changes and try again.';
+      Notification.error({ message: `Error saving changes: ${message}`, delay: 15000, closeOnClick: true });
     };
 
     const save_item_catch = (data) => {
@@ -779,11 +781,17 @@ angular.module('SEED.controller.inventory_detail', []).controller('inventory_det
       $state.reload();
     };
 
+    // Reload even when the view is the same one, which `$state.go` alone ignores, so the page shows the saved values
+    // rather than what was typed (e.g., '67,936', which the number filter shows as blank)
     const reload_with_view_id = (view_id) => {
-      $state.go('inventory_detail', {
-        inventory_type: $scope.inventory_type,
-        view_id
-      });
+      $state.go(
+        'inventory_detail',
+        {
+          inventory_type: $scope.inventory_type,
+          view_id
+        },
+        { reload: true }
+      );
     };
 
     $scope.update_salesforce = () => {
