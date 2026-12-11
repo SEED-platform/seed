@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, ViewEncapsulation } from '@angular/core'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { type Column } from '@seed/api'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
@@ -8,7 +9,7 @@ import { MaterialImports } from '@seed/materials'
   templateUrl: './criteria-list.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SharedImports, MaterialImports],
+  imports: [TranslocoPipe, SharedImports, MaterialImports],
 })
 export class CriteriaListComponent {
   @Input() columns: Column[]

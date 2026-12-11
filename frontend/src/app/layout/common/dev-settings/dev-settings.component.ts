@@ -1,6 +1,6 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
-import { TranslocoService } from '@jsverse/transloco'
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import { DrawerComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
@@ -13,7 +13,7 @@ import { ConfigService } from '@seed/services'
   styleUrl: './dev-settings.component.scss',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DrawerComponent, MaterialImports],
+  imports: [TranslocoPipe, DrawerComponent, MaterialImports],
 })
 export class DevSettingsComponent implements OnInit, OnDestroy {
   private _configService = inject(ConfigService)

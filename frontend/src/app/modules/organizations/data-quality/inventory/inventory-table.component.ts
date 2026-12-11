@@ -6,7 +6,7 @@ import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatPaginator } from '@angular/material/paginator'
 import { MatTableDataSource } from '@angular/material/table'
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { ColumnService, DataQualityService, LabelService, OrganizationService } from '@seed/api'
@@ -20,7 +20,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-data-quality-inventory-table',
   templateUrl: './inventory-table.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
+  imports: [TranslocoPipe, CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
 })
 export class DataQualityInventoryTableComponent implements AfterViewInit, OnChanges, OnDestroy, OnInit {
   @Input() currentRules: Rule[]

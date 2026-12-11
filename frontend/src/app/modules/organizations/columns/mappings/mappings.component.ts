@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import { ChangeDetectionStrategy, Component, HostListener, inject, type OnDestroy, type OnInit, ViewEncapsulation } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type {
   CellClassParams,
@@ -44,7 +45,7 @@ type RenderMapping = ColumnMapping & {
   templateUrl: './mappings.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, SharedImports, TableContainerComponent, MaterialImports, ReactiveFormsModule],
+  imports: [TranslocoPipe, AgGridAngular, CommonModule, SharedImports, TableContainerComponent, MaterialImports, ReactiveFormsModule],
 })
 export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnInit {
   private _dialog = inject(MatDialog)

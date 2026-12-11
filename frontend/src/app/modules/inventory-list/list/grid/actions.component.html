@@ -124,7 +124,7 @@
       }
     </div>
     <!-- SalesForce -->
-    @if (!groupMode && organization?.bb_salesforce_enabled) {
+    @if (showSalesforceUpdate) {
       <mat-divider class="my-0"></mat-divider>
       <span class="text-sm text-secondary" id="inventory-actions-salesforce">{{ t('Salesforce') }}</span>
       <div role="group" aria-labelledby="inventory-actions-salesforce">

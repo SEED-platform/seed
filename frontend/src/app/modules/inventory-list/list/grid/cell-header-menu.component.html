@@ -24,6 +24,7 @@
 <ng-template #menu>
   <div
     class="w-60 rounded-sm border p-2 text-sm"
+    *transloco="let t"
     [class.bg-[#2A3341]]="scheme === 'dark'"
     [class.bg-white]="scheme === 'light'"
     (keydown)="onMenuKeyDown($event)"
@@ -33,19 +34,19 @@
     @if (column.isSortable()) {
       <button class="menu-option text-left" (click)="sortCol('asc')" role="menuitem" type="button">
         <mat-icon class="scale-50" svgIcon="fa-solid:arrow-up"></mat-icon>
-        <span>Sort Ascending</span>
+        <span>{{ t('Sort Ascending') }}</span>
       </button>
 
       <button class="menu-option text-left" (click)="sortCol('desc')" role="menuitem" type="button">
         <mat-icon class="scale-50" svgIcon="fa-solid:arrow-down"></mat-icon>
-        <span>Sort Descending</span>
+        <span>{{ t('Sort Descending') }}</span>
       </button>
     }
 
     @if (sortIcon) {
       <button class="menu-option text-left" (click)="sortCol(null)" role="menuitem" type="button">
         <mat-icon class="scale-50" svgIcon="fa-solid:minus"></mat-icon>
-        <span>Clear Sort</span>
+        <span>{{ t('Clear Sort') }}</span>
       </button>
     }
 
@@ -55,23 +56,23 @@
 
     <button class="menu-option text-left" (click)="pinCol('left')" role="menuitem" type="button">
       <mat-icon class="scale-50" [svgIcon]="'fa-solid:thumbtack'"></mat-icon>
-      <span>Pin Left</span>
+      <span>{{ t('Pin Left') }}</span>
     </button>
     <button class="menu-option text-left" (click)="pinCol('right')" role="menuitem" type="button">
       <mat-icon class="scale-50" svgIcon="fa-solid:thumbtack"></mat-icon>
-      <span>Pin right</span>
+      <span>{{ t('Pin Right') }}</span>
     </button>
     @if (pinState) {
       <button class="menu-option text-left" (click)="pinCol(null)" role="menuitem" type="button">
         <mat-icon class="scale-50" svgIcon="fa-solid:minus"></mat-icon>
-        <span>Unpin</span>
+        <span>{{ t('Unpin') }}</span>
       </button>
     }
 
     <mat-divider></mat-divider>
     <button class="menu-option text-left" (click)="hideCol()" role="menuitem" type="button">
       <mat-icon class="scale-50" svgIcon="fa-solid:eye-slash"></mat-icon>
-      <span>Hide Column</span>
+      <span>{{ t('Hide Column') }}</span>
     </button>
   </div>
 </ng-template>

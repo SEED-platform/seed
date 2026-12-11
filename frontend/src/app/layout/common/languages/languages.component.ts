@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import type { LangDefinition } from '@jsverse/transloco'
-import { TranslocoService } from '@jsverse/transloco'
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import { MaterialImports } from '@seed/materials'
 
@@ -12,7 +12,7 @@ import { MaterialImports } from '@seed/materials'
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   exportAs: 'languages',
-  imports: [CommonModule, MaterialImports],
+  imports: [TranslocoPipe, CommonModule, MaterialImports],
 })
 export class LanguagesComponent implements OnInit, OnDestroy {
   private _translocoService = inject(TranslocoService)

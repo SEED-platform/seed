@@ -19,7 +19,7 @@
     <div class="flex h-20 min-h-20 flex-row items-center bg-primary px-6 text-white">
       <mat-icon class="icon-size-7 text-current" svgIcon="heroicons-solid:cog-8-tooth"></mat-icon>
       <div class="ml-3 text-2xl font-semibold tracking-tight">Dev Settings</div>
-      <button class="ml-auto" (click)="settingsDrawer.close()" mat-icon-button>
+      <button class="ml-auto" [attr.aria-label]="'Close' | transloco" (click)="settingsDrawer.close()" mat-icon-button>
         <mat-icon class="text-current" svgIcon="heroicons-outline:x-mark"></mat-icon>
       </button>
     </div>

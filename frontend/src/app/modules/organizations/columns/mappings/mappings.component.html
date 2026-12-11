@@ -14,26 +14,65 @@
         </mat-select>
       </mat-form-field>
     </form>
-    <button [disabled]="profileReadOnly() || changesToSave" (click)="rename()" mat-icon-button matTooltip="Rename Profile">
+    <button
+      [attr.aria-label]="'Rename Profile' | transloco"
+      [disabled]="profileReadOnly() || changesToSave"
+      [matTooltip]="'Rename Profile' | transloco"
+      (click)="rename()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
     </button>
-    <button [disabled]="profileReadOnly() || changesToSave" (click)="delete()" mat-icon-button matTooltip="Delete This Profile">
+    <button
+      [attr.aria-label]="'Delete This Profile' | transloco"
+      [disabled]="profileReadOnly() || changesToSave"
+      [matTooltip]="'Delete This Profile' | transloco"
+      (click)="delete()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
     </button>
-    <button (click)="copy_profile()" mat-icon-button matTooltip="Copy This Profile">
+    <button
+      [attr.aria-label]="'Copy This Profile' | transloco"
+      [matTooltip]="'Copy This Profile' | transloco"
+      (click)="copy_profile()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:copy"></mat-icon>
     </button>
-    <button (click)="create_profile()" mat-icon-button matTooltip="Create New Profile">
+    <button
+      [attr.aria-label]="'Create New Profile' | transloco"
+      [matTooltip]="'Create New Profile' | transloco"
+      (click)="create_profile()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
     </button>
-    <button (click)="export()" mat-icon-button matTooltip="Download as CSV">
+    <button
+      [attr.aria-label]="'Download as CSV' | transloco"
+      [matTooltip]="'Download as CSV' | transloco"
+      (click)="export()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-green-700" svgIcon="fa-solid:download"></mat-icon>
     </button>
     @if (selectedProfile && mappablePropertyColumns && mappableTaxlotColumns) {
-      <button [disabled]="profileReadOnly()" (click)="copy()" mat-icon-button matTooltip="Copy Data File Headers directly to SEED Headers">
+      <button
+        [attr.aria-label]="'Copy Data File Headers directly to SEED Headers' | transloco"
+        [disabled]="profileReadOnly()"
+        [matTooltip]="'Copy Data File Headers directly to SEED Headers' | transloco"
+        (click)="copy()"
+        mat-icon-button
+      >
         <mat-icon class="scale-75 fill-blue-400" svgIcon="fa-solid:file-import"></mat-icon>
       </button>
-      <button [disabled]="profileReadOnly()" (click)="suggest()" mat-icon-button matTooltip="Populate SEED Headers with Best Known Matches">
+      <button
+        [attr.aria-label]="'Populate SEED Headers with best known matches' | transloco"
+        [disabled]="profileReadOnly()"
+        [matTooltip]="'Populate SEED Headers with best known matches' | transloco"
+        (click)="suggest()"
+        mat-icon-button
+      >
         <mat-icon class="scale-75 fill-blue-400" svgIcon="fa-solid:clipboard-check"></mat-icon>
       </button>
     }

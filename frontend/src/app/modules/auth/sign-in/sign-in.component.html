@@ -41,6 +41,7 @@
         formControlName="password"
       />
       <button
+        [attr.aria-label]="(passwordField.type === 'password' ? 'Show password' : 'Hide password') | transloco"
         (click)="passwordField.type === 'password' ? (passwordField.type = 'text') : (passwordField.type = 'password')"
         mat-icon-button
         type="button"
