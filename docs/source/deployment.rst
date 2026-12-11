@@ -40,9 +40,15 @@ Sizing
 ------
 
 Sizing depends on how many people use the instance and how much data you load. As a starting point for a small
-installation, run all the services on one EC2 instance with Docker Compose. The :doc:`docker` guide suggests an
-``m5ad.xlarge`` (4 vCPUs, 16 GiB of memory) for production. If you use SES, verify the email senders (or domains) you
-send from.
+installation, run all the services on one EC2 instance with Docker Compose:
+
+* **AMI:** Ubuntu Server 64-bit. The :doc:`docker` guide says 18.04 or newer; use a release that is still supported.
+* **Type:** ``m5ad.xlarge`` (4 vCPUs, 16 GiB of memory), which the :doc:`docker` guide suggests for production. The
+  `EC2 instance comparison`_ lists AWS pricing.
+* **Services:** the web, Celery, PostgreSQL, and Redis containers all run on this one instance.
+* **SES (optional):** verify the email senders (or domains) you send from.
+
+.. _EC2 instance comparison: https://instances.vantage.sh/
 
 .. toctree::
     :maxdepth: 2
