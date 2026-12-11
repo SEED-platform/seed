@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, type OnDestroy, ViewEncapsulation } from '@angular/core'
 import { FormControl, FormGroup, Validators } from '@angular/forms'
-import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
-import { Subject, takeUntil } from 'rxjs'
-import type { Column, ProgressResponse } from '@seed/api'
+import { TranslocoService } from '@jsverse/transloco'
+import { finalize, Subject } from 'rxjs'
+import type { Column } from '@seed/api'
 import { ColumnService } from '@seed/api'
 import { SharedImports } from '@seed/directives'
-import { UpdateModalComponent } from '../modal/update-modal.component'
+import { UploaderService } from '@seed/services/uploader/uploader.service'
+import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { saveColumnChanges } from '../column-update'
 import { DataTypes } from './data-types.constants'
 
 @Component({
@@ -19,7 +21,9 @@ import { DataTypes } from './data-types.constants'
 export class DataTypesComponent implements OnDestroy {
   protected _columnService = inject(ColumnService)
   protected readonly _unsubscribeAll$ = new Subject<void>()
-  private _dialog = inject(MatDialog)
+  private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
+  private _uploaderService = inject(UploaderService)
   columns: Column[]
   columnTableDataSource = new MatTableDataSource<Column>([])
   columnTableColumns = ['display_name', 'data_type']
@@ -27,6 +31,7 @@ export class DataTypesComponent implements OnDestroy {
   dataTypesForm = new FormGroup({})
   dataTypes = DataTypes
   isLoading = true
+  isSaving = false
 
   ngOnDestroy(): void {
     this._unsubscribeAll$.next()
@@ -46,17 +51,24 @@ export class DataTypesComponent implements OnDestroy {
         changes[column.id] = { data_type: setting }
       }
     }
-    if (Object.keys(changes).length > 0) {
-      this._columnService
-        .updateMultipleColumns(this.columns[0].organization_id, this.type, changes)
-        .subscribe((response: ProgressResponse) => {
-          const dialogRef = this._dialog.open(UpdateModalComponent, {
-            width: '40rem',
-            data: { progressResponse: response },
-          })
-          dialogRef.afterClosed().pipe(takeUntil(this._unsubscribeAll$)).subscribe()
-        })
-    }
+    if (!Object.keys(changes).length) return
+
+    this.isSaving = true
+    saveColumnChanges({
+      columnService: this._columnService,
+      snackBar: this._snackBar,
+      transloco: this._transloco,
+      uploaderService: this._uploaderService,
+      organizationId: this.columns[0].organization_id,
+      tableName: this.type,
+      changes,
+    })
+      .pipe(
+        finalize(() => {
+          this.isSaving = false
+        }),
+      )
+      .subscribe()
   }
 
   initializeFormControls() {

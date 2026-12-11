@@ -67,3 +67,49 @@ describe('CellHeaderMenuComponent', () => {
     expect(items).toContain('Clear Sort')
   })
 })
+
+describe('CellHeaderMenuComponent derived columns', () => {
+  const renderHeader = async (context?: { filterType?: string; derived?: boolean }) => {
+    await TestBed.configureTestingModule({
+      imports: [CellHeaderMenuComponent, MatIconTestingModule, getTranslocoTestingModule()],
+      providers: [
+        { provide: ConfigService, useValue: { scheme$: of('light') } },
+        { provide: OrganizationService, useValue: {} },
+      ],
+    }).compileComponents()
+
+    const fixture = TestBed.createComponent(CellHeaderMenuComponent)
+    const colId = 'Half EUI_9'
+    fixture.componentInstance.agInit({
+      column: {
+        getColId: () => colId,
+        getColDef: () => ({ field: colId, context }),
+        isPinned: () => null,
+        isSortable: () => true,
+        addEventListener: () => undefined,
+      },
+      api: { addEventListener: () => undefined, getColumnState: () => [{ colId, sort: null }] },
+      displayName: 'Half EUI',
+      eGridHeader: document.createElement('div'),
+      currentUser: { org_id: 1, org_user_id: 2, settings: {} } as CurrentUser,
+      getUserSettings: () => ({}),
+      type: 'properties' as InventoryType,
+    } as unknown as IHeaderParams & { currentUser: CurrentUser; getUserSettings: () => OrganizationUserSettings; type: InventoryType })
+    fixture.detectChanges()
+    return fixture.nativeElement as HTMLElement
+  }
+
+  it('marks derived columns with an icon and screen reader text', async () => {
+    const header = await renderHeader({ filterType: 'number', derived: true })
+    const icon = header.querySelector('.material-icons')
+    expect(icon?.textContent.trim()).toBe('link')
+    expect(icon?.getAttribute('aria-hidden')).toBe('true')
+    expect(header.querySelector('.sr-only')?.textContent.trim()).toBe('(Derived Column)')
+  })
+
+  it("doesn't mark other columns", async () => {
+    const header = await renderHeader({ filterType: 'text' })
+    expect(header.querySelector('.material-icons')).toBeNull()
+    expect(header.querySelector('.sr-only')).toBeNull()
+  })
+})

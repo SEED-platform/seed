@@ -65,7 +65,8 @@ export const serverFilterColDef = (filterType?: string): ServerFilterColDef => {
   return structuredClone(SERVER_FILTERS[type])
 }
 
-type ApiColumnContext = { filterType?: string }
+// The API's column context: its filter type, and whether it's a derived column (see `CellHeaderMenuComponent`)
+type ApiColumnContext = { filterType?: string; derived?: boolean }
 
 @Component({
   selector: 'seed-inventory-grid',

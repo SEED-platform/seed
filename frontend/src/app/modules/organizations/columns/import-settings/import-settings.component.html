@@ -1,4 +1,4 @@
-<seed-page-table-container [flushTop]="true">
+<seed-page-table-container *transloco="let t" [flushTop]="true">
   <div class="flex flex-col gap-8">
     <div class="flex flex-col">
       <div class="text-xl font-bold">Exclude Columns From Uniqueness</div>
@@ -12,15 +12,25 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button (click)="removeExcluded(c)" mat-icon-button>
-                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
+              <button
+                [attr.aria-label]="t('Remove') + ' ' + c.display_name"
+                [disabled]="isSaving"
+                (click)="removeExcluded(c)"
+                mat-icon-button
+              >
+                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
               </button>
             </div>
           </li>
         }
       </ul>
       @if (columns && availableExcludedColumns) {
-        <form class="flex w-1/2 flex-col" [formGroup]="addExcludeForm" (ngSubmit)="addExcluded()">
+        <form
+          class="flex w-1/2 flex-col"
+          #excludeFormDirective="ngForm"
+          [formGroup]="addExcludeForm"
+          (ngSubmit)="addExcluded(excludeFormDirective)"
+        >
           <mat-form-field>
             <mat-label>Add Column</mat-label>
             <mat-select formControlName="column">
@@ -30,7 +40,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addExcludeForm.invalid || addExcludeForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addExcludeForm.invalid || addExcludeForm.pending" mat-stroked-button>
               <span class="">Exclude Column</span>
             </button>
           </div>
@@ -49,15 +59,15 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button (click)="removeEmpty(c)" mat-icon-button>
-                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
+              <button [attr.aria-label]="t('Remove') + ' ' + c.display_name" [disabled]="isSaving" (click)="removeEmpty(c)" mat-icon-button>
+                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
               </button>
             </div>
           </li>
         }
       </ul>
       @if (columns && availableEmptyColumns) {
-        <form class="flex w-1/2 flex-col" [formGroup]="addEmptyForm" (ngSubmit)="addEmpty()">
+        <form class="flex w-1/2 flex-col" #emptyFormDirective="ngForm" [formGroup]="addEmptyForm" (ngSubmit)="addEmpty(emptyFormDirective)">
           <mat-form-field>
             <mat-label>Add Column</mat-label>
             <mat-select formControlName="column">
@@ -67,7 +77,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addEmptyForm.invalid || addEmptyForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addEmptyForm.invalid || addEmptyForm.pending" mat-stroked-button>
               <span class="">Recognize Column as Empty</span>
             </button>
           </div>
@@ -87,15 +97,25 @@
           <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
             <div class="flex self-center">{{ c.display_name }}</div>
             <div class="ml-auto flex justify-self-end">
-              <button (click)="removeMergeProtected(c)" mat-icon-button>
-                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
+              <button
+                [attr.aria-label]="t('Remove') + ' ' + c.display_name"
+                [disabled]="isSaving"
+                (click)="removeMergeProtected(c)"
+                mat-icon-button
+              >
+                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
               </button>
             </div>
           </li>
         }
       </ul>
       @if (columns && removeMergeProtected) {
-        <form class="flex w-1/2 flex-col" [formGroup]="addMergeProtectedForm" (ngSubmit)="addMerge()">
+        <form
+          class="flex w-1/2 flex-col"
+          #mergeFormDirective="ngForm"
+          [formGroup]="addMergeProtectedForm"
+          (ngSubmit)="addMerge(mergeFormDirective)"
+        >
           <mat-form-field>
             <mat-label>Add Column</mat-label>
             <mat-select formControlName="column">
@@ -105,7 +125,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addMergeProtectedForm.invalid || addMergeProtectedForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addMergeProtectedForm.invalid || addMergeProtectedForm.pending" mat-stroked-button>
               <span class="">Add Merge Protection</span>
             </button>
           </div>
@@ -114,12 +134,15 @@
     </div>
   </div>
 
-  <div class="mt-6 flex gap-2">
-    <button (click)="save()" mat-flat-button color="primary">
-      <span class="">Save Changes</span>
+  <div class="mt-6 flex items-center gap-2">
+    <button [disabled]="isSaving" (click)="save()" mat-flat-button color="primary">
+      {{ isSaving ? t('Saving…') : t('Save Changes') }}
     </button>
-    <button (click)="cancel()" mat-stroked-button>
-      <span class="">Cancel</span>
+    <button [disabled]="isSaving" (click)="cancel()" mat-stroked-button>
+      {{ t('Cancel') }}
     </button>
+    @if (isSaving) {
+      <mat-progress-spinner [diameter]="24" mode="indeterminate" aria-hidden="true"></mat-progress-spinner>
+    }
   </div>
 </seed-page-table-container>
