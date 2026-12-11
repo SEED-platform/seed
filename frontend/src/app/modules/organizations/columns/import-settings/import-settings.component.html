@@ -15,6 +15,7 @@
               <button
                 [attr.aria-label]="t('Remove') + ' ' + c.display_name"
                 [matTooltip]="t('Remove column')"
+                [disabled]="isSaving"
                 (click)="removeExcluded(c)"
                 mat-icon-button
               >
@@ -40,7 +41,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addExcludeForm.invalid || addExcludeForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addExcludeForm.invalid || addExcludeForm.pending" mat-stroked-button>
               <span class="">Exclude Column</span>
             </button>
           </div>
@@ -62,6 +63,7 @@
               <button
                 [attr.aria-label]="t('Remove') + ' ' + c.display_name"
                 [matTooltip]="t('Remove column')"
+                [disabled]="isSaving"
                 (click)="removeEmpty(c)"
                 mat-icon-button
               >
@@ -82,7 +84,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addEmptyForm.invalid || addEmptyForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addEmptyForm.invalid || addEmptyForm.pending" mat-stroked-button>
               <span class="">Recognize Column as Empty</span>
             </button>
           </div>
@@ -105,6 +107,7 @@
               <button
                 [attr.aria-label]="t('Remove') + ' ' + c.display_name"
                 [matTooltip]="t('Remove column')"
+                [disabled]="isSaving"
                 (click)="removeMergeProtected(c)"
                 mat-icon-button
               >
@@ -130,7 +133,7 @@
             </mat-select>
           </mat-form-field>
           <div>
-            <button [disabled]="addMergeProtectedForm.invalid || addMergeProtectedForm.pending" mat-stroked-button>
+            <button [disabled]="isSaving || addMergeProtectedForm.invalid || addMergeProtectedForm.pending" mat-stroked-button>
               <span class="">Add Merge Protection</span>
             </button>
           </div>

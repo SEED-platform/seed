@@ -65,6 +65,7 @@ export class ImportSettingsComponent implements OnDestroy {
   }
 
   save(): void {
+    if (this.isSaving) return
     const changes = {}
     for (const column of this.columns.filter((c) => this.columnChanged(c))) {
       changes[column.id] = this.columnChangeset(column)
@@ -73,6 +74,9 @@ export class ImportSettingsComponent implements OnDestroy {
     if (!Object.keys(changes).length) return
 
     this.isSaving = true
+    this.addExcludeForm.disable()
+    this.addEmptyForm.disable()
+    this.addMergeProtectedForm.disable()
     // Not stopped on destroy, since leaving the page saves the changes too
     saveColumnChanges({
       columnService: this._columnService,
@@ -86,6 +90,9 @@ export class ImportSettingsComponent implements OnDestroy {
       .pipe(
         finalize(() => {
           this.isSaving = false
+          this.addExcludeForm.enable()
+          this.addEmptyForm.enable()
+          this.addMergeProtectedForm.enable()
         }),
       )
       .subscribe((saved) => {
@@ -163,6 +170,7 @@ export class ImportSettingsComponent implements OnDestroy {
 
   // Resets the form's submitted state too, so its empty required column isn't shown as an error
   addExcluded(formDirective?: FormGroupDirective) {
+    if (this.isSaving) return
     this.excludedColumns.push(this.columns.find((c) => c.id === this.addExcludeForm.get('column').value))
     this.excludedColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
     this.dirty = true
@@ -171,6 +179,7 @@ export class ImportSettingsComponent implements OnDestroy {
   }
 
   addEmpty(formDirective?: FormGroupDirective) {
+    if (this.isSaving) return
     this.emptyColumns.push(this.columns.find((c) => c.id === this.addEmptyForm.get('column').value))
     this.emptyColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
     this.dirty = true
@@ -179,6 +188,7 @@ export class ImportSettingsComponent implements OnDestroy {
   }
 
   addMerge(formDirective?: FormGroupDirective) {
+    if (this.isSaving) return
     this.mergeProtectedColumns.push(this.columns.find((c) => c.id === this.addMergeProtectedForm.get('column').value))
     this.mergeProtectedColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
     this.dirty = true
@@ -187,6 +197,7 @@ export class ImportSettingsComponent implements OnDestroy {
   }
 
   removeExcluded(column: Column) {
+    if (this.isSaving) return
     this.excludedColumns = this.excludedColumns.filter((c) => c.id !== column.id)
     this.removedExcludedColumns.push(column)
     this.excludedColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
@@ -194,6 +205,7 @@ export class ImportSettingsComponent implements OnDestroy {
   }
 
   removeEmpty(column: Column) {
+    if (this.isSaving) return
     this.emptyColumns = this.emptyColumns.filter((c) => c.id !== column.id)
     this.removedEmptyColumns.push(column)
     this.emptyColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
@@ -201,6 +213,7 @@ export class ImportSettingsComponent implements OnDestroy {
   }
 
   removeMergeProtected(column: Column) {
+    if (this.isSaving) return
     this.mergeProtectedColumns = this.mergeProtectedColumns.filter((c) => c.id !== column.id)
     this.removedMergeProtectedColumns.push(column)
     this.mergeProtectedColumns.sort((a, b) => naturalSort(a.display_name, b.display_name))
