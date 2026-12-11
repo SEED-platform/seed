@@ -22,7 +22,7 @@ Ubuntu Server 24.04 LTS (these steps were tested on it) or another currently sup
 .. code-block:: console
 
     sudo apt-get update
-    sudo apt-get install -y curl ca-certificates gdal-bin nginx
+    sudo apt-get install -y curl ca-certificates gdal-bin git nginx
 
 Install `uv`_, which also installs the Python version that SEED needs (``backend/.python-version``), and Node.js
 (24.15 or newer 24.x, or 26 and newer). Node 26 and newer do not bundle Corepack, so install pnpm another way (see
@@ -142,6 +142,7 @@ create the database tables and migrations:
 
 .. code-block:: console
 
+    $ export UV_NO_DEV=1
     $ uv run manage.py migrate
 
 
