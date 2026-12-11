@@ -855,15 +855,15 @@ wheels = [
 
 [[package]]
 name = "django-debug-toolbar"
-version = "8.0.0"
+version = "9.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
     { name = "sqlparse" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4f/3d/aa093a841f32837311538e7952f5548b1a9c605a5aba5395163fbc54ac59/django_debug_toolbar-8.0.0.tar.gz", hash = "sha256:cae32d3e441e608f39f3f1ca6b3f028c38d5d04d74c98d8ab96d46022dee3163", size = 1239141, upload-time = "2026-09-01T18:27:56.934Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/49/90/91043d8e14961dba49968f832437058b3992ac6a630c71456a722a7c1517/django_debug_toolbar-9.0.0.tar.gz", hash = "sha256:d9a4cef937196542421425470d5b2c27227c0639f3820ce8e8823ce6884a3a40", size = 1262158, upload-time = "2026-12-07T23:13:19.89Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/bd/ffd3f171940c58cca7971d1e5b81d6ab67b85a9569fe9d9fe13f7fbd1c99/django_debug_toolbar-8.0.0-py3-none-any.whl", hash = "sha256:329dfd6e1c26d9b4501a5cc69294c8bb734206ccb1bd36e96afc4d14128b630a", size = 437877, upload-time = "2026-09-01T18:27:55.018Z" },
+    { url = "https://files.pythonhosted.org/packages/19/18/bfe002ddf93603b176928dfff2480bd7fc73960eea9e8bdb6daefbd6e858/django_debug_toolbar-9.0.0-py3-none-any.whl", hash = "sha256:dd4c46764442f2f0f6df4cc82bd115c49f7c7b5fedbd3173d5cb65f5af34b0b7", size = 445387, upload-time = "2026-12-07T23:13:18.355Z" },
 ]
 
 [[package]]
@@ -3248,7 +3248,7 @@ dev = [
     { name = "celery-types", specifier = ">=0.26.0" },
     { name = "coverage", specifier = ">=7.17.5" },
     { name = "coveralls", specifier = "==4.1.0" },
-    { name = "django-debug-toolbar", specifier = "==8.0.0" },
+    { name = "django-debug-toolbar", specifier = "==9.0.0" },
     { name = "djangorestframework-stubs", specifier = ">=3.18.1" },
     { name = "docutils", specifier = "==0.22.4" },
     { name = "faker", specifier = "~=40.15.0" },
@@ -3262,7 +3262,7 @@ dev = [
     { name = "sphinx", specifier = "==9.1.0" },
     { name = "sphinx-rtd-theme", specifier = "==3.1.0" },
     { name = "sphinxcontrib-spelling", specifier = "==8.0.2" },
-    { name = "tox-uv-bare", specifier = "==1.37.11" },
+    { name = "tox-uv-bare", specifier = "==1.37.12" },
     { name = "types-markdown", specifier = ">=3.10.2.20260408" },
     { name = "types-python-dateutil", specifier = ">=2.9.0.20261122" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20260408" },
@@ -3610,15 +3610,15 @@ wheels = [
 
 [[package]]
 name = "tox-uv-bare"
-version = "1.37.11"
+version = "1.37.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
     { name = "tox" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f3/f4/0c1df32a487c68f5744acd0a79edbebcbf876f0372b93498b3887149915e/tox_uv_bare-1.37.11.tar.gz", hash = "sha256:c1d0cada065c6e0268d234230ca12a03c681065d161f832bc761626f93a690df", size = 43236, upload-time = "2026-12-04T15:42:55.916Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/98/4a/0af51828d2f212652a7f7ba4c28b42b725f4df39514148cac67eb8be467b/tox_uv_bare-1.37.12.tar.gz", hash = "sha256:93b3d687ab34dd7ea29ac68cbc7634573a965b2ff5379062f6fa1583df1dc974", size = 43383, upload-time = "2026-12-06T18:20:19.729Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/66/e8/3d91d4944c70c44a8beb79662a41c06f84d6c4871d61c9d2c6ee1db6e907/tox_uv_bare-1.37.11-py3-none-any.whl", hash = "sha256:c6eaa1edcab1cf3a181e28f734ff2f36742a94283909141eed384cfabefb9bc5", size = 84292, upload-time = "2026-12-04T15:42:54.872Z" },
+    { url = "https://files.pythonhosted.org/packages/01/4f/f6ed71527cd61b54b6761e4fb5ae5341734668e17e6de4049247d2fec958/tox_uv_bare-1.37.12-py3-none-any.whl", hash = "sha256:5ff3a45e96a97b80e66586f00d30e420231ee7bbd0ad8c25ab4b7454fbfb2ba8", size = 84362, upload-time = "2026-12-06T18:20:18.421Z" },
 ]
 
 [[package]]
