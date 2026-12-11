@@ -5,6 +5,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output
 import { FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellValueChangedEvent, ColDef, GridApi, GridReadyEvent, RowClassParams, RowNode } from 'ag-grid-community'
 import { Subject, switchMap, take } from 'rxjs'
@@ -32,7 +33,7 @@ import { CreateProfileComponent } from './modal/create-profile.component'
   selector: 'seed-map-data',
   templateUrl: './map-data.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ReactiveFormsModule, FormsModule],
+  imports: [TranslocoPipe, AgGridAngular, AlertComponent, CommonModule, MaterialImports, ReactiveFormsModule, FormsModule],
 })
 export class MapDataComponent implements OnChanges, OnDestroy {
   @Input() orgId: number

@@ -30,7 +30,13 @@
               }
             </mat-form-field>
             @if (levels.length > 1 && !submitted) {
-              <button (click)="removeLevel($index)" type="button" mat-icon-button>
+              <button
+                [attr.aria-label]="'Remove level' | transloco"
+                [matTooltip]="'Remove level' | transloco"
+                (click)="removeLevel($index)"
+                type="button"
+                mat-icon-button
+              >
                 <mat-icon class="icon-size-4" svgIcon="fa-solid:xmark"></mat-icon>
               </button>
             }

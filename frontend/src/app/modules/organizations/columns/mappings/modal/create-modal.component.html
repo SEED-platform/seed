@@ -51,7 +51,13 @@
             <mat-label>File Header {{ i + 1 }}</mat-label>
             <input formControlName="from_field" matInput placeholder="File Header {{ i + 1 }}" />
           </mat-form-field>
-          <button class="flex flex-none" (click)="removeMapping(i)" mat-icon-button matTooltip="Remove">
+          <button
+            class="flex flex-none"
+            [attr.aria-label]="'Remove mapping' | transloco"
+            [matTooltip]="'Remove' | transloco"
+            (click)="removeMapping(i)"
+            mat-icon-button
+          >
             <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
           </button>
         </div>

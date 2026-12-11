@@ -13,20 +13,38 @@
         }
       </mat-select>
     </div>
-    <button (click)="openProfileModal('create')" mat-icon-button matTooltip="Create New Profile">
+    <button
+      [attr.aria-label]="'Create New Profile' | transloco"
+      [matTooltip]="'Create New Profile' | transloco"
+      (click)="openProfileModal('create')"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
     </button>
-    <button [disabled]="!currentProfile" (click)="openProfileModal('rename')" mat-icon-button matTooltip="Rename this Profile">
+    <button
+      [attr.aria-label]="'Rename this Profile' | transloco"
+      [disabled]="!currentProfile"
+      [matTooltip]="'Rename this Profile' | transloco"
+      (click)="openProfileModal('rename')"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil"></mat-icon>
     </button>
-    <button [disabled]="!currentProfile" (click)="openDeleteModal()" mat-icon-button matTooltip="Delete this Profile">
+    <button
+      [attr.aria-label]="'Delete This Profile' | transloco"
+      [disabled]="!currentProfile"
+      [matTooltip]="'Delete This Profile' | transloco"
+      (click)="openDeleteModal()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-red-700" svgIcon="fa-solid:trash"></mat-icon>
     </button>
     <button
+      [attr.aria-label]="'Copy This Profile' | transloco"
       [disabled]="!currentProfile"
+      [matTooltip]="'Copy This Profile' | transloco"
       (click)="openProfileModal('create', currentProfile.columns)"
       mat-icon-button
-      matTooltip="Copy This Profile"
     >
       <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:copy"></mat-icon>
     </button>

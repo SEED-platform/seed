@@ -2,7 +2,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { switchMap, take } from 'rxjs'
 import type { ColumnMappingProfile } from '@seed/api'
 import { ColumnMappingProfileService, InventoryService } from '@seed/api'
@@ -14,7 +14,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-update-with-espm-modal',
   templateUrl: './update-with-espm-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
+  imports: [TranslocoPipe, AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class UpdateWithEspmModalComponent implements OnInit {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)

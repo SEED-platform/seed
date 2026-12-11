@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { filter, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { DerivedColumn } from '@seed/api'
 import { DerivedColumnService, UserService } from '@seed/api'
@@ -18,7 +19,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   templateUrl: './derived-columns.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [InventoryTabComponent, MaterialImports, PageComponent, SharedImports, TableContainerComponent],
+  imports: [TranslocoPipe, InventoryTabComponent, MaterialImports, PageComponent, SharedImports, TableContainerComponent],
 })
 export class DerivedColumnsComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)

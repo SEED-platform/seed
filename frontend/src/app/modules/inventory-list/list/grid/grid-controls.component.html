@@ -98,7 +98,9 @@
       </div>
     }
     @if (pagination) {
-      <span class="my-auto mr-10">{{ pagination.start }} - {{ pagination.end }} of {{ pagination.total }}</span>
+      <span class="my-auto mr-10">{{
+        t('{{start}} - {{end}} of {{total}}', { start: pagination.start, end: pagination.end, total: pagination.total })
+      }}</span>
       <button
         class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
         [attr.aria-label]="t('First page')"
@@ -119,7 +121,7 @@
       >
         <mat-icon class="scale-50" svgIcon="fa-solid:chevron-left"></mat-icon>
       </button>
-      <span class="my-auto">Page {{ pagination.page }} of {{ pagination.num_pages }}</span>
+      <span class="my-auto">{{ t('Page {{page}} of {{pages}}', { page: pagination.page, pages: pagination.num_pages }) }}</span>
       <button
         class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
         [attr.aria-label]="t('Next page')"

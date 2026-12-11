@@ -2,6 +2,7 @@ import { CdkScrollable } from '@angular/cdk/scrolling'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { filter, Subject, takeUntil, tap } from 'rxjs'
 import { ConfigService, VersionService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
@@ -19,6 +20,7 @@ import { type InventoryType } from 'app/modules/inventory/inventory.types'
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    TranslocoPipe,
     CdkScrollable,
     MaterialImports,
     OrganizationSelectorComponent,

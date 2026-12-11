@@ -2,6 +2,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { map } from 'rxjs'
 import type { Column, ColumnMapping, ColumnMappingProfile } from '@seed/api'
 import { ColumnMappingProfileService } from '@seed/api'
@@ -13,7 +14,7 @@ import { SeedHeaderAutocompleteComponent } from './seed-header-autocomplete.comp
   selector: 'seed-column-mappings-create-modal',
   templateUrl: './create-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule, SharedImports, SeedHeaderAutocompleteComponent],
+  imports: [TranslocoPipe, MaterialImports, ReactiveFormsModule, SharedImports, SeedHeaderAutocompleteComponent],
 })
 export class CreateModalComponent implements OnInit {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)
