@@ -17,7 +17,7 @@ Node 24 with pnpm through Corepack. Both images build the Angular UI in
 Docker Native (Ubuntu)
 ----------------------
 
-Follow instructions `here <https://docs.docker.com/engine/installation/linux/docker-ce/ubuntu/>`_.
+Follow instructions `here <https://docs.docker.com/engine/install/ubuntu/>`_.
 
 * `Install Docker Compose <https://docs.docker.com/compose/install/>`_ if your
   Docker installation does not already include Compose v2.
@@ -26,8 +26,8 @@ Follow instructions `here <https://docs.docker.com/engine/installation/linux/doc
 Docker Native (Windows/macOS)
 -----------------------------
 
-Follow instructions `for Mac <https://docs.docker.com/docker-for-mac/install/>`_
-or `for Windows <https://docs.docker.com/docker-for-windows/install/>`_.
+Follow instructions `for Mac <https://docs.docker.com/desktop/setup/install/mac-install/>`_
+or `for Windows <https://docs.docker.com/desktop/setup/install/windows-install/>`_.
 Docker Desktop includes Compose v2.
 
 On Windows, use Docker Desktop with the WSL 2 backend. Run repository commands
@@ -99,9 +99,11 @@ make sure it doesn't overwrite the database or celery configuration!
 
     docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 
-The AngularJS application is available at ``http://localhost/app/``. To see the
-new Angular application at ``http://localhost/ng-app/``, build the Angular
-assets and launch the container stack.
+The AngularJS application is available at ``http://localhost/app/``. The new
+Angular application is available at ``http://localhost/ng-app/``. The image build
+compiles ``frontend/`` into the image, and the dev Compose file mounts only
+``backend/seed`` and ``backend/config``, so rebuild the image after changing the
+Angular code.
 
 The health check is available at ``http://localhost/api/health_check/``. A
 healthy container stack returns ``200 OK`` with ``postgres``, ``redis``, and
@@ -160,7 +162,7 @@ To connect to the remote session, run netcat from inside the container (using th
 
 .. code-block:: bash
 
-    docker exec -it seed_web nc 127.0.0.1:41653
+    docker exec -it seed_web nc 127.0.0.1 41653
 
 Debugging with VS Code
 ^^^^^^^^^^^^^^^^^^^^^^
