@@ -282,14 +282,24 @@ class AdvisorIsolationTests(BuildingIsolationTestCase):
 class IdCollisionTests(BuildingIsolationTestCase):
     """Rows of different tables share numbers: a join on the wrong id (a view's, a state's, a property's) would mix buildings"""
 
-    @staticmethod
-    def next_ids(**tables):
+    def next_ids(self, **tables):
+        """Make the next row of each table get the number; the sequences are put back afterwards (a sequence is never rolled back)"""
         with connection.cursor() as cursor:
             for table, number in tables.items():
-                cursor.execute("SELECT setval(pg_get_serial_sequence(%s, 'id'), %s, false)", [table, number])
+                cursor.execute("SELECT pg_get_serial_sequence(%s, 'id')", [table])
+                sequence = cursor.fetchone()[0]
+                cursor.execute("SELECT last_value FROM pg_sequences WHERE schemaname || '.' || sequencename = %s", [sequence])
+                self.addCleanup(self.restore_sequence, sequence, cursor.fetchone()[0])
+                cursor.execute("SELECT setval(%s, %s, false)", [sequence, number])
+
+    @staticmethod
+    def restore_sequence(sequence, last_value):
+        with connection.cursor() as cursor:
+            # a sequence that was never used has no last value
+            cursor.execute("SELECT setval(%s, %s, %s)", [sequence, last_value or 1, last_value is not None])
 
     def test_a_building_whose_state_and_view_ids_equal_another_buildings_property_id_gets_none_of_its_data(self):
-        number = 1_000_000 + max(self.alpha.pk, self.alpha.state.pk, self.bravo.property.pk) * 10
+        number = 1_000_000 + max(self.alpha.pk, self.alpha.state.pk, self.bravo.property.pk)
         self.next_ids(seed_property=number)
         victim = self.add_view("Collide Victim", "Victimville", self.org.root)
         self.assertEqual(victim.property.pk, number)
