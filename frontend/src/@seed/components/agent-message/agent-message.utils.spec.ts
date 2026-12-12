@@ -1,0 +1,111 @@
+import { parseAgentInlines, parseAgentText } from './agent-message.utils'
+
+describe('parseAgentInlines', () => {
+  it('finds bold text, code, and citations, keeping the text between', () => {
+    expect(parseAgentInlines('The **boiler** is `B-1` [1].')).toEqual([
+      { type: 'text', text: 'The ' },
+      { type: 'bold', text: 'boiler' },
+      { type: 'text', text: ' is ' },
+      { type: 'code', text: 'B-1' },
+      { type: 'text', text: ' ' },
+      { type: 'citation', n: 1 },
+      { type: 'text', text: '.' },
+    ])
+  })
+
+  it('splits grouped citations', () => {
+    expect(parseAgentInlines('Both [1, 3][2]')).toEqual([
+      { type: 'text', text: 'Both ' },
+      { type: 'citation', n: 1 },
+      { type: 'citation', n: 3 },
+      { type: 'citation', n: 2 },
+    ])
+  })
+
+  it('leaves markup that is not finished, e.g., in a streaming answer, as text', () => {
+    expect(parseAgentInlines('A **bold')).toEqual([{ type: 'text', text: 'A **bold' }])
+    expect(parseAgentInlines('See [1')).toEqual([{ type: 'text', text: 'See [1' }])
+  })
+
+  it('keeps HTML as text', () => {
+    expect(parseAgentInlines('<img src=x onerror=alert(1)>')).toEqual([{ type: 'text', text: '<img src=x onerror=alert(1)>' }])
+  })
+})
+
+describe('parseAgentText', () => {
+  it('splits paragraphs, keeping the line breaks within them', () => {
+    expect(parseAgentText('First\nsecond\n\nThird')).toEqual([
+      { type: 'paragraph', inlines: [{ type: 'text', text: 'First\nsecond' }] },
+      { type: 'paragraph', inlines: [{ type: 'text', text: 'Third' }] },
+    ])
+  })
+
+  it('groups bullets and numbered items into lists, across blank lines', () => {
+    const blocks = parseAgentText('Systems:\n- Boiler [1]\n* Chiller\n\n1. One\n\n2. Two')
+
+    expect(blocks.map((block) => block.type)).toEqual(['paragraph', 'bullets', 'numbers'])
+    expect(blocks[1]).toEqual({
+      type: 'bullets',
+      items: [
+        [
+          { type: 'text', text: 'Boiler ' },
+          { type: 'citation', n: 1 },
+        ],
+        [{ type: 'text', text: 'Chiller' }],
+      ],
+    })
+    expect(blocks[2]).toEqual({
+      type: 'numbers',
+      items: [[{ type: 'text', text: 'One' }], [{ type: 'text', text: 'Two' }]],
+    })
+  })
+
+  it('starts a new list after a paragraph', () => {
+    const blocks = parseAgentText('- a\nBetween\n- b')
+    expect(blocks.map((block) => block.type)).toEqual(['bullets', 'paragraph', 'bullets'])
+  })
+
+  it('shows headings as bold paragraphs, and a line starting with bold text is not a bullet', () => {
+    expect(parseAgentText('## Findings\n**Note** this')).toEqual([
+      { type: 'paragraph', inlines: [{ type: 'bold', text: 'Findings' }] },
+      {
+        type: 'paragraph',
+        inlines: [
+          { type: 'bold', text: 'Note' },
+          { type: 'text', text: ' this' },
+        ],
+      },
+    ])
+  })
+
+  it('has no blocks for no text', () => {
+    expect(parseAgentText('')).toEqual([])
+    expect(parseAgentText('\n\n')).toEqual([])
+  })
+
+  it('reads a table, whatever its alignment markers, with a cell under every heading', () => {
+    const blocks = parseAgentText('Measures:\n| Measure | Cost |\n| :--- | ---: |\n| **EEM-1** | $1 [2] |\n| EEM-2 |\n\nDone')
+
+    expect(blocks.map((block) => block.type)).toEqual(['paragraph', 'table', 'paragraph'])
+    expect(blocks[1]).toEqual({
+      type: 'table',
+      header: [[{ type: 'text', text: 'Measure' }], [{ type: 'text', text: 'Cost' }]],
+      rows: [
+        [
+          [{ type: 'bold', text: 'EEM-1' }],
+          [
+            { type: 'text', text: '$1 ' },
+            { type: 'citation', n: 2 },
+          ],
+        ],
+        [[{ type: 'text', text: 'EEM-2' }], []],
+      ],
+    })
+  })
+
+  it('shows table lines as text until the table has its separator row, as when the answer is still streaming', () => {
+    expect(parseAgentText('| Measure | Cost |').map((block) => block.type)).toEqual(['paragraph'])
+    expect(parseAgentText('| Measure | Cost |\n| a | b |').map((block) => block.type)).toEqual(['paragraph'])
+    expect(parseAgentText('| Measure | Cost |\n| --- |').map((block) => block.type)).toEqual(['table'])
+  })
+})

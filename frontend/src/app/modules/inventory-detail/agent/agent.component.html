@@ -1,0 +1,74 @@
+<seed-page
+  *transloco="let t"
+  [config]="{
+    title: 'Property',
+    subTitle: viewDisplayField$ | async,
+    titleIcon: 'fa-solid:robot',
+    breadcrumbs: [{ label: 'Properties', link: '/properties' }, 'Query Agent'],
+    sideNavToggle: true,
+  }"
+>
+  <div class="h-full-page-tabs flex min-h-96 flex-col gap-3 p-5" id="content">
+    @if (status(); as agentStatus) {
+      @if (!agentStatus.enabled) {
+        <seed-alert type="info">{{ agentStatus.message || t('The agent is not enabled on this server.') }}</seed-alert>
+      } @else {
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <ul class="flex flex-wrap items-center gap-2 text-sm" [attr.aria-label]="t('Agent status')">
+            @if (agentStatus.llm; as llm) {
+              <li class="rounded-full border px-3 py-1">{{ t('Model') }}: {{ llm.chat_model || t('Unknown') }}</li>
+              <li class="rounded-full border px-3 py-1">{{ t('Location') }}: {{ llm.location === 'remote' ? t('Remote') : t('Local') }}</li>
+              <li class="rounded-full border px-3 py-1">{{ t('Semantic search') }}: {{ llm.semantic_search ? t('On') : t('Off') }}</li>
+            }
+          </ul>
+          <button
+            [attr.aria-controls]="'agent-documents-panel'"
+            [attr.aria-expanded]="documentsOpen()"
+            (click)="toggleDocuments()"
+            mat-stroked-button
+            type="button"
+          >
+            <mat-icon svgIcon="fa-solid:file-lines"></mat-icon>
+            {{ t('Documents') }} ({{ documents().length }})
+          </button>
+        </div>
+
+        @if (agentStatus.llm?.reachable === false) {
+          <seed-alert type="warning">{{ agentStatus.message || t('The language model server could not be reached.') }}</seed-alert>
+        } @else if (agentStatus.llm?.location === 'remote') {
+          <seed-alert type="warning">{{ t('Questions and excerpts from the documents are sent to a remote model.') }}</seed-alert>
+        }
+
+        <div class="flex min-h-0 flex-auto flex-col gap-4 lg:flex-row">
+          <section class="flex min-h-96 min-w-0 flex-auto flex-col rounded-lg border bg-card" [attr.aria-label]="t('Query Agent')">
+            <seed-agent-chat [ask]="ask" [examples]="examples" label="Ask about this property">
+              <div class="flex flex-col gap-3" seedAgentChatEmpty>
+                <p class="text-sm">
+                  {{ t('Ask about the uploaded documents and the record of this property. Answers cite their sources.') }}
+                </p>
+                @if (documentsLoaded() && !hasIndexedDocuments()) {
+                  <seed-alert type="info">
+                    {{ t('No documents are indexed for this property yet. You can still ask about the property record.') }}
+                  </seed-alert>
+                }
+              </div>
+            </seed-agent-chat>
+          </section>
+
+          @if (documentsOpen()) {
+            <aside class="w-full shrink-0 overflow-y-auto rounded-lg border bg-card p-4 lg:w-80" id="agent-documents-panel">
+              <seed-inventory-detail-agent-documents
+                [documents]="documents()"
+                [loaded]="documentsLoaded()"
+                [reindexing]="reindexing()"
+                (reindex)="reindex()"
+              ></seed-inventory-detail-agent-documents>
+            </aside>
+          }
+        </div>
+      }
+    } @else {
+      <mat-progress-bar [attr.aria-label]="t('Loading')" mode="indeterminate"></mat-progress-bar>
+    }
+  </div>
+</seed-page>

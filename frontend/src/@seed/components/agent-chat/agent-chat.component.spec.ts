@@ -1,0 +1,220 @@
+import { Component } from '@angular/core'
+import type { ComponentFixture } from '@angular/core/testing'
+import { TestBed } from '@angular/core/testing'
+import { MatIconTestingModule } from '@angular/material/icon/testing'
+import { Subject } from 'rxjs'
+import type { AgentEvent } from '@seed/api'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
+import type { AgentChatRequest } from './agent-chat.component'
+import { AGENT_HISTORY_LIMIT, AgentChatComponent } from './agent-chat.component'
+
+describe('AgentChatComponent', () => {
+  let fixture: ComponentFixture<AgentChatComponent>
+  let component: AgentChatComponent
+  // The streams of the answers asked for, and the requests that asked
+  let answers: Subject<AgentEvent>[]
+  let requests: AgentChatRequest[]
+
+  const element = () => fixture.nativeElement as HTMLElement
+  const text = () => element().textContent.replace(/\s+/g, ' ')
+
+  const emit = (...events: AgentEvent[]) => {
+    for (const event of events) answers.at(-1).next(event)
+    fixture.detectChanges()
+  }
+
+  const answer = (content: string) => {
+    emit({ type: 'token', text: content }, { type: 'done' })
+    answers.at(-1).complete()
+  }
+
+  const type = (question: string) => {
+    component.question.setValue(question)
+    fixture.detectChanges()
+  }
+
+  beforeEach(async () => {
+    answers = []
+    requests = []
+    await TestBed.configureTestingModule({
+      imports: [AgentChatComponent, MatIconTestingModule, getTranslocoTestingModule()],
+    }).compileComponents()
+
+    fixture = TestBed.createComponent(AgentChatComponent)
+    component = fixture.componentInstance
+    fixture.componentRef.setInput('ask', (request: AgentChatRequest) => {
+      const stream = new Subject<AgentEvent>()
+      requests.push(request)
+      answers.push(stream)
+      return stream
+    })
+    fixture.detectChanges()
+  })
+
+  it('appends the question and shows the answer as it streams in', () => {
+    type('What boiler?')
+    component.send()
+    fixture.detectChanges()
+
+    expect(component.messages().map(({ role, text: content }) => [role, content])).toEqual([
+      ['user', 'What boiler?'],
+      ['assistant', ''],
+    ])
+    expect(component.streaming()).toBeTrue()
+    expect(component.question.disabled).toBeTrue()
+    expect(component.question.value).toBe('')
+
+    emit({ type: 'status', text: 'Searching: boiler' })
+    expect(component.statusText()).toBe('Searching: boiler')
+    expect(text()).toContain('Searching: boiler')
+
+    emit({ type: 'token', text: 'It is ' }, { type: 'token', text: 'a Trane [1].' })
+    expect(component.messages()[1].text).toBe('It is a Trane [1].')
+    expect(text()).toContain('It is a Trane')
+    expect(component.statusText()).toBe('')
+
+    emit({ type: 'done' })
+    expect(component.streaming()).toBeFalse()
+    expect(component.question.enabled).toBeTrue()
+  })
+
+  it('shows an error event in the conversation', () => {
+    component.send('Anything?')
+    emit({ type: 'error', message: 'The language model is not reachable' })
+
+    expect(component.messages()[1].error).toBe('The language model is not reachable')
+    expect(text()).toContain('The language model is not reachable')
+    expect(component.streaming()).toBeFalse()
+  })
+
+  it('sends only non-empty questions, one at a time', () => {
+    component.send('   ')
+    expect(requests).toEqual([])
+
+    component.send('First')
+    component.send('Second')
+    expect(requests.map(({ question }) => question)).toEqual(['First'])
+  })
+
+  it('sends a question when Enter is pressed, but not with Shift', () => {
+    type('Hello?')
+    const textarea = element().querySelector('textarea')
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, cancelable: true }))
+    expect(requests).toEqual([])
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+    textarea.dispatchEvent(enter)
+    expect(requests.map(({ question }) => question)).toEqual(['Hello?'])
+    expect(enter.defaultPrevented).toBeTrue()
+  })
+
+  it('sends the answered questions as history, the latest few', () => {
+    for (let index = 1; index <= 5; index++) {
+      component.send(`Question ${index}`)
+      answer(`Answer ${index}`)
+    }
+    component.send('Question 6')
+
+    const { history } = requests.at(-1)
+    expect(history.length).toBe(AGENT_HISTORY_LIMIT)
+    expect(history.map(({ content }) => content)).toEqual(['Question 3', 'Answer 3', 'Question 4', 'Answer 4', 'Question 5', 'Answer 5'])
+    expect(history.map(({ role }) => role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user', 'assistant'])
+  })
+
+  it('leaves a failed answer, and its question, out of the history', () => {
+    component.send('Fails')
+    emit({ type: 'error', message: 'Nope' })
+    component.send('Works')
+    answer('Fine')
+    component.send('Next')
+
+    expect(requests.at(-1).history).toEqual([
+      { role: 'user', content: 'Works' },
+      { role: 'assistant', content: 'Fine' },
+    ])
+  })
+
+  it('stops an answer, keeping its text, and cancels the request', () => {
+    component.send('Long one')
+    emit({ type: 'token', text: 'Partial' })
+    expect(answers.at(-1).observed).toBeTrue()
+
+    component.stop()
+    fixture.detectChanges()
+
+    expect(answers.at(-1).observed).toBeFalse()
+    expect(component.streaming()).toBeFalse()
+    expect(component.messages()[1]).toEqual(jasmine.objectContaining({ text: 'Partial', stopped: true, done: true }))
+    expect(text()).toContain('Stopped')
+  })
+
+  it('clears the conversation', () => {
+    component.send('One')
+    answer('Two')
+    component.clear()
+
+    expect(component.messages()).toEqual([])
+  })
+
+  it('offers example questions until the conversation starts, and asks one when chosen', () => {
+    fixture.componentRef.setInput('examples', ['Which buildings are large?'])
+    fixture.detectChanges()
+
+    const chip = element().querySelector<HTMLButtonElement>('[role=group] button')
+    expect(chip.textContent.trim()).toBe('Which buildings are large?')
+    chip.click()
+    fixture.detectChanges()
+
+    expect(requests.map(({ question }) => question)).toEqual(['Which buildings are large?'])
+    expect(element().querySelector('[role=group] button')).toBeNull()
+  })
+
+  it("doesn't ask while disabled", () => {
+    fixture.componentRef.setInput('disabled', true)
+    fixture.detectChanges()
+    component.send('Hello')
+
+    expect(requests).toEqual([])
+    expect(component.canSend()).toBeFalse()
+  })
+})
+
+// Content the page projects is shown once, in the empty conversation; only a `#agentMessage` template repeats under answers
+@Component({
+  imports: [AgentChatComponent],
+  template: `
+    <seed-agent-chat [ask]="ask">
+      <div seedAgentChatEmpty>
+        @if (showNote) {
+          <p class="note">Note</p>
+        }
+      </div>
+      <ng-template #agentMessage let-message><p class="under-answer">{{ message.role }}</p></ng-template>
+    </seed-agent-chat>
+  `,
+})
+class AgentChatHostComponent {
+  showNote = true
+  ask = () => new Subject<AgentEvent>()
+}
+
+describe('AgentChatComponent projected content', () => {
+  it('does not mistake a control-flow block in the empty state for the message template', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AgentChatHostComponent, MatIconTestingModule, getTranslocoTestingModule()],
+    }).compileComponents()
+    const fixture = TestBed.createComponent(AgentChatHostComponent)
+    fixture.detectChanges()
+    const element = fixture.nativeElement as HTMLElement
+    expect(element.querySelectorAll('.note').length).toBe(1)
+
+    const chat = fixture.debugElement.query((debug) => debug.name === 'seed-agent-chat').componentInstance as AgentChatComponent
+    chat.send('Hello')
+    fixture.detectChanges()
+
+    expect(element.querySelectorAll('.note').length).toBe(0)
+    // Under the answer, not the question
+    expect(element.querySelectorAll('.under-answer').length).toBe(1)
+  })
+})

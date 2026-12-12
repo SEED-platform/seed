@@ -1,6 +1,8 @@
 import { inject, Injectable } from '@angular/core'
+import { toSignal } from '@angular/core/rxjs-interop'
 import { ActivatedRoute, Router } from '@angular/router'
-import { DatasetService } from '@seed/api'
+import { map } from 'rxjs'
+import { DatasetService, UserService } from '@seed/api'
 import type { NavigationItem, VerticalNavigationComponent } from '@seed/components'
 import { SeedNavigationService } from '@seed/components'
 
@@ -10,6 +12,8 @@ export class NavigationService {
   private _seedNavigationService = inject(SeedNavigationService)
   private _router = inject(Router)
   private _route = inject(ActivatedRoute)
+  private _userService = inject(UserService)
+  private _isSuperuser = toSignal(this._userService.currentUser$.pipe(map((user) => user.is_superuser)), { initialValue: false })
 
   private _badgeClasses = 'px-2 bg-primary-900 rounded-full'
 
@@ -149,6 +153,22 @@ export class NavigationService {
           title: 'Access Level Tree',
           icon: 'fa-solid:sitemap',
           type: 'basic',
+        },
+        {
+          id: 'organizations/agent',
+          link: '/organizations/agent',
+          title: 'Agent',
+          icon: 'fa-solid:robot',
+          type: 'basic',
+        },
+        {
+          id: 'organizations/agent-admin',
+          link: '/organizations/agent-admin',
+          title: 'Agent Admin',
+          icon: 'fa-solid:user-gear',
+          type: 'basic',
+          // Superusers only, like the profile's admin page
+          hidden: () => !this._isSuperuser(),
         },
         {
           id: 'organizations/columns',

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
 import { of, Subject } from 'rxjs'
-import type { FilterGroup, FilterGroupService, InventoryService } from '@seed/api'
+import type { AgentResult, FilterGroup, FilterGroupService, InventoryService } from '@seed/api'
 import type { Profile } from 'app/modules/inventory'
 import { FilterGroupSelectorComponent, FilterSortChipsComponent, InventoryGridControlsComponent } from './grid'
 import { applyColumnProfile, InventoryComponent, savedFilterModel, updatePageSelection, withLoadingOverlay } from './inventory.component'
@@ -340,6 +340,165 @@ describe('InventoryComponent filter and sort changes', () => {
       inventoryService.getAgInventory.and.returnValue(of({ results: [], column_defs: [] }))
       load()
       expect(gridApi.setFilterModel).toHaveBeenCalledWith({ Building: filters.Building })
+    })
+  })
+})
+
+describe('InventoryComponent agent result', () => {
+  const filterModel = { site_eui_1: { filterType: 'number', type: 'greaterThan', filter: 100 } }
+  const agentResult = (overrides: Partial<AgentResult> = {}): AgentResult => ({
+    cycle_id: 2,
+    count: 3,
+    total: 40,
+    view_ids: [4, 5, 6],
+    truncated: false,
+    exact: true,
+    filter_model: filterModel,
+    sort: [{ colId: 'site_eui_1', sort: 'desc' }],
+    interpretation: [],
+    ...overrides,
+  })
+  const previousFilters = { city_2: { filterType: 'text', type: 'contains', filter: 'Denver' } }
+  let component: InventoryComponent
+  let gridApi: jasmine.SpyObj<GridApi>
+  let refresh: jasmine.Spy
+  let inventoryService: jasmine.SpyObj<InventoryService>
+
+  beforeEach(() => {
+    gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['setFilterModel', 'applyColumnState', 'getFilterModel'])
+    gridApi.getFilterModel.and.callFake(() => structuredClone(gridApi.setFilterModel.calls.mostRecent()?.args[0] ?? {}))
+    inventoryService = jasmine.createSpyObj<InventoryService>('InventoryService', ['getAgInventory'])
+    inventoryService.getAgInventory.and.returnValue(of({ results: [], column_defs: [{ field: 'site_eui_1' }, { field: 'city_2' }] }))
+    // Without Angular, which these handlers don't use
+    component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      type: 'properties',
+      page: 3,
+      accessLevelNames: [],
+      appliedLabels: [],
+      chunk: 100,
+      columnDefs: [{ field: 'site_eui_1' }, { field: 'city_2' }],
+      cycle: { organization: 1 },
+      cycleId: 2,
+      gridApi,
+      labelSelections: { andLabels: [], orLabels: [], excludeLabels: [] },
+      orgId: 1,
+      refreshInventory$: new Subject<number | null>(),
+      userSettings: { filters: { properties: structuredClone(previousFilters) }, sorts: { properties: ['city_2'] } },
+      requestedFilterSorts: { filters: structuredClone(previousFilters), sorts: ['city_2'] },
+      _injector: TestBed.inject(Injector),
+      _inventoryService: inventoryService,
+      _withLoadingOverlay: withLoadingOverlay(() => undefined),
+    })
+    refresh = spyOn(component.refreshInventory$, 'next')
+  })
+
+  // The body of the latest inventory request
+  const requestBody = () => {
+    component.loadInventory().subscribe()
+    TestBed.tick()
+    return inventoryService.getAgInventory.calls.mostRecent().args[1]
+  }
+
+  describe('limiting the inventory to its records', () => {
+    it("doesn't limit the inventory without a result", () => {
+      expect(Object.hasOwn(requestBody(), 'include_view_ids')).toBeFalse()
+    })
+
+    it('limits the inventory to the records of a result', () => {
+      component.agentViewIds = [4, 5]
+      expect(requestBody().include_view_ids).toEqual([4, 5])
+    })
+
+    it('limits the inventory to the records that the labels also include', () => {
+      component.agentViewIds = [4, 5, 6]
+      component.labelSelections = { andLabels: [9], orLabels: [], excludeLabels: [] }
+      component.appliedLabels = [{ id: 9, is_applied: [5, 6, 7] }] as never
+      expect(requestBody().include_view_ids).toEqual([5, 6])
+    })
+
+    it('limits the inventory to no records when none are in the result, or in the labels too', () => {
+      component.agentViewIds = []
+      expect(requestBody().include_view_ids).toEqual([0])
+
+      component.agentViewIds = [4]
+      component.labelSelections = { andLabels: [9], orLabels: [], excludeLabels: [] }
+      component.appliedLabels = [{ id: 9, is_applied: [7] }] as never
+      expect(requestBody().include_view_ids).toEqual([0])
+    })
+
+    it('stops limiting the inventory when the cycle changes', () => {
+      component.agentViewIds = [4, 5]
+      Object.assign(component, { cycles: [{ id: 3 }], cycleId$: new Subject<number>(), orgId: null })
+      component.onCycleChange(3)
+
+      expect(component.agentViewIds).toBeNull()
+    })
+
+    it('stops limiting the inventory when the chip is removed', () => {
+      component.agentViewIds = [4, 5]
+      component.onAgentViewIdsRemoved()
+      TestBed.tick()
+
+      expect(component.agentViewIds).toBeNull()
+      expect(component.page).toBe(1)
+      expect(Object.hasOwn(inventoryService.getAgInventory.calls.mostRecent().args[1], 'include_view_ids')).toBeFalse()
+    })
+  })
+
+  describe('applying a result', () => {
+    it('shows its filters and sorts on the grid, and loads the first page once', () => {
+      component.onAgentApplied(agentResult())
+
+      expect(gridApi.setFilterModel).toHaveBeenCalledOnceWith(filterModel)
+      expect(gridApi.applyColumnState).toHaveBeenCalledOnceWith({
+        state: [{ colId: 'site_eui_1', sort: 'desc', sortIndex: 0 }],
+        defaultState: { sort: null },
+      })
+      expect(component.filters).toEqual(filterModel)
+      expect(component.sorts).toEqual(['-site_eui_1'])
+      expect(component.page).toBe(1)
+      expect(component.agentViewIds).toBeNull()
+      expect(refresh).toHaveBeenCalledTimes(1)
+
+      // As the grid then reports them
+      component.onGridFilterSortChange({ filters: structuredClone(filterModel), sorts: ['-site_eui_1'] })
+      component.onGridFilterSortChange({ filters: structuredClone(filterModel), sorts: ['-site_eui_1'] })
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('limits the inventory to its records when its filters do not find them', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      expect(component.agentViewIds).toEqual([4, 5, 6])
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the sorts when the result has none', () => {
+      component.onAgentApplied(agentResult({ sort: null }))
+
+      expect(component.sorts).toEqual(['city_2'])
+    })
+
+    it('returns the grid to what it showed before the first result when cleared', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      component.onAgentApplied(agentResult({ filter_model: {}, sort: [{ colId: 'city_2', sort: 'asc' }] }))
+      refresh.calls.reset()
+      gridApi.setFilterModel.calls.reset()
+
+      component.onAgentCleared()
+
+      expect(gridApi.setFilterModel).toHaveBeenCalledOnceWith(previousFilters)
+      expect(component.filters).toEqual(previousFilters)
+      expect(component.sorts).toEqual(['city_2'])
+      expect(component.agentViewIds).toBeNull()
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the grid alone when cleared without a result applied', () => {
+      component.onAgentCleared()
+
+      expect(gridApi.setFilterModel).not.toHaveBeenCalled()
+      expect(refresh).not.toHaveBeenCalled()
     })
   })
 })

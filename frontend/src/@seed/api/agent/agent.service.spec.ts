@@ -1,0 +1,308 @@
+import type { HttpDownloadProgressEvent } from '@angular/common/http'
+import { HttpEventType, provideHttpClient } from '@angular/common/http'
+import type { TestRequest } from '@angular/common/http/testing'
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
+import { TestBed } from '@angular/core/testing'
+import { firstValueFrom, lastValueFrom, of, throwError } from 'rxjs'
+import { ErrorService } from '@seed/services'
+import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
+import { UserService } from '../user'
+import { AgentService } from './agent.service'
+import type { AgentConfig, AgentEvent, AgentKnowledgeSource, AgentStatus } from './agent.types'
+
+const STATUS_URL = '/api/v4/agent/status/?organization_id=1'
+const ASK_URL = '/api/v4/agent/property_views/7/ask/?organization_id=1'
+const INVENTORY_ASK_URL = '/api/v4/agent/inventory/ask/?organization_id=1'
+
+const line = (event: AgentEvent) => `${JSON.stringify(event)}\n`
+
+describe('AgentService', () => {
+  let service: AgentService
+  let http: HttpTestingController
+  let snackBar: jasmine.SpyObj<SnackBarService>
+  let errorService: jasmine.SpyObj<ErrorService>
+
+  beforeEach(() => {
+    snackBar = jasmine.createSpyObj<SnackBarService>('SnackBarService', ['success'])
+    errorService = jasmine.createSpyObj<ErrorService>('ErrorService', ['handleError'])
+    errorService.handleError.and.callFake((_error, message) => throwError(() => new Error(message)))
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: UserService, useValue: { currentOrganizationId$: of(1) } },
+        { provide: ErrorService, useValue: errorService },
+        { provide: SnackBarService, useValue: snackBar },
+      ],
+    })
+    service = TestBed.inject(AgentService)
+    http = TestBed.inject(HttpTestingController)
+  })
+
+  afterEach(() => {
+    http.verify()
+  })
+
+  const progress = (req: TestRequest, partialText: string) => {
+    req.event({ type: HttpEventType.DownloadProgress, loaded: partialText.length, partialText } as HttpDownloadProgressEvent)
+  }
+
+  // Collects what a question's answer emits, until it completes
+  const collect = (events$: ReturnType<AgentService['askProperty']>) => {
+    const events: AgentEvent[] = []
+    let completed = false
+    const subscription = events$.subscribe({
+      next: (event) => events.push(event),
+      complete: () => (completed = true),
+    })
+    return { events, subscription, completed: () => completed }
+  }
+
+  describe('status', () => {
+    it("keeps the server's status", async () => {
+      const status: AgentStatus = {
+        enabled: true,
+        llm: { reachable: true, chat_model: 'chat-model', embedding_model: 'embedding-model', semantic_search: true, location: 'local' },
+      }
+      http.expectOne(STATUS_URL).flush(status)
+
+      expect(await firstValueFrom(service.status$)).toEqual(status)
+    })
+
+    it('is off, without reporting an error, when the status is unavailable', async () => {
+      http.expectOne(STATUS_URL).flush({ message: 'Not found' }, { status: 404, statusText: 'Not Found' })
+
+      expect(await firstValueFrom(service.status$)).toEqual({ enabled: false })
+    })
+  })
+
+  describe('documents', () => {
+    beforeEach(() => {
+      http.expectOne(STATUS_URL).flush({ enabled: true })
+    })
+
+    it('lists and reindexes the documents of a property', async () => {
+      const documents = [{ id: 3, filename: 'audit.pdf', status: 'indexed', chunk_count: 12 }]
+      const listed = firstValueFrom(service.listDocuments({ orgId: 1, viewId: 7 }))
+      http.expectOne('/api/v4/agent/property_views/7/documents/?organization_id=1').flush({ documents })
+      expect(await listed).toEqual(documents as never)
+
+      const reindexed = firstValueFrom(service.reindexDocuments({ orgId: 1, viewId: 7 }))
+      const req = http.expectOne('/api/v4/agent/property_views/7/documents/reindex/?organization_id=1')
+      expect(req.request.method).toBe('POST')
+      req.flush({ queued: 1 }, { status: 202, statusText: 'Accepted' })
+      expect(await reindexed).toEqual({ queued: 1 })
+      expect(snackBar.success).toHaveBeenCalled()
+    })
+  })
+
+  describe('asking', () => {
+    beforeEach(() => {
+      http.expectOne(STATUS_URL).flush({ enabled: true })
+    })
+
+    it('posts a question about a property with its history', () => {
+      const history = [{ role: 'user' as const, content: 'Hi' }]
+      const { subscription } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'What boiler?', history }))
+      const req = http.expectOne(ASK_URL)
+
+      expect(req.request.method).toBe('POST')
+      expect(req.request.body).toEqual({ question: 'What boiler?', history })
+      expect(req.request.responseType).toBe('text')
+      subscription.unsubscribe()
+    })
+
+    it('posts a question about the properties of a cycle', () => {
+      const { subscription } = collect(service.askInventory({ orgId: 1, cycleId: 5, question: 'EUI > 100?', history: [] }))
+      const req = http.expectOne(INVENTORY_ASK_URL)
+
+      expect(req.request.body).toEqual({ question: 'EUI > 100?', cycle_id: 5, inventory_type: 'properties', history: [] })
+      subscription.unsubscribe()
+    })
+
+    it('emits each event as its line arrives, even when a line is split across chunks', () => {
+      const { events, completed } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
+      const req = http.expectOne(ASK_URL)
+      const first = line({ type: 'status', text: 'Searching' })
+      const second = line({ type: 'token', text: 'Hello' })
+      const third = line({ type: 'done', seconds: 1 })
+
+      progress(req, first + second.slice(0, 10))
+      expect(events).toEqual([{ type: 'status', text: 'Searching' }])
+
+      progress(req, first + second + third.slice(0, 5))
+      expect(events.map((event) => event.type)).toEqual(['status', 'token'])
+
+      req.flush(first + second + third)
+      expect(events.map((event) => event.type)).toEqual(['status', 'token', 'done'])
+      expect(completed()).toBeTrue()
+    })
+
+    it('parses a last line without a newline when the response ends', () => {
+      const { events } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
+      const req = http.expectOne(ASK_URL)
+      const token = line({ type: 'token', text: 'Hi' })
+
+      progress(req, token)
+      req.flush(token + JSON.stringify({ type: 'done' }))
+
+      expect(events).toEqual([{ type: 'token', text: 'Hi' }, { type: 'done' }])
+    })
+
+    it('shows the message of a failed response as an error event', () => {
+      const { events, completed } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
+      http.expectOne(ASK_URL).flush(JSON.stringify({ status: 'error', message: 'Viewer role required' }), { status: 403, statusText: 'Forbidden' })
+
+      expect(events).toEqual([{ type: 'error', message: 'Viewer role required' }])
+      expect(completed()).toBeTrue()
+    })
+
+    it('shows an error event for a failed response without a message', () => {
+      const { events } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
+      http.expectOne(ASK_URL).flush('<html>Bad gateway</html>', { status: 502, statusText: 'Bad Gateway' })
+
+      expect(events).toEqual([{ type: 'error', message: 'The agent could not answer' }])
+    })
+
+    it('reports a response that ends before the answer does', () => {
+      const { events } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
+      http.expectOne(ASK_URL).flush(line({ type: 'token', text: 'Half' }))
+
+      expect(events).toEqual([
+        { type: 'token', text: 'Half' },
+        { type: 'error', message: 'The answer was interrupted' },
+      ])
+    })
+
+    it('cancels the request when unsubscribed', () => {
+      const { events, subscription } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
+      const req = http.expectOne(ASK_URL)
+
+      subscription.unsubscribe()
+
+      expect(req.cancelled).toBeTrue()
+      expect(events).toEqual([])
+    })
+  })
+  describe('knowledge base', () => {
+    const source = { id: 5, name: 'NYS TRM v13', kind: 'TRM', status: 'pending' } as AgentKnowledgeSource
+    const config = { agent: { enabled: true, use_reference_library: true } } as AgentConfig
+
+    beforeEach(() => {
+      http.expectOne(STATUS_URL).flush({ enabled: true })
+    })
+
+    it('gets the settings and reference library of the organization', async () => {
+      const result = firstValueFrom(service.getConfig(1))
+      http.expectOne('/api/v4/agent/config/?organization_id=1').flush(config)
+
+      expect(await result).toEqual(config)
+    })
+
+    it('saves only the settings it is given, and then refreshes whether the agent is on', async () => {
+      const result = firstValueFrom(service.updateConfig({ orgId: 1, enabled: false }))
+      const req = http.expectOne('/api/v4/agent/config/?organization_id=1')
+      expect(req.request.method).toBe('PUT')
+      expect(req.request.body).toEqual({ enabled: false })
+      req.flush(config)
+
+      expect(await result).toEqual(config)
+      http.expectOne(STATUS_URL).flush({ enabled: false })
+      expect(await firstValueFrom(service.status$)).toEqual({ enabled: false })
+
+      const second = firstValueFrom(service.updateConfig({ orgId: 1, useReferenceLibrary: false }))
+      const secondReq = http.expectOne('/api/v4/agent/config/?organization_id=1')
+      expect(secondReq.request.body).toEqual({ use_reference_library: false })
+      secondReq.flush(config)
+      await second
+      http.expectOne(STATUS_URL).flush({ enabled: true })
+    })
+
+    it("reports an owner's setting that fails, as an error", async () => {
+      const result = firstValueFrom(service.updateConfig({ orgId: 1, enabled: true }))
+      http.expectOne('/api/v4/agent/config/?organization_id=1').flush({ message: 'Owners only' }, { status: 403, statusText: 'Forbidden' })
+
+      await expectAsync(result).toBeRejectedWithError('Error saving agent settings')
+      expect(errorService.handleError).toHaveBeenCalled()
+    })
+
+    it('adds the default libraries by their keys', async () => {
+      const result = firstValueFrom(service.addDefaultKnowledge({ orgId: 1, keys: ['tkbl', 'nys-trm-v13'] }))
+      const req = http.expectOne('/api/v4/agent/knowledge/defaults/?organization_id=1')
+      expect(req.request.method).toBe('POST')
+      expect(req.request.body).toEqual({ keys: ['tkbl', 'nys-trm-v13'] })
+      req.flush({ queued: [source], skipped: [] }, { status: 202, statusText: 'Accepted' })
+
+      expect(await result).toEqual({ queued: [source], skipped: [] })
+      expect(snackBar.success).toHaveBeenCalledOnceWith('Indexing started')
+    })
+
+    it('says when the default libraries were already added', async () => {
+      const result = firstValueFrom(service.addDefaultKnowledge({ orgId: 1, keys: ['tkbl'] }))
+      http.expectOne('/api/v4/agent/knowledge/defaults/?organization_id=1').flush({ queued: [], skipped: ['tkbl'] }, { status: 202, statusText: 'Accepted' })
+      await result
+
+      expect(snackBar.success).toHaveBeenCalledOnceWith('Already added')
+    })
+
+    it('uploads a file as a form with its kind, and its name if it has one', async () => {
+      const file = new File(['content'], 'trm.pdf', { type: 'application/pdf' })
+      const events: HttpEventType[] = []
+      const result = lastValueFrom(service.uploadKnowledge({ orgId: 1, file, kind: 'etrm', name: 'My eTRM' }))
+      service.uploadKnowledge({ orgId: 1, file, kind: 'trm' }).subscribe((event) => events.push(event.type))
+
+      const [named, unnamed] = http.match('/api/v4/agent/knowledge/upload/?organization_id=1')
+      const form = named.request.body as FormData
+      expect(named.request.method).toBe('POST')
+      expect((form.get('file') as File).name).toBe('trm.pdf')
+      expect(form.get('kind')).toBe('etrm')
+      expect(form.get('name')).toBe('My eTRM')
+      expect((unnamed.request.body as FormData).has('name')).toBeFalse()
+      expect(named.request.reportUploadProgress).toBeTrue()
+
+      unnamed.event({ type: HttpEventType.UploadProgress, loaded: 4, total: 8 })
+      unnamed.flush(source, { status: 201, statusText: 'Created' })
+      expect(events).toContain(HttpEventType.UploadProgress)
+
+      named.flush(source, { status: 201, statusText: 'Created' })
+      const last = await result
+      expect(last.type).toBe(HttpEventType.Response)
+      expect((last as { body: AgentKnowledgeSource }).body).toEqual(source)
+    })
+
+    it("doesn't report an upload that fails, so the dialog can show its message", async () => {
+      const file = new File(['content'], 'bad.exe')
+      const result = lastValueFrom(service.uploadKnowledge({ orgId: 1, file, kind: 'other' }))
+      http
+        .expectOne('/api/v4/agent/knowledge/upload/?organization_id=1')
+        .flush({ status: 'error', message: 'Unsupported file type' }, { status: 400, statusText: 'Bad Request' })
+
+      await expectAsync(result).toBeRejected()
+      expect(errorService.handleError).not.toHaveBeenCalled()
+    })
+
+    it('deletes and reindexes a source', async () => {
+      const deleted = firstValueFrom(service.deleteKnowledge({ orgId: 1, sourceId: 5 }))
+      const deleteReq = http.expectOne('/api/v4/agent/knowledge/5/?organization_id=1')
+      expect(deleteReq.request.method).toBe('DELETE')
+      deleteReq.flush(null, { status: 204, statusText: 'No Content' })
+      await deleted
+
+      const reindexed = firstValueFrom(service.reindexKnowledge({ orgId: 1, sourceId: 5 }))
+      const reindexReq = http.expectOne('/api/v4/agent/knowledge/5/reindex/?organization_id=1')
+      expect(reindexReq.request.method).toBe('POST')
+      reindexReq.flush(source, { status: 202, statusText: 'Accepted' })
+      expect(await reindexed).toEqual(source)
+    })
+
+    it('gets every organization usage without an organization', async () => {
+      const usage = { organizations: [], totals: {}, embedding_model: null }
+      const result = firstValueFrom(service.getAdminUsage())
+      http.expectOne('/api/v4/agent/admin/usage/').flush(usage)
+
+      expect(await result).toEqual(usage as never)
+    })
+  })
+})

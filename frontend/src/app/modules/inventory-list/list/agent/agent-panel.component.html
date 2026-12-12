@@ -1,0 +1,44 @@
+<section class="flex min-h-0 min-w-0 flex-auto flex-col border-l bg-card" *transloco="let t" aria-labelledby="agent-panel-heading">
+  <div class="flex items-center justify-between gap-2 border-b px-4 py-2">
+    <h2 class="flex items-center gap-2 text-lg font-semibold" id="agent-panel-heading">
+      <mat-icon class="icon-size-5 text-primary-900 dark:text-primary-300" svgIcon="fa-solid:wand-magic-sparkles"></mat-icon>
+      {{ t('Ask the agent') }}
+    </h2>
+    <button [attr.aria-label]="t('Close')" [matTooltip]="t('Close')" (click)="closed.emit()" mat-icon-button type="button">
+      <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
+    </button>
+  </div>
+
+  <seed-agent-chat [ask]="ask" [disabled]="!cycleId()" [examples]="examples" label="Ask about your properties">
+    <p class="text-sm" seedAgentChatEmpty>
+      {{ t('Ask which properties match a condition. The agent summarizes what it finds and can filter the grid to them.') }}
+    </p>
+
+    <ng-template #agentMessage let-message>
+      @if (message.result; as result) {
+        <div class="flex flex-col gap-2 rounded-lg border p-3 text-sm" [attr.aria-label]="t('Result')" role="group">
+          <p class="font-medium">{{ t('{{count}} of {{total}} properties match', { count: result.count, total: result.total }) }}</p>
+          @if (result.interpretation.length) {
+            <ul class="flex flex-wrap gap-1 text-xs" [attr.aria-label]="t('How the question was read')">
+              @for (item of result.interpretation; track $index) {
+                <li class="rounded-full bg-green-700 px-2 py-0.5 text-white">{{ item.text }}</li>
+              }
+            </ul>
+          }
+          @if (result.truncated) {
+            <p class="text-xs text-secondary">{{ t('The list of matching properties was cut short.') }}</p>
+          }
+          @if (!canApply(result)) {
+            <p class="text-xs text-secondary">{{ t('This result is for a different cycle than the grid shows.') }}</p>
+          }
+          <div class="flex gap-2">
+            <button [disabled]="!canApply(result)" (click)="apply(result)" color="primary" mat-flat-button type="button">
+              {{ t('Apply to grid') }}
+            </button>
+            <button (click)="clear()" mat-stroked-button type="button">{{ t('Clear') }}</button>
+          </div>
+        </div>
+      }
+    </ng-template>
+  </seed-agent-chat>
+</section>

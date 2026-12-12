@@ -1,14 +1,24 @@
-import type { OnDestroy, OnInit } from '@angular/core'
+import type { ElementRef, OnDestroy, OnInit } from '@angular/core'
 import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, Input, ViewChild, ViewEncapsulation } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import { isEqual } from 'lodash-es'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, combineLatest, defer, filter, finalize, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
-import type { Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
-import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, OrganizationService, UserService } from '@seed/api'
+import type { AgentResult, Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
+import {
+  AgentService,
+  ColumnService,
+  CycleService,
+  GroupsService,
+  InventoryService,
+  LabelService,
+  OrganizationService,
+  UserService,
+} from '@seed/api'
 import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
+import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import type {
   AgFilterResponse,
@@ -19,6 +29,7 @@ import type {
   Profile,
   State,
 } from 'app/modules/inventory'
+import { AgentPanelComponent } from './agent'
 import {
   ActionsComponent,
   ConfigSelectorComponent,
@@ -101,16 +112,19 @@ export function updatePageSelection(selectedViewIds: number[], pageViewIds: numb
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     ActionsComponent,
+    AgentPanelComponent,
     ConfigSelectorComponent,
     FilterGroupSelectorComponent,
     FilterSortChipsComponent,
     InventoryGridComponent,
+    MaterialImports,
     PageComponent,
     SharedImports,
   ],
 })
 export class InventoryComponent implements OnDestroy, OnInit {
   private _activatedRoute = inject(ActivatedRoute)
+  private _agentService = inject(AgentService)
   private _columnService = inject(ColumnService)
   private _cycleService = inject(CycleService)
   private _groupsService = inject(GroupsService)
@@ -127,9 +141,17 @@ export class InventoryComponent implements OnDestroy, OnInit {
   @Input() groupId?: number
   @ViewChild('grid') gridComponent: InventoryGridComponent
   @ViewChild(FilterGroupSelectorComponent) filterGroupSelector: FilterGroupSelectorComponent
+  @ViewChild(AgentPanelComponent) agentPanel: AgentPanelComponent
+  @ViewChild('agentButton') agentButton: ElementRef<HTMLButtonElement>
   private _groupPropertyIds: number[] | null = null
   private _selectAllRequestId = 0
+  // The filters and sorts from before an agent result applied
+  private _beforeAgent: FiltersSorts | null = null
   accessLevelNames: string[] = []
+  agentEnabled = false
+  agentPanelOpen = false
+  // The records of an agent result that its filters alone don't find, which the inventory is also limited to
+  agentViewIds: number[] | null = null
   chunk = 100
   columns: Column[] = []
   columnDefs: ColDef[] = []
@@ -170,6 +192,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
    * 5. set filters and sorts from user settings
    */
   ngOnInit(): void {
+    this._agentService.status$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((status) => {
+      this.agentEnabled = status.enabled
+    })
     this.initPage()
   }
 
@@ -178,6 +203,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
       .pipe(
         switchMap((orgId) => {
           this._invalidateSelectAllRequest()
+          // An agent result is for an organization's records
+          this.agentViewIds = null
+          this._beforeAgent = null
           return this.getDependencies(orgId)
         }),
         map((results) => this.setDependencies(results)),
@@ -464,6 +492,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycle = this.cycles.find((cycle) => cycle.id === id)
     this.page = 1
     this.userSettings.cycleId = id
+    // An agent result is for one cycle's records
+    this.agentViewIds = null
     this._fetchAppliedLabels()
     this.cycleId$.next(id)
   }
@@ -567,6 +597,52 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.filterGroupSelector?.toggleLabel(id, operator)
   }
 
+  // Moves the focus with the panel, which the user can't otherwise reach by keyboard
+  toggleAgentPanel(): void {
+    this.agentPanelOpen = !this.agentPanelOpen
+    afterNextRender(
+      () => {
+        if (this.agentPanelOpen) {
+          this.agentPanel?.focus()
+        } else {
+          this.agentButton?.nativeElement.focus()
+        }
+      },
+      { injector: this._injector },
+    )
+  }
+
+  /*
+   * Shows an agent result: its filters and sorts on the grid, and, when its filters alone don't find its records, the
+   * inventory limited to them
+   */
+  onAgentApplied(result: AgentResult): void {
+    // What "Clear" restores, kept from before the first result applied
+    this._beforeAgent ??= structuredClone({ filters: this.filters, sorts: this.sorts })
+    const sorts = (result.sort ?? []).map(({ colId, sort }) => (sort === 'desc' ? `-${colId}` : colId))
+    this._applyFilterSorts({
+      filters: result.filter_model ?? {},
+      sorts: sorts.length ? sorts : this.sorts,
+      agentViewIds: result.exact ? null : result.view_ids,
+    })
+  }
+
+  // Returns the grid to what it showed before the agent's result, which may not have been applied
+  onAgentCleared(): void {
+    if (!this._beforeAgent) return
+
+    const { filters, sorts } = this._beforeAgent
+    this._beforeAgent = null
+    this._applyFilterSorts({ filters, sorts, agentViewIds: null })
+  }
+
+  onAgentViewIdsRemoved(): void {
+    this._invalidateSelectAllRequest()
+    this.agentViewIds = null
+    this.page = 1
+    this.loadInventory().pipe(take(1)).subscribe()
+  }
+
   // The grid reports only the filters and sorts it can show, so this keeps the saved ones it can't
   onGridFilterSortChange({ sorts, filters }: FiltersSorts) {
     this.onFilterSortChange({ filters: this._withHiddenFilters(filters), sorts: this._withHiddenSorts(sorts) })
@@ -592,6 +668,41 @@ export class InventoryComponent implements OnDestroy, OnInit {
   ngOnDestroy(): void {
     this._unsubscribeAll$.next()
     this._unsubscribeAll$.complete()
+  }
+
+  /*
+   * Saves, shows, and loads these filters and sorts as one change. The grid's (asynchronous) change events then find
+   * the request has them, rather than loading again.
+   */
+  private _applyFilterSorts({
+    filters,
+    sorts,
+    agentViewIds,
+  }: {
+    filters: Record<string, unknown>;
+    sorts: string[];
+    agentViewIds: number[] | null;
+  }): void {
+    this._invalidateSelectAllRequest()
+    this.agentViewIds = agentViewIds
+    this.page = 1
+    this.userSettings = {
+      ...this.userSettings,
+      filters: { ...this.userSettings.filters, [this.type]: structuredClone(filters) },
+      sorts: { ...this.userSettings.sorts, [this.type]: sorts },
+    }
+
+    if (this.gridApi) {
+      this.gridApi.setFilterModel(savedFilterModel({ filters, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }))
+      const state = sorts.map((sort, index) => ({
+        colId: sort.replace(/^-/, ''),
+        sort: sort.startsWith('-') ? ('desc' as const) : ('asc' as const),
+        sortIndex: index,
+      }))
+      this.gridApi.applyColumnState({ state, defaultState: { sort: null } })
+      this.requestedFilterSorts = structuredClone({ filters: this._withHiddenFilters(this.gridApi.getFilterModel()), sorts })
+    }
+    this.refreshInventory$.next(null)
   }
 
   private _inventoryParams({ idsOnly }: { idsOnly: boolean }): URLSearchParams {
@@ -635,13 +746,23 @@ export class InventoryComponent implements OnDestroy, OnInit {
       filters: this.filters,
       sorts: this.sorts,
     }
-    if (includeViewIds) {
-      data.include_view_ids = includeViewIds
+    const limitedViewIds = this._limitToAgentViewIds(includeViewIds)
+    if (limitedViewIds) {
+      data.include_view_ids = limitedViewIds
     }
     if (excludeViewIds) {
       data.exclude_view_ids = excludeViewIds
     }
     return data
+  }
+
+  // A record must pass the agent's result as well as the labels' (an empty list would limit nothing, so [0] limits to none)
+  private _limitToAgentViewIds(labelViewIds: number[] | null): number[] | null {
+    if (!this.agentViewIds) return labelViewIds
+
+    const agentViewIds = new Set(this.agentViewIds)
+    const viewIds = (labelViewIds ?? this.agentViewIds).filter((id) => agentViewIds.has(id))
+    return viewIds.length > 0 ? viewIds : [0]
   }
 
   // Compute include/exclude view IDs from label selections and is_applied data

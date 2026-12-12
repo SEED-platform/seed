@@ -1,0 +1,85 @@
+<div *transloco="let t">
+  <seed-modal-header [close]="close" [title]="t('Upload TRM / eTRM data')" titleIcon="fa-solid:upload"></seed-modal-header>
+
+  <mat-dialog-content class="flex flex-col gap-4">
+    <p class="text-secondary">
+      {{ t('Upload a technical reference manual (TRM), an eTRM export, or another reference file. It is private to this organization.') }}
+    </p>
+
+    <div class="flex flex-col gap-1">
+      <div class="flex w-full items-center rounded-full border border-gray-300 dark:border-gray-600">
+        <input
+          class="pointer-events-none invisible absolute h-0 w-0 opacity-0"
+          #fileInput
+          [accept]="accept"
+          [disabled]="uploading()"
+          [multiple]="false"
+          (change)="selectFile(fileInput.files)"
+          tabindex="-1"
+          type="file"
+        />
+        <button
+          class="flex items-center gap-x-2"
+          [disabled]="uploading()"
+          (click)="fileInput.click()"
+          aria-describedby="agent-upload-file-name"
+          color="primary"
+          mat-flat-button
+          type="button"
+        >
+          <mat-icon class="icon-size-5 text-white" svgIcon="fa-solid:file-circle-plus"></mat-icon>
+          <span>{{ t('Choose file') }}</span>
+        </button>
+        <div class="max-w-84 cursor-default truncate pr-2 pl-3 text-secondary" id="agent-upload-file-name">
+          {{ file()?.name ?? t('No file selected') }}
+        </div>
+      </div>
+      <p class="px-3 text-sm text-secondary">{{ t('Accepted files: {{types}}', { types: extensions }) }}</p>
+      @if (fileError(); as message) {
+        <p class="px-3 text-sm text-red-700 dark:text-red-300" role="alert">{{ message }}</p>
+      }
+    </div>
+
+    <form class="flex flex-col gap-2" [formGroup]="form">
+      <mat-form-field>
+        <mat-label>{{ t('Kind') }}</mat-label>
+        <mat-select formControlName="kind">
+          @for (kind of kinds; track kind.value) {
+            <mat-option [value]="kind.value">{{ t(kind.label) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ t('Name') }}</mat-label>
+        <input formControlName="name" matInput />
+        <mat-hint>{{ t('Optional. Defaults to the file name.') }}</mat-hint>
+      </mat-form-field>
+    </form>
+
+    @if (uploading()) {
+      <div class="flex flex-col gap-1">
+        <mat-progress-bar
+          [attr.aria-label]="t('Upload progress')"
+          [mode]="processing() || progress() === 0 ? 'indeterminate' : 'determinate'"
+          [value]="progress()"
+        ></mat-progress-bar>
+        <p class="text-sm text-secondary" role="status">
+          {{ processing() ? t('Saving the file') : t('Uploading {{progress}}%', { progress: progress() }) }}
+        </p>
+      </div>
+    }
+
+    @if (error(); as message) {
+      <div role="alert">
+        <seed-alert type="error" appearance="soft">{{ message }}</seed-alert>
+      </div>
+    }
+  </mat-dialog-content>
+
+  <div class="flex justify-end pb-4" mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="!file() || uploading()" (click)="upload()" color="primary" mat-flat-button type="button">
+      {{ t('Upload') }}
+    </button>
+  </div>
+</div>

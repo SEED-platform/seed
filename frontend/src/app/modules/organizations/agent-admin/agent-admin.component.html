@@ -1,0 +1,145 @@
+<seed-page *transloco="let t" [config]="{ title: 'Agent Admin', titleIcon: 'fa-solid:user-gear' }">
+  <div class="mx-auto flex w-full max-w-(--breakpoint-xl) flex-col gap-4 p-4 sm:p-6">
+    @if (loading()) {
+      <mat-progress-bar [attr.aria-label]="t('Loading')" mode="indeterminate"></mat-progress-bar>
+    } @else if (failed()) {
+      <div class="flex items-center gap-3" role="alert">
+        <p class="text-secondary">{{ t('The agent usage could not be loaded.') }}</p>
+        <button (click)="load()" mat-stroked-button type="button">{{ t('Retry') }}</button>
+      </div>
+    } @else if (usage(); as agentUsage) {
+      <p class="text-secondary">
+        {{
+          t('The reference library and property documents that each organization agent can search. Each is private to its organization.')
+        }}
+      </p>
+      <p>
+        <span class="font-medium">{{ t('Embedding model') }}:</span>
+        {{ agentUsage.embedding_model ?? t('None (keyword search only)') }}
+      </p>
+
+      @if (rows().length && totals(); as total) {
+        <div class="table-scroll rounded-2xl bg-card p-5 shadow-sm">
+          <table
+            class="w-full bg-transparent"
+            [dataSource]="rows()"
+            [matSortActive]="sort().active"
+            [matSortDirection]="sort().direction"
+            [trackBy]="trackById"
+            (matSortChange)="onSort($event)"
+            mat-table
+            matSort
+            matSortDisableClear
+          >
+            <ng-container matColumnDef="name">
+              <th *matHeaderCellDef mat-header-cell mat-sort-header>{{ t('Organization') }}</th>
+              <td class="font-medium wrap-break-word" *matCellDef="let row" mat-cell>{{ row.name }}</td>
+              <td class="font-semibold" *matFooterCellDef mat-footer-cell>
+                {{ t('Total ({{count}} organizations)', { count: total.organizations }) }}
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="enabled">
+              <th *matHeaderCellDef mat-header-cell mat-sort-header>{{ t('Agent') }}</th>
+              <td *matCellDef="let row" mat-cell>
+                <span
+                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  [class]="
+                    row.enabled
+                      ? 'bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100'
+                      : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100'
+                  "
+                >
+                  {{ row.enabled ? t('On') : t('Off') }}
+                </span>
+              </td>
+              <td *matFooterCellDef mat-footer-cell></td>
+            </ng-container>
+
+            <ng-container matColumnDef="sources">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Sources') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.sources | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.sources | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="documents">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Documents') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.documents | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.documents | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="contexts">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Contexts') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.contexts | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.contexts | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="libraryTokens">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Library tokens') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.libraryTokens | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.libraryTokens | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="documentTokens">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Document tokens') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.documentTokens | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.documentTokens | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="tokens">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Total tokens') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.tokens | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.tokens | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="embeddedFraction">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Embedded') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>
+                @if (row.embeddedFraction !== null) {
+                  {{ row.embeddedFraction | percent: '1.0-0' }}
+                } @else {
+                  <span aria-hidden="true">—</span>
+                  <span class="sr-only">{{ t('None') }}</span>
+                }
+              </td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>
+                @if (total.embeddedFraction !== null) {
+                  {{ total.embeddedFraction | percent: '1.0-0' }}
+                } @else {
+                  <span aria-hidden="true">—</span>
+                  <span class="sr-only">{{ t('None') }}</span>
+                }
+              </td>
+            </ng-container>
+
+            <thead>
+              <tr *matHeaderRowDef="columns; sticky: true" mat-header-row></tr>
+            </thead>
+            <tbody>
+              <tr *matRowDef="let row; columns: columns" mat-row></tr>
+            </tbody>
+            <tfoot>
+              <tr *matFooterRowDef="columns; sticky: true" mat-footer-row></tr>
+            </tfoot>
+          </table>
+        </div>
+      } @else {
+        <p class="text-secondary">{{ t('No organizations found.') }}</p>
+      }
+    }
+  </div>
+</seed-page>

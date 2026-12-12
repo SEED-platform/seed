@@ -1,0 +1,68 @@
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core'
+import { TranslocoDirective } from '@jsverse/transloco'
+import type { Observable } from 'rxjs'
+import type { AgentEvent, AgentResult } from '@seed/api'
+import { AgentService } from '@seed/api'
+import type { AgentChatRequest } from '@seed/components'
+import { AgentChatComponent } from '@seed/components'
+import { MaterialImports } from '@seed/materials'
+
+/**
+ * The "Ask the agent" panel of the inventory list: questions about the portfolio, each answered with a summary and the
+ * filter that finds the matching properties, which the user can apply to the grid.
+ */
+@Component({
+  selector: 'seed-inventory-agent-panel',
+  templateUrl: './agent-panel.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'flex min-h-0 min-w-0 flex-auto flex-col' },
+  imports: [AgentChatComponent, MaterialImports, TranslocoDirective],
+})
+export class AgentPanelComponent {
+  private _agentService = inject(AgentService)
+
+  cycleId = input.required<number>()
+  orgId = input.required<number>()
+  // The user wants these filters and sorts on the grid
+  applied = output<AgentResult>()
+  // The user is done with the agent's result, which the grid may have
+  cleared = output()
+  closed = output()
+
+  // Keys, which the chat translates
+  readonly examples = ['Which buildings have EUI > 100?', 'Which buildings have large summer energy use?']
+
+  private readonly _chat = viewChild(AgentChatComponent)
+
+  constructor() {
+    // Answers are for an organization's records
+    effect(() => {
+      this.orgId()
+      untracked(() => {
+        this._chat()?.reset()
+      })
+    })
+  }
+
+  ask = (request: AgentChatRequest): Observable<AgentEvent> => {
+    return this._agentService.askInventory({ orgId: this.orgId(), cycleId: this.cycleId(), ...request })
+  }
+
+  focus() {
+    this._chat()?.focusInput()
+  }
+
+  // The result's records are in a cycle, which the grid must also show
+  canApply(result: AgentResult): boolean {
+    return result.cycle_id === this.cycleId()
+  }
+
+  apply(result: AgentResult) {
+    this.applied.emit(result)
+  }
+
+  clear() {
+    this._chat()?.clear()
+    this.cleared.emit()
+  }
+}

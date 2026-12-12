@@ -1,9 +1,10 @@
 import type { AfterViewInit, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, ViewChild } from '@angular/core'
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import type { MatDrawer } from '@angular/material/sidenav'
 import { ActivatedRoute, RouterOutlet } from '@angular/router'
 import { filter, forkJoin, switchMap, tap } from 'rxjs'
-import { InventoryService, UbidService, UserService } from '@seed/api'
+import { AgentService, InventoryService, UbidService, UserService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
 import { DrawerService, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
@@ -18,6 +19,8 @@ import type { InventoryType } from '../inventory/inventory.types'
 })
 export class DetailLayoutComponent implements AfterViewInit, OnInit {
   @ViewChild('drawer') drawer!: MatDrawer
+  private _agentService = inject(AgentService)
+  private _destroyRef = inject(DestroyRef)
   private _drawerService = inject(DrawerService)
   private _activatedRoute = inject(ActivatedRoute)
   private _userService = inject(UserService)
@@ -26,6 +29,7 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
   viewId = parseInt(this._activatedRoute.snapshot.paramMap.get('id'))
   type = this._activatedRoute.snapshot.paramMap.get('type') as InventoryType
   orgId: number
+  agentEnabled = false
   displayName = this.type === 'taxlots' ? 'Tax Lot' : 'Property'
 
   analyses: NavigationItem = {
@@ -33,6 +37,14 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
     link: `/properties/${this.viewId}/analyses`,
     exactMatch: true,
     title: 'Analyses',
+    type: 'basic',
+  }
+
+  agent: NavigationItem = {
+    id: `properties/${this.viewId}/agent`,
+    link: `/properties/${this.viewId}/agent`,
+    exactMatch: true,
+    title: 'Query Agent',
     type: 'basic',
   }
 
@@ -111,20 +123,34 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
 
   taxlotChildren: NavigationItem[] = [this.detail, this.columnDetailProfiles, this.crossCycles, this.notes, this.ubids]
 
-  readonly detailNavigationMenu: NavigationItem[] = [
-    {
-      id: `${this.type}/detail`,
-      title: this.displayName,
-      type: 'group',
-      children: this.type === 'taxlots' ? this.taxlotChildren : this.propertyChildren,
-    },
-  ]
+  detailNavigationMenu: NavigationItem[] = this.buildNavigationMenu()
 
   ngOnInit() {
     this.initStreams()
   }
 
+  // Links to the agent only when the server has it on, and only for properties
+  buildNavigationMenu(): NavigationItem[] {
+    const propertyChildren = [...this.propertyChildren]
+    if (this.agentEnabled) propertyChildren.splice(propertyChildren.indexOf(this.notes) + 1, 0, this.agent)
+
+    return [
+      {
+        id: `${this.type}/detail`,
+        title: this.displayName,
+        type: 'group',
+        children: this.type === 'taxlots' ? this.taxlotChildren : propertyChildren,
+      },
+    ]
+  }
+
   initStreams() {
+    this._agentService.status$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((status) => {
+      this.agentEnabled = status.enabled
+      // The navigation is an input that only changes with a new array
+      this.detailNavigationMenu = this.buildNavigationMenu()
+    })
+
     this._userService.currentOrganizationId$
       .pipe(
         tap((orgId) => {

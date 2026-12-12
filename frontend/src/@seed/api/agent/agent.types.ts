@@ -1,0 +1,230 @@
+export type AgentLocation = 'local' | 'remote'
+
+export type AgentLlmStatus = {
+  reachable: boolean;
+  chat_model: string | null;
+  embedding_model: string | null;
+  semantic_search: boolean;
+  location: AgentLocation;
+}
+
+export type AgentStatus = {
+  enabled: boolean;
+  llm?: AgentLlmStatus | null;
+  message?: string;
+}
+
+export type AgentDocumentStatus = 'indexed' | 'pending' | 'failed' | 'unsupported'
+
+export type AgentDocument = {
+  id: number;
+  filename: string;
+  file_type: string;
+  created: string;
+  status: AgentDocumentStatus;
+  chunk_count: number;
+  indexed_at: string | null;
+  error: string | null;
+}
+
+export type AgentDocumentsResponse = {
+  documents: AgentDocument[];
+}
+
+export type AgentReindexResponse = {
+  queued: number;
+}
+
+export type AgentRole = 'user' | 'assistant'
+
+// The history the backend gets with each question: plain text only
+export type AgentMessage = {
+  role: AgentRole;
+  content: string;
+}
+
+export type AgentSource = {
+  // Matches the [n] citation markers in the answer
+  n: number;
+  // A document or the property record, or general guidance from the organization's reference library
+  kind: 'document' | 'property' | 'reference';
+  title: string;
+  document_id: number | null;
+  page: number | null;
+  excerpt: string;
+}
+
+export type AgentInterpretationKind = 'filter' | 'metric' | 'percentile'
+
+export type AgentInterpretation = {
+  kind: AgentInterpretationKind;
+  text: string;
+}
+
+export type AgentSort = {
+  colId: string;
+  sort: 'asc' | 'desc';
+}
+
+export type AgentResult = {
+  cycle_id: number;
+  // Matching records, and all those the user can see in the cycle
+  count: number;
+  total: number;
+  view_ids: number[];
+  truncated: boolean;
+  // Whether filter_model alone reproduces view_ids; otherwise the list must also be limited to view_ids
+  exact: boolean;
+  // An AG Grid filter model, as saved in filter groups
+  filter_model: Record<string, Record<string, unknown>>;
+  sort?: AgentSort[] | null;
+  interpretation: AgentInterpretation[];
+}
+
+export type AgentStatusEvent = { type: 'status'; text: string }
+export type AgentSourcesEvent = { type: 'sources'; sources: AgentSource[] }
+export type AgentTokenEvent = { type: 'token'; text: string }
+export type AgentResultEvent = { type: 'result' } & AgentResult
+export type AgentDoneEvent = { type: 'done'; seconds?: number }
+export type AgentErrorEvent = { type: 'error'; message: string }
+
+export type AgentEvent = AgentStatusEvent | AgentSourcesEvent | AgentTokenEvent | AgentResultEvent | AgentDoneEvent | AgentErrorEvent
+
+export type AgentPropertyQuestion = {
+  orgId: number;
+  viewId: number;
+  question: string;
+  history: AgentMessage[];
+}
+
+export type AgentInventoryQuestion = {
+  orgId: number;
+  cycleId: number;
+  question: string;
+  history: AgentMessage[];
+}
+
+export type AgentDocumentsRequest = {
+  orgId: number;
+  viewId: number;
+}
+
+// An answer as its events arrive
+export type AgentTurn = {
+  text: string;
+  status: string;
+  sources: AgentSource[];
+  result: AgentResult | null;
+  error: string | null;
+  done: boolean;
+}
+
+// An organization's knowledge base: the reference library its agent can answer from, and what the agent uses
+
+export type AgentKnowledgeKind = 'TKBL' | 'TRM' | 'eTRM' | 'Other'
+
+export type AgentKnowledgeStatus = 'pending' | 'indexed' | 'failed'
+
+export type AgentKnowledgeSource = {
+  id: number;
+  name: string;
+  kind: AgentKnowledgeKind;
+  origin: 'default' | 'upload';
+  default_key: string | null;
+  filename: string | null;
+  created: string;
+  status: AgentKnowledgeStatus;
+  // Searchable passages, and an estimate of their tokens
+  contexts: number;
+  tokens: number;
+  embedded_contexts: number;
+  indexed_at: string | null;
+  error: string | null;
+}
+
+// A library the agent offers to add, e.g., the ESTCP TKBL measures
+export type AgentDefaultKnowledge = {
+  key: string;
+  name: string;
+  kind: AgentKnowledgeKind;
+  description: string;
+  added: boolean;
+}
+
+export type AgentUsage = {
+  sources?: number;
+  documents?: number;
+  contexts: number;
+  tokens: number;
+  embedded_contexts: number;
+}
+
+export type AgentConfig = {
+  agent: {
+    enabled: boolean;
+    use_reference_library: boolean;
+  };
+  knowledge: {
+    sources: AgentKnowledgeSource[];
+    totals: AgentUsage & { sources: number };
+  };
+  defaults: AgentDefaultKnowledge[];
+  documents: AgentUsage & { documents: number };
+}
+
+export type AgentConfigUpdate = {
+  orgId: number;
+  enabled?: boolean;
+  useReferenceLibrary?: boolean;
+}
+
+export type AgentDefaultKnowledgeRequest = {
+  orgId: number;
+  keys: string[];
+}
+
+export type AgentDefaultKnowledgeResponse = {
+  queued: AgentKnowledgeSource[];
+  // The keys already added
+  skipped: string[];
+}
+
+export type AgentKnowledgeUploadKind = 'trm' | 'etrm' | 'other'
+
+export type AgentKnowledgeUpload = {
+  orgId: number;
+  file: File;
+  kind: AgentKnowledgeUploadKind;
+  name?: string;
+}
+
+export type AgentKnowledgeSourceRequest = {
+  orgId: number;
+  sourceId: number;
+}
+
+// Every organization's agent, for superusers
+
+export type AgentAdminOrganization = {
+  id: number;
+  name: string;
+  parent_org_id: number | null;
+  agent_enabled: boolean;
+  knowledge: AgentUsage & { sources: number };
+  documents: AgentUsage & { documents: number };
+  contexts: number;
+  tokens: number;
+}
+
+export type AgentAdminUsage = {
+  organizations: AgentAdminOrganization[];
+  totals: {
+    organizations: number;
+    sources: number;
+    documents: number;
+    contexts: number;
+    tokens: number;
+    embedded_contexts: number;
+  };
+  embedding_model: string | null;
+}

@@ -25,6 +25,8 @@ const LABEL_PREFIXES: Record<LabelOperator, string> = { and: 'AND', or: 'OR', ex
   imports: [CommonModule, FilterChipsComponent, MaterialImports, TranslocoDirective],
 })
 export class FilterSortChipsComponent implements OnChanges {
+  // How many records the inventory is limited to by an agent result, if it is
+  @Input() agentViewIdCount: number | null = null
   @Input() columns: Column[]
   @Input() columnDefs: ColDef[]
   @Input() gridApi: GridApi
@@ -32,6 +34,7 @@ export class FilterSortChipsComponent implements OnChanges {
   @Input() type: InventoryType
   @Input() labels: Label[] = []
   @Input() labelSelections: LabelSelections
+  @Output() agentRemoved = new EventEmitter<void>()
   @Output() labelRemoved = new EventEmitter<LabelChip>()
   // The saved filters and sorts without one the grid doesn't have (e.g., on a column outside the profile)
   @Output() savedFilterSortRemoved = new EventEmitter<FiltersSorts>()
