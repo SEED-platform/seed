@@ -247,6 +247,12 @@ Data isolation
 * The reference library is per organization: sources and passages belong to one organization,
   retrieval filters on it, other organizations' sources cannot be listed, changed or removed
   (they are as good as missing), and only owners change the library.
+* Questions about one building read only that building's record, elements, recorded measures,
+  meters and documents. Neighbouring passages are found by document and passage number inside the
+  building's own passages, never by id order, so one building's last passage cannot bring in the
+  next building's first. The server keeps no conversation: the browser sends it with each question
+  and starts a new one when the building (or organization) changes.
+* The agent settings page counts only the documents of the buildings the user may see.
 * Document text and the evidence of a search are treated as untrusted in every prompt, and the
   model has no tools.
 * Switching the agent off for an organization also keeps its documents and reference sources

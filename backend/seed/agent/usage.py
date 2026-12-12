@@ -12,7 +12,7 @@ from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce, Length
 
 from seed.agent.knowledge import default_sources, estimate_tokens, source_status
-from seed.lib.superperms.orgs.models import Organization
+from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
 from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, InventoryDocument, InventoryDocumentChunk, OrganizationAgent
 
 
@@ -62,16 +62,30 @@ def knowledge_usage(organization: Organization) -> dict:
     return {"sources": sources, **_usage(totals["contexts"], totals["characters"], totals["embedded"])}
 
 
-def document_usage(organization: Organization) -> dict:
-    totals = InventoryDocumentChunk.objects.filter(document__property__organization=organization).aggregate(
+def document_usage(organization: Organization, access_level_instance: AccessLevelInstance | None = None) -> dict:
+    """Counts of the documents the agent has read; with an access level instance, only those of buildings it may see"""
+    chunks = InventoryDocumentChunk.objects.filter(document__property__organization=organization)
+    documents = InventoryDocument.objects.filter(property__organization=organization)
+    if access_level_instance is not None:
+        # nested-set bounds overlap between organizations, so the instance must also be in this organization's tree
+        scope = {
+            "access_level_instance__organization_id": organization.id,
+            "access_level_instance__lft__gte": access_level_instance.lft,
+            "access_level_instance__rgt__lte": access_level_instance.rgt,
+        }
+        chunks = chunks.filter(**{f"document__property__{key}": value for key, value in scope.items()})
+        documents = documents.filter(**{f"property__{key}": value for key, value in scope.items()})
+    totals = chunks.aggregate(
         contexts=Count("id"), characters=Coalesce(Sum(Length("text")), 0), embedded=Count("id", filter=~Q(embedding_id=""))
     )
-    documents = InventoryDocument.objects.filter(property__organization=organization).count()
-    return {"documents": documents, **_usage(totals["contexts"], totals["characters"], totals["embedded"])}
+    return {"documents": documents.count(), **_usage(totals["contexts"], totals["characters"], totals["embedded"])}
 
 
-def config_summary(organization: Organization) -> dict:
-    """What the agent settings page shows: the agent's switches, its sources and their sizes, the defaults on offer"""
+def config_summary(organization: Organization, access_level_instance: AccessLevelInstance | None = None) -> dict:
+    """
+    What the agent settings page shows: the agent's switches, its sources and their sizes, the defaults on offer, and the size of
+    the documents read for the buildings the user may see
+    """
     agent = OrganizationAgent.for_organization(organization)
     sources = source_summaries(organization)
     added = {source["default_key"] for source in sources if source["default_key"]}
@@ -88,7 +102,7 @@ def config_summary(organization: Organization) -> dict:
             }
             for default in default_sources().values()
         ],
-        "documents": document_usage(organization),
+        "documents": document_usage(organization, access_level_instance),
     }
 
 

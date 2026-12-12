@@ -18,6 +18,7 @@ from seed.agent.knowledge import ALLOWED_EXTENSIONS, UnknownDefaultError, add_de
 from seed.agent.tasks import index_knowledge_source, queue_pending, run_in_background
 from seed.agent.usage import admin_usage, config_summary, source_summary
 from seed.lib.superperms.orgs.decorators import has_perm
+from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import AgentKnowledgeSource, OrganizationAgent
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
@@ -115,7 +116,8 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
             agent.save(update_fields=[*changes, "updated"])
             if changes.get("enabled") and not was_enabled:
                 transaction.on_commit(lambda: queue_pending(organization))
-        return JsonResponse(config_summary(organization))
+        access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
+        return JsonResponse(config_summary(organization, access_level_instance))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
