@@ -8,7 +8,7 @@ import type { Observable } from 'rxjs'
 import { catchError, combineLatest, EMPTY, finalize, startWith, Subject, switchMap, take, takeUntil, takeWhile, tap, timer } from 'rxjs'
 import type { AgentDocument, AgentEvent } from '@seed/api'
 import { AgentService, OrganizationService, UserService } from '@seed/api'
-import type { AgentChatRequest } from '@seed/components'
+import type { AgentChatAction, AgentChatRequest } from '@seed/components'
 import { AgentChatComponent, AlertComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
@@ -39,6 +39,11 @@ export class AgentComponent implements OnDestroy, OnInit {
     'Summarize the main findings in the uploaded documents.',
     'What energy conservation measures are recommended?',
     'What are the gross floor area and year built?',
+  ]
+  // The labels are keys, which the chat translates
+  readonly actions: AgentChatAction[] = [
+    { label: 'Recommend energy efficiency measures', ask: () => this._advise(false) },
+    { label: 'Recommend energy efficiency measures (detailed engineering)', ask: () => this._advise(true) },
   ]
   documents = signal<AgentDocument[]>([])
   documentsLoaded = signal(false)
@@ -103,6 +108,10 @@ export class AgentComponent implements OnDestroy, OnInit {
   ngOnDestroy() {
     this._unsubscribeAll$.next()
     this._unsubscribeAll$.complete()
+  }
+
+  private _advise(detail: boolean): Observable<AgentEvent> {
+    return this._agentService.adviseProperty({ orgId: this.orgId, viewId: this.viewId, detail })
   }
 
   private _pollDocuments(): Observable<AgentDocument[]> {

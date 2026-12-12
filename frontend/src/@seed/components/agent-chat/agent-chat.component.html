@@ -66,7 +66,24 @@
     }
   </div>
 
-  <div class="flex items-start gap-2 border-t p-3">
+  <!-- Disabled while an answer streams, like Send -->
+  @if (actions().length) {
+    <div class="flex flex-wrap gap-2 border-t px-3 pt-3" [attr.aria-label]="t('Actions')" role="group">
+      @for (action of actions(); track action.label) {
+        <button
+          [disabled]="disabled() || streaming()"
+          (click)="runAction({ action, text: t(action.label) })"
+          mat-stroked-button
+          type="button"
+        >
+          <mat-icon svgIcon="fa-solid:wand-magic-sparkles"></mat-icon>
+          {{ t(action.label) }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="flex items-start gap-2 p-3" [class.border-t]="!actions().length">
     <mat-form-field class="min-w-0 flex-auto" subscriptSizing="dynamic">
       <mat-label>{{ t(label()) }}</mat-label>
       <textarea #input [formControl]="question" (keydown.enter)="onEnter($event)" matInput rows="2"></textarea>

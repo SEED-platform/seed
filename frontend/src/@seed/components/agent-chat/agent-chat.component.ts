@@ -35,6 +35,13 @@ export type AgentChatRequest = {
   history: AgentMessage[];
 }
 
+// A button that asks for something other than the input's question, e.g., a report. Its label is a key, which
+// the chat translates, and is the question shown in the conversation.
+export type AgentChatAction = {
+  label: string;
+  ask: (request: AgentChatRequest) => Observable<AgentEvent>;
+}
+
 // What a message's template gets, to show more of an answer under it, e.g., a result
 export type AgentChatMessageContext = {
   $implicit: AgentChatMessage;
@@ -64,6 +71,7 @@ export class AgentChatComponent implements OnDestroy {
   private _subscription: Subscription | null = null
 
   ask = input.required<(request: AgentChatRequest) => Observable<AgentEvent>>()
+  actions = input<AgentChatAction[]>([])
   disabled = input(false)
   examples = input<string[]>([])
   label = input('Ask a question')
@@ -87,34 +95,14 @@ export class AgentChatComponent implements OnDestroy {
    * Asks a question, which is the draft in the input unless given one.
    */
   send(question?: string) {
-    const text = (question ?? this.question.value).trim()
-    if (!text || this.streaming() || this.disabled()) return
+    this._start({ text: (question ?? this.question.value).trim(), ask: this.ask() })
+  }
 
-    const history = this._history()
-    const answer: AgentChatMessage = { ...newAgentTurn(), id: this._nextId++, role: 'assistant', stopped: false }
-    const asked: AgentChatMessage = { ...newAgentTurn(), id: this._nextId++, role: 'user', text, done: true, stopped: false }
-    this.messages.update((messages) => [...messages, asked, answer])
-    this.question.reset('')
-    this.question.disable()
-    this.streaming.set(true)
-    this._stickToBottom = true
-    this._scrollToEnd()
-    // The input is disabled while streaming, which would drop the focus
-    afterNextRender(
-      () => {
-        this._stopButton()?.nativeElement.focus()
-      },
-      { injector: this._injector },
-    )
-
-    this._subscription = this.ask()({ question: text, history }).subscribe({
-      next: (event) => {
-        this._apply({ id: answer.id, event })
-      },
-      complete: () => {
-        this._finish(answer.id)
-      },
-    })
+  /**
+   * Asks for what an action does, with the text (its translated label) as the question in the conversation.
+   */
+  runAction({ action, text }: { action: AgentChatAction; text: string }) {
+    this._start({ text: text.trim(), ask: action.ask })
   }
 
   /**
@@ -169,6 +157,36 @@ export class AgentChatComponent implements OnDestroy {
 
   ngOnDestroy() {
     this._subscription?.unsubscribe()
+  }
+
+  private _start({ text, ask }: { text: string; ask: (request: AgentChatRequest) => Observable<AgentEvent> }) {
+    if (!text || this.streaming() || this.disabled()) return
+
+    const history = this._history()
+    const answer: AgentChatMessage = { ...newAgentTurn(), id: this._nextId++, role: 'assistant', stopped: false }
+    const asked: AgentChatMessage = { ...newAgentTurn(), id: this._nextId++, role: 'user', text, done: true, stopped: false }
+    this.messages.update((messages) => [...messages, asked, answer])
+    this.question.reset('')
+    this.question.disable()
+    this.streaming.set(true)
+    this._stickToBottom = true
+    this._scrollToEnd()
+    // The input is disabled while streaming, which would drop the focus
+    afterNextRender(
+      () => {
+        this._stopButton()?.nativeElement.focus()
+      },
+      { injector: this._injector },
+    )
+
+    this._subscription = ask({ question: text, history }).subscribe({
+      next: (event) => {
+        this._apply({ id: answer.id, event })
+      },
+      complete: () => {
+        this._finish(answer.id)
+      },
+    })
   }
 
   private _apply({ id, event }: { id: number; event: AgentEvent }) {

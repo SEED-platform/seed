@@ -85,16 +85,60 @@ export type AgentStatusEvent = { type: 'status'; text: string }
 export type AgentSourcesEvent = { type: 'sources'; sources: AgentSource[] }
 export type AgentTokenEvent = { type: 'token'; text: string }
 export type AgentResultEvent = { type: 'result' } & AgentResult
+// What the measure advisor found about a property: its components, the measures it considered, and what is missing
+export type AgentAdvisorComponent = {
+  code: string;
+  system: string;
+  description: string;
+  installation_date: string | null;
+  remaining_service_life: number | null;
+  condition_index: number | null;
+}
+
+export type AgentAdvisorCandidate = {
+  name: string;
+  category: string;
+  uniformat_code: string;
+  system: string;
+  source: string;
+}
+
+export type AgentAdvisorEvent = {
+  type: 'advisor';
+  property_view_id: number;
+  mode: 'summary' | 'detail';
+  // Whether the components are assumed from the property's type and age, rather than recorded
+  assumed_systems: boolean;
+  components: AgentAdvisorComponent[];
+  candidates: AgentAdvisorCandidate[];
+  recorded_measures: string[];
+  missing: string[];
+}
+
 export type AgentDoneEvent = { type: 'done'; seconds?: number }
 export type AgentErrorEvent = { type: 'error'; message: string }
 
-export type AgentEvent = AgentStatusEvent | AgentSourcesEvent | AgentTokenEvent | AgentResultEvent | AgentDoneEvent | AgentErrorEvent
+export type AgentEvent
+  = | AgentStatusEvent
+    | AgentSourcesEvent
+    | AgentTokenEvent
+    | AgentResultEvent
+    | AgentAdvisorEvent
+    | AgentDoneEvent
+    | AgentErrorEvent
 
 export type AgentPropertyQuestion = {
   orgId: number;
   viewId: number;
   question: string;
   history: AgentMessage[];
+}
+
+export type AgentAdviceRequest = {
+  orgId: number;
+  viewId: number;
+  // The technical report, with an action plan, rather than the summary
+  detail?: boolean;
 }
 
 export type AgentInventoryQuestion = {

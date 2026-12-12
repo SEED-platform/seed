@@ -170,6 +170,73 @@ describe('AgentChatComponent', () => {
     expect(element().querySelector('[role=group] button')).toBeNull()
   })
 
+  describe('actions', () => {
+    const REPORT = 'Recommend energy efficiency measures'
+    let advise: jasmine.Spy<(request: AgentChatRequest) => Subject<AgentEvent>>
+    let reports: Subject<AgentEvent>[]
+
+    const actionButton = () => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === REPORT)
+
+    beforeEach(() => {
+      reports = []
+      advise = jasmine.createSpy('advise').and.callFake(() => {
+        const stream = new Subject<AgentEvent>()
+        reports.push(stream)
+        return stream
+      })
+      fixture.componentRef.setInput('actions', [{ label: REPORT, ask: advise }])
+      fixture.detectChanges()
+    })
+
+    it('asks for the report like a question, with its label as the question', () => {
+      actionButton().click()
+      fixture.detectChanges()
+
+      // Not the chat's own request
+      expect(requests).toEqual([])
+      expect(advise).toHaveBeenCalledOnceWith({ question: REPORT, history: [] })
+      expect(component.messages().map(({ role, text: content }) => [role, content])).toEqual([
+        ['user', REPORT],
+        ['assistant', ''],
+      ])
+
+      reports[0].next({ type: 'status', text: 'Reviewing systems' })
+      reports[0].next({ type: 'token', text: '## Candidate measures' })
+      fixture.detectChanges()
+      expect(component.messages()[1].text).toBe('## Candidate measures')
+      expect(text()).toContain('Candidate measures')
+    })
+
+    it('is disabled while an answer streams, like Send, and then enabled again', () => {
+      expect(actionButton().disabled).toBeFalse()
+
+      component.send('A question')
+      fixture.detectChanges()
+      expect(actionButton().disabled).toBeTrue()
+      component.runAction({ action: { label: REPORT, ask: advise }, text: REPORT })
+      expect(advise).not.toHaveBeenCalled()
+
+      emit({ type: 'done' })
+      expect(actionButton().disabled).toBeFalse()
+    })
+
+    it('is disabled when the agent is not available', () => {
+      fixture.componentRef.setInput('disabled', true)
+      fixture.detectChanges()
+
+      expect(actionButton().disabled).toBeTrue()
+    })
+
+    it("shows the report's error", () => {
+      actionButton().click()
+      reports[0].next({ type: 'error', message: 'The agent is not available' })
+      fixture.detectChanges()
+
+      expect(component.messages()[1].error).toBe('The agent is not available')
+      expect(component.streaming()).toBeFalse()
+    })
+  })
+
   it("doesn't ask while disabled", () => {
     fixture.componentRef.setInput('disabled', true)
     fixture.detectChanges()

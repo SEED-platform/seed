@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http'
 import type { AgentConfig, AgentEvent, AgentTurn } from './agent.types'
 
-const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'done', 'error'])
+const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'advisor', 'done', 'error'])
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -75,6 +75,9 @@ export const applyAgentEvent = (turn: AgentTurn, event: AgentEvent): AgentTurn =
       // The lists are optional in what the template and grid use
       return { ...turn, result: { ...result, view_ids: result.view_ids ?? [], filter_model: result.filter_model ?? {}, interpretation: result.interpretation ?? [] } }
     }
+    case 'advisor':
+      // What the report was written from, which the report itself shows
+      return turn
     case 'done':
       return { ...turn, done: true, status: '' }
     case 'error':

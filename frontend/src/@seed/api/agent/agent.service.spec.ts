@@ -14,6 +14,7 @@ import type { AgentConfig, AgentEvent, AgentKnowledgeSource, AgentStatus } from 
 const STATUS_URL = '/api/v4/agent/status/?organization_id=1'
 const ASK_URL = '/api/v4/agent/property_views/7/ask/?organization_id=1'
 const INVENTORY_ASK_URL = '/api/v4/agent/inventory/ask/?organization_id=1'
+const ADVISE_URL = '/api/v4/agent/property_views/7/advise/?organization_id=1'
 
 const line = (event: AgentEvent) => `${JSON.stringify(event)}\n`
 
@@ -120,6 +121,50 @@ describe('AgentService', () => {
 
       expect(req.request.body).toEqual({ question: 'EUI > 100?', cycle_id: 5, inventory_type: 'properties', history: [] })
       subscription.unsubscribe()
+    })
+
+    it('posts a request for measures for a property, with whether it is the detailed report as a boolean', () => {
+      const advise = (detail?: boolean) => {
+        const { subscription } = collect(service.adviseProperty({ orgId: 1, viewId: 7, detail }))
+        const req = http.expectOne(ADVISE_URL)
+        subscription.unsubscribe()
+        return req.request
+      }
+
+      expect(advise().method).toBe('POST')
+      expect(advise().body).toEqual({ detail: false })
+      expect(advise(true).body).toEqual({ detail: true })
+      expect(advise(true).responseType).toBe('text')
+    })
+
+    it("streams a report with the advisor's findings among its events", () => {
+      const { events, completed } = collect(service.adviseProperty({ orgId: 1, viewId: 7 }))
+      const req = http.expectOne(ADVISE_URL)
+      const advisor: AgentEvent = {
+        type: 'advisor',
+        property_view_id: 7,
+        mode: 'summary',
+        assumed_systems: true,
+        components: [],
+        candidates: [{ name: 'Install advanced metering systems', category: 'Controls', uniformat_code: 'D50', system: 'Electrical', source: 'TKBL' }],
+        recorded_measures: [],
+        missing: ['Boiler age'],
+      }
+      const body = [
+        line({ type: 'status', text: 'Reviewing systems' }),
+        line(advisor),
+        line({ type: 'token', text: '## Candidate measures' }),
+        // A type the page doesn't know, which doesn't end the report
+        '{"type":"future","text":"?"}\n',
+        line({ type: 'done', seconds: 2 }),
+      ].join('')
+
+      progress(req, body.slice(0, 120))
+      req.flush(body)
+
+      expect(events.map((event) => event.type)).toEqual(['status', 'advisor', 'token', 'done'])
+      expect(events[1]).toEqual(advisor)
+      expect(completed()).toBeTrue()
     })
 
     it('emits each event as its line arrives, even when a line is split across chunks', () => {

@@ -133,6 +133,24 @@ describe('applyAgentEvent', () => {
     expect(turn).toEqual(jasmine.objectContaining({ text: 'Partial', error: 'The model stopped', done: true }))
   })
 
+  it('leaves the answer as it is for the advisor findings, which come with the report', () => {
+    const advisor: AgentEvent = {
+      type: 'advisor',
+      property_view_id: 7,
+      mode: 'detail',
+      assumed_systems: false,
+      components: [],
+      candidates: [],
+      recorded_measures: [],
+      missing: [],
+    }
+
+    expect(parseAgentEventLine(JSON.stringify(advisor))).toEqual(advisor)
+    expect(apply([{ type: 'token', text: 'Report' }, advisor, { type: 'done' }])).toEqual(
+      jasmine.objectContaining({ text: 'Report', done: true, error: null }),
+    )
+  })
+
   it("doesn't change the turn it is given", () => {
     const turn = newAgentTurn()
     applyAgentEvent(turn, { type: 'token', text: 'a' })

@@ -9,6 +9,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { UserService } from '../user'
 import type {
   AgentAdminUsage,
+  AgentAdviceRequest,
   AgentConfig,
   AgentConfigUpdate,
   AgentDefaultKnowledgeRequest,
@@ -188,6 +189,15 @@ export class AgentService {
   askProperty({ orgId, viewId, question, history }: AgentPropertyQuestion): Observable<AgentEvent> {
     const url = `${BASE_URL}/property_views/${viewId}/ask/?organization_id=${orgId}`
     return this._stream({ url, body: { question, history } })
+  }
+
+  /**
+   * Streams a report of energy efficiency measures for a property, as it streams an answer. The detailed report is the
+   * technical one, with an action plan. Unsubscribing cancels the request.
+   */
+  adviseProperty({ orgId, viewId, detail = false }: AgentAdviceRequest): Observable<AgentEvent> {
+    const url = `${BASE_URL}/property_views/${viewId}/advise/?organization_id=${orgId}`
+    return this._stream({ url, body: { detail } })
   }
 
   /**
