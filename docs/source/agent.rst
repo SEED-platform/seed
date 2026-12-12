@@ -202,6 +202,14 @@ Inventory questions
     then summarizes the computed facts. The answer includes the grid's filter model, so the grid
     shows exactly the buildings that were found.
 
+    Open questions about what buildings *have* ("which buildings have boilers?") use the plan's
+    ``search`` field. The model only chooses the words (with plurals and synonyms); SEED looks for
+    them in the buildings' recorded elements, recorded measures and the text of their uploaded
+    documents, among the buildings the user may see. Searches combine with conditions on columns.
+    Each match carries its evidence (the element, the measure, or the document with the passage),
+    which is shown with the result and given to the model, and a filter by building ids is
+    applied to the grid, as for meter based questions.
+
 Energy efficiency advice
     The property's **Recommend measures** action. It reads the property's Uniformat-coded
     elements (``Element``) and orders its systems by remaining service life, then age. Without
@@ -233,7 +241,8 @@ Data isolation
 * Inventory questions search only the property views of the chosen cycle that the user's access
   level instance may see, and the cycle must belong to the organization. The model sees column
   names and the matching buildings' values, never other organizations' or other access levels'
-  data.
+  data. A search of elements, measures and documents reads only through those property views, and
+  masks credentials in the evidence it returns.
 * Model replies are never executed: they are validated against the field and operator lists first.
 * The reference library is per organization: sources and passages belong to one organization,
   retrieval filters on it, other organizations' sources cannot be listed, changed or removed
@@ -246,7 +255,7 @@ API
 
 All endpoints are under ``/api/v4/agent/`` and take ``organization_id``. See the OpenAPI schema
 for details. Questions stream newline-delimited JSON events: ``status``, ``sources``, ``token``,
-``result`` (inventory questions), ``advisor`` (energy efficiency advice), ``done``, and ``error``.
+``result`` (inventory questions; it carries ``evidence`` for searches), ``advisor`` (energy efficiency advice), ``done``, and ``error``.
 
 * ``GET status/``
 * ``GET property_views/{id}/documents/``
@@ -348,6 +357,11 @@ Limits
 * Advice for a property with no elements assumes a typical commercial building's systems.
 * Inventory questions cover properties (not tax lots), one cycle at a time. Conditions combine
   with AND; one text field can match any of several words (``contains_any``).
+* A search finds words, not meaning: it matches inside longer words ("boiler" finds "boilers") and
+  relies on the model to list synonyms. It reads elements, recorded measures and document text,
+  not the free text of columns (use a column condition for those). What it finds is what the
+  records say, not what is installed today, and "without boilers" means that none was found: a
+  building with no records may have one.
 * "Summer" is June to August and "winter" is December to February, by the start of each meter
   reading in the server's time zone. Only energy meters count (not cost, water, or weather).
 * Scanned PDFs have no text and are reported as unreadable; DXF drawings are not read.

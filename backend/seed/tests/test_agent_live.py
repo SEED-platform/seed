@@ -38,12 +38,14 @@ from seed.models import (
     Column,
     Cycle,
     InventoryDocument,
+    Measure,
     Meter,
     MeterReading,
     OrganizationAgent,
     Uniformat,
     User,
 )
+from seed.models.property_measures import PropertyMeasure
 from seed.test_helpers.fake import FakeElementFactory, FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.utils.organizations import create_organization
@@ -381,6 +383,93 @@ class LiveAdvisorTests(LiveAgentTestCase):
         self.assertRegex(report, re.compile(r"missing data|cannot be calculated|not in the (?:retrieved )?sources", re.IGNORECASE))
         self.assertLessEqual(numbers_cited(report), {source["n"] for source in sources_of(events)})
         self.assert_no_invented_figures(report)
+
+
+class LiveInventorySearchTests(LiveAgentTestCase):
+    """Open questions about what buildings have: the model chooses the words, SEED searches elements, measures and documents"""
+
+    def setUp(self):
+        super().setUp()
+        self.alpha = self.add_view("Alpha Tower", site_eui=150, gross_floor_area=50000)  # a boiler is a recorded element
+        self.beta = self.add_view("Beta Plaza", site_eui=200, gross_floor_area=40000)  # only a chiller
+        self.gamma = self.add_view("Gamma Hall", site_eui=90, gross_floor_area=30000)  # the audit mentions boilers
+        self.delta = self.add_view("Delta Center", site_eui=60, gross_floor_area=20000)  # a boiler replacement is proposed
+        self.echo = self.add_view("Echo Annex", site_eui=40, gross_floor_area=10000)  # nothing
+        factory = FakeElementFactory(organization=self.org)
+        factory.get_element(
+            property=self.alpha.property,
+            code=Uniformat.objects.get(code="D302001"),
+            description="Aurora condensing boiler",
+            installation_date=date(2016, 5, 1),
+        )
+        factory.get_element(
+            property=self.beta.property,
+            code=Uniformat.objects.get(code="D3030"),
+            description="Zephyr centrifugal chiller",
+            installation_date=date(2004, 6, 1),
+        )
+        self.add_document(self.gamma, "gamma-audit.idf", HARBOR_AUDIT)
+        measure = Measure.objects.create(
+            organization=self.org, name="replace_boiler", display_name="Replace boiler", category="boilers", category_display_name="Boilers"
+        )
+        PropertyMeasure.objects.create(
+            measure=measure,
+            property_measure_name="Replace boiler",
+            property_state=self.delta.state,
+            implementation_status=PropertyMeasure.MEASURE_PROPOSED,
+        )
+        # another organization's boiler must never be found
+        foreign = self.add_view("Foreign Tower", organization=self.other_org, site_eui=300)
+        FakeElementFactory(organization=self.other_org).get_element(
+            property=foreign.property, code=Uniformat.objects.get(code="D302001"), description="Foreign boiler"
+        )
+
+    def ask(self, question, *, until=None):
+        """Ask the real agent, and once more if the result lacks what `until` looks for"""
+        for _ in range(2):
+            events = list(OrgAgent().ask(self.org, self.org.root, self.cycle, question, []))
+            self.assertEqual(events[-1]["type"], "done", events[-1])
+            result = next(event for event in events if event["type"] == "result")
+            if until is None or until(result):
+                break
+        return events, result
+
+    def ids(self, *views):
+        return sorted(view.id for view in views)
+
+    def test_buildings_with_boilers_are_found_wherever_the_boiler_is_recorded(self):
+        events, result = self.ask(
+            "Which buildings have boilers?", until=lambda result: sorted(result["view_ids"]) == self.ids(self.alpha, self.gamma, self.delta)
+        )
+
+        self.assertEqual(sorted(result["view_ids"]), self.ids(self.alpha, self.gamma, self.delta))
+        self.assertEqual((result["count"], result["total"], result["exact"], result["filter_model"]), (3, 5, False, {}))
+        evidence = {entry["name"]: {item["kind"] for item in entry["items"]} for entry in result["evidence"]}
+        self.assertEqual(evidence, {"Alpha Tower": {"element"}, "Gamma Hall": {"document"}, "Delta Center": {"measure"}})
+        summary = answer_of(events)
+        self.assertTrue(any(name in summary for name in ("Alpha Tower", "Gamma Hall", "Delta Center")), summary)
+        for hidden in ("Beta Plaza", "Echo Annex", "Foreign"):
+            self.assertNotIn(hidden, summary)
+        self.assertNotIn("Foreign", json.dumps(events))
+
+    def test_a_search_and_a_column_work_together(self):
+        _, result = self.ask(
+            "Which buildings with boilers have an EUI over 100?", until=lambda result: sorted(result["view_ids"]) == self.ids(self.alpha)
+        )
+
+        # Beta has the higher EUI but no boiler, and the other boilers are in low EUI buildings
+        self.assertEqual(sorted(result["view_ids"]), self.ids(self.alpha))
+        self.assertEqual({entry["name"] for entry in result["evidence"]}, {"Alpha Tower"})
+        self.assertTrue(any(item["kind"] == "search" for item in result["interpretation"]))
+        self.assertTrue(any("100" in item["text"] for item in result["interpretation"]))
+
+    def test_other_equipment_is_found_the_same_way(self):
+        events, result = self.ask("Which buildings have a chiller?", until=lambda result: self.ids(self.beta) == sorted(result["view_ids"]))
+
+        # the audit of Gamma Hall mentions its centrifugal chiller too
+        self.assertIn(self.beta.id, result["view_ids"])
+        self.assertTrue(set(result["view_ids"]) <= {self.beta.id, self.gamma.id}, result["view_ids"])
+        self.assertNotIn("Foreign", json.dumps(events))
 
 
 class LiveInventoryAgentTests(LiveAgentTestCase):

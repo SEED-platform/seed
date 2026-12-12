@@ -27,6 +27,7 @@ from seed.agent.columns import display_unit_label, filter_type, filterable_colum
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metrics import METRICS, Metric, metric_values
 from seed.agent.property_agent import clean_history
+from seed.agent.search import MIN_TERM_CHARS, Evidence, clean_terms, find_mentions
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
 from seed.models import Column, Cycle, PropertyView
 from seed.utils.search import FilterError
@@ -45,7 +46,14 @@ TEXT_OPS = {"contains", "contains_any", "starts_with", "ends_with", "=", "!=", "
 DATE_OPS = {">", ">=", "<", "<=", "=", "!=", "between", "is_blank", "not_blank"}
 BOOLEAN_OPS = {"is_true", "is_false"}
 METRIC_OPS = {">", ">=", "<", "<=", "between", "top_percent", "bottom_percent"}
-ALLOWED_OPS = {"number": NUMBER_OPS, "text": TEXT_OPS, "date": DATE_OPS, "boolean": BOOLEAN_OPS, "metric": METRIC_OPS}
+SEARCH_OPS = {"mentions", "not_mentions"}
+ALLOWED_OPS = {"number": NUMBER_OPS, "text": TEXT_OPS, "date": DATE_OPS, "boolean": BOOLEAN_OPS, "metric": METRIC_OPS, "search": SEARCH_OPS}
+SEARCH_FIELD = "search"
+SEARCH_LABEL = "Mentions in building elements, recorded measures and uploaded documents (equipment, systems, technologies)"
+NO_MENTION_NOTE = (
+    "“Without” means nothing was found in the buildings' elements, recorded measures or documents; a building with no records "
+    "may still have it."
+)
 PERCENT_OPS = {"top_percent", "bottom_percent"}
 # AG Grid's condition for each operator
 GRID_CONDITIONS = {
@@ -79,11 +87,16 @@ Fields (id | label | type (unit)):
 {fields}
 
 Operators: > >= < <= = != between contains contains_any starts_with ends_with is_blank not_blank is_true is_false top_percent \
-bottom_percent
+bottom_percent mentions not_mentions
 - Use only the ids listed above, and only operators that suit the field's type: number fields take comparisons, between, \
 top_percent, bottom_percent, is_blank and not_blank; text fields take contains, contains_any, starts_with, ends_with, =, != \
 and the blank operators; date fields take comparisons and between; boolean fields take is_true and is_false; the energy use \
-fields are numbers in kBtu.
+fields are numbers in kBtu; the field "search" takes only mentions and not_mentions.
+- Use the field "search" for what a building HAS or what its documents SAY: equipment, systems and technologies such as boilers, \
+chillers, rooftop units, LED lighting or solar panels. SEED looks for the words in the building's recorded elements, recorded \
+measures and uploaded documents. Use op "mentions" with a list of the words, including plurals and common synonyms, for example \
+{{"field": "search", "op": "mentions", "value": ["boiler", "boilers"]}}, and "not_mentions" for buildings that do not have it. Use a \
+listed column instead when it holds the answer, and never use "search" for size, energy use, location or type, which are columns.
 - Numbers are plain numbers without units or thousands separators. Dates are YYYY-MM-DD. Do not convert units.
 - For a vague size word such as "large", "high", "most" or "biggest" use top_percent with value {percent} unless the question \
 gives a number. For "low" or "smallest" use bottom_percent. top_percent and bottom_percent never take a unit.
@@ -100,7 +113,10 @@ SUMMARY_SYSTEM = """\
 You summarize the result of a search of building inventory in the SEED Platform for an energy analyst. Use ONLY the JSON facts \
 you are given. Write 2 to 4 short sentences: how many of the buildings matched, how the question was interpreted (the \
 thresholds, and any assumption such as what "large" was taken to mean), and the most notable matches by name with their \
-values. Never invent buildings or numbers. If nothing matched, say so and suggest loosening a condition. No headings."""
+values. Never invent buildings or numbers. If matches carry "evidence", say what was found for the most notable ones (the equipment \
+and where it was recorded or mentioned); it shows what the records say, not what is installed today. If the criteria say a building \
+has "no mention" of something, say that nothing was found, not that the building lacks it. If nothing matched, say so and suggest \
+loosening a condition. No headings."""
 
 
 class PlanError(Exception):
@@ -143,6 +159,8 @@ class Resolved:
     grid: dict[str, list[dict]] = field(default_factory=dict)  # field id -> AG Grid conditions
     any_of: set[str] = field(default_factory=set)  # ids of the fields whose conditions are ORed rather than ANDed
     metrics: list[tuple[Metric, str, float, float | None]] = field(default_factory=list)  # metric, op, value, value_to
+    searches: list[tuple[list[str], bool]] = field(default_factory=list)  # the words to look for, and whether to want their absence
+    evidence: dict[int, list[Evidence]] = field(default_factory=dict)  # property id -> why it matched a search, once matched
     interpretation: list[dict] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
 
@@ -159,7 +177,7 @@ def scoped_views(organization: Organization, access_level_instance: AccessLevelI
 
 def build_fields(organization: Organization, question: str) -> dict[str, Field]:
     """The fields the model may use: columns the question most likely refers to (and the usual ones), and the meter metrics"""
-    fields = {}
+    fields = {SEARCH_FIELD: Field(SEARCH_FIELD, SEARCH_LABEL, "search")}
     for column in rank_columns(filterable_columns(organization.id), question, MAX_CATALOG_COLUMNS):
         kind = filter_type(column) or "text"
         unit = display_unit_label(organization, column) if kind == "number" else ""
@@ -204,6 +222,11 @@ def parse_condition(item: Any, fields: dict[str, Field]) -> Condition:
     if op not in ALLOWED_OPS[target.kind]:
         raise PlanError(f"I can't use “{str(op)[:20]}” with {target.label}.", retry=True)
     value, value_to = item.get("value"), item.get("value_to")
+    if target.kind == "search":
+        words = clean_terms(value)
+        if not words:
+            raise PlanError(f"Which words (of at least {MIN_TERM_CHARS} letters) should I look for in the buildings' records?")
+        return Condition(target, op, words)
     if op in PERCENT_OPS:
         value = to_number(DEFAULT_PERCENT if value is None else value, target.label)
         if not 0 < value <= 100:
@@ -290,6 +313,9 @@ def filter_model(grid: dict[str, list[dict]], any_of: Collection[str] = ()) -> d
 
 
 def describe(target: Field, op: str, value: Any, value_to: Any = None) -> str:
+    if target.kind == "search":
+        words = " or ".join(f"“{word}”" for word in value)
+        return f"{'No mention' if op == 'not_mentions' else 'Mentions'} of {words} in elements, recorded measures or documents"
     unit = f" {target.unit}" if target.unit else ""
     label = target.metric.short if target.metric else target.label
     shown = format_number(value) if isinstance(value, float) else value
@@ -333,6 +359,12 @@ class OrgAgent:
         property_ids = list(views.values_list("property_id", flat=True))
         for condition in plan.conditions:
             target, op, value, value_to = condition.field, condition.op, condition.value, condition.value_to
+            if target.kind == "search":
+                resolved.searches.append((value, op == "not_mentions"))
+                resolved.interpretation.append({"kind": "search", "text": describe(target, op, value)})
+                if op == "not_mentions" and NO_MENTION_NOTE not in resolved.assumptions:
+                    resolved.assumptions.append(NO_MENTION_NOTE)
+                continue
             if op in PERCENT_OPS:
                 if target.metric:
                     values = metric_cache.setdefault(target.id, metric_values(target.metric, property_ids, cycle))
@@ -388,6 +420,16 @@ class OrgAgent:
             totals = metric_values(metric, [property_id for _, property_id in rows], cycle)
             keep = {property_id for property_id, total in totals.items() if _in_range(total, op, value, value_to)}
             rows = [(view_id, property_id) for view_id, property_id in rows if property_id in keep]
+
+        for words, absent in resolved.searches:
+            found = find_mentions(views, words)
+            if absent:
+                rows = [row for row in rows if row[1] not in found]
+                continue
+            rows = [row for row in rows if row[1] in found]
+            for _, property_id in rows:
+                known = resolved.evidence.setdefault(property_id, [])
+                known.extend(item for item in found[property_id] if item not in known)
         return rows
 
     def facts(
@@ -439,7 +481,10 @@ class OrgAgent:
                     value = None
                 if value is not None:
                     values[target.label] = round(value, 2) if isinstance(value, float) else value
-            top.append({"name": state.property_name or f"Property view {view_id}", "values": values})
+            entry = {"view_id": view_id, "name": state.property_name or f"Property view {view_id}", "values": values}
+            if resolved.evidence.get(by_view[view_id]):
+                entry["evidence"] = [item.text for item in resolved.evidence[by_view[view_id]]]
+            top.append(entry)
         return {
             "cycle": cycle.name,
             "matched": len(rows),
@@ -498,6 +543,8 @@ class OrgAgent:
 
         view_ids = [view_id for view_id, _ in rows]
         sort = [{"colId": plan.sort[0].id, "sort": plan.sort[1]}] if plan.sort and plan.sort[0].column else []
+        facts = self.facts(plan, resolved, rows, total, organization, cycle)
+        by_view = dict(rows)
         yield {
             "type": "result",
             "cycle_id": cycle.id,
@@ -505,13 +552,21 @@ class OrgAgent:
             "total": total,
             "view_ids": view_ids[:MAX_VIEW_IDS],
             "truncated": len(view_ids) > MAX_VIEW_IDS,
-            "exact": not resolved.metrics,
+            "exact": not resolved.metrics and not resolved.searches,
             "filter_model": filter_model(resolved.grid, resolved.any_of),
             "sort": sort,
             "interpretation": resolved.interpretation,
+            "evidence": [
+                {
+                    "view_id": match["view_id"],
+                    "name": match["name"],
+                    "items": [{"kind": item.kind, "text": item.text} for item in resolved.evidence[by_view[match["view_id"]]]],
+                }
+                for match in facts["top_matches"]
+                if resolved.evidence.get(by_view[match["view_id"]])
+            ],
         }
 
-        facts = self.facts(plan, resolved, rows, total, organization, cycle)
         try:
             yield {"type": "status", "text": f"Summarizing with {llm.chat_model()}…"}
             stream = llm.stream(self.summary_messages(question, facts), max_tokens=500)

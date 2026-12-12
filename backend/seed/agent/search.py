@@ -1,0 +1,114 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+
+Finds the buildings that mention something ("which buildings have boilers?") in what SEED knows about them besides their columns:
+their recorded building elements, their recorded measures, and the text of the documents uploaded for them (audits, reports).
+
+The search is plain and deterministic: the model only chooses the words, and SEED looks for them, in the property views it is
+given and nowhere else. Every match carries the evidence for it, so the user can see why a building is listed. Words match inside
+longer words ("boiler" finds "boilers"), and a building's records are evidence of what it has or did have, not proof of what is
+installed today.
+"""
+
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from django.db.models import Q
+
+from seed.agent.redact import redact
+from seed.models import Element, InventoryDocumentChunk
+from seed.models.property_measures import PropertyMeasure
+
+MIN_TERM_CHARS = 3  # shorter words match nearly everything
+MAX_TERM_CHARS = 40
+MAX_TERMS = 10
+EVIDENCE_PER_BUILDING = 3
+SNIPPET_CHARS = 90  # on either side of the word found in a document
+MAX_ROWS = 20_000  # per source; a safety limit for a very large portfolio
+
+ELEMENT = "element"
+MEASURE = "measure"
+DOCUMENT = "document"
+
+
+@dataclass(frozen=True)
+class Evidence:
+    kind: str  # ELEMENT, MEASURE or DOCUMENT
+    text: str
+
+
+def clean_terms(value) -> list[str]:
+    """The words to look for from a model's value (a word, a comma separated string, or a list), without the too short ones"""
+    items = value if isinstance(value, list) else str(value or "").split(",")
+    terms = (re.sub(r"\s+", " ", str(item)).strip()[:MAX_TERM_CHARS] for item in items[: MAX_TERMS * 2])
+    return list(dict.fromkeys(term for term in terms if len(term) >= MIN_TERM_CHARS))[:MAX_TERMS]
+
+
+def any_term(fields: Iterable[str], terms: Sequence[str]) -> Q:
+    query = Q()
+    for term in terms:
+        for name in fields:
+            query |= Q(**{f"{name}__icontains": term})
+    return query
+
+
+def snippet(text: str, terms: Sequence[str]) -> str:
+    """The words around the first mention, on one line, with credentials masked"""
+    lowered = text.lower()
+    position = min((index for index in (lowered.find(term.lower()) for term in terms) if index >= 0), default=0)
+    start, end = max(0, position - SNIPPET_CHARS), position + SNIPPET_CHARS
+    excerpt = re.sub(r"\s+", " ", text[start:end]).strip()
+    return redact(("…" if start else "") + excerpt + ("…" if end < len(text) else ""))
+
+
+def find_mentions(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
+    """
+    Property id -> evidence, for the properties of the property views that mention any of the terms. `views` is a queryset
+    that the caller has already limited to what the user may see, and is the only thing read.
+    """
+    if not terms:
+        return {}
+    property_ids = views.values("property_id")
+    found: dict[int, list[Evidence]] = {}
+
+    def add(property_id: int, kind: str, text: str) -> None:
+        items = found.setdefault(property_id, [])
+        if len(items) < EVIDENCE_PER_BUILDING and not any(item.text == text for item in items):
+            items.append(Evidence(kind, text))
+
+    elements = (
+        Element.objects.filter(property_id__in=property_ids)
+        .filter(any_term(["description", "code__category"], terms))
+        .select_related("code")
+        .order_by("property_id", "id")[:MAX_ROWS]
+    )
+    for element in elements:
+        label = element.code.category.capitalize() if element.code.category.isupper() else element.code.category
+        installed = f", installed {element.installation_date.isoformat()}" if element.installation_date else ""
+        what = f"{element.description} ({label})" if element.description else label
+        add(element.property_id, ELEMENT, f"{what}{installed}")
+
+    property_of_state = dict(views.values_list("state_id", "property_id"))
+    measures = (
+        PropertyMeasure.objects.filter(property_state_id__in=list(property_of_state))
+        .filter(any_term(["property_measure_name", "measure__display_name", "description"], terms))
+        .select_related("measure")
+        .order_by("property_state_id", "id")[:MAX_ROWS]
+    )
+    for item in measures:
+        status = item.get_implementation_status_display().lower()
+        add(property_of_state[item.property_state_id], MEASURE, f"{item.property_measure_name or item.measure.display_name} ({status})")
+
+    chunks = (
+        InventoryDocumentChunk.objects.filter(document__property_id__in=property_ids)
+        .filter(any_term(["text"], terms))
+        .select_related("document")
+        .order_by("document__property_id", "document_id", "seq")[:MAX_ROWS]
+    )
+    for chunk in chunks:
+        page = f", page {chunk.page}" if chunk.page else ""
+        add(chunk.document.property_id, DOCUMENT, f"{chunk.document.filename}{page}: {snippet(chunk.text, terms)}")
+
+    return found
