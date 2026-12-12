@@ -1,4 +1,4 @@
-.PHONY: help dev install install-python install-backend-js install-frontend settings check-tools \
+.PHONY: help dev stop install install-python install-backend-js install-frontend settings check-tools \
         services-up services-down run-backend run-frontend watch migrate createuser makemigrations-check \
         test test-backend test-legacy test-frontend lint \
         format typecheck build clean
@@ -21,6 +21,9 @@ help: ## Show this help message.
 
 dev: ## Launch the Django backend and Angular frontend together (run `make services-up` first).
 	./dev.sh
+
+stop: ## Stop the running Django, Angular, and Celery dev processes (Postgres and Redis keep running).
+	./stop.sh
 
 check-tools: ## Verify uv, pnpm, and a supported Node version (24.15+ or 26+) are available.
 	@command -v uv >/dev/null || { echo "uv is required (brew install uv)"; exit 1; }
