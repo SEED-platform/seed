@@ -28,7 +28,7 @@ from seed.agent.property_agent import PropertyAgent, clean_history, parse_rewrit
 from seed.agent.redact import redact
 from seed.agent.retrieval import fuse, retrieve, runs
 from seed.lib.superperms.orgs.models import ROLE_VIEWER
-from seed.models import Column, Cycle, InventoryDocument, InventoryDocumentChunk, Meter, MeterReading, User
+from seed.models import Column, Cycle, InventoryDocument, InventoryDocumentChunk, Meter, MeterReading, OrganizationAgent, User
 from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.utils.organizations import create_organization
@@ -587,6 +587,20 @@ class AgentViewTests(AccessLevelBaseTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["llm"], {**{k: v for k, v in status.items() if k != "error"}, "location": "local"})
         self.assertTrue(response.json()["enabled"])
+        self.assertTrue(response.json()["server_enabled"])
+
+    def test_status_says_whether_the_server_is_set_up_apart_from_the_organizations_switch(self):
+        with override_settings(SEED_AGENT_ENABLED=False):
+            server_off = self.client.get(self.url("agent-status")).json()
+        agent = OrganizationAgent.for_organization(self.org)
+        agent.enabled = False
+        agent.save()
+        owner_off = self.client.get(self.url("agent-status")).json()
+
+        self.assertEqual((server_off["server_enabled"], server_off["enabled"]), (False, False))
+        self.assertEqual(server_off["message"], "The SEED Agent is not set up on this server.")
+        self.assertEqual((owner_off["server_enabled"], owner_off["enabled"]), (True, False))
+        self.assertEqual(owner_off["message"], "The SEED Agent is not enabled.")
 
     def test_status_is_quiet_when_disabled(self):
         with override_settings(SEED_AGENT_ENABLED=False):

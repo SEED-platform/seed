@@ -27,7 +27,7 @@ ANY_WEIGHT = 0.4  # a keyword list that matched only some of the words is noisie
 QUERY_DECAY = 0.5  # each later query counts 1 / (1 + 0.5 * position) as much as the first
 CANDIDATES = 40  # per ranked list
 TOP_CHUNKS = 8  # passages kept after fusion
-REFERENCE_MANUAL_CHUNKS = 3  # from the library's manuals (TRMs, eTRM, uploads) ...
+REFERENCE_MANUAL_CHUNKS = 3  # from the library's manuals (TRMs, uploads) ...
 REFERENCE_MANUAL_CHARS = 3_000
 REFERENCE_CATALOG_CHUNKS = 3  # ... and from its catalogs (TKBL), whose entries are short
 REFERENCE_CATALOG_CHARS = 1_200
@@ -228,7 +228,7 @@ def retrieve_reference(
     organization: Organization, llm: LanguageModel, question: str, queries: Sequence[str]
 ) -> tuple[list[Passage], list[str]]:
     """
-    (passages, notes) from the organization's own reference library (TKBL, TRMs, eTRM, uploads), for a question about one of
+    (passages, notes) from the organization's own reference library (TKBL, TRMs, uploads), for a question about one of
     its properties. Manuals and catalog entries are searched apart, so a question about measures gets both a manual's method
     and the catalog's candidate measures. Nothing outside the organization is ever read.
     """

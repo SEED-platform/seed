@@ -154,27 +154,52 @@ Reference library (TKBL and TRMs)
 ---------------------------------
 
 Every organization has its own agent, created blank when the organization is created. Its owner
-opens **Organizations > Agent** to:
+opens **Organizations > Agent Documents** to:
 
 * turn the agent on or off for the organization, and choose whether answers about properties draw
   on the reference library;
-* **add default TKBL data**, the ESTCP Technology Knowledge Base Library from the ``tkbl`` package:
-  BuildingSync energy efficiency measures, ESTCP demonstration projects, federal green procurement
-  products and federal building performance standard measures, by UNIFORMAT system;
-* **add default TRM data**, the New York State Technical Resource Manual v13 bundled with SEED
-  (``backend/seed/agent/defaults``; see the README there for where it came from), plus any files in
-  ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``;
-* **upload TRM or eTRM data** of their own (``.pdf``, ``.txt``, ``.md``, ``.json``, ``.csv``). JSON
-  exports and CSV files become one passage per measure or row.
+* see the documents already added, with their status, passages ("contexts"), estimated tokens, and
+  how many are embedded, and reread or delete any of them;
+* **Add documents**, under that table. A window explains what adding does (the documents become
+  this organization's reference library, which the agent searches to cite measures and how savings
+  are estimated; they are copied into this organization only and read in the background) and offers:
+
+  * the **default TKBL data**, the ESTCP Technology Knowledge Base Library from the ``tkbl``
+    package: BuildingSync energy efficiency measures, ESTCP demonstration projects, federal green
+    procurement products and federal building performance standard measures, by UNIFORMAT system;
+  * the **default TRM data**, the New York State Technical Resource Manual v13 bundled with SEED
+    (``backend/seed/agent/defaults``; see the README there for where it came from), plus any files
+    in ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``;
+  * **your own file** (``.pdf``, ``.txt``, ``.md``, ``.json``, ``.csv``), as a TRM or as other
+    reference material. JSON exports and CSV files become one passage per measure or row.
 
 Sources are read in the background (a thousand-page manual takes a few minutes to embed) and are
 searchable by keyword as soon as they show as indexed. A property question then also retrieves the
 best passages of the library, which the model must label as references and keep apart from the
-building's own data. The page shows each source's passages ("contexts"), estimated tokens, and how
-many are embedded.
+building's own data.
+
+When the SEED server has not been set up for the agent, the page says so instead, and asks the
+user to contact the administrator with the steps in the next section. It also warns when the
+agent is set up but its model server cannot be reached.
 
 Superusers also have **Organizations > Agent Admin**, which lists every organization's agent size
 (reference sources, property documents, contexts, and estimated tokens, counts only).
+
+Setting up the server (for administrators)
+------------------------------------------
+
+The agent needs the server to be set up once; owners then add each organization's documents. The
+steps the page gives to users who find it not set up:
+
+1. Install and start a model server that speaks the OpenAI API on the SEED server (for example LM
+   Studio or Ollama), and load a chat model and an embedding model in it.
+2. Set ``SEED_AGENT_ENABLED=true`` in the environment of the SEED web server. If the model server
+   is not at ``http://127.0.0.1:1234/v1``, also set ``SEED_AGENT_LLM_URL`` (and
+   ``SEED_AGENT_CHAT_MODEL`` and ``SEED_AGENT_EMBED_MODEL`` to choose the models).
+3. Restart the SEED web server and its Celery workers.
+4. Ask an organization owner to open **Organizations > Agent Documents** and add the documents.
+
+The sections below on running it locally and on the settings describe each of these in detail.
 
 **Nothing is shared between organizations.** Even the default sources are copied into each
 organization that adds them, passages are only read through their own organization, and deleting a
@@ -216,7 +241,7 @@ Energy efficiency advice
     elements it assumes the systems of a typical commercial building and says so. The candidate
     measures of those systems come from the ESTCP TKBL (BuildingSync EEMs, the ``tkbl`` package)
     by a plain lookup, with no model involved. Passages of the property's own documents and of
-    the organization's reference manuals (a TRM, eTRM, uploads) are found as for questions. The
+    the organization's reference manuals (TRMs and uploads) are found as for questions. The
     model then ranks the candidates from the numbered sources only, ties each to this building's
     components, cites them, and gives savings figures only where a source states them. SEED
     itself appends the catalog by system and the missing building data, so they do not depend on

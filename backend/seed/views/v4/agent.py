@@ -9,6 +9,7 @@ import logging
 from collections.abc import AsyncIterator, Generator, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 
+from django.conf import settings
 from django.db import connections
 from django.db.models import Count
 from django.http import JsonResponse, StreamingHttpResponse
@@ -99,6 +100,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         responses={
             200: AutoSchemaHelper.schema_factory(
                 {
+                    "server_enabled": "boolean",
                     "enabled": "boolean",
                     "llm": {
                         "reachable": "boolean",
@@ -115,17 +117,29 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     @method_decorator([api_endpoint, has_perm("requires_viewer")])
     @action(detail=False, methods=["GET"], url_path="status")
     def agent_status(self, request):
-        """Whether the agent is on for the organization, and what the model server offers"""
+        """
+        Whether the agent is on for the organization, and what the model server offers. `server_enabled` is false when the
+        SEED server itself has not been set up for the agent (nothing else works then); `enabled` is false too when the
+        organization's owner switched it off.
+        """
+        server_enabled = settings.SEED_AGENT_ENABLED
         if not self._available(request):
-            return JsonResponse({"enabled": False, "llm": None, "message": "The SEED Agent is not enabled."})
+            return JsonResponse(
+                {
+                    "server_enabled": server_enabled,
+                    "enabled": False,
+                    "llm": None,
+                    "message": "The SEED Agent is not enabled." if server_enabled else "The SEED Agent is not set up on this server.",
+                }
+            )
         try:
             llm = AgentLLM()
         except AgentLLMError as exc:
-            return JsonResponse({"enabled": True, "llm": None, "message": str(exc)})
+            return JsonResponse({"server_enabled": server_enabled, "enabled": True, "llm": None, "message": str(exc)})
         info = llm.status()
         message = info.pop("error")
         info["location"] = "local" if llm.is_local else "remote"
-        return JsonResponse({"enabled": True, "llm": info, "message": message})
+        return JsonResponse({"server_enabled": server_enabled, "enabled": True, "llm": info, "message": message})
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],

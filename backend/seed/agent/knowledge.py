@@ -3,8 +3,8 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 Reference knowledge for an organization's SEED Agent: the ESTCP TKBL measure catalog, technical reference manuals (TRMs) such
-as the New York State TRM, eTRM exports, and any other text an organization's owner uploads. The defaults are those of the
-seed-agent project (its TKBL lookup and its TRM library).
+as the New York State TRM (also as an export of measures), and any other text an organization's owner uploads. The defaults are
+those of the seed-agent project (its TKBL lookup and its TRM library).
 
 Data isolation: a source belongs to one organization and so do its passages. Defaults are copied into each organization that
 adds them, and nothing is read across organizations.
@@ -172,7 +172,7 @@ def _record_title(record: Any, fallback: str) -> str:
 
 
 def json_pieces(data: Any, name: str) -> list[Piece]:
-    """One entry per record of an eTRM style export (a list of measures, or an object with one list of them), else windows"""
+    """One entry per record of a JSON export of measures (a list of them, or an object with one list), else windows"""
     if isinstance(data, dict) and sum(isinstance(value, list) for value in data.values()) == 1:
         records = next(value for value in data.values() if isinstance(value, list))
     else:
@@ -260,7 +260,7 @@ def default_sources() -> dict[str, DefaultKnowledge]:
         for path in sorted(directory.iterdir()):
             if path.is_file() and path.suffix.lower().lstrip(".") in ALLOWED_EXTENSIONS:
                 key = f"file:{path.name}"[:100]
-                kind = AgentKnowledgeSource.ETRM if "etrm" in path.name.lower() else AgentKnowledgeSource.TRM
+                kind = AgentKnowledgeSource.TRM
                 defaults[key] = DefaultKnowledge(
                     key,
                     path.stem.replace("_", " ").replace("-", " "),

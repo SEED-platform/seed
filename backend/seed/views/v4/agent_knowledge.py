@@ -158,7 +158,7 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["POST"], url_path=r"knowledge/upload", parser_classes=(MultiPartParser, FormParser))
     def upload(self, request):
-        """Add a technical reference manual or eTRM export to the organization's agent; it is read in the background"""
+        """Add a technical reference manual (TRM) or another reference file to the organization's agent; it is read in the background"""
         if not settings.SEED_AGENT_ENABLED:
             return self._disabled()
         the_file = request.FILES.get("file")

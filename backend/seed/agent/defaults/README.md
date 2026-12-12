@@ -25,5 +25,5 @@ with gzip.GzipFile("nys-trm-v13.txt.gz", "wb", compresslevel=9, mtime=0) as hand
     handle.write("".join(parts).encode("utf-8"))
 ```
 
-More defaults (your own TRMs, an eTRM export) can be offered without changing SEED: put `.pdf`, `.txt`, `.md`, `.json`, or `.csv`
+More defaults (your own TRMs) can be offered without changing SEED: put `.pdf`, `.txt`, `.md`, `.json`, or `.csv`
 files in the directory named by `SEED_AGENT_DEFAULT_KNOWLEDGE_DIR`.

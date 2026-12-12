@@ -44,18 +44,17 @@ class OrganizationAgent(models.Model):
 
 class AgentKnowledgeSource(models.Model):
     """
-    A body of reference text (the TKBL measure catalog, a technical reference manual, an eTRM export) that an organization's
+    A body of reference text (the TKBL measure catalog, or a technical reference manual (TRM)) that an organization's
     agent can read. Always belongs to one organization: nothing here is shared between organizations, and even the default
     sources are copied for each organization that adds them.
     """
 
     TKBL = 1
     TRM = 2
-    ETRM = 3
-    OTHER = 4
-    KINDS = ((TKBL, "TKBL"), (TRM, "TRM"), (ETRM, "eTRM"), (OTHER, "Other"))
+    OTHER = 4  # numbers are kept as stored: the removed kind 3 was a separate "eTRM" kind, which is a TRM
+    KINDS = ((TKBL, "TKBL"), (TRM, "TRM"), (OTHER, "Other"))
     # What the upload endpoint calls each kind
-    KIND_NAMES = {"trm": TRM, "etrm": ETRM, "other": OTHER}
+    KIND_NAMES = {"trm": TRM, "other": OTHER}
 
     organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="agent_knowledge_sources")
     name = models.CharField(max_length=255)

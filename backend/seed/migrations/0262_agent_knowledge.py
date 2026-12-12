@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
             fields=[
                 ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("name", models.CharField(max_length=255)),
-                ("kind", models.IntegerField(choices=[(1, "TKBL"), (2, "TRM"), (3, "eTRM"), (4, "Other")], default=4)),
+                ("kind", models.IntegerField(choices=[(1, "TKBL"), (2, "TRM"), (4, "Other")], default=4)),
                 ("default_key", models.CharField(blank=True, default="", max_length=100)),
                 ("file", models.FileField(blank=True, max_length=500, null=True, upload_to=seed.models.agent.knowledge_upload_path)),
                 ("filename", models.CharField(blank=True, default="", max_length=255)),

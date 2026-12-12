@@ -90,13 +90,13 @@ class DefaultKnowledgeTests(SimpleTestCase):
 
     def test_files_in_the_defaults_directory_are_offered_too(self):
         with tempfile.TemporaryDirectory() as directory:
-            (Path(directory) / "CA-eTRM-lighting.json").write_text(json.dumps([{"name": "LED lamp", "savings": "10 kWh"}]))
+            (Path(directory) / "CA-measures-lighting.json").write_text(json.dumps([{"name": "LED lamp", "savings": "10 kWh"}]))
             (Path(directory) / "notes.exe").write_bytes(b"ignored")
             with override_settings(SEED_AGENT_DEFAULT_KNOWLEDGE_DIR=directory):
                 defaults = default_sources()
-                self.assertEqual(set(defaults) - {"tkbl", "nys-trm-v13"}, {"file:CA-eTRM-lighting.json"})
-                added = defaults["file:CA-eTRM-lighting.json"]
-                self.assertEqual(added.kind, AgentKnowledgeSource.ETRM)
+                self.assertEqual(set(defaults) - {"tkbl", "nys-trm-v13"}, {"file:CA-measures-lighting.json"})
+                added = defaults["file:CA-measures-lighting.json"]
+                self.assertEqual(added.kind, AgentKnowledgeSource.TRM)
                 self.assertEqual([piece.title for piece in added.read()], ["LED lamp"])
 
     def test_page_markers_split_a_manual(self):
@@ -198,7 +198,7 @@ class KnowledgeIndexingTests(TestCase):
         self.assertFalse(source.chunks.exclude(embedding_id="").exists())
 
     def test_unreadable_sources_are_flagged_not_raised(self):
-        source = add_source(self.org, "Broken", "{not json", filename="broken.json", kind=AgentKnowledgeSource.ETRM)
+        source = add_source(self.org, "Broken", "{not json", filename="broken.json", kind=AgentKnowledgeSource.TRM)
         self.assertEqual(source_status(source), "failed")
         self.assertIn("not valid JSON", source.index_error)
         self.assertFalse(source.chunks.exists())
@@ -423,16 +423,23 @@ class AgentKnowledgeViewTests(AccessLevelBaseTestCase):
 
     def test_uploads_are_read_in_the_background(self):
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.upload("CA eTRM.json", b'[{"name": "LED"}]', kind="etrm", name="CA eTRM export")
+            response = self.upload("CA measures.json", b'[{"name": "LED"}]', kind="trm", name="CA TRM export")
         data = response.json()
         self.assertEqual(response.status_code, 201)
         self.assertEqual(
             (data["name"], data["kind"], data["origin"], data["filename"], data["status"]),
-            ("CA eTRM export", "eTRM", "upload", "CA eTRM.json", "pending"),
+            ("CA TRM export", "TRM", "upload", "CA measures.json", "pending"),
         )
         source = AgentKnowledgeSource.objects.get(pk=data["id"])
         self.assertEqual((source.organization_id, source.uploaded_by_id), (self.org.id, self.root_owner_user.id))
         self.background.assert_called_once_with(index_knowledge_source, source.pk)
+
+    def test_etrm_is_not_a_separate_kind_of_manual(self):
+        self.assertEqual([name for _, name in AgentKnowledgeSource.KINDS], ["TKBL", "TRM", "Other"])
+        response = self.upload("CA.json", b'[{"name": "LED"}]', kind="etrm", name="CA export")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("trm, other", response.json()["message"])
+        self.assertFalse(AgentKnowledgeSource.objects.filter(name="CA export").exists())
 
         self.assertEqual(self.upload("plain.txt").json()["kind"], "Other")
         self.assertEqual(self.upload("named.md").json()["name"], "named")
