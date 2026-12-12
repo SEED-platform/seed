@@ -1,6 +1,15 @@
-import type { AgentAdminOrganization, AgentAdminUsage } from '@seed/api'
+import type { AgentAdminOrganization, AgentAdminUsage, AgentTokenUser } from '@seed/api'
 import type { AgentAdminRow } from './agent-admin.utils'
-import { sortAgentAdminRows, toAgentAdminRow, toAgentAdminTotals } from './agent-admin.utils'
+import {
+  AGENT_TOKEN_PERIODS,
+  agentTokenPeriodDays,
+  agentTokenUserLabel,
+  DEFAULT_AGENT_TOKEN_PERIOD_ID,
+  filterAgentTokenUsers,
+  sortAgentAdminRows,
+  toAgentAdminRow,
+  toAgentAdminTotals,
+} from './agent-admin.utils'
 
 const organization = (overrides: Partial<AgentAdminOrganization> & Pick<AgentAdminOrganization, 'id' | 'name'>): AgentAdminOrganization => ({
   parent_org_id: null,
@@ -112,5 +121,68 @@ describe('sortAgentAdminRows', () => {
     const before = names(rows)
     sortAgentAdminRows({ rows, active: 'tokens', direction: 'asc' })
     expect(names(rows)).toEqual(before)
+  })
+})
+
+describe('agentTokenPeriodDays', () => {
+  it('has the days of each period, none for all time, and the default for an unknown one', () => {
+    expect(AGENT_TOKEN_PERIODS.map(({ id }) => agentTokenPeriodDays(id))).toEqual([7, 30, 90, 365, null])
+    expect(agentTokenPeriodDays('unknown')).toBe(30)
+    expect(agentTokenPeriodDays(DEFAULT_AGENT_TOKEN_PERIOD_ID)).toBe(30)
+  })
+})
+
+describe('agentTokenUserLabel', () => {
+  it('has the name with the email below it, or the email alone', () => {
+    expect(agentTokenUserLabel({ user_id: 1, name: 'Ada Lovelace', email: 'ada@example.com' })).toEqual({
+      system: false,
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+    })
+    expect(agentTokenUserLabel({ user_id: 2, name: ' ', email: 'grace@example.com' })).toEqual({
+      system: false,
+      name: 'grace@example.com',
+      email: null,
+    })
+  })
+
+  it('is the system for work without a user or an email', () => {
+    expect(agentTokenUserLabel({ user_id: null, name: null, email: null })).toEqual({ system: true, name: '', email: null })
+    expect(agentTokenUserLabel({ user_id: null, name: null, email: 'gone@example.com' }).system).toBeFalse()
+    expect(agentTokenUserLabel({ user_id: 3, name: null, email: null })).toEqual({ system: false, name: '#3', email: null })
+  })
+})
+
+describe('filterAgentTokenUsers', () => {
+  const user = (overrides: Partial<AgentTokenUser>): AgentTokenUser => ({
+    organization_id: 1,
+    organization_name: 'Acme',
+    user_id: 1,
+    email: null,
+    name: null,
+    requests: 1,
+    prompt_tokens: 1,
+    completion_tokens: 1,
+    embedding_tokens: 0,
+    total_tokens: 2,
+    estimated_requests: 0,
+    last_used: null,
+    ...overrides,
+  })
+  const users = [
+    user({ user_id: 1, name: 'Ada Lovelace', email: 'ada@example.com' }),
+    user({ user_id: 2, organization_name: 'Second Org', email: 'grace@example.com' }),
+    user({ user_id: null, organization_name: 'Second Org' }),
+  ]
+
+  it('keeps everyone without text', () => {
+    expect(filterAgentTokenUsers({ users, text: '  ' })).toBe(users)
+  })
+
+  it('keeps the users whose organization, name or email contains the text, in any case', () => {
+    expect(filterAgentTokenUsers({ users, text: 'SECOND org' }).map((row) => row.user_id)).toEqual([2, null])
+    expect(filterAgentTokenUsers({ users, text: 'lovelace' }).map((row) => row.user_id)).toEqual([1])
+    expect(filterAgentTokenUsers({ users, text: 'grace@' }).map((row) => row.user_id)).toEqual([2])
+    expect(filterAgentTokenUsers({ users, text: 'nobody' })).toEqual([])
   })
 })

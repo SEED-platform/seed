@@ -1,29 +1,43 @@
-import { DecimalPipe, PercentPipe } from '@angular/common'
+import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core'
 import type { Sort } from '@angular/material/sort'
 import { TranslocoDirective } from '@jsverse/transloco'
+import type { Subscription } from 'rxjs'
 import { catchError, EMPTY, finalize, Subject, take, takeUntil, tap } from 'rxjs'
-import type { AgentAdminUsage } from '@seed/api'
+import type { AgentAdminUsage, AgentTokenUsage } from '@seed/api'
 import { AgentService } from '@seed/api'
 import { PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { AgentAdminSort, AgentAdminSortColumn } from './agent-admin.utils'
-import { DEFAULT_AGENT_ADMIN_SORT, sortAgentAdminRows, toAgentAdminRow, toAgentAdminTotals } from './agent-admin.utils'
+import {
+  AGENT_TOKEN_COUNTS,
+  AGENT_TOKEN_PERIODS,
+  AGENT_TOKEN_TABLE_COUNTS,
+  agentTokenPeriodDays,
+  agentTokenUserLabel,
+  DEFAULT_AGENT_ADMIN_SORT,
+  DEFAULT_AGENT_TOKEN_PERIOD_ID,
+  filterAgentTokenUsers,
+  sortAgentAdminRows,
+  toAgentAdminRow,
+  toAgentAdminTotals,
+} from './agent-admin.utils'
 
 /**
  * For superusers: every organization's agent, and how much it has to search (its reference library and its property
- * documents), largest first.
+ * documents), largest first. And the tokens it spent, by organization, by user and by kind of request.
  */
 @Component({
   selector: 'seed-organizations-agent-admin',
   templateUrl: './agent-admin.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DecimalPipe, MaterialImports, PageComponent, PercentPipe, TranslocoDirective],
+  imports: [DatePipe, DecimalPipe, MaterialImports, NgTemplateOutlet, PageComponent, PercentPipe, TranslocoDirective],
 })
 export class AgentAdminComponent implements OnDestroy, OnInit {
   private _agentService = inject(AgentService)
   private readonly _unsubscribeAll$ = new Subject<void>()
+  private _tokenSubscription: Subscription | null = null
 
   readonly columns: AgentAdminSortColumn[] = [
     'name',
@@ -36,10 +50,22 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
     'tokens',
     'embeddedFraction',
   ]
+  readonly periods = AGENT_TOKEN_PERIODS
+  readonly tokenCounts = AGENT_TOKEN_COUNTS
+  readonly tokenTableCounts = AGENT_TOKEN_TABLE_COUNTS
+  readonly tokenOrganizationColumns = ['organization', 'users', 'requests', 'prompt', 'completion', 'embedding', 'total', 'lastUsed']
+  readonly tokenUserColumns = ['organization', 'user', 'requests', 'prompt', 'completion', 'embedding', 'total', 'lastUsed']
+  readonly tokenFeatureColumns = ['label', 'requests', 'total']
+  readonly userLabel = agentTokenUserLabel
   usage = signal<AgentAdminUsage | null>(null)
   loading = signal(true)
   failed = signal(false)
   sort = signal<AgentAdminSort>(DEFAULT_AGENT_ADMIN_SORT)
+  tokenUsage = signal<AgentTokenUsage | null>(null)
+  tokensLoading = signal(true)
+  tokensFailed = signal(false)
+  periodId = signal(DEFAULT_AGENT_TOKEN_PERIOD_ID)
+  userFilter = signal('')
 
   unsortedRows = computed(() => (this.usage()?.organizations ?? []).map((organization) => toAgentAdminRow(organization)))
   rows = computed(() => sortAgentAdminRows({ rows: this.unsortedRows(), ...this.sort() }))
@@ -47,9 +73,11 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
     const usage = this.usage()
     return usage ? toAgentAdminTotals({ usage, rows: this.unsortedRows() }) : null
   })
+  tokenUsers = computed(() => filterAgentTokenUsers({ users: this.tokenUsage()?.users ?? [], text: this.userFilter() }))
 
   ngOnInit() {
     this.load()
+    this.loadTokens()
   }
 
   load() {
@@ -73,6 +101,36 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
         }),
       )
       .subscribe()
+  }
+
+  loadTokens() {
+    // A slow answer for the period before must not replace the one for this period
+    this._tokenSubscription?.unsubscribe()
+    this.tokensLoading.set(true)
+    this.tokensFailed.set(false)
+    this._tokenSubscription = this._agentService
+      .getTokenUsage(agentTokenPeriodDays(this.periodId()))
+      .pipe(
+        take(1),
+        takeUntil(this._unsubscribeAll$),
+        tap((tokenUsage) => {
+          this.tokenUsage.set(tokenUsage)
+        }),
+        // Already reported by the service
+        catchError(() => {
+          this.tokensFailed.set(true)
+          return EMPTY
+        }),
+        finalize(() => {
+          this.tokensLoading.set(false)
+        }),
+      )
+      .subscribe()
+  }
+
+  onPeriodChange(periodId: string) {
+    this.periodId.set(periodId)
+    this.loadTokens()
   }
 
   onSort({ active, direction }: Sort) {

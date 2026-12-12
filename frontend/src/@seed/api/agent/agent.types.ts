@@ -294,3 +294,49 @@ export type AgentAdminUsage = {
   };
   embedding_model: string | null;
 }
+
+// What the agent has spent in tokens, for superusers
+
+export type AgentTokenSpent = {
+  requests: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  embedding_tokens: number;
+  total_tokens: number;
+  // The requests whose tokens were estimated because the model server did not report them
+  estimated_requests: number;
+  last_used: string | null;
+}
+
+export type AgentTokenFeature = 'property_question' | 'inventory_question' | 'advice' | 'indexing'
+
+export type AgentTokenOrganization = AgentTokenSpent & {
+  id: number;
+  name: string;
+  parent_org_id: number | null;
+  agent_enabled: boolean;
+  // The distinct people who spent tokens
+  users: number;
+}
+
+export type AgentTokenUser = AgentTokenSpent & {
+  organization_id: number;
+  organization_name: string;
+  // No user: work nobody started (such as a document being read), or a user who was deleted
+  user_id: number | null;
+  email: string | null;
+  name: string | null;
+}
+
+export type AgentTokenKind = AgentTokenSpent & {
+  feature: AgentTokenFeature;
+  label: string;
+}
+
+export type AgentTokenUsage = {
+  period: { days: number | null; since: string | null };
+  totals: AgentTokenSpent;
+  organizations: AgentTokenOrganization[];
+  users: AgentTokenUser[];
+  features: AgentTokenKind[];
+}

@@ -26,6 +26,7 @@ import type {
   AgentPropertyQuestion,
   AgentReindexResponse,
   AgentStatus,
+  AgentTokenUsage,
 } from './agent.types'
 import { agentErrorMessage, parseAgentEventChunk } from './agent.utils'
 
@@ -179,6 +180,19 @@ export class AgentService {
     return this._httpClient.get<AgentAdminUsage>(`${BASE_URL}/admin/usage/`).pipe(
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error fetching agent usage'))
+      }),
+    )
+  }
+
+  /**
+   * The tokens the agent spent in the last `days` days (all time without), by organization, by user and by kind of
+   * request, for superusers.
+   */
+  getTokenUsage(days: number | null): Observable<AgentTokenUsage> {
+    const params = days === null ? {} : { days }
+    return this._httpClient.get<AgentTokenUsage>(`${BASE_URL}/admin/token_usage/`, { params }).pipe(
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching agent token usage'))
       }),
     )
   }

@@ -365,5 +365,24 @@ describe('AgentService', () => {
 
       expect(await result).toEqual(usage as never)
     })
+
+    it('gets the tokens spent in a number of days, or all time without one', async () => {
+      const usage = { period: { days: 30, since: null }, totals: {}, organizations: [], users: [], features: [] }
+      const days = firstValueFrom(service.getTokenUsage(30))
+      http.expectOne('/api/v4/agent/admin/token_usage/?days=30').flush(usage)
+      expect(await days).toEqual(usage as never)
+
+      const allTime = firstValueFrom(service.getTokenUsage(null))
+      http.expectOne('/api/v4/agent/admin/token_usage/').flush(usage)
+      expect(await allTime).toEqual(usage as never)
+    })
+
+    it('reports why the token usage could not be loaded', async () => {
+      const result = firstValueFrom(service.getTokenUsage(7))
+      http.expectOne('/api/v4/agent/admin/token_usage/?days=7').flush({}, { status: 404, statusText: 'Not Found' })
+
+      await expectAsync(result).toBeRejectedWithError('Error fetching agent token usage')
+      expect(errorService.handleError).toHaveBeenCalled()
+    })
   })
 })

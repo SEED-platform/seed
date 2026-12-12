@@ -2,8 +2,8 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { provideRouter } from '@angular/router'
-import { of, throwError } from 'rxjs'
-import type { AgentAdminOrganization, AgentAdminUsage } from '@seed/api'
+import { NEVER, of, Subject, throwError } from 'rxjs'
+import type { AgentAdminOrganization, AgentAdminUsage, AgentTokenSpent, AgentTokenUsage } from '@seed/api'
 import { AgentService } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentAdminComponent } from './agent-admin.component'
@@ -23,6 +23,78 @@ const usage: AgentAdminUsage = {
   organizations: [organization(1, 'Small', 2000), organization(2, 'Large', 1_234_567), organization(3, 'Medium', 50_000)],
   totals: { organizations: 3, sources: 3, documents: 6, contexts: 150, tokens: 1_286_567, embedded_contexts: 120 },
   embedding_model: 'embedding-model',
+}
+
+const spent = (overrides: Partial<AgentTokenSpent> = {}): AgentTokenSpent => ({
+  requests: 0,
+  prompt_tokens: 0,
+  completion_tokens: 0,
+  embedding_tokens: 0,
+  total_tokens: 0,
+  estimated_requests: 0,
+  last_used: null,
+  ...overrides,
+})
+
+const tokenUsage: AgentTokenUsage = {
+  period: { days: 30, since: '2026-04-01T00:00:00Z' },
+  totals: spent({
+    requests: 12,
+    prompt_tokens: 1_000_000,
+    completion_tokens: 200_000,
+    embedding_tokens: 34_567,
+    total_tokens: 1_234_567,
+    estimated_requests: 2,
+  }),
+  organizations: [
+    {
+      id: 7,
+      name: 'Busy',
+      parent_org_id: null,
+      agent_enabled: true,
+      users: 2,
+      ...spent({
+        requests: 12,
+        prompt_tokens: 1_000_000,
+        completion_tokens: 200_000,
+        embedding_tokens: 34_567,
+        total_tokens: 1_234_567,
+        estimated_requests: 2,
+        last_used: '2026-04-20T12:30:00Z',
+      }),
+    },
+    { id: 8, name: 'Quiet', parent_org_id: null, agent_enabled: false, users: 0, ...spent() },
+  ],
+  users: [
+    {
+      organization_id: 7,
+      organization_name: 'Busy',
+      user_id: 5,
+      email: 'ada@example.com',
+      name: 'Ada Lovelace',
+      ...spent({ requests: 6, total_tokens: 900_000 }),
+    },
+    {
+      organization_id: 7,
+      organization_name: 'Busy',
+      user_id: 6,
+      email: 'grace@example.com',
+      name: null,
+      ...spent({ requests: 4, total_tokens: 300_000 }),
+    },
+    {
+      organization_id: 7,
+      organization_name: 'Busy',
+      user_id: null,
+      email: null,
+      name: null,
+      ...spent({ requests: 2, total_tokens: 34_567, estimated_requests: 2 }),
+    },
+  ],
+  features: [
+    { feature: 'property_question', label: 'Property questions', ...spent({ requests: 10, total_tokens: 1_200_000 }) },
+    { feature: 'indexing', label: 'Reading documents', ...spent({ requests: 2, total_tokens: 34_567, estimated_requests: 2 }) },
+  ],
 }
 
 describe('AgentAdminComponent', () => {
@@ -46,13 +118,20 @@ describe('AgentAdminComponent', () => {
   }
 
   beforeEach(async () => {
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminUsage'])
+    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminUsage', 'getTokenUsage'])
     agentService.getAdminUsage.and.returnValue(of(usage))
+    // The size table's specs don't need the tokens, which stay loading
+    agentService.getTokenUsage.and.returnValue(NEVER)
     await TestBed.configureTestingModule({
       imports: [
         AgentAdminComponent,
         MatIconTestingModule,
-        getTranslocoTestingModule({ 'Total ({{count}} organizations)': 'Total ({{count}} organizations)' }),
+        getTranslocoTestingModule({
+          'Total ({{count}} organizations)': 'Total ({{count}} organizations)',
+          'Showing {{shown}} of {{total}} users': 'Showing {{shown}} of {{total}} users',
+          '{{estimated}} of {{requests}} requests were estimated from text length because the model server did not report tokens':
+            '{{estimated}} of {{requests}} requests were estimated from text length because the model server did not report tokens',
+        }),
       ],
       providers: [provideRouter([]), { provide: AgentService, useValue: agentService }],
     }).compileComponents()
@@ -110,5 +189,130 @@ describe('AgentAdminComponent', () => {
 
     expect(element().textContent).toContain('No organizations found.')
     expect(element().textContent).toContain('None (keyword search only)')
+  })
+
+  describe('token usage', () => {
+    const ESTIMATE = 'were estimated from text length because the model server did not report tokens'
+    const section = () => element().querySelector('section[aria-labelledby="agent-token-usage-heading"]')
+    const table = (name: 'organizations' | 'users' | 'features') => element().querySelector(`table[aria-labelledby="agent-token-${name}-heading"]`)
+    const rows = (name: 'organizations' | 'users' | 'features') => [...table(name).querySelectorAll('tr[mat-row]')]
+    const text = (node: Element) => node.textContent.replace(/\s+/g, ' ').trim()
+    const cells = (row: Element) => [...row.querySelectorAll('td')].map(text).join(' ')
+    const marks = (name: 'organizations' | 'users' | 'features') => {
+      return rows(name).map((row) => row.querySelector('[role="img"]')?.textContent.trim() ?? null)
+    }
+    const filter = (value: string) => {
+      const input = section().querySelector('input')
+      input.value = value
+      input.dispatchEvent(new Event('input'))
+      fixture.detectChanges()
+    }
+    const choose = async (label: string) => {
+      element().querySelector<HTMLElement>('mat-select .mat-mdc-select-trigger').click()
+      fixture.detectChanges()
+      await fixture.whenStable()
+      ;[...document.querySelectorAll<HTMLElement>('mat-option')].find((option) => option.textContent.includes(label)).click()
+      fixture.detectChanges()
+    }
+
+    beforeEach(() => {
+      agentService.getTokenUsage.and.returnValue(of(tokenUsage))
+    })
+
+    it('shows the tokens in total, by organization, by user and by kind of request, an organization without use too', () => {
+      create()
+
+      expect(agentService.getTokenUsage).toHaveBeenCalledOnceWith(30)
+      expect(text(section().querySelector('dl'))).toMatch(/Total tokens\s*≈ 1,234,567/)
+      expect(rows('organizations').map(cells)).toEqual([
+        jasmine.stringMatching(/^Busy 2 12 1,000,000 200,000 34,567 ≈ 1,234,567 2026-04-\d\d \d\d:\d\d$/),
+        jasmine.stringMatching(/^Quiet\s*Agent: Off 0 0 0 0 0 0 —None$/),
+      ])
+      expect(rows('users').map((row) => [...row.querySelectorAll('td:nth-child(2) div')].map(text))).toEqual([
+        ['Ada Lovelace', 'ada@example.com'],
+        ['grace@example.com'],
+        ['System (no user)', 'Work nobody started, or a deleted user'],
+      ])
+      expect(rows('features').map(cells)).toEqual(['Property questions 10 1,200,000', 'Reading documents 2 ≈ 34,567'])
+    })
+
+    it('marks only the estimated tokens with an approximation that says how many requests were estimated', () => {
+      create()
+
+      expect(marks('organizations')).toEqual(['≈', null])
+      expect(marks('users')).toEqual([null, null, '≈'])
+      expect(marks('features')).toEqual([null, '≈'])
+      const estimated = rows('users')[2].querySelector('[role="img"]')
+      expect(estimated.getAttribute('title')).toBe(`2 of 2 requests ${ESTIMATE}`)
+      expect(estimated.getAttribute('aria-label')).toBe(`2 of 2 requests ${ESTIMATE}`)
+      expect(rows('organizations')[0].querySelector('[role="img"]').getAttribute('aria-label')).toBe(`2 of 12 requests ${ESTIMATE}`)
+      expect(section().textContent).toContain('≈ = some tokens are estimated')
+
+      agentService.getTokenUsage.and.returnValue(of({ ...tokenUsage, totals: { ...tokenUsage.totals, estimated_requests: 0 } }))
+      component.loadTokens()
+      fixture.detectChanges()
+      expect(section().textContent).not.toContain('≈ = some tokens are estimated')
+    })
+
+    it('filters the users by organization, name or email', () => {
+      create()
+      expect(text(section())).toContain('Showing 3 of 3 users')
+
+      filter('GRACE')
+      expect(rows('users').length).toBe(1)
+      expect(text(section())).toContain('Showing 1 of 3 users')
+
+      filter('busy')
+      expect(rows('users').length).toBe(3)
+
+      filter('nobody@')
+      expect(table('users')).toBeNull()
+      expect(text(section())).toContain('No users match the filter.')
+    })
+
+    it('loads the tokens of another period, or of all time, when it changes', async () => {
+      create()
+      await fixture.whenStable()
+      fixture.detectChanges()
+      expect(element().querySelector('mat-select').textContent).toContain('Last 30 days')
+
+      await choose('All time')
+      expect(agentService.getTokenUsage).toHaveBeenCalledWith(null)
+
+      await choose('Last 7 days')
+      expect(agentService.getTokenUsage.calls.allArgs()).toEqual([[30], [null], [7]])
+    })
+
+    it('ignores the slower answer for the period before', () => {
+      const slow$ = new Subject<AgentTokenUsage>()
+      agentService.getTokenUsage.and.returnValues(slow$, of({ ...tokenUsage, totals: spent(), organizations: [], users: [], features: [] }))
+      create()
+
+      component.onPeriodChange('all-time')
+      fixture.detectChanges()
+      expect(slow$.observed).toBeFalse()
+
+      slow$.next(tokenUsage)
+      fixture.detectChanges()
+      expect(component.tokenUsage().totals.requests).toBe(0)
+      expect(text(section())).toContain('No agent use in this period.')
+      expect(section().querySelector('table')).toBeNull()
+    })
+
+    it('says when the tokens could not be loaded and loads them again when asked, with the sizes still shown', () => {
+      agentService.getTokenUsage.and.returnValue(throwError(() => new Error('Not found')))
+      create()
+
+      expect(section().querySelector('[role="alert"]').textContent).toContain('The token usage could not be loaded.')
+      expect(rowNames()).toEqual(['Large', 'Medium', 'Small'])
+
+      agentService.getTokenUsage.and.returnValue(of(tokenUsage))
+      const retry = [...section().querySelectorAll('button')].find((button) => button.textContent.trim() === 'Retry')
+      retry.click()
+      fixture.detectChanges()
+
+      expect(rows('organizations').length).toBe(2)
+      expect(section().querySelector('[role="alert"]')).toBeNull()
+    })
   })
 })
