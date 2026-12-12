@@ -1,11 +1,18 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import type { AgentEvent, AgentResult } from '@seed/api'
+import type { AgentEvent, AgentEvidenceKind, AgentResult } from '@seed/api'
 import { AgentService } from '@seed/api'
 import type { AgentChatRequest } from '@seed/components'
 import { AgentChatComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
+
+// The labels are keys, which the template translates
+const EVIDENCE_LABELS: Record<AgentEvidenceKind, string> = {
+  element: 'Element',
+  measure: 'Recorded measure',
+  document: 'Document',
+}
 
 /**
  * The "Ask the agent" panel of the inventory list: questions about the portfolio, each answered with a summary and the
@@ -30,7 +37,11 @@ export class AgentPanelComponent {
   closed = output()
 
   // Keys, which the chat translates
-  readonly examples = ['Which buildings have EUI > 100?', 'Which buildings have large summer energy use?']
+  readonly examples = [
+    'Which buildings have EUI > 100?',
+    'Which buildings have large summer energy use?',
+    'Which buildings have boilers?',
+  ]
 
   private readonly _chat = viewChild(AgentChatComponent)
 
@@ -55,6 +66,10 @@ export class AgentPanelComponent {
   // The result's records are in a cycle, which the grid must also show
   canApply(result: AgentResult): boolean {
     return result.cycle_id === this.cycleId()
+  }
+
+  evidenceLabel(kind: AgentEvidenceKind): string {
+    return EVIDENCE_LABELS[kind] ?? kind
   }
 
   apply(result: AgentResult) {

@@ -21,9 +21,33 @@
           @if (result.interpretation.length) {
             <ul class="flex flex-wrap gap-1 text-xs" [attr.aria-label]="t('How the question was read')">
               @for (item of result.interpretation; track $index) {
-                <li class="rounded-full bg-green-700 px-2 py-0.5 text-white">{{ item.text }}</li>
+                <li class="max-w-full rounded-2xl bg-green-700 px-2 py-0.5 wrap-break-word text-white">{{ item.text }}</li>
               }
             </ul>
+          }
+          @if (result.evidence?.length) {
+            <mat-accordion class="block">
+              <mat-expansion-panel class="bg-card">
+                <mat-expansion-panel-header collapsedHeight="40px" expandedHeight="48px">
+                  <mat-panel-title class="text-sm">{{ t('Why these matched') }}</mat-panel-title>
+                </mat-expansion-panel-header>
+                <ul class="flex flex-col gap-3">
+                  @for (building of result.evidence; track building.view_id) {
+                    <li>
+                      <p class="font-medium wrap-break-word">{{ building.name }}</p>
+                      <ul class="mt-1 flex flex-col gap-1">
+                        @for (evidence of building.items; track $index) {
+                          <li class="flex items-start gap-2">
+                            <span class="shrink-0 rounded-full border px-2 text-xs">{{ t(evidenceLabel(evidence.kind)) }}</span>
+                            <span class="min-w-0 wrap-break-word text-secondary">{{ evidence.text }}</span>
+                          </li>
+                        }
+                      </ul>
+                    </li>
+                  }
+                </ul>
+              </mat-expansion-panel>
+            </mat-accordion>
           }
           @if (result.truncated) {
             <p class="text-xs text-secondary">{{ t('The list of matching properties was cut short.') }}</p>

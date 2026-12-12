@@ -19,6 +19,7 @@ const result: AgentResult = {
   filter_model: { site_eui_1: { filterType: 'number', type: 'greaterThan', filter: 100 } },
   sort: [{ colId: 'site_eui_1', sort: 'desc' }],
   interpretation: [{ kind: 'filter', text: 'Site EUI > 100 kBtu/ft²/yr' }],
+  evidence: [],
 }
 
 describe('AgentPanelComponent', () => {
@@ -31,11 +32,11 @@ describe('AgentPanelComponent', () => {
   const button = (label: string) => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === label)
 
   // Asks a question and gets a result back
-  const askAndAnswer = (cycleId = 5) => {
+  const askAndAnswer = (overrides: Partial<AgentResult> = {}) => {
     const chat = fixture.debugElement.query(By.directive(AgentChatComponent)).componentInstance as AgentChatComponent
     chat.send('Which buildings have EUI > 100?')
     answer.next({ type: 'token', text: 'Twelve buildings.' })
-    answer.next({ type: 'result', ...result, cycle_id: cycleId })
+    answer.next({ type: 'result', ...result, ...overrides })
     answer.next({ type: 'done' })
     fixture.detectChanges()
   }
@@ -66,6 +67,7 @@ describe('AgentPanelComponent', () => {
   it('offers example questions', () => {
     expect(element().textContent).toContain('Which buildings have EUI > 100?')
     expect(element().textContent).toContain('Which buildings have large summer energy use?')
+    expect(element().textContent).toContain('Which buildings have boilers?')
   })
 
   it('shows the result with its summary and how the question was read', () => {
@@ -74,6 +76,86 @@ describe('AgentPanelComponent', () => {
     expect(element().textContent).toContain('Twelve buildings.')
     expect(element().textContent).toContain('12 of 340 properties match')
     expect(element().textContent).toContain('Site EUI > 100 kBtu/ft²/yr')
+  })
+
+  describe('evidence', () => {
+    const searchResult: Partial<AgentResult> = {
+      count: 2,
+      exact: false,
+      filter_model: {},
+      sort: null,
+      interpretation: [{ kind: 'search', text: 'Mentions of “boiler” or “boilers” in elements, recorded measures or documents' }],
+      evidence: [
+        {
+          view_id: 1,
+          name: '100 Main St',
+          items: [
+            { kind: 'element', text: 'Boiler, gas-fired' },
+            { kind: 'measure', text: 'Replace boiler' },
+          ],
+        },
+        { view_id: 2, name: 'Annex', items: [{ kind: 'document', text: 'The boiler was installed in 1998. '.repeat(8).trim() }] },
+      ],
+    }
+    const header = () => element().querySelector<HTMLElement>('mat-expansion-panel-header')
+
+    it('is a collapsed section of why the properties matched, which opens on its header', () => {
+      askAndAnswer(searchResult)
+
+      expect(header().textContent).toContain('Why these matched')
+      expect(header().getAttribute('aria-expanded')).toBe('false')
+
+      header().click()
+      fixture.detectChanges()
+      expect(header().getAttribute('aria-expanded')).toBe('true')
+
+      header().click()
+      fixture.detectChanges()
+      expect(header().getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('shows each property with what matched, and what kind of thing it is', () => {
+      askAndAnswer(searchResult)
+
+      const text = element().textContent.replace(/\s+/g, ' ')
+      expect(text).toContain('100 Main St')
+      expect(text).toContain('Boiler, gas-fired')
+      expect(text).toContain('Replace boiler')
+      expect(text).toContain('Annex')
+      expect(text).toContain('The boiler was installed in 1998.')
+      for (const label of ['Element', 'Recorded measure', 'Document']) {
+        expect(text).toContain(label)
+      }
+    })
+
+    it('shows how a search was read, and applies it without filters', () => {
+      const applied: AgentResult[] = []
+      component.applied.subscribe((applyResult) => applied.push(applyResult))
+      askAndAnswer(searchResult)
+
+      expect(element().textContent).toContain('Mentions of “boiler” or “boilers” in elements, recorded measures or documents')
+      button('Apply to grid').click()
+
+      expect(applied[0]).toEqual(jasmine.objectContaining({ exact: false, filter_model: {}, view_ids: [1, 2, 3] }))
+    })
+
+    it('is not there without evidence, or for a result that has none', () => {
+      askAndAnswer()
+      expect(header()).toBeNull()
+      expect(element().textContent).not.toContain('Why these matched')
+    })
+
+    it('is not there for an older result without the evidence', () => {
+      const { evidence: _evidence, ...older } = result
+      const chat = fixture.debugElement.query(By.directive(AgentChatComponent)).componentInstance as AgentChatComponent
+      chat.send('Which buildings have EUI > 100?')
+      answer.next({ type: 'result', ...older })
+      answer.next({ type: 'done' })
+      fixture.detectChanges()
+
+      expect(element().textContent).toContain('12 of 340 properties match')
+      expect(header()).toBeNull()
+    })
   })
 
   it('applies the result to the grid', () => {
@@ -99,7 +181,7 @@ describe('AgentPanelComponent', () => {
   })
 
   it("can't apply the result of another cycle than the grid shows", () => {
-    askAndAnswer(4)
+    askAndAnswer({ cycle_id: 4 })
 
     expect(button('Apply to grid').disabled).toBeTrue()
     expect(element().textContent).toContain('This result is for a different cycle')

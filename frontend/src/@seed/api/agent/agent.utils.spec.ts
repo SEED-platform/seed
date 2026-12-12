@@ -113,15 +113,24 @@ describe('applyAgentEvent', () => {
     const { type: _type, ...result } = resultEvent
 
     expect(turn.sources).toEqual(sources)
-    expect(turn.result).toEqual(result)
+    expect(turn.result).toEqual({ ...result, evidence: [] })
     expect(turn.done).toBeTrue()
+  })
+
+  it('keeps the evidence of a result, of why properties matched', () => {
+    const evidence = [{ view_id: 1, name: '100 Main St', items: [{ kind: 'element' as const, text: 'Boiler, gas-fired' }] }]
+    const search = { kind: 'search' as const, text: 'Mentions of “boiler”' }
+    const turn = apply([{ ...resultEvent, exact: false, filter_model: {}, interpretation: [search], evidence }])
+
+    expect(turn.result.evidence).toEqual(evidence)
+    expect(turn.result.interpretation).toEqual([search])
   })
 
   it('fills in the lists a result leaves out', () => {
     const { view_ids: _viewIds, filter_model: _filterModel, interpretation: _interpretation, ...partial } = resultEvent
     const turn = apply([partial as AgentEvent])
 
-    expect(turn.result).toEqual(jasmine.objectContaining({ view_ids: [], filter_model: {}, interpretation: [], count: 2 }))
+    expect(turn.result).toEqual(jasmine.objectContaining({ view_ids: [], filter_model: {}, interpretation: [], evidence: [], count: 2 }))
   })
 
   it('ends an answer with an error, keeping its text', () => {

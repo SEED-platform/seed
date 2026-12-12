@@ -73,7 +73,16 @@ export const applyAgentEvent = (turn: AgentTurn, event: AgentEvent): AgentTurn =
     case 'result': {
       const { type: _type, ...result } = event
       // The lists are optional in what the template and grid use
-      return { ...turn, result: { ...result, view_ids: result.view_ids ?? [], filter_model: result.filter_model ?? {}, interpretation: result.interpretation ?? [] } }
+      return {
+        ...turn,
+        result: {
+          ...result,
+          view_ids: result.view_ids ?? [],
+          filter_model: result.filter_model ?? {},
+          interpretation: result.interpretation ?? [],
+          evidence: result.evidence ?? [],
+        },
+      }
     }
     case 'advisor':
       // What the report was written from, which the report itself shows

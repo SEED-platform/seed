@@ -473,6 +473,24 @@ describe('InventoryComponent agent result', () => {
       expect(refresh).toHaveBeenCalledTimes(1)
     })
 
+    it('shows the records of a search, which has no filters, by limiting the inventory to them', () => {
+      component.onAgentApplied(
+        agentResult({
+          exact: false,
+          filter_model: {},
+          sort: null,
+          interpretation: [{ kind: 'search', text: 'Mentions of “boiler”' }],
+          evidence: [{ view_id: 4, name: '100 Main St', items: [{ kind: 'element', text: 'Boiler' }] }],
+        }),
+      )
+
+      expect(gridApi.setFilterModel).toHaveBeenCalledOnceWith({})
+      expect(component.filters).toEqual({})
+      expect(component.agentViewIds).toEqual([4, 5, 6])
+      expect(component.sorts).toEqual(['city_2'])
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
     it('keeps the sorts when the result has none', () => {
       component.onAgentApplied(agentResult({ sort: null }))
 

@@ -54,7 +54,8 @@ export type AgentSource = {
   excerpt: string;
 }
 
-export type AgentInterpretationKind = 'filter' | 'metric' | 'percentile'
+// A search is for words in the elements, recorded measures, and documents of the properties
+export type AgentInterpretationKind = 'filter' | 'metric' | 'percentile' | 'search'
 
 export type AgentInterpretation = {
   kind: AgentInterpretationKind;
@@ -64,6 +65,21 @@ export type AgentInterpretation = {
 export type AgentSort = {
   colId: string;
   sort: 'asc' | 'desc';
+}
+
+export type AgentEvidenceKind = 'element' | 'measure' | 'document'
+
+// Something that makes a property match, e.g., an element that is a boiler
+export type AgentEvidenceItem = {
+  kind: AgentEvidenceKind;
+  text: string;
+}
+
+// Why a property matched, for the first few of them
+export type AgentEvidence = {
+  view_id: number;
+  name: string;
+  items: AgentEvidenceItem[];
 }
 
 export type AgentResult = {
@@ -79,6 +95,8 @@ export type AgentResult = {
   filter_model: Record<string, Record<string, unknown>>;
   sort?: AgentSort[] | null;
   interpretation: AgentInterpretation[];
+  // Without any, or for a question without a search, none
+  evidence?: AgentEvidence[];
 }
 
 export type AgentStatusEvent = { type: 'status'; text: string }
