@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop'
 import { ActivatedRoute, Router } from '@angular/router'
 import { TranslocoDirective } from '@jsverse/transloco'
-import type { Observable } from 'rxjs'
+import type { Observable, Subscription } from 'rxjs'
 import { catchError, combineLatest, EMPTY, finalize, startWith, Subject, switchMap, take, takeUntil, takeWhile, tap, timer } from 'rxjs'
 import type { AgentDocument, AgentEvent } from '@seed/api'
 import { AgentService, OrganizationService, UserService } from '@seed/api'
@@ -30,6 +30,7 @@ export class AgentComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
   private _userService = inject(UserService)
+  private _reindexSubscription: Subscription | null = null
   private readonly _reload$ = new Subject<void>()
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -45,6 +46,8 @@ export class AgentComponent implements OnDestroy, OnInit {
     { label: 'Recommend energy efficiency measures', ask: () => this._advise(false) },
     { label: 'Recommend energy efficiency measures (detailed engineering)', ask: () => this._advise(true) },
   ]
+  // Identifies the property (of the organization) of the conversation, which the page starts again when it changes
+  chatKey = signal('')
   documents = signal<AgentDocument[]>([])
   documentsLoaded = signal(false)
   documentsOpen = signal(true)
@@ -72,6 +75,10 @@ export class AgentComponent implements OnDestroy, OnInit {
           this.viewDisplayField$ = this._organizationService.getViewDisplayField(this.viewId, this.type)
           this.documents.set([])
           this.documentsLoaded.set(false)
+          // Another property's reindex has nothing to do with this one
+          this._reindexSubscription?.unsubscribe()
+          this.reindexing.set(false)
+          this.chatKey.set(`${orgId}/${this.viewId}`)
           // The agent is only for properties, whose page links to it
           if (this.type !== 'properties') void this._router.navigate(['/', this.type, this.viewId])
         }),
@@ -89,7 +96,7 @@ export class AgentComponent implements OnDestroy, OnInit {
 
   reindex() {
     this.reindexing.set(true)
-    this._agentService
+    this._reindexSubscription = this._agentService
       .reindexDocuments({ orgId: this.orgId, viewId: this.viewId })
       .pipe(
         take(1),

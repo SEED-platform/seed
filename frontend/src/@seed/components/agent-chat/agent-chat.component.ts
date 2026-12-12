@@ -67,6 +67,8 @@ const STICK_TO_BOTTOM_PX = 48
 export class AgentChatComponent implements OnDestroy {
   private _injector = inject(Injector)
   private _nextId = 1
+  // Which request's events are shown, so those of one that was stopped or reset never are, even if its stream goes on
+  private _requestId = 0
   private _stickToBottom = true
   private _subscription: Subscription | null = null
 
@@ -109,6 +111,7 @@ export class AgentChatComponent implements OnDestroy {
    * Stops the answer, keeping what it has so far. Unsubscribing cancels the request.
    */
   stop() {
+    this._requestId++
     this._subscription?.unsubscribe()
     this._subscription = null
     const last = this.messages().at(-1)
@@ -119,7 +122,8 @@ export class AgentChatComponent implements OnDestroy {
   }
 
   /**
-   * Ends the conversation: stops the answer and forgets the messages.
+   * Ends the conversation: cancels the request under way (whose later events are ignored) and forgets the messages, so
+   * that the next question has no history.
    */
   reset() {
     this.stop()
@@ -179,12 +183,13 @@ export class AgentChatComponent implements OnDestroy {
       { injector: this._injector },
     )
 
+    const requestId = ++this._requestId
     this._subscription = ask({ question: text, history }).subscribe({
       next: (event) => {
-        this._apply({ id: answer.id, event })
+        if (requestId === this._requestId) this._apply({ id: answer.id, event })
       },
       complete: () => {
-        this._finish(answer.id)
+        if (requestId === this._requestId) this._finish(answer.id)
       },
     })
   }

@@ -2,6 +2,7 @@ import { Component } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
+import type { Observable } from 'rxjs'
 import { Subject } from 'rxjs'
 import type { AgentEvent } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -147,6 +148,51 @@ describe('AgentChatComponent', () => {
     expect(component.streaming()).toBeFalse()
     expect(component.messages()[1]).toEqual(jasmine.objectContaining({ text: 'Partial', stopped: true, done: true }))
     expect(text()).toContain('Stopped')
+  })
+
+  describe('reset', () => {
+    it('sends no history after reset, and cancels the request under way', () => {
+      component.send('First')
+      answer('First answer')
+      component.send('Second')
+      emit({ type: 'token', text: 'Partial' })
+      const inFlight = answers.at(-1)
+      expect(inFlight.observed).toBeTrue()
+
+      component.reset()
+      fixture.detectChanges()
+
+      expect(inFlight.observed).toBeFalse()
+      expect(component.messages()).toEqual([])
+      expect(component.streaming()).toBeFalse()
+      expect(component.question.enabled).toBeTrue()
+
+      component.send('Third')
+      expect(requests.at(-1)).toEqual({ question: 'Third', history: [] })
+    })
+
+    it('ignores the events of a request that was reset, even if its stream goes on', () => {
+      // A stream that doesn't stop when unsubscribed from, as an RxJS one does
+      let observer: { next: (event: AgentEvent) => void; complete: () => void }
+      const stubborn = {
+        subscribe: (subscribed: typeof observer) => {
+          observer = subscribed
+          return { unsubscribe: () => undefined }
+        },
+      } as unknown as Observable<AgentEvent>
+      fixture.componentRef.setInput('ask', () => stubborn)
+      component.send('First')
+      const first = observer
+
+      component.reset()
+      component.send('Second')
+      first.next({ type: 'token', text: 'LATE' })
+      first.complete()
+      fixture.detectChanges()
+
+      expect(component.messages().map(({ text: content }) => content)).toEqual(['Second', ''])
+      expect(component.streaming()).toBeTrue()
+    })
   })
 
   it('clears the conversation', () => {
