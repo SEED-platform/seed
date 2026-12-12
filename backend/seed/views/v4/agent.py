@@ -17,6 +17,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 
+from seed.agent.advisor import Advisor
 from seed.agent.documents import document_status
 from seed.agent.llm import AgentLLM, AgentLLMError
 from seed.agent.org_agent import OrgAgent
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 MAX_QUESTION_CHARS = 1000
 PROPERTY_VIEW_ID = AutoSchemaHelper.path_id_field("Property view ID", name="property_view_id")
-STREAM_RESPONSE = OpenApiResponse(description="Newline-delimited JSON events: status, sources, token, result, done, or error")
+STREAM_RESPONSE = OpenApiResponse(description="Newline-delimited JSON events: status, sources, token, result, advisor, done, or error")
 HISTORY_FIELD = {"history": [{"role": "string", "content": "string"}]}
 
 
@@ -211,6 +212,28 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
             return _error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
         logger.info("SEED Agent property question: user=%s property_view=%s", request.user.pk, property_view.pk)
         return ndjson_response(request, PropertyAgent().ask(property_view, question, history))
+
+    @extend_schema(
+        parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
+        request=AutoSchemaHelper.json_body(
+            {"detail": "boolean"},
+            description="Properties:\n- detail: true for the technical version, which details everything the reference "
+            "manuals give for each measure and ends with an action plan (default false)",
+        ),
+        responses={200: STREAM_RESPONSE},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_viewer"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
+    @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/advise")
+    def advise_property(self, request, property_view_id):
+        """Recommend energy efficiency measures for a property, from its systems, the ESTCP TKBL and the reference library"""
+        if not self._available(request):
+            return _disabled()
+        property_view = self._property_view(request, property_view_id)
+        if property_view is None:
+            return _error("No such property.", status.HTTP_404_NOT_FOUND)
+        detail = request.data.get("detail") is True
+        logger.info("SEED Agent advisor: user=%s property_view=%s detail=%s", request.user.pk, property_view.pk, detail)
+        return ndjson_response(request, Advisor().advise(property_view, detail=detail))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],

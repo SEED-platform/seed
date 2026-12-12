@@ -182,6 +182,23 @@ Inventory questions
     then summarizes the computed facts. The answer includes the grid's filter model, so the grid
     shows exactly the buildings that were found.
 
+Energy efficiency advice
+    The property's **Recommend measures** action. It reads the property's Uniformat-coded
+    elements (``Element``) and orders its systems by remaining service life, then age. Without
+    elements it assumes the systems of a typical commercial building and says so. The candidate
+    measures of those systems come from the ESTCP TKBL (BuildingSync EEMs, the ``tkbl`` package)
+    by a plain lookup, with no model involved. Passages of the property's own documents and of
+    the organization's reference manuals (a TRM, eTRM, uploads) are found as for questions. The
+    model then ranks the candidates from the numbered sources only, ties each to this building's
+    components, cites them, and gives savings figures only where a source states them. SEED
+    itself appends the catalog by system and the missing building data, so they do not depend on
+    the model. The detailed version, for engineers, goes through everything the manuals give for
+    each measure (savings of every type, factors, baselines, measure life, costs, verification),
+    computes a figure only when every input is in the building's data or the sources (otherwise
+    "cannot be calculated yet", with the missing inputs), and ends with an action plan. A
+    structured ``advisor`` event carries the components, candidates, recorded measures and gaps
+    for other tools.
+
 Data isolation
 --------------
 
@@ -190,6 +207,9 @@ Data isolation
 * Property questions read passages only through the property in the URL, after checking that it
   belongs to the organization and the user's access level. No endpoint takes a document or passage
   id from the client.
+* Energy efficiency advice reads the same way: the property's elements, recorded measures and
+  documents through the property in the URL, and the organization's own reference library. The
+  TKBL candidates are public reference data from the ``tkbl`` package, not organization data.
 * Inventory questions search only the property views of the chosen cycle that the user's access
   level instance may see, and the cycle must belong to the organization. The model sees column
   names and the matching buildings' values, never other organizations' or other access levels'
@@ -206,12 +226,13 @@ API
 
 All endpoints are under ``/api/v4/agent/`` and take ``organization_id``. See the OpenAPI schema
 for details. Questions stream newline-delimited JSON events: ``status``, ``sources``, ``token``,
-``result`` (inventory questions), ``done``, and ``error``.
+``result`` (inventory questions), ``advisor`` (energy efficiency advice), ``done``, and ``error``.
 
 * ``GET status/``
 * ``GET property_views/{id}/documents/``
 * ``POST property_views/{id}/documents/reindex/``
 * ``POST property_views/{id}/ask/``
+* ``POST property_views/{id}/advise/``: ``{"detail": true}`` asks for the technical version
 * ``POST inventory/ask/``
 * ``GET`` and ``PUT config/``: the agent's switches, reference sources with sizes, and the defaults on offer
 * ``POST knowledge/defaults/``, ``POST knowledge/upload/``, ``DELETE knowledge/{id}/``,
@@ -252,9 +273,59 @@ misses a required fact. They cover:
 * the HTTP API end to end: adding and uploading knowledge, reading it with real embeddings, a
   streamed question, and the usage numbers the admin page shows.
 
+Relationship to the seed-agent project
+--------------------------------------
+
+The separate ``seed-agent`` project is a command-line tool that talks to any SEED over its REST API. What
+belongs in SEED itself is what works on SEED's own data and benefits from its organization and access
+level scoping; what stays there is what serves other deployments, contracts, or documents.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 18 52
+
+   * - seed-agent piece
+     - Where
+     - Why
+   * - Retrieval over TRM and TKBL text (``rag/``)
+     - In SEED
+     - Done: PostgreSQL full text plus embeddings, per organization, with no index files.
+   * - TKBL candidates by Uniformat code (``measures.py``)
+     - In SEED
+     - ``seed/agent/measures.py``. A deterministic lookup; ``tkbl`` is already a dependency.
+   * - Building normalization and Uniformat inference (``building.py``)
+     - In SEED
+     - ``build_profile`` reads ``Element``, ``PropertyMeasure`` and meters in process, so the REST client
+       is not needed and the data is scoped by organization and access level.
+   * - Options advisor (``evaluate.py``): summary and detailed reports
+     - In SEED
+     - ``seed/agent/advisor.py``, with the prompts ported and cited by source number.
+   * - Intent routing, topic maps and question-to-measure ranking for ``ask``
+     - Not yet
+     - A library-wide "ask the manuals" question (no property) is a possible follow-up. The advisor and
+       property questions do not need routing.
+   * - Language model providers (Azure OpenAI, OpenAI, Ollama, offline)
+     - In SEED, in part
+     - Any OpenAI-compatible server (LM Studio, Ollama, OpenAI, vLLM) works. An Azure OpenAI or Bedrock
+       adapter belongs with the AWS deployment work (``LanguageModel`` is the seam).
+   * - ESCO RFP generator (``rfp.py``, Word and PDF)
+     - Stays in seed-agent
+     - It is contract-adjacent text (guarantee, financing and M&V boilerplate, a named advisory firm, the
+       federal ESPC framing and 179D screening) in two parallel renderers of about 1,500 lines, reading
+       column conventions of one 179D portal and needing a savings model SEED does not have. It does not
+       belong in a general product. It can consume SEED's ``advisor`` event as its input.
+   * - Command line, ``py-seed`` client, ``--instance`` profiles, demo script, sample data
+     - Stays in seed-agent
+     - They serve use against remote SEED instances and presentations, not SEED itself.
+
 Limits
 ------
 
+* Energy efficiency advice ranks systems by remaining service life and age only. It does not use
+  the condition index to order them (SEED does not say which direction is worse), but passes it to the
+  model as recorded. It lists and ranks measures; it does not compute savings, costs or paybacks except
+  as the detailed version's cited arithmetic, and says so when inputs are missing.
+* Advice for a property with no elements assumes a typical commercial building's systems.
 * Inventory questions cover properties (not tax lots), one cycle at a time. Conditions combine
   with AND; one text field can match any of several words (``contains_any``).
 * "Summer" is June to August and "winter" is December to February, by the start of each meter

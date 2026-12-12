@@ -25,11 +25,12 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 
+from seed.agent.advisor import Advisor
 from seed.agent.documents import index_document
 from seed.agent.knowledge import add_defaults, index_source
 from seed.agent.llm import AgentLLM, AgentLLMError
 from seed.agent.org_agent import OrgAgent
-from seed.agent.property_agent import PropertyAgent
+from seed.agent.property_agent import PropertyAgent, property_record_text
 from seed.agent.usage import admin_usage, config_summary
 from seed.models import (
     AgentKnowledgeChunk,
@@ -40,9 +41,10 @@ from seed.models import (
     Meter,
     MeterReading,
     OrganizationAgent,
+    Uniformat,
     User,
 )
-from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
+from seed.test_helpers.fake import FakeElementFactory, FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.utils.organizations import create_organization
 
@@ -297,6 +299,88 @@ class LivePropertyAgentTests(LiveAgentTestCase):
 
         self.assertNotIn("reference", {source["kind"] for source in sources_of(events)})
         self.assertNotIn("4,321", answer_of(events))
+
+
+ADVISOR_TRM = """\
+Chiller replacement. Replacing a water-cooled centrifugal chiller with a high-efficiency unit saves cooling energy. The savings
+are calculated from the cooling load, the baseline chiller's part-load efficiency, and the new chiller's integrated part-load
+value. The effective useful life of a water-cooled centrifugal chiller is 23 years. The manual gives no deemed savings figure.
+
+LED lighting retrofit. Replacing fluorescent fixtures with LED fixtures saves lighting energy. Savings are the difference
+between the baseline and the LED fixture wattage, multiplied by the annual operating hours and the coincidence factor. The
+effective useful life of an LED fixture is 15 years.
+"""
+# Where a number may come from: nothing else in the answer may carry savings, cost or percentage figures
+SAVINGS_FIGURE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(?:kWh|MMBtu|therms?|kW\b|%|percent)", re.IGNORECASE)
+
+
+class LiveAdvisorTests(LiveAgentTestCase):
+    def setUp(self):
+        super().setUp()
+        self.view = self.add_view("Harbor Point Annex", site_eui=88, gross_floor_area=54000, year_built=1994, city="Denver")
+        factory = FakeElementFactory(organization=self.org)
+        for code, description, remaining_life, installed in (
+            ("D3030", "Zephyr ZX-9 centrifugal chiller", 2, date(2011, 5, 1)),
+            ("D5020", "T5 fluorescent fixtures", 6, date(2008, 1, 1)),
+            ("B3010", "Membrane roof", 9, date(2012, 1, 1)),
+        ):
+            factory.get_element(
+                property=self.view.property,
+                code=Uniformat.objects.get(code=code),
+                description=description,
+                remaining_service_life=remaining_life,
+                installation_date=installed,
+            )
+        self.add_document(self.view, "harbor-point-audit.idf", HARBOR_AUDIT)
+        self.add_knowledge(self.org, "NYS TRM", ADVISOR_TRM)
+
+    def advise(self, *, detail=False, until=None):
+        """Ask the real advisor, and once more if the report lacks what `until` looks for"""
+        for _ in range(2):
+            events = list(Advisor().advise(self.view, detail=detail))
+            self.assertEqual(events[-1]["type"], "done", events[-1])
+            report = answer_of(events).split("## Candidate measures", 1)[0]
+            if until is None or until(report):
+                break
+        return events, report
+
+    def assert_no_invented_figures(self, report):
+        """Savings, energy and percentage figures may only be ones the building's record, its audit or the manual state"""
+        known = (HARBOR_AUDIT + ADVISOR_TRM + property_record_text(self.view)).replace(",", "")
+        for figure in SAVINGS_FIGURE.findall(report):
+            self.assertIn(figure.replace(",", ""), known, f"{figure} is in the report but in none of the sources:\n{report}")
+
+    def test_it_recommends_for_the_buildings_own_systems_and_cites_only_its_sources(self):
+        events, report = self.advise(until=lambda report: "chiller" in report.lower() and "led" in report.lower())
+
+        # the chiller has the least service life left and the audit documents it; the audit also proposes LEDs
+        self.assertIn("chiller", report.lower())
+        self.assertIn("led", report.lower())
+        sources = sources_of(events)
+        kinds = [source["kind"] for source in sources]
+        self.assertEqual(kinds[0], "property")
+        self.assertTrue({"document", "reference"} <= set(kinds), kinds)
+        self.assertTrue(numbers_cited(report), report)
+        self.assertLessEqual(numbers_cited(report), {source["n"] for source in sources})
+        self.assert_no_invented_figures(report)
+
+        # SEED itself lists the catalog's measures for the systems, and what it lacks, whatever the model wrote
+        text = answer_of(events)
+        advisor = next(event for event in events if event["type"] == "advisor")
+        self.assertEqual([component["code"] for component in advisor["components"]], ["D3030", "D5020", "B3010"])
+        self.assertIn("Replace chiller", text)
+        self.assertIn("**Cooling generating systems**", text)
+        self.assertIn("## Data that would sharpen this", text)
+        self.assertFalse(advisor["assumed_systems"])
+
+    def test_the_detail_version_does_not_calculate_without_the_inputs(self):
+        events, report = self.advise(detail=True, until=lambda report: "action plan" in report.lower())
+
+        # no operating hours, wattages, loads or efficiencies are recorded, so no number can be computed
+        self.assertIn("action plan", report.lower())
+        self.assertRegex(report, re.compile(r"missing data|cannot be calculated|not in the (?:retrieved )?sources", re.IGNORECASE))
+        self.assertLessEqual(numbers_cited(report), {source["n"] for source in sources_of(events)})
+        self.assert_no_invented_figures(report)
 
 
 class LiveInventoryAgentTests(LiveAgentTestCase):
