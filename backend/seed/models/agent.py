@@ -1,0 +1,100 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+"""
+
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
+from seed.landing.models import SEEDUser as User
+from seed.lib.superperms.orgs.models import Organization
+
+
+class OrganizationAgent(models.Model):
+    """The SEED Agent of an organization, blank until its owner adds reference knowledge (see seed.agent.knowledge)"""
+
+    organization = models.OneToOneField(Organization, on_delete=models.CASCADE, related_name="agent")
+    enabled = models.BooleanField(default=True)
+    use_reference_library = models.BooleanField(default=True)
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Agent of {self.organization_id}"
+
+    @classmethod
+    def for_organization(cls, organization) -> "OrganizationAgent":
+        """The organization's agent, created blank if the organization predates agents"""
+        agent, _ = cls.objects.get_or_create(organization=organization)
+        return agent
+
+    @classmethod
+    def is_available(cls, organization) -> bool:
+        """Whether the organization's agent can be used: the server has agents on, and its owner hasn't switched it off"""
+        return settings.SEED_AGENT_ENABLED and cls.for_organization(organization).enabled
+
+
+class AgentKnowledgeSource(models.Model):
+    """
+    A body of reference text (the TKBL measure catalog, a technical reference manual, an eTRM export) that an organization's
+    agent can read. Always belongs to one organization: nothing here is shared between organizations, and even the default
+    sources are copied for each organization that adds them.
+    """
+
+    TKBL = 1
+    TRM = 2
+    ETRM = 3
+    OTHER = 4
+    KINDS = ((TKBL, "TKBL"), (TRM, "TRM"), (ETRM, "eTRM"), (OTHER, "Other"))
+    # What the upload endpoint calls each kind
+    KIND_NAMES = {"trm": TRM, "etrm": ETRM, "other": OTHER}
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="agent_knowledge_sources")
+    name = models.CharField(max_length=255)
+    kind = models.IntegerField(choices=KINDS, default=OTHER)
+    # Set when the source is one of the defaults (see seed.agent.knowledge.DEFAULTS), which an organization adds once
+    default_key = models.CharField(max_length=100, blank=True, default="")
+    file = models.FileField(upload_to="agent_knowledge", max_length=500, null=True, blank=True)
+    filename = models.CharField(max_length=255, blank=True, default="")
+    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created = models.DateTimeField(auto_now_add=True)
+    indexed_at = models.DateTimeField(null=True, blank=True)
+    index_error = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "default_key"], condition=~Q(default_key=""), name="agent_knowledge_source_unique_default"
+            )
+        ]
+
+    def __str__(self):
+        return f"Agent knowledge {self.pk}: {self.name}"
+
+
+class AgentKnowledgeChunk(models.Model):
+    """A passage of a knowledge source, read only through its source's organization (`source__organization`)"""
+
+    source = models.ForeignKey(AgentKnowledgeSource, on_delete=models.CASCADE, related_name="chunks")
+    seq = models.PositiveIntegerField()
+    page = models.PositiveIntegerField(null=True, blank=True)
+    # What the passage is about (a measure name, a section), shown with its source when cited
+    title = models.CharField(max_length=255, blank=True, default="")
+    text = models.TextField()
+    embedding = models.BinaryField(null=True, blank=True)
+    embedding_id = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["source_id", "seq"]
+        constraints = [models.UniqueConstraint(fields=["source", "seq"], name="agent_knowledge_chunk_unique_seq")]
+
+
+@receiver(post_save, sender=Organization)
+def create_blank_agent(sender, instance, created, **kwargs):
+    """Every new organization gets an agent, which knows nothing until its owner adds knowledge"""
+    if created:
+        OrganizationAgent.objects.get_or_create(organization=instance)

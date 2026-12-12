@@ -79,6 +79,7 @@ dependencies = [
     # Misc
     "geojson==3.3.0", # only used in managed tasks at the moment
     "semantic-version==2.10.0",
+    "pypdf==7.3.1", # reads uploaded inventory PDFs for the SEED Agent
 ]
 
 [project.urls]

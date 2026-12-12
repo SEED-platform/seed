@@ -1,0 +1,97 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+
+Inventory columns as the SEED Agent sees them: which ones a question can use, their values as the grid shows them, and the
+units they are shown in. Filtering itself is left to `InventoryFilter`, so the agent filters exactly as the inventory grid does.
+"""
+
+import re
+from typing import Any
+
+from django.db.models import TextField
+from django.db.models.functions import Cast
+from quantityfield.units import ureg
+
+from seed.models import Column, PropertyState
+from seed.serializers.pint import apply_display_unit_preferences, display_units
+from seed.utils.v4.inventory_filter import STRING_FIELD_TYPES, InventoryFilter
+
+# Always offered to the model, whatever the question says
+DEFAULT_COLUMNS = (
+    "property_name",
+    "property_type",
+    "gross_floor_area",
+    "site_eui",
+    "source_eui",
+    "year_built",
+    "address_line_1",
+    "city",
+    "state",
+    "postal_code",
+    "total_ghg_emissions",
+)
+_WORD = re.compile(r"[a-z0-9]+")
+
+
+def words(text: str) -> set[str]:
+    """Lower case words of a text, with a plural "s" removed ("buildings" matches "building")"""
+    return {word[:-1] if len(word) > 3 and word.endswith("s") else word for word in _WORD.findall(text.lower())}
+
+
+def filterable_columns(organization_id: int) -> list[dict]:
+    """The organization's property columns the grid can filter, as `Column.retrieve_all` returns them (unrelated ones only)"""
+    inventory_filter = InventoryFilter(request=None)
+    columns = Column.retrieve_all(organization_id, "property", only_used=False, include_related=False)
+    return [column for column in columns if inventory_filter.get_filter_type(column)]
+
+
+def filter_type(column: dict) -> str | None:
+    """'text', 'number', 'date', or 'boolean'"""
+    return InventoryFilter(request=None).get_filter_type(column)
+
+
+def rank_columns(columns: list[dict], question: str, limit: int) -> list[dict]:
+    """The columns a question most likely refers to, by words in common with their names, then the default columns"""
+    question_words = words(question)
+
+    def score(column: dict) -> tuple[int, int]:
+        overlap = len(question_words & (words(column["display_name"]) | words(column["column_name"].replace("_", " "))))
+        return (overlap, int(column["column_name"] in DEFAULT_COLUMNS))
+
+    ranked = sorted(columns, key=score, reverse=True)
+    return [column for column in ranked if score(column) != (0, 0)][:limit]
+
+
+def display_unit_label(organization, column: dict) -> str:
+    """The unit the organization shows a quantity column in ("kBtu/ft²/year"), or an empty string"""
+    inventory_filter = InventoryFilter(request=None)
+    base_units = inventory_filter.get_base_units(column, inventory_filter.get_field_type(column))
+    if not base_units:
+        return ""
+    units = display_units(organization, 1 * ureg(base_units))
+    label = units if isinstance(units, str) else format(units, "~P")
+    return label.replace("**2", "²").replace("**3", "³")
+
+
+def number_expression(organization, column: dict):
+    """A database expression for the column's value as a number, in the units and with the rounding the grid shows"""
+    inventory_filter = InventoryFilter(request=None)
+    inventory_filter.org = organization
+    inventory_filter.inventory_type = "property"
+    field_type = inventory_filter.get_field_type(column)
+    value = inventory_filter.get_value(column, "state__")
+    text = value if field_type in STRING_FIELD_TYPES else Cast(value, TextField())
+    return inventory_filter.get_number(column, value, text, field_type)
+
+
+def state_value(state: PropertyState, column: dict, organization) -> Any:
+    """A column's value on a property state as the grid shows it (quantities in the organization's units), or None"""
+    name = column["column_name"]
+    if column["is_extra_data"]:
+        return (state.extra_data or {}).get(name)
+    if column["derived_column"]:
+        return (state.derived_data or {}).get(name)
+    if column["table_name"] != "PropertyState":
+        return None
+    return apply_display_unit_preferences(organization, {name: getattr(state, name, None)})[name]

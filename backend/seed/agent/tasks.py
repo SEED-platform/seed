@@ -1,0 +1,75 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+"""
+
+import logging
+import threading
+
+from celery import shared_task
+from django.conf import settings
+from django.db import connections
+
+from seed.agent.documents import index_document
+from seed.agent.knowledge import index_source
+from seed.agent.llm import AgentLLMError
+from seed.models import AgentKnowledgeSource, InventoryDocument
+
+logger = logging.getLogger(__name__)
+
+
+def run_in_background(task, *args) -> None:
+    """
+    Queue a task of the agent. With eager Celery (local development without a worker) the task would run inside the request
+    that asked for it, which for a manual of a thousand pages is minutes, so a thread of the web process runs it instead.
+    """
+    if settings.CELERY_TASK_ALWAYS_EAGER and settings.SEED_AGENT_THREAD_WHEN_EAGER:
+        threading.Thread(target=_run_and_release, args=(task, args), name=f"seed-agent-{task.name}", daemon=True).start()
+    else:
+        task.delay(*args)
+
+
+def _run_and_release(task, args) -> None:
+    try:
+        task(*args)
+    finally:
+        connections.close_all()
+
+
+@shared_task
+def index_inventory_document(document_id: int) -> str | None:
+    """
+    Read an inventory document for the SEED Agent. Never raises (an upload's request runs this directly when Celery is
+    eager): problems are recorded on the document, or logged when they are the agent's configuration.
+    """
+    if not settings.SEED_AGENT_ENABLED:
+        return None
+    try:
+        document = InventoryDocument.objects.get(pk=document_id)
+    except InventoryDocument.DoesNotExist:
+        return None
+    try:
+        return index_document(document)
+    except AgentLLMError as exc:
+        logger.warning("SEED Agent could not index inventory document %s: %s", document_id, exc)
+    except Exception:
+        logger.exception("SEED Agent could not index inventory document %s", document_id)
+    return None
+
+
+@shared_task
+def index_knowledge_source(source_id: int) -> str | None:
+    """Read a knowledge source (a default or an upload) into passages and embed them. Never raises, like the task above."""
+    if not settings.SEED_AGENT_ENABLED:
+        return None
+    try:
+        source = AgentKnowledgeSource.objects.get(pk=source_id)
+    except AgentKnowledgeSource.DoesNotExist:
+        return None
+    try:
+        return index_source(source)
+    except AgentLLMError as exc:
+        logger.warning("SEED Agent could not index knowledge source %s: %s", source_id, exc)
+    except Exception:
+        logger.exception("SEED Agent could not index knowledge source %s", source_id)
+    return None

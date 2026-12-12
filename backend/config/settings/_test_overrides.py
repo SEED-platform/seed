@@ -22,3 +22,5 @@ REST_FRAMEWORK = {**REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": {"login": None, "a
 AXES_ENABLED = False
 # django-axes warns that a local memory cache isn't shared between processes, but each test process has its own data
 SILENCED_SYSTEM_CHECKS = ["axes.W001"]
+# Tests read documents in the calling thread, with their test database
+SEED_AGENT_THREAD_WHEN_EAGER = False

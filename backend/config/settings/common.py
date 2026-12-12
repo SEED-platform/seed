@@ -460,6 +460,24 @@ SEED_HOME_CONTENT_MODE = os.environ.get("SEED_HOME_CONTENT_MODE", "default")
 SEED_HIDDEN_NAVIGATION = [item.strip() for item in os.environ.get("SEED_HIDDEN_NAVIGATION", "").split(",") if item.strip()]
 SEED_SALESFORCE_ENABLED = yn(os.environ.get("SEED_SALESFORCE_ENABLED", "true"))
 SEED_BETTER_ENABLED = yn(os.environ.get("SEED_BETTER_ENABLED", "true"))
+
+# In-app SEED Agent: questions about a property's uploaded documents and natural language inventory filters, answered by an
+# OpenAI-compatible model server (LM Studio by default). Disabled unless SEED_AGENT_ENABLED is set. Text from the database
+# is only sent to a server on this computer unless its host is listed in SEED_AGENT_ALLOWED_HOSTS (comma separated).
+SEED_AGENT_ENABLED = yn(os.environ.get("SEED_AGENT_ENABLED", "false"))
+SEED_AGENT_LLM_URL = os.environ.get("SEED_AGENT_LLM_URL", "http://127.0.0.1:1234/v1")
+SEED_AGENT_CHAT_MODEL = os.environ.get("SEED_AGENT_CHAT_MODEL", "")  # empty: the first non-embedding model the server lists
+SEED_AGENT_EMBED_MODEL = os.environ.get("SEED_AGENT_EMBED_MODEL", "text-embedding-nomic-embed-text-v1.5")  # empty: keyword search only
+SEED_AGENT_API_KEY = os.environ.get("SEED_AGENT_API_KEY", "")
+SEED_AGENT_ALLOWED_HOSTS = [host.strip().lower() for host in os.environ.get("SEED_AGENT_ALLOWED_HOSTS", "").split(",") if host.strip()]
+SEED_AGENT_TIMEOUT_SECONDS = int(os.environ.get("SEED_AGENT_TIMEOUT_SECONDS", "300"))
+# Extra reference files (.pdf, .txt, .md, .json, .csv) that organization owners can add to their agents as defaults, beside the
+# ones bundled in seed/agent/defaults
+SEED_AGENT_DEFAULT_KNOWLEDGE_DIR = os.environ.get("SEED_AGENT_DEFAULT_KNOWLEDGE_DIR", "")
+SEED_AGENT_MAX_UPLOAD_MB = int(os.environ.get("SEED_AGENT_MAX_UPLOAD_MB", "100"))
+# With eager Celery (local development, no worker) reading a large manual would hold up the request that asked for it, so a
+# thread of the web process reads it instead
+SEED_AGENT_THREAD_WHEN_EAGER = yn(os.environ.get("SEED_AGENT_THREAD_WHEN_EAGER", "true"))
 SEED_BRANDING_ROOT = os.path.join(BASE_DIR, "branding")
 
 # Audit Template Production Host

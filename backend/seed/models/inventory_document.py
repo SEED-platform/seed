@@ -3,7 +3,10 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
-from django.db import models
+from django.conf import settings
+from django.db import models, transaction
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 from seed.models import Property
 
@@ -25,6 +28,10 @@ class InventoryDocument(models.Model):
     file_type = models.IntegerField(choices=FILE_TYPES, default=UNKNOWN)
     filename = models.CharField(blank=True, max_length=255)
 
+    # Set when the SEED Agent has read the document (see seed.agent.documents); the error explains an unreadable one
+    indexed_at = models.DateTimeField(null=True, blank=True)
+    index_error = models.CharField(blank=True, default="", max_length=500)
+
     def __str__(self):
         return f"Inventory Document - {self.pk}"
 
@@ -45,3 +52,32 @@ class InventoryDocument(models.Model):
             return next((value for value, name in cls.FILE_TYPES if name.lower() == str(file_type).lower()), None)
         # out-of-range values would break the detail pages that list the documents
         return value if value in dict(cls.FILE_TYPES) else None
+
+
+class InventoryDocumentChunk(models.Model):
+    """
+    A passage of text from an inventory document, kept for the SEED Agent's search (see seed.agent). Only read through a
+    property's own documents (`document__property`), so a question about one property never reaches another's text.
+    """
+
+    document = models.ForeignKey(InventoryDocument, on_delete=models.CASCADE, related_name="chunks")
+    seq = models.PositiveIntegerField()
+    page = models.PositiveIntegerField(null=True, blank=True)
+    text = models.TextField()
+    # float32 vector from the model named by `embedding_id`; vectors of different models are never compared
+    embedding = models.BinaryField(null=True, blank=True)
+    embedding_id = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["document_id", "seq"]
+        constraints = [models.UniqueConstraint(fields=["document", "seq"], name="inventory_document_chunk_unique_seq")]
+
+
+@receiver(post_save, sender=InventoryDocument)
+def queue_agent_indexing(sender, instance, created, **kwargs):
+    """Have the SEED Agent read a new document, once the upload is saved (never fails the upload)"""
+    if not (created and settings.SEED_AGENT_ENABLED and instance.file):
+        return
+    from seed.agent.tasks import index_inventory_document, run_in_background
+
+    transaction.on_commit(lambda: run_in_background(index_inventory_document, instance.pk))

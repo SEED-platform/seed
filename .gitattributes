@@ -1,6 +1,7 @@
 * text=auto eol=lf
 
 *.docx binary
+*.gz binary
 *.ico binary
 *.jpg binary
 *.mo binary

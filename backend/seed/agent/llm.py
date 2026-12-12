@@ -1,0 +1,240 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+
+Client for an OpenAI-compatible model server (LM Studio, Ollama, llama.cpp, vLLM, a cloud endpoint).
+
+Prompts carry text from SEED's database, so this module is the one place that decides where that text may go: to a
+server on this computer, or to a host an administrator listed in `SEED_AGENT_ALLOWED_HOSTS` (over https). Environment
+proxy settings are ignored so a configured proxy can never carry the traffic somewhere else.
+"""
+
+import hashlib
+import ipaddress
+import json
+import re
+import socket
+import urllib.error
+import urllib.request
+from collections.abc import Generator, Sequence
+from dataclasses import dataclass
+from typing import Protocol
+from urllib.parse import urlparse
+
+import numpy as np
+from django.conf import settings
+
+# Models trained with task prefixes need them for good retrieval; others get the text unchanged
+EMBEDDING_PREFIXES = {"nomic": ("search_document: ", "search_query: ")}
+HASHED_EMBEDDING_DIMENSIONS = 512
+_TOKEN = re.compile(r"[a-z0-9]+")
+
+
+class AgentLLMError(RuntimeError):
+    """The model server returned an error, or this server may not send it text."""
+
+
+class AgentLLMUnavailableError(AgentLLMError):
+    """The model server could not be reached at all."""
+
+
+class LanguageModel(Protocol):
+    """What the agent needs of a model server (AgentLLM, or a stand-in in tests)"""
+
+    @property
+    def has_semantic_search(self) -> bool: ...
+
+    @property
+    def embedding_id(self) -> str: ...
+
+    def chat_model(self) -> str: ...
+
+    def embed(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray: ...
+
+    def chat(self, messages: list[dict], *, temperature: float = 0.0, max_tokens: int = 600) -> str: ...
+
+    def stream(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000) -> Generator[str]: ...
+
+
+def host_policy(url: str, allowed_hosts: Sequence[str] = ()) -> bool:
+    """
+    Whether the model server at `url` is on this computer (True), or an allowed remote host (False). Raises
+    AgentLLMError for any other host, and for an allowed remote host without https.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise AgentLLMError(f"Not a valid http(s) URL: {url!r}")
+    hostname = parsed.hostname.lower()
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(hostname, parsed.port or 80)}
+    except socket.gaierror as exc:
+        raise AgentLLMError(f"Cannot resolve {hostname!r}: {exc}") from exc
+    if addresses and all(ipaddress.ip_address(str(address).split("%")[0]).is_loopback for address in addresses):
+        return True
+    if hostname not in {host.lower() for host in allowed_hosts}:
+        raise AgentLLMError(
+            f"Refusing to send SEED data to {hostname!r}: the model server must run on this computer, or its host "
+            "must be listed in SEED_AGENT_ALLOWED_HOSTS."
+        )
+    if parsed.scheme != "https":
+        raise AgentLLMError(f"Refusing to send SEED data to {hostname!r} without https.")
+    return False
+
+
+@dataclass(frozen=True)
+class LLMConfig:
+    base_url: str
+    chat_model: str = ""  # empty: the first non-embedding model the server lists
+    embed_model: str = ""  # empty: no semantic search (keyword search only)
+    api_key: str = ""
+    allowed_hosts: tuple[str, ...] = ()
+    timeout: float = 300.0
+
+    @classmethod
+    def from_settings(cls) -> "LLMConfig":
+        return cls(
+            base_url=settings.SEED_AGENT_LLM_URL,
+            chat_model=settings.SEED_AGENT_CHAT_MODEL,
+            embed_model=settings.SEED_AGENT_EMBED_MODEL,
+            api_key=settings.SEED_AGENT_API_KEY,
+            allowed_hosts=tuple(settings.SEED_AGENT_ALLOWED_HOSTS),
+            timeout=float(settings.SEED_AGENT_TIMEOUT_SECONDS),
+        )
+
+
+class AgentLLM:
+    def __init__(self, config: LLMConfig | None = None):
+        self.config = config or LLMConfig.from_settings()
+        self.base_url = self.config.base_url.rstrip("/")
+        self.is_local = host_policy(self.base_url, self.config.allowed_hosts)
+        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self._chat_model = self.config.chat_model
+
+    # --- transport ---------------------------------------------------------------------------
+
+    def _open(self, path: str, payload: dict | None = None, *, timeout: float | None = None):
+        data = json.dumps(payload).encode() if payload is not None else None
+        headers = {"Content-Type": "application/json"}
+        if self.config.api_key:
+            headers["Authorization"] = f"Bearer {self.config.api_key}"
+        request = urllib.request.Request(self.base_url + path, data=data, headers=headers)  # noqa: S310 (http(s) checked above)
+        try:
+            return self._opener.open(request, timeout=timeout or self.config.timeout)
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")
+            try:
+                error = json.loads(detail).get("error", detail)
+                detail = error.get("message", error) if isinstance(error, dict) else error
+            except (ValueError, AttributeError):
+                pass
+            raise AgentLLMError(f"Model server returned HTTP {exc.code}: {str(detail)[:500]}") from exc
+        except (urllib.error.URLError, OSError) as exc:
+            raise AgentLLMUnavailableError(f"Cannot reach the model server at {self.base_url} ({exc})") from exc
+
+    def _json(self, path: str, payload: dict | None = None, *, timeout: float | None = None) -> dict:
+        with self._open(path, payload, timeout=timeout) as response:
+            return json.loads(response.read())
+
+    # --- models ------------------------------------------------------------------------------
+
+    def list_models(self, *, timeout: float | None = None) -> list[str]:
+        return [model["id"] for model in self._json("/models", timeout=timeout).get("data", [])]
+
+    def chat_model(self) -> str:
+        if self._chat_model:
+            return self._chat_model
+        candidates = [model for model in self.list_models() if "embed" not in model.lower()]
+        if not candidates:
+            raise AgentLLMError("The model server lists no chat model. Load one, or set SEED_AGENT_CHAT_MODEL.")
+        self._chat_model = candidates[0]
+        return self._chat_model
+
+    # --- embeddings --------------------------------------------------------------------------
+
+    @property
+    def embedding_id(self) -> str:
+        """Names the vector space of `embed`: vectors with different ids are never compared"""
+        if self.config.embed_model:
+            return f"{self.config.embed_model}:{'local' if self.is_local else self.base_url}"
+        return f"hashed:{HASHED_EMBEDDING_DIMENSIONS}"
+
+    @property
+    def has_semantic_search(self) -> bool:
+        return bool(self.config.embed_model)
+
+    def _prefix(self, query: bool) -> str:
+        model = self.config.embed_model.lower()
+        return next((prefixes[1 if query else 0] for name, prefixes in EMBEDDING_PREFIXES.items() if name in model), "")
+
+    def embed(self, texts: Sequence[str], *, query: bool = False) -> np.ndarray:
+        """Unit-length float32 vectors for the texts, one row each"""
+        if not self.config.embed_model:
+            return hashed_embeddings(texts)
+        prefix = self._prefix(query)
+        reply = self._json("/embeddings", {"model": self.config.embed_model, "input": [prefix + text for text in texts]})
+        rows = sorted(reply.get("data", []), key=lambda row: row.get("index", 0))
+        if len(rows) != len(texts):
+            raise AgentLLMError(f"Embedding server returned {len(rows)} vectors for {len(texts)} inputs")
+        vectors = np.array([row["embedding"] for row in rows], dtype=np.float32)
+        norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        return vectors / norms
+
+    # --- chat --------------------------------------------------------------------------------
+
+    def _chat_payload(self, messages: list[dict], temperature: float, max_tokens: int, stream: bool) -> dict:
+        return {"model": self.chat_model(), "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": stream}
+
+    def chat(self, messages: list[dict], *, temperature: float = 0.0, max_tokens: int = 600) -> str:
+        reply = self._json("/chat/completions", self._chat_payload(messages, temperature, max_tokens, False))
+        try:
+            return reply["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError) as exc:
+            raise AgentLLMError(f"Unexpected chat reply: {str(reply)[:300]}") from exc
+
+    def stream(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000) -> Generator[str]:
+        """Yield the reply text piece by piece; closing the generator closes the HTTP stream."""
+        with self._open("/chat/completions", self._chat_payload(messages, temperature, max_tokens, True)) as response:
+            for raw in response:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                body = line[5:].strip()
+                if body == "[DONE]":
+                    return
+                try:
+                    delta = json.loads(body)["choices"][0].get("delta", {}).get("content")
+                except (ValueError, KeyError, IndexError):
+                    continue
+                if delta:
+                    yield delta
+
+    # --- status ------------------------------------------------------------------------------
+
+    def status(self) -> dict:
+        """What the model server offers, without raising when it is down"""
+        try:
+            models = self.list_models(timeout=3)
+        except AgentLLMError as exc:
+            return {"reachable": False, "chat_model": None, "embedding_model": None, "semantic_search": False, "error": str(exc)}
+        chat_models = [model for model in models if "embed" not in model.lower()]
+        chat_model = self.config.chat_model or (chat_models[0] if chat_models else None)
+        return {
+            "reachable": True,
+            "chat_model": chat_model,
+            "embedding_model": self.config.embed_model or None,
+            "semantic_search": self.has_semantic_search,
+            "error": None if chat_model else "The model server lists no chat model.",
+        }
+
+
+def hashed_embeddings(texts: Sequence[str], dimensions: int = HASHED_EMBEDDING_DIMENSIONS) -> np.ndarray:
+    """Deterministic hashed bag-of-words vectors (unit length): the fallback when no embedding model is configured, and for tests"""
+    vectors = np.zeros((len(texts), dimensions), dtype=np.float32)
+    for row, text in enumerate(texts):
+        for token in _TOKEN.findall(text.lower()):
+            vectors[row, int(hashlib.md5(token.encode(), usedforsecurity=False).hexdigest(), 16) % dimensions] += 1.0
+        norm = np.linalg.norm(vectors[row])
+        if norm:
+            vectors[row] /= norm
+    return vectors

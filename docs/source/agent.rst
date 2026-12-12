@@ -1,0 +1,220 @@
+SEED Agent
+==========
+
+The SEED Agent answers questions in plain language with a language model. It has two parts in the
+new Angular UI:
+
+* **Query Agent** on a property's detail page (left navigation) answers questions about that
+  property from its record and from the documents uploaded for it (PDF, OSM, and IDF files),
+  citing the document and page it relied on.
+* **Ask the agent** on the properties inventory page answers questions about the buildings in a
+  cycle, such as "which buildings have an EUI over 100?" or "which buildings have large summer
+  energy use?". It replies with a short summary and applies the matching filter to the inventory
+  grid.
+
+The agent is off by default. It runs in the SEED web process (no extra service) and reaches the
+model through an OpenAI-compatible API, so it works with LM Studio, Ollama, vLLM, and hosted
+endpoints.
+
+Run it locally with LM Studio
+-----------------------------
+
+1. Install `LM Studio <https://lmstudio.ai>`_, download a chat model (an instruct model of about
+   12 billion parameters answers well) and the ``nomic-embed-text-v1.5`` embedding model, load
+   them, and start the local server (Developer tab; it listens on ``127.0.0.1:1234``). Load the
+   chat model with a context length of at least 8192 tokens; LM Studio's default is smaller and
+   silently cuts off the excerpts.
+2. Enable the agent and start SEED and a Celery worker (or use eager Celery, as described in the
+   README):
+
+   .. code-block:: bash
+
+       export SEED_AGENT_ENABLED=true
+       cd backend && uv run python manage.py migrate
+       uv run python manage.py runserver
+
+3. Open a property in the new UI (``/ng-app/``), upload a PDF on its detail page, and open
+   **Query Agent**. Documents are read in the background after upload. The page lists each
+   document's status and has a button to read them again, for example after changing the
+   embedding model.
+
+Settings
+--------
+
+All settings are environment variables read in ``config/settings/common.py``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 26 40
+
+   * - Variable
+     - Default
+     - Meaning
+   * - ``SEED_AGENT_ENABLED``
+     - ``false``
+     - Turns the agent on. Endpoints return 404 when off.
+   * - ``SEED_AGENT_LLM_URL``
+     - ``http://127.0.0.1:1234/v1``
+     - Base URL of the OpenAI-compatible server.
+   * - ``SEED_AGENT_CHAT_MODEL``
+     - (empty)
+     - Chat model id; empty uses the first non-embedding model the server lists.
+   * - ``SEED_AGENT_EMBED_MODEL``
+     - ``text-embedding-nomic-embed-text-v1.5``
+     - Embedding model id; empty means keyword search only.
+   * - ``SEED_AGENT_API_KEY``
+     - (empty)
+     - Bearer token for servers that need one.
+   * - ``SEED_AGENT_ALLOWED_HOSTS``
+     - (empty)
+     - Comma-separated non-local hosts that may receive SEED data (https only).
+   * - ``SEED_AGENT_TIMEOUT_SECONDS``
+     - ``300``
+     - Timeout of a request to the model server.
+   * - ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``
+     - (empty)
+     - Folder of extra reference files offered as defaults beside the bundled ones.
+   * - ``SEED_AGENT_MAX_UPLOAD_MB``
+     - ``100``
+     - Largest reference file an owner can upload.
+   * - ``SEED_AGENT_THREAD_WHEN_EAGER``
+     - ``true``
+     - With eager Celery, read reference files in a thread so requests return at once.
+
+Data stays on the computer by default: SEED refuses to send prompts to any server that is not on
+``localhost``/``127.0.0.1`` unless its host name is listed in ``SEED_AGENT_ALLOWED_HOSTS``, and
+ignores proxy environment variables. Deploying against a hosted model (for example on AWS) is
+configuration only (URL, model ids, key, allowed host); this guide will describe it separately.
+
+Reference library (TKBL and TRMs)
+---------------------------------
+
+Every organization has its own agent, created blank when the organization is created. Its owner
+opens **Organizations > Agent** to:
+
+* turn the agent on or off for the organization, and choose whether answers about properties draw
+  on the reference library;
+* **add default TKBL data**, the ESTCP Technology Knowledge Base Library from the ``tkbl`` package:
+  BuildingSync energy efficiency measures, ESTCP demonstration projects, federal green procurement
+  products and federal building performance standard measures, by UNIFORMAT system;
+* **add default TRM data**, the New York State Technical Resource Manual v13 bundled with SEED
+  (``backend/seed/agent/defaults``; see the README there for where it came from), plus any files in
+  ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``;
+* **upload TRM or eTRM data** of their own (``.pdf``, ``.txt``, ``.md``, ``.json``, ``.csv``). JSON
+  exports and CSV files become one passage per measure or row.
+
+Sources are read in the background (a thousand-page manual takes a few minutes to embed) and are
+searchable by keyword as soon as they show as indexed. A property question then also retrieves the
+best passages of the library, which the model must label as references and keep apart from the
+building's own data. The page shows each source's passages ("contexts"), estimated tokens, and how
+many are embedded.
+
+Superusers also have **Organizations > Agent Admin**, which lists every organization's agent size
+(reference sources, property documents, contexts, and estimated tokens, counts only).
+
+**Nothing is shared between organizations.** Even the default sources are copied into each
+organization that adds them, passages are only read through their own organization, and deleting a
+source deletes its passages and uploaded file. Sharing a library between a parent organization and
+its sub-organizations is a possible later option, not a feature yet.
+
+How it works
+------------
+
+Property questions
+    Uploaded documents are split into overlapping passages (with page numbers for PDFs) and
+    embedded when an embedding model is available. A question is rewritten into search queries by
+    the model; keyword search (PostgreSQL full text) and semantic search (cosine similarity of
+    embeddings) each rank the passages, and the rankings are fused with reciprocal rank fusion.
+    The best passages, with their neighbours, and the property's record go to the model as
+    numbered sources that it must cite. Credentials such as passwords and tokens are masked before
+    text reaches the model.
+
+Inventory questions
+    The model never writes queries. It chooses fields from the organization's own columns (and the
+    meter based ``summer_energy``, ``winter_energy``, and ``annual_energy`` in kBtu) and operators
+    from a fixed list, and replies with JSON. SEED validates that plan, turns relative words such as
+    "large" into numbers (the top 10% of the buildings that have a value), and filters through
+    the same code as the inventory grid, so numbers use the organization's display units. The model
+    then summarizes the computed facts. The answer includes the grid's filter model, so the grid
+    shows exactly the buildings that were found.
+
+Data isolation
+--------------
+
+* Every request resolves one organization and checks the user's role and access level, as other
+  v4 endpoints do (``requires_viewer`` to ask, ``can_modify_data`` to reread documents).
+* Property questions read passages only through the property in the URL, after checking that it
+  belongs to the organization and the user's access level. No endpoint takes a document or passage
+  id from the client.
+* Inventory questions search only the property views of the chosen cycle that the user's access
+  level instance may see, and the cycle must belong to the organization. The model sees column
+  names and the matching buildings' values, never other organizations' or other access levels'
+  data.
+* Model replies are never executed: they are validated against the field and operator lists first.
+* The reference library is per organization: sources and passages belong to one organization,
+  retrieval filters on it, other organizations' sources cannot be listed, changed or removed
+  (they are as good as missing), and only owners change the library.
+* Document text is treated as untrusted in the prompts, and the model has no tools.
+* Logs record the user, organization, and counts, never questions or document text.
+
+API
+---
+
+All endpoints are under ``/api/v4/agent/`` and take ``organization_id``. See the OpenAPI schema
+for details. Questions stream newline-delimited JSON events: ``status``, ``sources``, ``token``,
+``result`` (inventory questions), ``done``, and ``error``.
+
+* ``GET status/``
+* ``GET property_views/{id}/documents/``
+* ``POST property_views/{id}/documents/reindex/``
+* ``POST property_views/{id}/ask/``
+* ``POST inventory/ask/``
+* ``GET`` and ``PUT config/``: the agent's switches, reference sources with sizes, and the defaults on offer
+* ``POST knowledge/defaults/``, ``POST knowledge/upload/``, ``DELETE knowledge/{id}/``,
+  ``POST knowledge/{id}/reindex/``: owners only
+* ``GET admin/usage/``: every organization's agent size, superusers only (takes no ``organization_id``)
+
+Testing
+-------
+
+Most agent tests use a scripted stand-in for the model (``seed/tests/test_agent.py`` and
+``seed/tests/test_agent_knowledge.py``), so they run anywhere and check the plumbing exactly:
+isolation, permissions, filters, retrieval, sizes.
+
+``seed/tests/test_agent_live.py`` runs a **real model**. It skips unless ``SEED_AGENT_LIVE_LLM=1``
+is set and the model server answers, so CI and ordinary runs never need one:
+
+.. code-block:: bash
+
+    SEED_AGENT_LIVE_LLM=1 uv run python manage.py test seed.tests.test_agent_live \
+        --settings=config.settings.test --keepdb --parallel=1
+
+It uses the ``SEED_AGENT_*`` settings (by default LM Studio with an instruct model and the
+nomic embedding model loaded, as in the setup above) and takes a few minutes. A model's wording
+varies, so the tests check what must hold whatever the wording, and ask again once if an answer
+misses a required fact. They cover:
+
+* the server chatting, streaming, and embedding, and the status endpoint;
+* property answers that come from an uploaded document (the facts, the ``[n]`` citations of
+  sources it was given, follow-up questions, the property record, saying so when the documents
+  don't cover a question);
+* safety: instructions inside a document are not followed, and a password in a document reaches
+  neither the prompt nor the answer;
+* the reference library: a manual and the TKBL catalog are cited, the owner can leave them out, and
+  another organization's library never appears;
+* inventory questions: "EUI over 100" becomes the right grid filter and finds the right buildings,
+  "large summer energy use" uses meter data (not the annual total), "offices or hospitals in
+  Denver", follow-ups, access levels and other organizations' buildings, and nonsense;
+* the HTTP API end to end: adding and uploading knowledge, reading it with real embeddings, a
+  streamed question, and the usage numbers the admin page shows.
+
+Limits
+------
+
+* Inventory questions cover properties (not tax lots), one cycle at a time. Conditions combine
+  with AND; one text field can match any of several words (``contains_any``).
+* "Summer" is June to August and "winter" is December to February, by the start of each meter
+  reading in the server's time zone. Only energy meters count (not cost, water, or weather).
+* Scanned PDFs have no text and are reported as unreadable; DXF drawings are not read.
+* Answers come from a language model and can be wrong. They cite sources, and filters show how
+  the question was interpreted.

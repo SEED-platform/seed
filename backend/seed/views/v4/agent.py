@@ -1,0 +1,257 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+"""
+
+import asyncio
+import json
+import logging
+from collections.abc import AsyncIterator, Generator, Iterator
+from concurrent.futures import ThreadPoolExecutor
+
+from django.db import connections
+from django.db.models import Count
+from django.http import JsonResponse, StreamingHttpResponse
+from django.utils.decorators import method_decorator
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+
+from seed.agent.documents import document_status
+from seed.agent.llm import AgentLLM, AgentLLMError
+from seed.agent.org_agent import OrgAgent
+from seed.agent.property_agent import PropertyAgent
+from seed.agent.tasks import index_inventory_document
+from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
+from seed.lib.superperms.orgs.models import AccessLevelInstance
+from seed.models import Cycle, OrganizationAgent, PropertyView
+from seed.utils.api import OrgMixin, api_endpoint
+from seed.utils.api_schema import AutoSchemaHelper
+
+logger = logging.getLogger(__name__)
+
+MAX_QUESTION_CHARS = 1000
+PROPERTY_VIEW_ID = AutoSchemaHelper.path_id_field("Property view ID", name="property_view_id")
+STREAM_RESPONSE = OpenApiResponse(description="Newline-delimited JSON events: status, sources, token, result, done, or error")
+HISTORY_FIELD = {"history": [{"role": "string", "content": "string"}]}
+
+
+def _error(message: str, code: int = status.HTTP_400_BAD_REQUEST) -> JsonResponse:
+    return JsonResponse({"status": "error", "message": message}, status=code)
+
+
+def _disabled() -> JsonResponse:
+    return _error("The SEED Agent is not enabled on this server.", status.HTTP_404_NOT_FOUND)
+
+
+async def _lines_in_one_thread(lines: Generator[str]) -> AsyncIterator[str]:
+    """
+    Serve a blocking generator under ASGI without blocking the event loop. Every step runs in one thread of its own, so the
+    generator's database connection is used by that thread alone and is closed with it.
+    """
+    loop = asyncio.get_running_loop()
+    executor = ThreadPoolExecutor(max_workers=1)
+    done = object()
+
+    def close() -> None:
+        lines.close()
+        connections.close_all()
+
+    try:
+        while (line := await loop.run_in_executor(executor, next, lines, done)) is not done:
+            yield line
+    finally:
+        await loop.run_in_executor(executor, close)
+        executor.shutdown(wait=False)
+
+
+def ndjson_response(request, events: Iterator[dict]) -> StreamingHttpResponse:
+    """Stream events as newline-delimited JSON; each is flushed as it happens so the UI can show progress and tokens"""
+    lines = (json.dumps(event, default=str) + "\n" for event in events)
+    # ASGI requests carry a scope; WSGI ones (runserver) are served by iterating in the request's own thread
+    is_asgi = hasattr(getattr(request, "_request", request), "scope")
+    response = StreamingHttpResponse(_lines_in_one_thread(lines) if is_asgi else lines, content_type="application/x-ndjson")
+    response["Cache-Control"] = "no-cache, no-store"
+    response["X-Accel-Buffering"] = "no"
+    return response
+
+
+def _question_and_history(request) -> tuple[str | None, list]:
+    question = request.data.get("question")
+    history = request.data.get("history")
+    if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_CHARS:
+        return None, []
+    return question, history if isinstance(history, list) else []
+
+
+class AgentViewSet(viewsets.ViewSet, OrgMixin):
+    """Questions to the SEED Agent: about one property's documents, or about the buildings of an inventory"""
+
+    @extend_schema(
+        parameters=[AutoSchemaHelper.query_org_id_field()],
+        responses={
+            200: AutoSchemaHelper.schema_factory(
+                {
+                    "enabled": "boolean",
+                    "llm": {
+                        "reachable": "boolean",
+                        "chat_model": "string",
+                        "embedding_model": "string",
+                        "semantic_search": "boolean",
+                        "location": "string",
+                    },
+                    "message": "string",
+                }
+            )
+        },
+    )
+    @method_decorator([api_endpoint, has_perm("requires_viewer")])
+    @action(detail=False, methods=["GET"], url_path="status")
+    def agent_status(self, request):
+        """Whether the agent is on for the organization, and what the model server offers"""
+        if not self._available(request):
+            return JsonResponse({"enabled": False, "llm": None, "message": "The SEED Agent is not enabled."})
+        try:
+            llm = AgentLLM()
+        except AgentLLMError as exc:
+            return JsonResponse({"enabled": True, "llm": None, "message": str(exc)})
+        info = llm.status()
+        message = info.pop("error")
+        info["location"] = "local" if llm.is_local else "remote"
+        return JsonResponse({"enabled": True, "llm": info, "message": message})
+
+    @extend_schema(
+        parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
+        responses={
+            200: AutoSchemaHelper.schema_factory(
+                {
+                    "documents": [
+                        {
+                            "id": "integer",
+                            "filename": "string",
+                            "file_type": "string",
+                            "created": "string",
+                            "status": "string",
+                            "chunk_count": "integer",
+                            "indexed_at": "string",
+                            "error": "string",
+                        }
+                    ]
+                }
+            )
+        },
+    )
+    @method_decorator([api_endpoint, has_perm("requires_viewer"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
+    @action(detail=False, methods=["GET"], url_path=r"property_views/(?P<property_view_id>\d+)/documents")
+    def documents(self, request, property_view_id):
+        """The documents uploaded for a property, and whether the agent has read them"""
+        if not self._available(request):
+            return _disabled()
+        property_view = self._property_view(request, property_view_id)
+        if property_view is None:
+            return _error("No such property.", status.HTTP_404_NOT_FOUND)
+        documents = property_view.property.inventory_documents.annotate(chunk_count=Count("chunks")).order_by("-created", "-id")
+        return JsonResponse(
+            {
+                "documents": [
+                    {
+                        "id": document.id,
+                        "filename": document.filename,
+                        "file_type": document.get_file_type_display(),
+                        "created": document.created,
+                        "status": document_status(document),
+                        "chunk_count": document.chunk_count,
+                        "indexed_at": document.indexed_at,
+                        "error": document.index_error or None,
+                    }
+                    for document in documents
+                ]
+            }
+        )
+
+    @extend_schema(
+        parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
+        request=None,
+        responses={202: AutoSchemaHelper.schema_factory({"queued": "integer"})},
+    )
+    @method_decorator([api_endpoint, has_perm("can_modify_data"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
+    @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/documents/reindex")
+    def reindex(self, request, property_view_id):
+        """Have the agent read a property's documents again (for example after the embedding model changed)"""
+        if not self._available(request):
+            return _disabled()
+        property_view = self._property_view(request, property_view_id)
+        if property_view is None:
+            return _error("No such property.", status.HTTP_404_NOT_FOUND)
+        document_ids = list(property_view.property.inventory_documents.values_list("id", flat=True))
+        for document_id in document_ids:
+            index_inventory_document.delay(document_id)
+        return JsonResponse({"queued": len(document_ids)}, status=status.HTTP_202_ACCEPTED)
+
+    @extend_schema(
+        parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
+        request=AutoSchemaHelper.json_body(
+            {"question": "string", **HISTORY_FIELD},
+            description="Properties:\n- question: What to ask about the property (up to 1000 characters)\n"
+            "- history: Earlier messages of the conversation, as {role: user or assistant, content}",
+        ),
+        responses={200: STREAM_RESPONSE},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_viewer"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
+    @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/ask")
+    def ask_property(self, request, property_view_id):
+        """Ask a question about a property; answers come from its record and uploaded documents, with citations"""
+        if not self._available(request):
+            return _disabled()
+        property_view = self._property_view(request, property_view_id)
+        if property_view is None:
+            return _error("No such property.", status.HTTP_404_NOT_FOUND)
+        question, history = _question_and_history(request)
+        if question is None:
+            return _error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
+        logger.info("SEED Agent property question: user=%s property_view=%s", request.user.pk, property_view.pk)
+        return ndjson_response(request, PropertyAgent().ask(property_view, question, history))
+
+    @extend_schema(
+        parameters=[AutoSchemaHelper.query_org_id_field()],
+        request=AutoSchemaHelper.json_body(
+            {"question": "string", "cycle_id": "integer", "inventory_type": "string", **HISTORY_FIELD},
+            description="Properties:\n- question: What to ask about the buildings (up to 1000 characters)\n"
+            "- cycle_id: The cycle whose buildings are searched\n- inventory_type: Only `properties` is supported\n"
+            "- history: Earlier messages of the conversation, as {role: user or assistant, content}",
+        ),
+        responses={200: STREAM_RESPONSE},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_viewer")])
+    @action(detail=False, methods=["POST"], url_path=r"inventory/ask")
+    def ask_inventory(self, request):
+        """Ask which buildings match a description; the answer is a summary and a filter of the inventory grid"""
+        if not self._available(request):
+            return _disabled()
+        if request.data.get("inventory_type", "properties") != "properties":
+            return _error("Only properties can be asked about.")
+        question, history = _question_and_history(request)
+        if question is None:
+            return _error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
+
+        organization = self.get_organization(request, return_obj=True)
+        try:
+            cycle = Cycle.objects.get(pk=int(request.data.get("cycle_id")), organization_id=organization.id)
+        except (Cycle.DoesNotExist, TypeError, ValueError):
+            return _error("No such cycle.", status.HTTP_404_NOT_FOUND)
+        access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
+        logger.info("SEED Agent inventory question: user=%s organization=%s cycle=%s", request.user.pk, organization.pk, cycle.pk)
+        return ndjson_response(request, OrgAgent().ask(organization, access_level_instance, cycle, question, history))
+
+    def _available(self, request) -> bool:
+        """Whether the agent is on for the request's organization: on for the server, and not switched off by its owner"""
+        return OrganizationAgent.is_available(self.get_organization(request, return_obj=True))
+
+    def _property_view(self, request, property_view_id) -> PropertyView | None:
+        """The property view, if it belongs to the request's organization"""
+        organization = self.get_organization(request, return_obj=True)
+        return (
+            PropertyView.objects.select_related("property__organization", "state", "cycle")
+            .filter(pk=property_view_id, property__organization_id=organization.id)
+            .first()
+        )

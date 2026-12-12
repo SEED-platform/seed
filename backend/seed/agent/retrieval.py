@@ -1,0 +1,252 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+
+Finds the passages of one property's documents that bear on a question. Keyword search (PostgreSQL full text) and semantic
+search (cosine similarity of embeddings) each rank the passages, the rankings are fused with reciprocal rank fusion, and
+the best passages come back with their neighbours, merged into runs per document (the confluence-search pipeline).
+
+Data isolation: passages are only read through the property given, never by a client-supplied document or passage id.
+"""
+
+import re
+from collections import defaultdict
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+
+from seed.agent.documents import bytes_to_vector
+from seed.agent.llm import AgentLLMError, LanguageModel
+from seed.lib.superperms.orgs.models import Organization
+from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, InventoryDocumentChunk, Property
+
+RRF_K = 60  # damping constant from the original reciprocal-rank-fusion paper
+ANY_WEIGHT = 0.4  # a keyword list that matched only some of the words is noisier than one matching all of them
+QUERY_DECAY = 0.5  # each later query counts 1 / (1 + 0.5 * position) as much as the first
+CANDIDATES = 40  # per ranked list
+TOP_CHUNKS = 8  # passages kept after fusion
+REFERENCE_MANUAL_CHUNKS = 3  # from the library's manuals (TRMs, eTRM, uploads) ...
+REFERENCE_MANUAL_CHARS = 3_000
+REFERENCE_CATALOG_CHUNKS = 3  # ... and from its catalogs (TKBL), whose entries are short
+REFERENCE_CATALOG_CHARS = 1_200
+NEIGHBOUR_TOP = 3  # the best passages also bring along the one before and after
+CONTEXT_CHARS = 9_000  # roughly 2-3k tokens of excerpts from the property's documents; a local model's context is small
+MIN_KEYWORD_RESULTS = 5  # fewer matches for all the words than this are topped up with matches for any of them
+MIN_EMBEDDED = 0.9  # semantic search of a body of text waits until this share of it has vectors, so it isn't skewed to the part that does
+_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
+@dataclass
+class Passage:
+    owner_id: int  # the document or knowledge source it is from
+    title: str
+    page: int | None
+    text: str
+    kind: str = "document"  # or "reference"
+
+
+@dataclass(frozen=True)
+class ChunkScope:
+    """How to read a kind of passage: through which relation, what to call it, and whether neighbours continue each other"""
+
+    relation: str
+    kind: str
+    title: Callable
+    continues: Callable
+
+
+PROPERTY_DOCUMENTS = ChunkScope("document", "document", lambda chunk: chunk.document.filename, lambda _chunk: True)
+# A catalog's neighbouring entries are unrelated, while a manual's continue each other
+REFERENCE = ChunkScope(
+    "source",
+    "reference",
+    lambda chunk: f"{chunk.source.name}: {chunk.title}" if chunk.title else chunk.source.name,
+    lambda chunk: not chunk.title and chunk.source.kind != AgentKnowledgeSource.TKBL,
+)
+
+
+def property_chunks(property: Property):  # noqa: A002 (the model's name)
+    """The readable passages of a property's documents: the only way retrieval reaches them"""
+    return InventoryDocumentChunk.objects.filter(document__property=property, document__index_error="").exclude(document__indexed_at=None)
+
+
+def knowledge_chunks(organization: Organization):
+    """The readable passages of an organization's knowledge sources: the only way retrieval reaches them, never another's"""
+    return AgentKnowledgeChunk.objects.filter(source__organization=organization, source__index_error="").exclude(source__indexed_at=None)
+
+
+def query_weight(position: int) -> float:
+    return 1.0 / (1.0 + QUERY_DECAY * position)
+
+
+def fuse(rankings: Sequence[Sequence[int]], weights: Sequence[float] | None = None) -> list[int]:
+    """Reciprocal rank fusion of ranked id lists, best first"""
+    scores: dict[int, float] = defaultdict(float)
+    for index, ranking in enumerate(rankings):
+        weight = weights[index] if weights else 1.0
+        for rank, item in enumerate(ranking):
+            scores[item] += weight / (RRF_K + rank + 1)
+    return sorted(scores, key=lambda item: (-scores[item], item))
+
+
+def keyword_ranking(chunks, query: str) -> tuple[list[int], str]:
+    """Passage ids best first for a keyword query, and whether all ("all") or only some ("any") of the words matched"""
+    words = _WORD.findall(query)
+    if not words:
+        return [], "any"
+    vector = SearchVector("text", config="english")
+    for mode in ("all", "any"):
+        search = SearchQuery(words[0], config="english")
+        for word in words[1:]:
+            search = (search & SearchQuery(word, config="english")) if mode == "all" else (search | SearchQuery(word, config="english"))
+        ids = list(
+            chunks.annotate(rank=SearchRank(vector, search))
+            .filter(rank__gt=0)
+            .order_by("-rank", "id")
+            .values_list("id", flat=True)[:CANDIDATES]
+        )
+        if len(ids) >= MIN_KEYWORD_RESULTS or mode == "any":
+            return ids, mode
+    return [], "any"
+
+
+def vector_rankings(chunks, llm: LanguageModel, texts: Sequence[str]) -> list[list[int]]:
+    """For each text, passage ids best first by similarity to it, among those embedded by the model now in use"""
+    rows = list(chunks.filter(embedding_id=llm.embedding_id).exclude(embedding=None).values_list("id", "embedding"))
+    if not rows:
+        return []
+    matrix = np.stack([bytes_to_vector(blob) for _, blob in rows])
+    queries = llm.embed(list(texts), query=True)
+    if matrix.shape[1] != queries.shape[1]:
+        return []
+    rankings = []
+    for query in queries:
+        order = np.argsort(-(matrix @ query))[:CANDIDATES]
+        rankings.append([rows[index][0] for index in order])
+    return rankings
+
+
+def fused_ranking(
+    chunks, llm: LanguageModel, question: str, queries: Sequence[str], notes: list[str], *, semantic_search: bool | None = None
+) -> list[int]:
+    """Passage ids best first from the keyword searches of each query and the semantic searches of them and the question"""
+    keyword: list[tuple[list[int], float]] = []
+    for position, query in enumerate(queries):
+        ranking, mode = keyword_ranking(chunks, query)
+        if ranking:
+            keyword.append((ranking, (1.0 if mode == "all" else ANY_WEIGHT) * query_weight(position)))
+
+    semantic: list[list[int]] = []
+    if not llm.has_semantic_search:
+        notes.append("No embedding model is configured; using keyword search only.")
+    elif semantic_search is False:
+        notes.append("The reference library is still being embedded; using keyword search only.")
+    else:
+        try:
+            semantic = vector_rankings(chunks, llm, list(dict.fromkeys([question, *queries])))
+        except AgentLLMError as exc:
+            notes.append(f"Semantic search is unavailable ({exc}); using keyword search only.")
+
+    lists = list(keyword)
+    if semantic:
+        # Keyword and semantic evidence count equally in total, however many queries each side ran
+        target = sum(weight for _, weight in keyword) or 1.0
+        decay = [query_weight(position) for position in range(len(semantic))]
+        lists += [(ranking, target * weight / sum(decay)) for ranking, weight in zip(semantic, decay, strict=True)]
+    return fuse([ranking for ranking, _ in lists], [weight for _, weight in lists])
+
+
+def runs(seqs: Sequence[int]) -> Iterator[list[int]]:
+    """Group sorted passage numbers into runs of consecutive ones"""
+    run: list[int] = []
+    for seq in seqs:
+        if run and seq != run[-1] + 1:
+            yield run
+            run = []
+        run.append(seq)
+    if run:
+        yield run
+
+
+def build_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, budget: int) -> list[Passage]:
+    """
+    The passages with their neighbours, merged per document or source, in order of their best passage, within the character
+    budget. Passages that don't continue their neighbours (a catalog's entries) stand alone.
+    """
+    owner = f"{scope.relation}_id"
+    best = {chunk.id: chunk for chunk in chunks.filter(id__in=chunk_ids).select_related(scope.relation)}
+    wanted: dict[int, set[int]] = {}  # owner id -> passage numbers
+    order: dict[int, int] = {}  # owner id -> rank of its best passage
+    ranked: list[tuple[int, Passage]] = []
+    for rank, chunk_id in enumerate(chunk_ids):
+        if chunk_id not in best:
+            continue
+        chunk = best[chunk_id]
+        if not scope.continues(chunk):
+            ranked.append((rank, Passage(getattr(chunk, owner), scope.title(chunk), chunk.page, chunk.text, scope.kind)))
+            continue
+        order.setdefault(getattr(chunk, owner), rank)
+        seqs = wanted.setdefault(getattr(chunk, owner), set())
+        seqs.add(chunk.seq)
+        if rank < NEIGHBOUR_TOP:
+            seqs.update((chunk.seq - 1, chunk.seq + 1))
+
+    for owner_id, seqs in wanted.items():
+        rows = {
+            chunk.seq: chunk for chunk in chunks.filter(**{owner: owner_id, "seq__in": seqs}).select_related(scope.relation).order_by("seq")
+        }
+        for run in runs(sorted(rows)):
+            first = rows[run[0]]
+            ranked.append(
+                (order[owner_id], Passage(owner_id, scope.title(first), first.page, "\n".join(rows[seq].text for seq in run), scope.kind))
+            )
+
+    kept, used = [], 0
+    for _, passage in sorted(ranked, key=lambda item: item[0]):
+        room = budget - used
+        if room < 300:
+            break
+        passage.text = passage.text[:room]
+        kept.append(passage)
+        used += len(passage.text)
+    return kept
+
+
+def retrieve(property: Property, llm: LanguageModel, question: str, queries: Sequence[str]) -> tuple[list[Passage], list[str]]:  # noqa: A002
+    """(passages, notes) for a question about a property's documents; notes explain any degraded mode"""
+    notes: list[str] = []
+    chunks = property_chunks(property)
+    ranking = fused_ranking(chunks, llm, question, queries, notes)
+    if not ranking:
+        return [], notes
+    return build_passages(chunks, ranking[:TOP_CHUNKS], PROPERTY_DOCUMENTS, CONTEXT_CHARS), notes
+
+
+def retrieve_reference(
+    organization: Organization, llm: LanguageModel, question: str, queries: Sequence[str]
+) -> tuple[list[Passage], list[str]]:
+    """
+    (passages, notes) from the organization's own reference library (TKBL, TRMs, eTRM, uploads), for a question about one of
+    its properties. Manuals and catalog entries are searched apart, so a question about measures gets both a manual's method
+    and the catalog's candidate measures. Nothing outside the organization is ever read.
+    """
+    notes: list[str] = []
+    library = knowledge_chunks(organization)
+    parts = (
+        (library.exclude(source__kind=AgentKnowledgeSource.TKBL), REFERENCE_MANUAL_CHUNKS, REFERENCE_MANUAL_CHARS),
+        (library.filter(source__kind=AgentKnowledgeSource.TKBL), REFERENCE_CATALOG_CHUNKS, REFERENCE_CATALOG_CHARS),
+    )
+    passages: list[Passage] = []
+    for chunks, top, budget in parts:
+        total = chunks.count()
+        if not total:
+            continue
+        embedded = chunks.filter(embedding_id=llm.embedding_id).count() if llm.has_semantic_search else 0
+        part_notes: list[str] = []
+        ranking = fused_ranking(chunks, llm, question, queries, part_notes, semantic_search=embedded / total >= MIN_EMBEDDED)
+        notes.extend(note for note in part_notes if note not in notes)
+        if ranking:
+            passages.extend(build_passages(chunks, ranking[:top], REFERENCE, budget))
+    return passages, notes
