@@ -44,7 +44,8 @@ You answer questions about one building in the SEED Platform using ONLY the numb
 organization's reference library (a measure catalog such as the TKBL, or a technical reference manual): they describe \
 measures and how savings are estimated, not this building. The others are excerpts from documents uploaded for this \
 building, each with its file name and page.
-- Cite what you rely on with bracketed numbers such as [1] or [2][3], right after the claim they support.
+- Cite every fact you take from a source with its bracketed number, right after the claim: for example, "The chiller is rated at \
+175 tons [2]." An answer that states facts without source numbers is wrong. Use [1] or [2][3] when several sources agree.
 - If the sources do not contain the answer, say so plainly and say which document or data would help. Do not guess, and \
 do not use outside knowledge for facts about this building.
 - When a number comes from a reference rather than the building, say so, and do not present it as this building's data.

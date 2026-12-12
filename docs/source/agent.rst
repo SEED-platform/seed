@@ -65,15 +65,35 @@ shared the GPU, so expect better on a quiet machine.
    * - ``gemma-4-12b-it-mlx`` (default)
      - 7 GB
      - ~15
-     - 20 of 20.
+     - 22 of 22.
    * - ``google/gemma-4-e4b``
      - 7 GB
      - ~25
-     - 19 of 20; it reads "summer" energy as annual. A reasoning model: set
-       ``SEED_AGENT_REASONING_EFFORT=none`` or it spends its token budget thinking and returns
-       nothing.
+     - 19 of the first 20 (not run on the advisor tests); it reads "summer" energy as annual. A
+       reasoning model: set ``SEED_AGENT_REASONING_EFFORT=none`` or it spends its token budget
+       thinking and returns nothing.
+   * - ``granite-4.0-h-tiny-mlx`` (IBM)
+     - 4 GB
+     - ~78
+     - 20 of 22, in about half the time. On a follow-up question it drops the earlier filter, and it
+       invents an installer when the documents do not say. The advisor tests pass.
+   * - ``granite-4.0-h-small-mlx`` (IBM)
+     - 18 GB
+     - ~17
+     - Not recommended. No faster than the 12B model; its advisor summary repeats one measure and
+       cites sources that do not exist, and with a looser prompt its detailed report invented costs
+       and savings. LM Studio refuses to load it beside other large models.
+   * - ``granite-4.2-8b-mlx`` (IBM)
+     - 5 GB
+     - ~25
+     - Not usable. A reasoning model whose thinking cannot be turned off, so a filter plan runs out
+       of tokens before it answers.
+   * - ``llama-3.2-3b-instruct`` (Meta)
+     - 2 GB
+     - ~57
+     - 14 of 22; too small to rely on.
 
-The smaller model is faster but makes a mistake the 12B model does not, so prefer the default.
+The smaller models are faster but make mistakes the 12B model does not, so prefer the default.
 Other models have not been evaluated; run the live tests (see Testing) against one before relying
 on it.
 

@@ -92,7 +92,8 @@ example "EUI" fits the site, source, modeled and weather normalized EUI fields),
 question names another. For "A or B" on one text field use ONE condition with contains_any and a list of words, for example \
 {{"field": "<id>", "op": "contains_any", "value": ["office", "hospital"]}}. Never repeat a field to mean "or".
 - Leave out what cannot be expressed and describe it in "unsupported".
-- A follow-up question refines the conversation's earlier filter: repeat the earlier conditions that still apply.
+- A follow-up question refines the conversation's earlier filter: repeat the earlier conditions that still apply, unchanged (the same \
+field, operator and value), and add the new ones.
 - Do not explain. Do not use markdown."""
 
 SUMMARY_SYSTEM = """\
