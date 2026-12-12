@@ -6,7 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Generator, Iterator
+from collections.abc import AsyncIterator, Generator, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 
 from django.db import connections
@@ -77,9 +77,15 @@ def ndjson_response(request, events: Iterator[dict]) -> StreamingHttpResponse:
     return response
 
 
+def body_of(request) -> Mapping:
+    """The request's JSON object or form, or an empty one for any other body (a list, say), so a wrong body is a 400, not a 500"""
+    return request.data if isinstance(request.data, Mapping) else {}
+
+
 def _question_and_history(request) -> tuple[str | None, list]:
-    question = request.data.get("question")
-    history = request.data.get("history")
+    body = body_of(request)
+    question = body.get("question")
+    history = body.get("history")
     if not isinstance(question, str) or not question.strip() or len(question) > MAX_QUESTION_CHARS:
         return None, []
     return question, history if isinstance(history, list) else []
@@ -231,7 +237,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
             return _error("No such property.", status.HTTP_404_NOT_FOUND)
-        detail = request.data.get("detail") is True
+        detail = body_of(request).get("detail") is True
         logger.info("SEED Agent advisor: user=%s property_view=%s detail=%s", request.user.pk, property_view.pk, detail)
         return ndjson_response(request, Advisor().advise(property_view, detail=detail))
 
@@ -251,7 +257,8 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         """Ask which buildings match a description; the answer is a summary and a filter of the inventory grid"""
         if not self._available(request):
             return _disabled()
-        if request.data.get("inventory_type", "properties") != "properties":
+        body = body_of(request)
+        if body.get("inventory_type", "properties") != "properties":
             return _error("Only properties can be asked about.")
         question, history = _question_and_history(request)
         if question is None:
@@ -259,7 +266,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
 
         organization = self.get_organization(request, return_obj=True)
         try:
-            cycle = Cycle.objects.get(pk=int(request.data.get("cycle_id")), organization_id=organization.id)
+            cycle = Cycle.objects.get(pk=int(body.get("cycle_id") or 0), organization_id=organization.id)
         except (Cycle.DoesNotExist, TypeError, ValueError):
             return _error("No such cycle.", status.HTTP_404_NOT_FOUND)
         access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)

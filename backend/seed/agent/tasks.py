@@ -13,7 +13,7 @@ from django.db import connections
 from seed.agent.documents import index_document
 from seed.agent.knowledge import index_source
 from seed.agent.llm import AgentLLMError
-from seed.models import AgentKnowledgeSource, InventoryDocument
+from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +45,10 @@ def index_inventory_document(document_id: int) -> str | None:
     if not settings.SEED_AGENT_ENABLED:
         return None
     try:
-        document = InventoryDocument.objects.get(pk=document_id)
+        document = InventoryDocument.objects.select_related("property__organization").get(pk=document_id)
     except InventoryDocument.DoesNotExist:
+        return None
+    if not OrganizationAgent.is_available(document.property.organization):
         return None
     try:
         return index_document(document)
@@ -63,8 +65,10 @@ def index_knowledge_source(source_id: int) -> str | None:
     if not settings.SEED_AGENT_ENABLED:
         return None
     try:
-        source = AgentKnowledgeSource.objects.get(pk=source_id)
+        source = AgentKnowledgeSource.objects.select_related("organization").get(pk=source_id)
     except AgentKnowledgeSource.DoesNotExist:
+        return None
+    if not OrganizationAgent.is_available(source.organization):
         return None
     try:
         return index_source(source)
@@ -73,3 +77,13 @@ def index_knowledge_source(source_id: int) -> str | None:
     except Exception:
         logger.exception("SEED Agent could not index knowledge source %s", source_id)
     return None
+
+
+def queue_pending(organization) -> None:
+    """Read what was skipped while the organization's agent was off: its documents and sources that were never read"""
+    documents = InventoryDocument.objects.filter(property__organization=organization, indexed_at__isnull=True, index_error="")
+    for document_id in documents.values_list("pk", flat=True):
+        run_in_background(index_inventory_document, document_id)
+    sources = AgentKnowledgeSource.objects.filter(organization=organization, indexed_at__isnull=True, index_error="")
+    for source_id in sources.values_list("pk", flat=True):
+        run_in_background(index_knowledge_source, source_id)

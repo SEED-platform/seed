@@ -15,12 +15,13 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 
 from seed.agent.knowledge import ALLOWED_EXTENSIONS, UnknownDefaultError, add_defaults
-from seed.agent.tasks import index_knowledge_source, run_in_background
+from seed.agent.tasks import index_knowledge_source, queue_pending, run_in_background
 from seed.agent.usage import admin_usage, config_summary, source_summary
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.models import AgentKnowledgeSource, OrganizationAgent
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
+from seed.views.v4.agent import body_of
 
 logger = logging.getLogger(__name__)
 
@@ -100,16 +101,20 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         if request.method == "PUT":
             if denied := self._require_owner(request):
                 return denied
+            body = body_of(request)
             changes = {}
             for field in ("enabled", "use_reference_library"):
-                if field in request.data:
-                    if not isinstance(request.data[field], bool):
+                if field in body:
+                    if not isinstance(body[field], bool):
                         return _error(f"{field} must be true or false.")
-                    changes[field] = request.data[field]
+                    changes[field] = body[field]
             agent = OrganizationAgent.for_organization(organization)
+            was_enabled = agent.enabled
             for field, value in changes.items():
                 setattr(agent, field, value)
             agent.save(update_fields=[*changes, "updated"])
+            if changes.get("enabled") and not was_enabled:
+                transaction.on_commit(lambda: queue_pending(organization))
         return JsonResponse(config_summary(organization))
 
     @extend_schema(
@@ -125,7 +130,7 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         """Copy default knowledge (the TKBL catalog, a TRM) into the organization's agent; it is read in the background"""
         if not settings.SEED_AGENT_ENABLED:
             return self._disabled()
-        keys = request.data.get("keys")
+        keys = body_of(request).get("keys")
         if not isinstance(keys, list) or not keys or len(keys) > MAX_DEFAULT_KEYS or not all(isinstance(key, str) for key in keys):
             return _error("keys must list the defaults to add.")
         organization = self.get_organization(request, return_obj=True)

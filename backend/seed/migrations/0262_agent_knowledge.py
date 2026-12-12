@@ -4,6 +4,8 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
+import seed.models.agent
+
 
 class Migration(migrations.Migration):
     dependencies = [
@@ -20,7 +22,7 @@ class Migration(migrations.Migration):
                 ("name", models.CharField(max_length=255)),
                 ("kind", models.IntegerField(choices=[(1, "TKBL"), (2, "TRM"), (3, "eTRM"), (4, "Other")], default=4)),
                 ("default_key", models.CharField(blank=True, default="", max_length=100)),
-                ("file", models.FileField(blank=True, max_length=500, null=True, upload_to="agent_knowledge")),
+                ("file", models.FileField(blank=True, max_length=500, null=True, upload_to=seed.models.agent.knowledge_upload_path)),
                 ("filename", models.CharField(blank=True, default="", max_length=255)),
                 ("created", models.DateTimeField(auto_now_add=True)),
                 ("indexed_at", models.DateTimeField(blank=True, null=True)),

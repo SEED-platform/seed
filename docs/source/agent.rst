@@ -247,7 +247,19 @@ Data isolation
 * The reference library is per organization: sources and passages belong to one organization,
   retrieval filters on it, other organizations' sources cannot be listed, changed or removed
   (they are as good as missing), and only owners change the library.
-* Document text is treated as untrusted in the prompts, and the model has no tools.
+* Document text and the evidence of a search are treated as untrusted in every prompt, and the
+  model has no tools.
+* Switching the agent off for an organization also keeps its documents and reference sources
+  away from the model server: they are not read or embedded while it is off, and switching it on
+  again reads what was skipped. Credentials are masked before text is embedded, as before prompts.
+* The reference library belongs to the whole organization, not to an access level: anyone who may
+  ask about a property can get passages of it in an answer. Owners should not add material meant
+  for only part of the organization.
+* Uploaded reference files are kept under ``agent_knowledge/<organization id>/``, are never served
+  by the media endpoint, and are deleted with their source, also when an organization is deleted.
+* Errors shown to users never include the model server's address, credentials, or replies (the log
+  keeps the status code only), and the client does not follow redirects, which would carry the
+  prompt and the API key elsewhere.
 * Logs record the user, organization, and counts, never questions or document text.
 
 API

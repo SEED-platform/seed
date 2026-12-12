@@ -12,6 +12,7 @@ proxy settings are ignored so a configured proxy can never carry the traffic som
 import hashlib
 import ipaddress
 import json
+import logging
 import re
 import socket
 import urllib.error
@@ -23,6 +24,8 @@ from urllib.parse import urlparse
 
 import numpy as np
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 # Models trained with task prefixes need them for good retrieval; others get the text unchanged
 EMBEDDING_PREFIXES = {"nomic": ("search_document: ", "search_query: ")}
@@ -63,22 +66,29 @@ def host_policy(url: str, allowed_hosts: Sequence[str] = ()) -> bool:
     """
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise AgentLLMError(f"Not a valid http(s) URL: {url!r}")
+        raise AgentLLMError("The model server's URL is not a valid http(s) URL.")
     hostname = parsed.hostname.lower()
     try:
         addresses = {info[4][0] for info in socket.getaddrinfo(hostname, parsed.port or 80)}
     except socket.gaierror as exc:
-        raise AgentLLMError(f"Cannot resolve {hostname!r}: {exc}") from exc
+        raise AgentLLMError("Cannot resolve the model server's host name.") from exc
     if addresses and all(ipaddress.ip_address(str(address).split("%")[0]).is_loopback for address in addresses):
         return True
     if hostname not in {host.lower() for host in allowed_hosts}:
         raise AgentLLMError(
-            f"Refusing to send SEED data to {hostname!r}: the model server must run on this computer, or its host "
+            "Refusing to send SEED data to the configured model server: it must run on this computer, or its host "
             "must be listed in SEED_AGENT_ALLOWED_HOSTS."
         )
     if parsed.scheme != "https":
-        raise AgentLLMError(f"Refusing to send SEED data to {hostname!r} without https.")
+        raise AgentLLMError("Refusing to send SEED data to the configured model server without https.")
     return False
+
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """A model server that redirects is an error: following it would send the prompt and the API key somewhere else"""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
 
 
 @dataclass(frozen=True)
@@ -109,7 +119,7 @@ class AgentLLM:
         self.config = config or LLMConfig.from_settings()
         self.base_url = self.config.base_url.rstrip("/")
         self.is_local = host_policy(self.base_url, self.config.allowed_hosts)
-        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirects)
         self._chat_model = self.config.chat_model
 
     # --- transport ---------------------------------------------------------------------------
@@ -123,15 +133,12 @@ class AgentLLM:
         try:
             return self._opener.open(request, timeout=timeout or self.config.timeout)
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")
-            try:
-                error = json.loads(detail).get("error", detail)
-                detail = error.get("message", error) if isinstance(error, dict) else error
-            except (ValueError, AttributeError):
-                pass
-            raise AgentLLMError(f"Model server returned HTTP {exc.code}: {str(detail)[:500]}") from exc
+            # The body can echo the prompt, so only the status code is kept, for the log and for the user
+            logger.warning("SEED Agent: the model server returned HTTP %s for %s", exc.code, path)
+            raise AgentLLMError(f"The model server returned HTTP {exc.code}.") from exc
         except (urllib.error.URLError, OSError) as exc:
-            raise AgentLLMUnavailableError(f"Cannot reach the model server at {self.base_url} ({exc})") from exc
+            logger.warning("SEED Agent: cannot reach the model server (%s)", type(exc).__name__)
+            raise AgentLLMUnavailableError("Cannot reach the model server.") from exc
 
     def _json(self, path: str, payload: dict | None = None, *, timeout: float | None = None) -> dict:
         with self._open(path, payload, timeout=timeout) as response:
@@ -195,7 +202,7 @@ class AgentLLM:
         try:
             return reply["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
-            raise AgentLLMError(f"Unexpected chat reply: {str(reply)[:300]}") from exc
+            raise AgentLLMError("The model server sent a reply SEED could not read.") from exc
 
     def stream(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000) -> Generator[str]:
         """Yield the reply text piece by piece; closing the generator closes the HTTP stream."""

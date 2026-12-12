@@ -4,13 +4,18 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
-from django.db.models.signals import post_save
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from seed.landing.models import SEEDUser as User
 from seed.lib.superperms.orgs.models import Organization
+
+
+def knowledge_upload_path(instance, filename: str) -> str:
+    """Where an uploaded source is kept: in a directory of its organization, never beside another organization's files"""
+    return f"agent_knowledge/{instance.organization_id}/{filename}"
 
 
 class OrganizationAgent(models.Model):
@@ -57,7 +62,7 @@ class AgentKnowledgeSource(models.Model):
     kind = models.IntegerField(choices=KINDS, default=OTHER)
     # Set when the source is one of the defaults (see seed.agent.knowledge.DEFAULTS), which an organization adds once
     default_key = models.CharField(max_length=100, blank=True, default="")
-    file = models.FileField(upload_to="agent_knowledge", max_length=500, null=True, blank=True)
+    file = models.FileField(upload_to=knowledge_upload_path, max_length=500, null=True, blank=True)
     filename = models.CharField(max_length=255, blank=True, default="")
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     created = models.DateTimeField(auto_now_add=True)
@@ -98,3 +103,11 @@ def create_blank_agent(sender, instance, created, **kwargs):
     """Every new organization gets an agent, which knows nothing until its owner adds knowledge"""
     if created:
         OrganizationAgent.objects.get_or_create(organization=instance)
+
+
+@receiver(post_delete, sender=AgentKnowledgeSource)
+def delete_source_file(sender, instance, **kwargs):
+    """Remove an uploaded file with its source, also when the rows go because their organization is deleted"""
+    if instance.file:
+        storage, name = instance.file.storage, instance.file.name
+        transaction.on_commit(lambda: storage.delete(name))

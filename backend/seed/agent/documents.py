@@ -15,6 +15,7 @@ import numpy as np
 from django.db import transaction
 
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
+from seed.agent.redact import redact
 from seed.models import AgentKnowledgeChunk, InventoryDocument, InventoryDocumentChunk
 
 logger = logging.getLogger(__name__)
@@ -102,7 +103,8 @@ def embed_chunks(llm: LanguageModel, chunks: Sequence[InventoryDocumentChunk | A
     embedded = 0
     for start in range(0, len(chunks), EMBED_BATCH_SIZE):
         batch = chunks[start : start + EMBED_BATCH_SIZE]
-        vectors = llm.embed([chunk.text for chunk in batch])
+        # Credentials are masked before text goes to the model server, for embeddings as for prompts
+        vectors = llm.embed([redact(chunk.text) for chunk in batch])
         for chunk, vector in zip(batch, vectors, strict=True):
             chunk.embedding = vector_to_bytes(vector)
             chunk.embedding_id = llm.embedding_id

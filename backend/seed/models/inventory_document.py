@@ -79,5 +79,9 @@ def queue_agent_indexing(sender, instance, created, **kwargs):
     if not (created and settings.SEED_AGENT_ENABLED and instance.file):
         return
     from seed.agent.tasks import index_inventory_document, run_in_background
+    from seed.models.agent import OrganizationAgent
 
+    # An organization whose owner switched the agent off keeps its documents out of the model server's reach
+    if not OrganizationAgent.is_available(instance.property.organization):
+        return
     transaction.on_commit(lambda: run_in_background(index_inventory_document, instance.pk))
