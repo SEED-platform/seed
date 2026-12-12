@@ -46,6 +46,9 @@ dump.rdb
 *.log
 .tox
 
+# Local scratch space for logs, backups, and other generated files
+.build/
+
 # Ignore tmp test data
 seed_api_test_seedhost.txt
 test.sqlite
