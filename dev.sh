@@ -42,3 +42,11 @@ WEB_PID=$!
 while kill -0 "$API_PID" 2>/dev/null && kill -0 "$WEB_PID" 2>/dev/null; do
     sleep 1
 done
+status=0
+if ! kill -0 "$API_PID" 2>/dev/null; then
+    wait "$API_PID" || status=$?
+fi
+if ! kill -0 "$WEB_PID" 2>/dev/null; then
+    wait "$WEB_PID" || status=$?
+fi
+exit "$status"

@@ -52,7 +52,7 @@ services-up: ## Start Postgres and Redis in Docker.
 	$(COMPOSE) up -d db-postgres db-redis
 
 services-down: ## Stop the Postgres and Redis containers (data volume is kept).
-	$(COMPOSE) down
+	$(COMPOSE) stop db-postgres db-redis
 
 run-backend: ## Run the Django dev server on http://localhost:8000.
 	cd backend && uv run manage.py runserver
