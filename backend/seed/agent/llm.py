@@ -89,6 +89,7 @@ class LLMConfig:
     api_key: str = ""
     allowed_hosts: tuple[str, ...] = ()
     timeout: float = 300.0
+    reasoning_effort: str = ""  # empty: not sent. "none" turns off the hidden thinking of reasoning models such as gemma-4-e4b
 
     @classmethod
     def from_settings(cls) -> "LLMConfig":
@@ -99,6 +100,7 @@ class LLMConfig:
             api_key=settings.SEED_AGENT_API_KEY,
             allowed_hosts=tuple(settings.SEED_AGENT_ALLOWED_HOSTS),
             timeout=float(settings.SEED_AGENT_TIMEOUT_SECONDS),
+            reasoning_effort=settings.SEED_AGENT_REASONING_EFFORT,
         )
 
 
@@ -183,7 +185,10 @@ class AgentLLM:
     # --- chat --------------------------------------------------------------------------------
 
     def _chat_payload(self, messages: list[dict], temperature: float, max_tokens: int, stream: bool) -> dict:
-        return {"model": self.chat_model(), "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": stream}
+        payload = {"model": self.chat_model(), "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": stream}
+        if self.config.reasoning_effort:
+            payload["reasoning_effort"] = self.config.reasoning_effort
+        return payload
 
     def chat(self, messages: list[dict], *, temperature: float = 0.0, max_tokens: int = 600) -> str:
         reply = self._json("/chat/completions", self._chat_payload(messages, temperature, max_tokens, False))

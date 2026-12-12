@@ -19,13 +19,22 @@ endpoints.
 Run it locally with LM Studio
 -----------------------------
 
-1. Install `LM Studio <https://lmstudio.ai>`_, download a chat model (an instruct model of about
-   12 billion parameters answers well) and the ``nomic-embed-text-v1.5`` embedding model, load
-   them, and start the local server (Developer tab; it listens on ``127.0.0.1:1234``). Load the
-   chat model with a context length of at least 8192 tokens; LM Studio's default is smaller and
-   silently cuts off the excerpts.
-2. Enable the agent and start SEED and a Celery worker (or use eager Celery, as described in the
-   README):
+1. Install `LM Studio <https://lmstudio.ai>`_ and open it once (then run
+   ``~/.lmstudio/bin/lms bootstrap`` so the ``lms`` command exists). From the repository root:
+
+   .. code-block:: bash
+
+       make llm-models   # download the chat model and nomic-embed-text-v1.5 (once)
+       make llm          # start the LM Studio server on 127.0.0.1 and load both models
+       make dev-agent    # like `make dev`, with the agent enabled against those models
+
+   ``make llm`` is safe to repeat: it only loads what is not loaded yet, with a context length of
+   16384 tokens (LM Studio's default is smaller and silently cuts off the excerpts). Use
+   ``make llm-status`` to see what is loaded and ``make llm-stop`` to unload the chat model.
+   Set ``AGENT_LLM_MODEL`` and ``AGENT_LLM_KEY`` on the command line to use another chat model.
+2. Or do it by hand: download a chat model and the embedding model in LM Studio, load them,
+   start its server (Developer tab; ``127.0.0.1:1234``), then enable the agent and start SEED and
+   a Celery worker (or use eager Celery, as described in the README):
 
    .. code-block:: bash
 
@@ -37,6 +46,36 @@ Run it locally with LM Studio
    **Query Agent**. Documents are read in the background after upload. The page lists each
    document's status and has a button to read them again, for example after changing the
    embedding model.
+
+Choosing a model
+~~~~~~~~~~~~~~~~
+
+The live tests (see Testing) were run against these models on an Apple M3 Pro with 36 GB of
+memory. Speeds are tokens per second while generating; they were measured while other models
+shared the GPU, so expect better on a quiet machine.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 12 12 46
+
+   * - Model (LM Studio key)
+     - Memory
+     - Speed
+     - Live tests
+   * - ``gemma-4-12b-it-mlx`` (default)
+     - 7 GB
+     - ~15
+     - 20 of 20.
+   * - ``google/gemma-4-e4b``
+     - 7 GB
+     - ~25
+     - 19 of 20; it reads "summer" energy as annual. A reasoning model: set
+       ``SEED_AGENT_REASONING_EFFORT=none`` or it spends its token budget thinking and returns
+       nothing.
+
+The smaller model is faster but makes a mistake the 12B model does not, so prefer the default.
+Other models have not been evaluated; run the live tests (see Testing) against one before relying
+on it.
 
 Settings
 --------
@@ -71,6 +110,11 @@ All settings are environment variables read in ``config/settings/common.py``.
    * - ``SEED_AGENT_TIMEOUT_SECONDS``
      - ``300``
      - Timeout of a request to the model server.
+   * - ``SEED_AGENT_REASONING_EFFORT``
+     - (empty)
+     - Sent as ``reasoning_effort`` with chat requests when set. Use ``none`` with reasoning
+       models such as ``gemma-4-e4b``, which otherwise spend the whole token budget thinking and
+       return an empty answer. Leave empty for servers that reject the parameter.
    * - ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``
      - (empty)
      - Folder of extra reference files offered as defaults beside the bundled ones.

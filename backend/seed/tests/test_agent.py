@@ -92,6 +92,13 @@ class HostPolicyTests(SimpleTestCase):
         with pytest.raises(AgentLLMError):
             AgentLLM(LLMConfig(base_url="https://8.8.8.8/v1"))
 
+    def test_reasoning_effort_is_only_sent_when_configured(self):
+        messages = [{"role": "user", "content": "hi"}]
+        plain = AgentLLM(LLMConfig(base_url="http://127.0.0.1:1234/v1", chat_model="m"))
+        self.assertNotIn("reasoning_effort", plain._chat_payload(messages, 0.0, 10, False))
+        quiet = AgentLLM(LLMConfig(base_url="http://127.0.0.1:1234/v1", chat_model="m", reasoning_effort="none"))
+        self.assertEqual(quiet._chat_payload(messages, 0.0, 10, True)["reasoning_effort"], "none")
+
     def test_embeddings_are_unit_length_and_deterministic(self):
         vectors = hashed_embeddings(["boiler plant", "boiler plant", "chiller"])
         self.assertAlmostEqual(float((vectors[0] ** 2).sum()), 1.0, places=5)

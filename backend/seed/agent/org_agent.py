@@ -87,8 +87,10 @@ fields are numbers in kBtu.
 - Numbers are plain numbers without units or thousands separators. Dates are YYYY-MM-DD. Do not convert units.
 - For a vague size word such as "large", "high", "most" or "biggest" use top_percent with value {percent} unless the question \
 gives a number. For "low" or "smallest" use bottom_percent. top_percent and bottom_percent never take a unit.
-- Different conditions combine with AND. For "A or B" on one text field use ONE condition with contains_any and a list of \
-words, for example {{"field": "<id>", "op": "contains_any", "value": ["office", "hospital"]}}. Never repeat a field to mean "or".
+- Different conditions combine with AND, so use ONE field for each thing the question mentions. When several fields fit (for \
+example "EUI" fits the site, source, modeled and weather normalized EUI fields), use the plain one (Site EUI) unless the \
+question names another. For "A or B" on one text field use ONE condition with contains_any and a list of words, for example \
+{{"field": "<id>", "op": "contains_any", "value": ["office", "hospital"]}}. Never repeat a field to mean "or".
 - Leave out what cannot be expressed and describe it in "unsupported".
 - A follow-up question refines the conversation's earlier filter: repeat the earlier conditions that still apply.
 - Do not explain. Do not use markdown."""
