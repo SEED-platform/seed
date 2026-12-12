@@ -157,8 +157,8 @@ export class NavigationService {
         {
           id: 'organizations/agent',
           link: '/organizations/agent',
-          title: 'Agent',
-          icon: 'fa-solid:robot',
+          title: 'Agent Documents',
+          icon: 'fa-solid:book-open',
           type: 'basic',
         },
         {

@@ -5,7 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop'
 import { MatDialog } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, EMPTY, filter, finalize, map, startWith, Subject, switchMap, take, takeUntil, takeWhile, tap, timer } from 'rxjs'
-import type { AgentConfig, AgentConfigUpdate, AgentKnowledgeKind, AgentKnowledgeSource, AgentKnowledgeStatus } from '@seed/api'
+import type { AgentConfig, AgentConfigUpdate, AgentKnowledgeSource, AgentKnowledgeStatus } from '@seed/api'
 import { agentEmbeddedFraction, agentIsIndexing, AgentService, UserService } from '@seed/api'
 import { PageComponent } from '@seed/components'
 import type { Config } from '@seed/components/page/page.types'
@@ -13,6 +13,9 @@ import { MaterialImports } from '@seed/materials'
 import { ConfirmationService } from '@seed/services'
 import { escapeHtml } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { agentKindClass } from './agent-knowledge.utils'
+import { AgentSetupNoticeComponent } from './agent-setup-notice.component'
+import type { AgentUploadModalData } from './agent-upload-modal.component'
 import { AgentUploadModalComponent } from './agent-upload-modal.component'
 
 // Sources index in the background (and their contexts are embedded after that), so the config is fetched again until
@@ -36,22 +39,19 @@ const STATUS_CLASSES: Record<AgentKnowledgeStatus, string> = {
   failed: 'bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100',
 }
 
-const KIND_CLASSES: Record<AgentKnowledgeKind, string> = {
-  TKBL: 'bg-teal-100 text-teal-900 dark:bg-teal-900 dark:text-teal-100',
-  TRM: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-900 dark:text-indigo-100',
-  eTRM: 'bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100',
-  Other: 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
-}
+// Shown in the page's header, which has no action: documents are added below the table
+const PAGE_CONFIG: Config = { title: 'Agent Documents', titleIcon: 'fa-solid:book-open' }
 
 /**
- * The organization's agent: turning it on or off, and the reference library (measure catalogs and technical reference
- * manuals) it answers from, which is private to the organization. Only owners can change them.
+ * The organization's agent: turning it on or off, and the documents (measure catalogs and technical reference
+ * manuals) it answers from, which are private to the organization. Only owners can change them. Tells how to set up
+ * the agent when the server doesn't have it on, or can't reach its model server.
  */
 @Component({
   selector: 'seed-organizations-agent',
   templateUrl: './agent-config.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DatePipe, DecimalPipe, MaterialImports, PageComponent, PercentPipe, TranslocoDirective],
+  imports: [AgentSetupNoticeComponent, DatePipe, DecimalPipe, MaterialImports, PageComponent, PercentPipe, TranslocoDirective],
 })
 export class AgentConfigComponent implements OnDestroy, OnInit {
   private _agentService = inject(AgentService)
@@ -65,22 +65,27 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
 
   readonly columns = ['name', 'kind', 'origin', 'status', 'contexts', 'tokens', 'embedded', 'created', 'actions']
   readonly embeddedFraction = agentEmbeddedFraction
+  readonly kindClass = agentKindClass
+  readonly pageConfig = PAGE_CONFIG
   orgId: number
   config = signal<AgentConfig | null>(null)
   loadFailed = signal(false)
   saving = signal(false)
-  // The sources and defaults with a request under way
+  // The sources with a request under way
   busySourceIds = signal<ReadonlySet<number>>(new Set())
-  addingKeys = signal<ReadonlySet<string>>(new Set())
   isOwner = toSignal(this._userService.auth$.pipe(map((auth) => auth?.requires_owner ?? false)), { initialValue: false })
 
+  // Fresh when the page opens, and as the organization's agent is switched
+  status = toSignal(this._agentService.status$)
+  // The server has no agent, so there is nothing here to set up
+  serverOff = computed(() => this.status()?.server_enabled === false)
+  // The server has the agent on, but not a model server it can use
+  modelServerUnavailable = computed(() => {
+    const status = this.status()
+    return status?.server_enabled === true && (!status.llm || status.llm.reachable === false)
+  })
   sources = computed(() => this.config()?.knowledge.sources ?? [])
   defaults = computed(() => this.config()?.defaults ?? [])
-  // The defaults that the buttons add together, not yet added
-  tkblKeys = computed(() => this._keysToAdd(['TKBL']))
-  trmKeys = computed(() => this._keysToAdd(['TRM', 'eTRM']))
-  hasTkbl = computed(() => this.defaults().some(({ kind }) => kind === 'TKBL'))
-  hasTrm = computed(() => this.defaults().some(({ kind }) => kind === 'TRM' || kind === 'eTRM'))
   libraryTiles = computed<UsageTile[]>(() => {
     const totals = this.config()?.knowledge.totals
     if (!totals) return []
@@ -102,18 +107,6 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
       { label: 'Tokens (estimated)', value: documents.tokens },
     ]
   })
-  pageConfig = computed<Config>(() => {
-    const config: Config = { title: 'Agent', titleIcon: 'fa-solid:robot' }
-    if (!this.isOwner()) return config
-
-    return {
-      ...config,
-      action: this.openUpload,
-      actionIcon: 'fa-solid:upload',
-      actionText: this._transloco.translate('Upload TRM / eTRM data'),
-    }
-  })
-
   ngOnInit() {
     this._userService.currentOrganizationId$
       .pipe(
@@ -122,8 +115,13 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
           this.config.set(null)
           this.loadFailed.set(false)
         }),
-        switchMap((orgId) => this._reload$.pipe(startWith(undefined), map(() => orgId))),
-        switchMap((orgId) => this._pollConfig(orgId)),
+        // With no agent on the server, the settings and library aren't there to get, so only the status is
+        switchMap((orgId) =>
+          this._agentService.getStatus(orgId).pipe(
+            switchMap((status) => (status.server_enabled === false ? EMPTY : this._reload$.pipe(startWith(undefined)))),
+            switchMap(() => this._pollConfig(orgId)),
+          ),
+        ),
         // Last, so that it also ends the polling
         takeUntil(this._unsubscribeAll$),
       )
@@ -142,34 +140,6 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
 
   setUseReferenceLibrary(useReferenceLibrary: boolean) {
     this._save({ useReferenceLibrary })
-  }
-
-  addTkbl() {
-    this.addDefaults(this.tkblKeys())
-  }
-
-  addTrm() {
-    this.addDefaults(this.trmKeys())
-  }
-
-  addDefaults(keys: string[]) {
-    if (!this.isOwner() || !keys.length) return
-
-    this.addingKeys.update((adding) => new Set([...adding, ...keys]))
-    this._agentService
-      .addDefaultKnowledge({ orgId: this.orgId, keys })
-      .pipe(
-        take(1),
-        takeUntil(this._unsubscribeAll$),
-        finalize(() => {
-          this.addingKeys.update((adding) => new Set([...adding].filter((key) => !keys.includes(key))))
-        }),
-        // Already reported by the service
-        catchError(() => EMPTY),
-      )
-      .subscribe(() => {
-        this._reload$.next()
-      })
   }
 
   reindex(source: AgentKnowledgeSource) {
@@ -230,10 +200,19 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
       })
   }
 
-  // An arrow function, for the page's action
-  openUpload = () => {
+  // The dialog adds the default documents (and stays open for more), or uploads a file (and closes with it)
+  openAddDocuments() {
+    if (!this.isOwner()) return
+
+    const data: AgentUploadModalData = {
+      orgId: this.orgId,
+      defaults: this.defaults(),
+      changed: () => {
+        this._reload$.next()
+      },
+    }
     this._dialog
-      .open(AgentUploadModalComponent, { width: '40rem', data: { orgId: this.orgId } })
+      .open(AgentUploadModalComponent, { width: '44rem', data })
       .afterClosed()
       .pipe(
         take(1),
@@ -255,10 +234,6 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
     return this.isOwner() && !this.busySourceIds().has(source.id)
   }
 
-  isAdding(key: string): boolean {
-    return this.addingKeys().has(key)
-  }
-
   // The ids of the text that describes a setting, which for someone who can't change it includes why
   describedBy(hintId: string): string {
     return this.isOwner() ? hintId : `${hintId} agent-owner-note`
@@ -270,10 +245,6 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
 
   statusClass(status: AgentKnowledgeStatus): string {
     return STATUS_CLASSES[status] ?? STATUS_CLASSES.failed
-  }
-
-  kindClass(kind: AgentKnowledgeKind): string {
-    return KIND_CLASSES[kind] ?? KIND_CLASSES.Other
   }
 
   trackById(_index: number, { id }: AgentKnowledgeSource): number {
@@ -312,12 +283,6 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
       .subscribe((config) => {
         this.config.set(config)
       })
-  }
-
-  private _keysToAdd(kinds: AgentKnowledgeKind[]): string[] {
-    return this.defaults()
-      .filter((item) => kinds.includes(item.kind) && !item.added)
-      .map(({ key }) => key)
   }
 
   private _setBusy({ source, busy }: { source: AgentKnowledgeSource; busy: boolean }) {

@@ -5,13 +5,19 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Subscription } from 'rxjs'
-import type { AgentKnowledgeSource, AgentKnowledgeUploadKind } from '@seed/api'
+import { catchError, EMPTY, finalize, Subject, take, takeUntil } from 'rxjs'
+import type { AgentDefaultKnowledge, AgentKnowledgeSource, AgentKnowledgeUploadKind } from '@seed/api'
 import { agentErrorMessage, AgentService } from '@seed/api'
 import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
+import { agentKindClass } from './agent-knowledge.utils'
 
 export type AgentUploadModalData = {
   orgId: number;
+  // The default documents the organization can add, and whether it already has each
+  defaults: AgentDefaultKnowledge[];
+  // Called when a default document is added, which leaves the dialog open for more, so that the page can show it
+  changed: () => void;
 }
 
 // The files the agent can read
@@ -23,8 +29,9 @@ export const isAgentUploadFile = (filename: string): boolean => {
 }
 
 /**
- * Uploads a technical reference manual (TRM or eTRM export), or another reference file, to the organization's agent.
- * Closes with the new source once the upload is accepted, which then indexes in the background.
+ * Adds documents to the organization's reference library: the default ones, or a file of its own (a technical
+ * reference manual, or another reference file). Closes with the new source once an upload is accepted; either indexes
+ * in the background.
  */
 @Component({
   selector: 'seed-agent-upload-modal',
@@ -38,13 +45,14 @@ export class AgentUploadModalComponent implements OnDestroy {
   private _dialogRef = inject<MatDialogRef<AgentUploadModalComponent, AgentKnowledgeSource | undefined>>(MatDialogRef)
   private _subscription: Subscription | null = null
   private _transloco = inject(TranslocoService)
+  private readonly _unsubscribeAll$ = new Subject<void>()
 
+  readonly kindClass = agentKindClass
   readonly accept = AGENT_UPLOAD_EXTENSIONS.join(',')
   readonly extensions = AGENT_UPLOAD_EXTENSIONS.map((extension) => extension.slice(1).toUpperCase()).join(', ')
   // The labels are keys, which the template translates
   readonly kinds: { value: AgentKnowledgeUploadKind; label: string }[] = [
     { value: 'trm', label: 'TRM' },
-    { value: 'etrm', label: 'eTRM' },
     { value: 'other', label: 'Other' },
   ]
 
@@ -60,6 +68,31 @@ export class AgentUploadModalComponent implements OnDestroy {
   progress = signal(0)
   // Once it is sent, the server saves it
   processing = computed(() => this.uploading() && this.progress() >= 100)
+  // The default documents with the ones added here marked as added
+  addedKeys = signal<ReadonlySet<string>>(new Set())
+  addingKeys = signal<ReadonlySet<string>>(new Set())
+  defaults = computed(() => this._data.defaults.map((item) => ({ ...item, added: item.added || this.addedKeys().has(item.key) })))
+
+  addDefault(key: string) {
+    if (this.addingKeys().has(key) || this.addedKeys().has(key)) return
+
+    this.addingKeys.update((keys) => new Set([...keys, key]))
+    this._agentService
+      .addDefaultKnowledge({ orgId: this._data.orgId, keys: [key] })
+      .pipe(
+        take(1),
+        takeUntil(this._unsubscribeAll$),
+        finalize(() => {
+          this.addingKeys.update((keys) => new Set([...keys].filter((adding) => adding !== key)))
+        }),
+        // Already reported by the service
+        catchError(() => EMPTY),
+      )
+      .subscribe(() => {
+        this.addedKeys.update((keys) => new Set([...keys, key]))
+        this._data.changed()
+      })
+  }
 
   selectFile(files: FileList | null) {
     const [file] = files ?? []
@@ -110,5 +143,7 @@ export class AgentUploadModalComponent implements OnDestroy {
 
   ngOnDestroy() {
     this._subscription?.unsubscribe()
+    this._unsubscribeAll$.next()
+    this._unsubscribeAll$.complete()
   }
 }

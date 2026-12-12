@@ -9,7 +9,11 @@ export type AgentLlmStatus = {
 }
 
 export type AgentStatus = {
+  // Whether the agent is on for the organization, which needs it on for the server too
   enabled: boolean;
+  // Whether the SEED server has the agent on at all. Without it, there is nothing to configure, and the agent's other
+  // endpoints are not found. Missing when the status could not be fetched, which says nothing about the server.
+  server_enabled?: boolean;
   llm?: AgentLlmStatus | null;
   message?: string;
 }
@@ -183,7 +187,7 @@ export type AgentTurn = {
 
 // An organization's knowledge base: the reference library its agent can answer from, and what the agent uses
 
-export type AgentKnowledgeKind = 'TKBL' | 'TRM' | 'eTRM' | 'Other'
+export type AgentKnowledgeKind = 'TKBL' | 'TRM' | 'Other'
 
 export type AgentKnowledgeStatus = 'pending' | 'indexed' | 'failed'
 
@@ -251,7 +255,7 @@ export type AgentDefaultKnowledgeResponse = {
   skipped: string[];
 }
 
-export type AgentKnowledgeUploadKind = 'trm' | 'etrm' | 'other'
+export type AgentKnowledgeUploadKind = 'trm' | 'other'
 
 export type AgentKnowledgeUpload = {
   orgId: number;

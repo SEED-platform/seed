@@ -4,12 +4,13 @@ import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { provideRouter } from '@angular/router'
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs'
-import type { AgentConfig, AgentDefaultKnowledge, AgentKnowledgeSource } from '@seed/api'
+import type { AgentConfig, AgentDefaultKnowledge, AgentKnowledgeSource, AgentStatus } from '@seed/api'
 import { AgentService, UserService } from '@seed/api'
 import { ConfirmationService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentConfigComponent } from './agent-config.component'
+import type { AgentUploadModalData } from './agent-upload-modal.component'
 import { AgentUploadModalComponent } from './agent-upload-modal.component'
 
 const DELETE_MESSAGE = 'Delete {{name}} from the reference library? The agent will no longer answer from it. This cannot be undone.'
@@ -46,6 +47,13 @@ const makeConfig = ({ sources = [] as AgentKnowledgeSource[], defaultItems = def
   documents: { documents: 4, contexts: 20, tokens: 3000, embedded_contexts: 10 },
 })
 
+const healthy: AgentStatus = {
+  enabled: true,
+  server_enabled: true,
+  llm: { reachable: true, chat_model: 'chat-model', embedding_model: 'embedding-model', semantic_search: true, location: 'local' },
+  message: '',
+}
+
 describe('AgentConfigComponent', () => {
   let fixture: ComponentFixture<AgentConfigComponent>
   let component: AgentConfigComponent
@@ -54,6 +62,8 @@ describe('AgentConfigComponent', () => {
   let openDialog: jasmine.Spy<MatDialog['open']>
   let snackBar: jasmine.SpyObj<SnackBarService>
   let auth$: BehaviorSubject<{ requires_owner: boolean }>
+  // What the server says about the agent, which the page fetches fresh when it opens
+  let serverStatus: AgentStatus
 
   const element = () => fixture.nativeElement as HTMLElement
   const text = () => element().textContent.replace(/\s+/g, ' ')
@@ -68,8 +78,9 @@ describe('AgentConfigComponent', () => {
   }
 
   // Opens the page with the config the server returns, for an owner unless said
-  const open = ({ owner = true, config = makeConfig() } = {}) => {
+  const open = ({ owner = true, config = makeConfig(), status = healthy } = {}) => {
     auth$.next({ requires_owner: owner })
+    serverStatus = status
     agentService.getConfig.and.returnValue(of(config))
     fixture = TestBed.createComponent(AgentConfigComponent)
     component = fixture.componentInstance
@@ -79,13 +90,18 @@ describe('AgentConfigComponent', () => {
 
   beforeEach(async () => {
     auth$ = new BehaviorSubject({ requires_owner: true })
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', [
-      'getConfig',
-      'updateConfig',
-      'addDefaultKnowledge',
-      'reindexKnowledge',
-      'deleteKnowledge',
-    ])
+    serverStatus = healthy
+    const status$ = new BehaviorSubject<AgentStatus>(healthy)
+    agentService = jasmine.createSpyObj<AgentService>(
+      'AgentService',
+      ['getConfig', 'getStatus', 'updateConfig', 'addDefaultKnowledge', 'reindexKnowledge', 'deleteKnowledge'],
+      { status$: status$.asObservable() },
+    )
+    // As the service does: the status is the latest fetched
+    agentService.getStatus.and.callFake(() => {
+      status$.next(serverStatus)
+      return of(serverStatus)
+    })
     confirmationService = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['open'])
     // The dialog's module provides the service, which a provider here wouldn't replace
     openDialog = spyOn(MatDialog.prototype, 'open')
@@ -116,7 +132,7 @@ describe('AgentConfigComponent', () => {
     open({ config: makeConfig({ sources: [source(1, { name: 'NYS TRM v13' }), source(2, { status: 'failed', error: 'No text found' })] }) })
 
     expect(agentService.getConfig).toHaveBeenCalledOnceWith(1)
-    expect(text()).toContain('is never shared with other organizations')
+    expect(text()).toContain('never shared with other organizations')
     expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('true')
     expect(text()).toContain('NYS TRM v13')
     expect(text()).toContain('No text found')
@@ -126,10 +142,26 @@ describe('AgentConfigComponent', () => {
     expect(text()).toContain('50%')
   }))
 
-  it('explains how to add data when the library is empty', fakeAsync(() => {
+  it('is the page of the documents of the agent, which has no action in its header', fakeAsync(() => {
     open()
 
-    expect(text()).toContain('The reference library is empty.')
+    expect(component.pageConfig).toEqual({ title: 'Agent Documents', titleIcon: 'fa-solid:book-open' })
+    expect(text()).toContain('Agent Documents')
+    expect(text()).not.toMatch(/eTRM/i)
+  }))
+
+  it('fetches the status of the agent when it opens, which is not what it had before', fakeAsync(() => {
+    open()
+
+    expect(agentService.getStatus).toHaveBeenCalledOnceWith(1)
+  }))
+
+  it('explains how to add documents when there are none', fakeAsync(() => {
+    open()
+
+    expect(text()).toContain(
+      'No documents have been added yet. Add the default TKBL and TRM documents, or upload your own, so that the agent can answer from them.',
+    )
   }))
 
   describe('settings', () => {
@@ -182,38 +214,65 @@ describe('AgentConfigComponent', () => {
       expect(toggle('Agent enabled').getAttribute('aria-describedby')).toContain('agent-owner-note')
       expect(labelled('Reindex Source 1').disabled).toBeTrue()
       expect(labelled('Delete Source 1').disabled).toBeTrue()
-      expect(button('Add default TKBL data').disabled).toBeTrue()
-      expect(component.pageConfig().action).toBeUndefined()
+      expect(button('Add documents').disabled).toBeTrue()
+      expect(button('Add documents').getAttribute('aria-describedby')).toBe('agent-owner-note')
 
       component.setEnabled(false)
-      component.addDefaults(['tkbl'])
+      component.openAddDocuments()
       expect(agentService.updateConfig).not.toHaveBeenCalled()
-      expect(agentService.addDefaultKnowledge).not.toHaveBeenCalled()
+      expect(openDialog).not.toHaveBeenCalled()
     }))
   })
 
-  describe('default data', () => {
-    it('adds the default data of a kind, and then loads the library again', fakeAsync(() => {
-      open()
-      agentService.addDefaultKnowledge.and.returnValue(of({ queued: [source(3, { status: 'pending' })], skipped: [] }))
+  describe('adding documents', () => {
+    const position = (first: Element, second: Element) => first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
 
-      button('Add default TKBL data').click()
-      tick(0)
+    it('has one button for it, under the table of documents', fakeAsync(() => {
+      open({ config: makeConfig({ sources: [source(1)] }) })
+      const buttons = [...element().querySelectorAll('button')].filter((item) => item.textContent.trim() === 'Add documents')
 
-      expect(agentService.addDefaultKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, keys: ['tkbl'] })
-      expect(agentService.getConfig).toHaveBeenCalledTimes(2)
-      component.ngOnDestroy()
+      expect(buttons.length).toBe(1)
+      expect(buttons[0].disabled).toBeFalse()
+      expect(position(element().querySelector('table'), buttons[0])).toBeTruthy()
+      expect(text()).toContain('Documents you add become the reference library of this organization.')
+      expect(text()).toContain('no other organization can see or use them')
     }))
 
-    it('adds one default, and shows the ones added', fakeAsync(() => {
-      open({ config: makeConfig({ defaultItems: [{ ...defaults[0], added: true }, defaults[1]] }) })
-      agentService.addDefaultKnowledge.and.returnValue(of({ queued: [], skipped: [] }))
+    it('has it under the message that there are no documents', fakeAsync(() => {
+      open()
+      const message = [...element().querySelectorAll('p')].find((item) => item.textContent.includes('No documents have been added yet'))
 
-      expect(labelled('ESTCP TKBL is added').disabled).toBeTrue()
-      expect(button('Default TKBL data added').disabled).toBeTrue()
-      labelled('Add NYS TRM v13').click()
+      expect(element().querySelector('table')).toBeNull()
+      expect(position(message, button('Add documents'))).toBeTruthy()
+    }))
 
-      expect(agentService.addDefaultKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, keys: ['nys-trm-v13'] })
+    it('has no other buttons to add, and no section of default data, outside the dialog', fakeAsync(() => {
+      open({ config: makeConfig({ sources: [source(1)] }) })
+
+      for (const label of ['Add default TKBL data', 'Add default TRM data']) {
+        expect(button(label)).toBeUndefined()
+      }
+      expect(text()).not.toContain('Default reference data')
+      expect(labelled('Add ESTCP TKBL')).toBeNull()
+    }))
+
+    it('opens the dialog with the default documents, which loads the library again as they are added', fakeAsync(() => {
+      open({ config: makeConfig({ sources: [source(1, { embedded_contexts: 100 })] }) })
+      openDialog.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
+
+      button('Add documents').click()
+      tick(0)
+
+      const [dialogComponent, { data }] = openDialog.calls.mostRecent().args as [unknown, { data: AgentUploadModalData }]
+      expect(dialogComponent).toBe(AgentUploadModalComponent)
+      expect(data.orgId).toBe(1)
+      expect(data.defaults).toEqual(defaults)
+      expect(agentService.getConfig).toHaveBeenCalledTimes(1)
+
+      data.changed()
+      tick(0)
+
+      expect(agentService.getConfig).toHaveBeenCalledTimes(2)
       component.ngOnDestroy()
     }))
   })
@@ -352,17 +411,19 @@ describe('AgentConfigComponent', () => {
         component.ngOnDestroy()
       }
 
-      it('starts checking again when default data is added', fakeAsync(() => {
+      it('starts checking again when default documents are added', fakeAsync(() => {
         expectRestart(() => {
-          agentService.addDefaultKnowledge.and.returnValue(of({ queued: [source(2, { status: 'pending' })], skipped: [] }))
-          button('Add default TKBL data').click()
+          openDialog.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
+          button('Add documents').click()
+          const { data } = openDialog.calls.mostRecent().args[1] as { data: AgentUploadModalData }
+          data.changed()
         })
       }))
 
       it('starts checking again when a file is uploaded', fakeAsync(() => {
         expectRestart(() => {
           openDialog.and.returnValue({ afterClosed: () => of(source(2, { status: 'pending' })) } as ReturnType<MatDialog['open']>)
-          component.openUpload()
+          component.openAddDocuments()
         })
       }))
 
@@ -408,14 +469,14 @@ describe('AgentConfigComponent', () => {
   })
 
   describe('uploading', () => {
-    it('opens the upload dialog for the organization, and loads the library again when a file was added', fakeAsync(() => {
+    it('loads the library again when a file was uploaded, with a message that it is indexing', fakeAsync(() => {
       open({ config: makeConfig({ sources: [source(1)] }) })
       openDialog.and.returnValue({ afterClosed: () => of(source(2, { status: 'pending' })) } as ReturnType<MatDialog['open']>)
 
-      component.openUpload()
+      component.openAddDocuments()
       tick(0)
 
-      expect(openDialog).toHaveBeenCalledOnceWith(AgentUploadModalComponent, { width: '40rem', data: { orgId: 1 } })
+      expect(openDialog).toHaveBeenCalledOnceWith(AgentUploadModalComponent, jasmine.objectContaining({ width: '44rem' }))
       expect(snackBar.success).toHaveBeenCalled()
       expect(agentService.getConfig).toHaveBeenCalledTimes(2)
       component.ngOnDestroy()
@@ -425,18 +486,98 @@ describe('AgentConfigComponent', () => {
       open()
       openDialog.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
 
-      component.openUpload()
+      component.openAddDocuments()
       tick(0)
 
       expect(snackBar.success).not.toHaveBeenCalled()
       expect(agentService.getConfig).toHaveBeenCalledTimes(1)
     }))
+  })
 
-    it('is the action of the page, for owners', fakeAsync(() => {
-      open()
+  describe('when the agent is not set up', () => {
+    const notice = (heading: string) => element().querySelector(`section[aria-label="${heading}"]`)
+    const steps = (heading: string) => [...notice(heading).querySelectorAll('ol > li')].map((item) => item.textContent.replace(/\s+/g, ' ').trim())
+    const SERVER_OFF = 'The SEED Agent is not set up on this server'
+    const NO_MODEL_SERVER = 'The SEED Agent cannot reach its model server'
+    const serverOff: AgentStatus = { enabled: false, server_enabled: false, llm: null, message: '' }
 
-      expect(component.pageConfig().action).toBe(component.openUpload)
-      expect(component.pageConfig().actionText).toBe('Upload TRM / eTRM data')
+    it('only says how to set it up, with the steps in order, when the server does not have it on', fakeAsync(() => {
+      open({ status: serverOff })
+
+      expect(notice(SERVER_OFF)).toBeTruthy()
+      expect(notice(SERVER_OFF).textContent).toContain('Contact your SEED administrator and ask them to:')
+      expect(notice(SERVER_OFF).querySelector('h2').textContent).toContain(SERVER_OFF)
+      const list = steps(SERVER_OFF)
+      expect(list.length).toBe(4)
+      expect(list[0]).toContain('Install and start a model server that speaks the OpenAI API')
+      expect(list[1]).toContain('Set SEED_AGENT_ENABLED=true in the environment of the SEED web server.')
+      expect(list[1]).toContain('SEED_AGENT_LLM_URL')
+      expect(list[2]).toContain('Restart the SEED web server and its Celery workers')
+      expect(list[3]).toContain('Come back to this page')
+      expect([...notice(SERVER_OFF).querySelectorAll('ol code')].map((code) => code.textContent)).toEqual([
+        'SEED_AGENT_ENABLED=true',
+        'http://127.0.0.1:1234/v1',
+        'SEED_AGENT_LLM_URL',
+        'SEED_AGENT_CHAT_MODEL',
+        'SEED_AGENT_EMBED_MODEL',
+      ])
+      expect(notice(SERVER_OFF).textContent).toContain('The SEED Agent documentation describes these steps in detail.')
+    }))
+
+    it('shows nothing to change, and no failure to retry, when the server does not have it on', fakeAsync(() => {
+      open({ status: serverOff })
+
+      // Its settings and documents are not there to get
+      expect(agentService.getConfig).not.toHaveBeenCalled()
+      expect(element().querySelector('mat-slide-toggle')).toBeNull()
+      expect(element().querySelector('table')).toBeNull()
+      expect(element().querySelector('mat-progress-bar')).toBeNull()
+      expect(button('Retry')).toBeUndefined()
+      expect(button('Add documents')).toBeUndefined()
+      expect(text()).not.toContain('could not be loaded')
+      expect(text()).not.toContain('never shared with other organizations')
+    }))
+
+    it('says the model server cannot be reached, above the page, which still works', fakeAsync(() => {
+      open({
+        config: makeConfig({ sources: [source(1)] }),
+        status: { ...healthy, llm: { ...healthy.llm, reachable: false }, message: 'The language model server could not be reached.' },
+      })
+
+      expect(notice(NO_MODEL_SERVER).textContent).toContain('The language model server could not be reached.')
+      const list = steps(NO_MODEL_SERVER)
+      expect(list.length).toBe(3)
+      expect(list[0]).toContain('Check that the model server is running')
+      expect(list[1]).toBe('Check that SEED_AGENT_LLM_URL points to it.')
+      expect(list[2]).toContain('Restart the SEED web server if the setting was changed.')
+      expect(notice(NO_MODEL_SERVER).querySelector('ol code').textContent).toBe('SEED_AGENT_LLM_URL')
+      expect(notice(SERVER_OFF)).toBeNull()
+      // Above the settings
+      expect(notice(NO_MODEL_SERVER).compareDocumentPosition(element().querySelector('mat-slide-toggle')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(toggle('Agent enabled')).toBeTruthy()
+      expect(element().querySelector('table')).toBeTruthy()
+      expect(button('Add documents').disabled).toBeFalse()
+    }))
+
+    it('says the model server cannot be reached when there is none, as the status of a server without its settings', fakeAsync(() => {
+      open({ status: { ...healthy, llm: null } })
+
+      expect(notice(NO_MODEL_SERVER)).toBeTruthy()
+      expect(toggle('Agent enabled')).toBeTruthy()
+    }))
+
+    it('says nothing else is wrong when the model server is reachable, or the organization turned the agent off', fakeAsync(() => {
+      open({ status: { ...healthy, enabled: false }, config: makeConfig({ enabled: false }) })
+
+      expect(element().querySelector('section[aria-label^="The SEED Agent"]')).toBeNull()
+      expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('false')
+    }))
+
+    it('says nothing when the status could not be fetched, which says nothing about the server', fakeAsync(() => {
+      open({ status: { enabled: false } })
+
+      expect(element().querySelector('section[aria-label^="The SEED Agent"]')).toBeNull()
+      expect(agentService.getConfig).toHaveBeenCalled()
     }))
   })
 })

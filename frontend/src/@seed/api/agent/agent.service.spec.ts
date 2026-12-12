@@ -72,6 +72,22 @@ describe('AgentService', () => {
       expect(await firstValueFrom(service.status$)).toEqual(status)
     })
 
+    it('keeps whether the server has the agent on at all, which is not the same as the organization having it on', async () => {
+      http.expectOne(STATUS_URL).flush({ enabled: false, server_enabled: false, llm: null, message: '' })
+
+      expect(await firstValueFrom(service.status$)).toEqual(jasmine.objectContaining({ enabled: false, server_enabled: false }))
+    })
+
+    it('fetches the status again when asked, which is the status from then on', async () => {
+      http.expectOne(STATUS_URL).flush({ enabled: false, server_enabled: false })
+
+      const fresh = firstValueFrom(service.getStatus(1))
+      http.expectOne(STATUS_URL).flush({ enabled: true, server_enabled: true })
+      await fresh
+
+      expect(await firstValueFrom(service.status$)).toEqual(jasmine.objectContaining({ enabled: true, server_enabled: true }))
+    })
+
     it('is off, without reporting an error, when the status is unavailable', async () => {
       http.expectOne(STATUS_URL).flush({ message: 'Not found' }, { status: 404, statusText: 'Not Found' })
 
@@ -295,15 +311,15 @@ describe('AgentService', () => {
     it('uploads a file as a form with its kind, and its name if it has one', async () => {
       const file = new File(['content'], 'trm.pdf', { type: 'application/pdf' })
       const events: HttpEventType[] = []
-      const result = lastValueFrom(service.uploadKnowledge({ orgId: 1, file, kind: 'etrm', name: 'My eTRM' }))
+      const result = lastValueFrom(service.uploadKnowledge({ orgId: 1, file, kind: 'trm', name: 'My TRM' }))
       service.uploadKnowledge({ orgId: 1, file, kind: 'trm' }).subscribe((event) => events.push(event.type))
 
       const [named, unnamed] = http.match('/api/v4/agent/knowledge/upload/?organization_id=1')
       const form = named.request.body as FormData
       expect(named.request.method).toBe('POST')
       expect((form.get('file') as File).name).toBe('trm.pdf')
-      expect(form.get('kind')).toBe('etrm')
-      expect(form.get('name')).toBe('My eTRM')
+      expect(form.get('kind')).toBe('trm')
+      expect(form.get('name')).toBe('My TRM')
       expect((unnamed.request.body as FormData).has('name')).toBeFalse()
       expect(named.request.reportUploadProgress).toBeTrue()
 

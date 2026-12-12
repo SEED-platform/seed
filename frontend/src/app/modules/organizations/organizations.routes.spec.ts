@@ -46,6 +46,11 @@ describe('Organizations routes', () => {
       expect(route('agent')).toBeDefined()
       expect(route('agent')?.resolve).toBeUndefined()
     })
+
+    it('are titled for what they show', () => {
+      expect(route('agent')?.title).toBe('Agent Documents')
+      expect(route('agent-admin')?.title).toBe('Agent Admin')
+    })
   })
 
   describe('navigation', () => {

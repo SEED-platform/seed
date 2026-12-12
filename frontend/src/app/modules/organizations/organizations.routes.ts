@@ -59,7 +59,7 @@ export default [
   },
   {
     path: 'agent',
-    title: 'Agent',
+    title: 'Agent Documents',
     component: AgentConfigComponent,
   },
   {

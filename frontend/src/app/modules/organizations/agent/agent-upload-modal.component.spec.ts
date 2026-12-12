@@ -1,20 +1,28 @@
 import type { HttpEvent } from '@angular/common/http'
 import { HttpErrorResponse, HttpEventType, HttpResponse } from '@angular/common/http'
+import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import { Subject } from 'rxjs'
-import type { AgentKnowledgeSource } from '@seed/api'
+import { MatIconTestingModule } from '@angular/material/icon/testing'
+import { NEVER, Subject, throwError } from 'rxjs'
+import type { AgentDefaultKnowledge, AgentKnowledgeSource } from '@seed/api'
 import { AgentService } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
+import type { AgentUploadModalData } from './agent-upload-modal.component'
 import { AgentUploadModalComponent, isAgentUploadFile } from './agent-upload-modal.component'
 
 const created = { id: 9, name: 'Uploaded TRM', status: 'pending' } as AgentKnowledgeSource
 
 const fileList = (...files: File[]) => files as unknown as FileList
 
+const defaults: AgentDefaultKnowledge[] = [
+  { key: 'tkbl', name: 'ESTCP TKBL', kind: 'TKBL', description: 'Measures of the TKBL.', added: false },
+  { key: 'nys-trm-v13', name: 'NYS TRM v13', kind: 'TRM', description: 'New York technical reference manual.', added: true },
+]
+
 describe('isAgentUploadFile', () => {
   it('accepts the files the agent reads, whatever the case', () => {
-    for (const name of ['trm.pdf', 'notes.TXT', 'guide.md', 'etrm.json', 'measures.CSV']) {
+    for (const name of ['trm.pdf', 'notes.TXT', 'guide.md', 'measures.json', 'measures.CSV']) {
       expect(isAgentUploadFile(name)).withContext(name).toBeTrue()
     }
   })
@@ -43,7 +51,7 @@ describe('AgentUploadModalComponent', () => {
       imports: [getTranslocoTestingModule()],
       providers: [
         { provide: AgentService, useValue: agentService },
-        { provide: MAT_DIALOG_DATA, useValue: { orgId: 1 } },
+        { provide: MAT_DIALOG_DATA, useValue: { orgId: 1, defaults: [], changed: () => undefined } satisfies AgentUploadModalData },
         { provide: MatDialogRef, useValue: dialogRef },
       ],
     })
@@ -69,10 +77,10 @@ describe('AgentUploadModalComponent', () => {
 
   it('uploads the file with its kind and name, showing its progress, and closes with the new source', () => {
     component.selectFile(fileList(pdf))
-    component.form.setValue({ kind: 'etrm', name: '  My eTRM  ' })
+    component.form.setValue({ kind: 'trm', name: '  My TRM  ' })
 
     component.upload()
-    expect(agentService.uploadKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, file: pdf, kind: 'etrm', name: 'My eTRM' })
+    expect(agentService.uploadKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, file: pdf, kind: 'trm', name: 'My TRM' })
     expect(component.uploading()).toBeTrue()
     expect(component.form.disabled).toBeTrue()
 
@@ -126,5 +134,123 @@ describe('AgentUploadModalComponent', () => {
 
     expect(upload$.observed).toBeFalse()
     expect(dialogRef.close).toHaveBeenCalledOnceWith()
+  })
+})
+
+describe('AgentUploadModalComponent adding documents', () => {
+  let fixture: ComponentFixture<AgentUploadModalComponent>
+  let component: AgentUploadModalComponent
+  let agentService: jasmine.SpyObj<AgentService>
+  let dialogRef: jasmine.SpyObj<MatDialogRef<AgentUploadModalComponent>>
+  let changed: jasmine.Spy
+
+  const element = () => fixture.nativeElement as HTMLElement
+  const text = () => element().textContent.replace(/\s+/g, ' ')
+  const labelled = (label: string) => element().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+
+  // Async, for the translations to load before the dialog renders
+  const open = async (items: AgentDefaultKnowledge[] = defaults) => {
+    await TestBed.configureTestingModule({
+      imports: [
+        AgentUploadModalComponent,
+        MatIconTestingModule,
+        getTranslocoTestingModule({
+          'Accepted files: {{types}}': 'Accepted files: {{types}}',
+          'Add {{name}}': 'Add {{name}}',
+          '{{name}} is added': '{{name}} is added',
+        }),
+      ],
+      providers: [
+        { provide: AgentService, useValue: agentService },
+        { provide: MAT_DIALOG_DATA, useValue: { orgId: 1, defaults: items, changed } satisfies AgentUploadModalData },
+        { provide: MatDialogRef, useValue: dialogRef },
+      ],
+    }).compileComponents()
+    fixture = TestBed.createComponent(AgentUploadModalComponent)
+    component = fixture.componentInstance
+    fixture.detectChanges()
+    await fixture.whenStable()
+    fixture.detectChanges()
+  }
+
+  beforeEach(() => {
+    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['addDefaultKnowledge', 'uploadKnowledge'])
+    // The dialog's header waits for it to open
+    dialogRef = jasmine.createSpyObj<MatDialogRef<AgentUploadModalComponent>>('MatDialogRef', ['close', 'afterOpened'])
+    dialogRef.afterOpened.and.returnValue(NEVER)
+    changed = jasmine.createSpy('changed')
+  })
+
+  it('says what adding does, and then offers the default documents or an upload of your own', async () => {
+    await open()
+
+    expect(element().querySelector('h2').textContent).toContain('Add documents')
+    expect(text()).toContain('Documents you add become the reference library of this organization')
+    expect(text()).toContain('copied into this organization only')
+    expect([...element().querySelectorAll('h3')].map((heading) => heading.textContent.trim())).toEqual(['Default documents', 'Upload your own'])
+  })
+
+  it('lists each default document with its kind and description, and whether it is added', async () => {
+    await open()
+
+    expect(text()).toContain('ESTCP TKBL')
+    expect(text()).toContain('TKBL')
+    expect(text()).toContain('Measures of the TKBL.')
+    expect(text()).toContain('New York technical reference manual.')
+    expect(labelled('Add ESTCP TKBL').textContent.trim()).toBe('Add')
+    expect(labelled('Add ESTCP TKBL').disabled).toBeFalse()
+    expect(labelled('NYS TRM v13 is added').textContent.trim()).toBe('Added')
+    expect(labelled('NYS TRM v13 is added').disabled).toBeTrue()
+  })
+
+  it('adds a default document, which then shows as added, and tells the page, leaving the dialog open for more', async () => {
+    const added = new Subject<{ queued: AgentKnowledgeSource[]; skipped: string[] }>()
+    agentService.addDefaultKnowledge.and.returnValue(added)
+    await open()
+
+    labelled('Add ESTCP TKBL').click()
+    fixture.detectChanges()
+    expect(agentService.addDefaultKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, keys: ['tkbl'] })
+    // Not twice while it is added
+    expect(labelled('Add ESTCP TKBL').disabled).toBeTrue()
+    expect(changed).not.toHaveBeenCalled()
+
+    added.next({ queued: [], skipped: [] })
+    added.complete()
+    fixture.detectChanges()
+
+    expect(labelled('ESTCP TKBL is added').textContent.trim()).toBe('Added')
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(dialogRef.close).not.toHaveBeenCalled()
+  })
+
+  it('leaves a default document that could not be added, which the service reports, to try again', async () => {
+    agentService.addDefaultKnowledge.and.returnValue(throwError(() => new Error('Error adding reference data')))
+    await open()
+
+    labelled('Add ESTCP TKBL').click()
+    fixture.detectChanges()
+
+    expect(changed).not.toHaveBeenCalled()
+    expect(labelled('Add ESTCP TKBL').disabled).toBeFalse()
+  })
+
+  it('offers no default documents when the organization has none, only the upload', async () => {
+    await open([])
+
+    expect([...element().querySelectorAll('h3')].map((heading) => heading.textContent.trim())).toEqual(['Upload your own'])
+  })
+
+  it('has the upload form: a file of the formats the agent reads, its kind (TRM or other) and name, and that it is private', async () => {
+    await open()
+
+    expect(text()).toContain('Accepted files: PDF, TXT, MD, JSON, CSV')
+    expect(text()).toContain('The file is private to this organization.')
+    expect(element().querySelector<HTMLInputElement>('input[type=file]').accept).toBe('.pdf,.txt,.md,.json,.csv')
+    expect(component.kinds.map(({ value, label }) => [value, label])).toEqual([
+      ['trm', 'TRM'],
+      ['other', 'Other'],
+    ])
+    expect([...element().querySelectorAll('button')].find((item) => item.textContent.trim() === 'Upload').disabled).toBeTrue()
   })
 })
