@@ -25,6 +25,8 @@ from urllib.parse import urlparse
 import numpy as np
 from django.conf import settings
 
+from seed.agent.metering import UsageMeter, estimate_tokens, reported_tokens
+
 logger = logging.getLogger(__name__)
 
 # Models trained with task prefixes need them for good retrieval; others get the text unchanged
@@ -115,8 +117,9 @@ class LLMConfig:
 
 
 class AgentLLM:
-    def __init__(self, config: LLMConfig | None = None):
+    def __init__(self, config: LLMConfig | None = None, meter: UsageMeter | None = None):
         self.config = config or LLMConfig.from_settings()
+        self.meter = meter  # when given, the tokens of every call are added to it
         self.base_url = self.config.base_url.rstrip("/")
         self.is_local = host_policy(self.base_url, self.config.allowed_hosts)
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirects)
@@ -180,10 +183,15 @@ class AgentLLM:
         if not self.config.embed_model:
             return hashed_embeddings(texts)
         prefix = self._prefix(query)
-        reply = self._json("/embeddings", {"model": self.config.embed_model, "input": [prefix + text for text in texts]})
+        inputs = [prefix + text for text in texts]
+        reply = self._json("/embeddings", {"model": self.config.embed_model, "input": inputs})
         rows = sorted(reply.get("data", []), key=lambda row: row.get("index", 0))
         if len(rows) != len(texts):
             raise AgentLLMError(f"Embedding server returned {len(rows)} vectors for {len(texts)} inputs")
+        if self.meter is not None:
+            counts = reported_tokens(reply.get("usage"))
+            tokens = sum(counts) if counts else estimate_tokens(sum(len(text) for text in inputs))
+            self.meter.add_embedding(self.config.embed_model, tokens, estimated=counts is None)
         vectors = np.array([row["embedding"] for row in rows], dtype=np.float32)
         norms = np.linalg.norm(vectors, axis=1, keepdims=True)
         norms[norms == 0] = 1.0
@@ -197,29 +205,53 @@ class AgentLLM:
             payload["reasoning_effort"] = self.config.reasoning_effort
         return payload
 
+    def _meter_chat(self, messages: list[dict], reply_characters: int, usage: object) -> None:
+        """Add a chat call to the meter: the tokens the server reported, else an estimate from the text's length"""
+        if self.meter is None:
+            return
+        counts = reported_tokens(usage)
+        estimated = counts is None
+        if counts is None:
+            prompt_characters = sum(len(str(message.get("content") or "")) for message in messages)
+            counts = (estimate_tokens(prompt_characters), estimate_tokens(reply_characters))
+        self.meter.add_chat(self.chat_model(), *counts, estimated=estimated)
+
     def chat(self, messages: list[dict], *, temperature: float = 0.0, max_tokens: int = 600) -> str:
         reply = self._json("/chat/completions", self._chat_payload(messages, temperature, max_tokens, False))
         try:
-            return reply["choices"][0]["message"]["content"] or ""
+            text = reply["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
             raise AgentLLMError("The model server sent a reply SEED could not read.") from exc
+        self._meter_chat(messages, len(text), reply.get("usage"))
+        return text
 
     def stream(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000) -> Generator[str]:
         """Yield the reply text piece by piece; closing the generator closes the HTTP stream."""
-        with self._open("/chat/completions", self._chat_payload(messages, temperature, max_tokens, True)) as response:
-            for raw in response:
-                line = raw.decode("utf-8", "replace").strip()
-                if not line.startswith("data:"):
-                    continue
-                body = line[5:].strip()
-                if body == "[DONE]":
-                    return
-                try:
-                    delta = json.loads(body)["choices"][0].get("delta", {}).get("content")
-                except (ValueError, KeyError, IndexError):
-                    continue
-                if delta:
-                    yield delta
+        payload = self._chat_payload(messages, temperature, max_tokens, True)
+        if self.meter is not None:
+            payload["stream_options"] = {"include_usage": True}  # the final chunk then reports the tokens used
+        usage, reply_characters = None, 0
+        with self._open("/chat/completions", payload) as response:
+            try:
+                for raw in response:
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    body = line[5:].strip()
+                    if body == "[DONE]":
+                        return
+                    try:
+                        chunk = json.loads(body)
+                        usage = chunk.get("usage") or usage
+                        delta = chunk["choices"][0].get("delta", {}).get("content")
+                    except (ValueError, KeyError, IndexError, AttributeError):
+                        continue
+                    if delta:
+                        reply_characters += len(delta)
+                        yield delta
+            finally:
+                # Also when the reader stops early: the server has spent tokens on what it generated
+                self._meter_chat(messages, reply_characters, usage)
 
     # --- status ------------------------------------------------------------------------------
 

@@ -25,6 +25,7 @@ from django.db.utils import DataError
 
 from seed.agent.columns import display_unit_label, filter_type, filterable_columns, number_expression, rank_columns, state_value
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
+from seed.agent.metering import UsageMeter
 from seed.agent.metrics import METRICS, Metric, metric_values
 from seed.agent.property_agent import clean_history
 from seed.agent.search import MIN_TERM_CHARS, Evidence, clean_terms, find_mentions
@@ -337,8 +338,9 @@ def describe(target: Field, op: str, value: Any, value_to: Any = None) -> str:
 
 
 class OrgAgent:
-    def __init__(self, llm: LanguageModel | None = None):
+    def __init__(self, llm: LanguageModel | None = None, meter: UsageMeter | None = None):
         self.llm = llm
+        self.meter = meter
 
     # --- planning ----------------------------------------------------------------------------
 
@@ -532,7 +534,7 @@ class OrgAgent:
         if not question:
             yield {"type": "error", "message": "Ask a question."}
             return
-        llm = self.llm or AgentLLM()
+        llm = self.llm or AgentLLM(meter=self.meter)
         views = scoped_views(organization, access_level_instance, cycle)
         total = views.count()
         yield {"type": "status", "text": "Understanding the question…"}

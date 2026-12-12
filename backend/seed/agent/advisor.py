@@ -22,6 +22,7 @@ from datetime import date, datetime
 
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.measures import Measure, candidate_measures
+from seed.agent.metering import UsageMeter
 from seed.agent.property_agent import property_record_text, source_events
 from seed.agent.redact import redact
 from seed.agent.retrieval import Passage, retrieve, retrieve_reference
@@ -371,8 +372,9 @@ def advisor_event(property_view: PropertyView, profile: Profile, measures: list[
 
 
 class Advisor:
-    def __init__(self, llm: LanguageModel | None = None):
+    def __init__(self, llm: LanguageModel | None = None, meter: UsageMeter | None = None):
         self.llm = llm
+        self.meter = meter
 
     def advise(self, property_view: PropertyView, *, detail: bool = False) -> Iterator[dict]:
         """Yield status, advisor, sources, token, and done events (or an error event) for the property view"""
@@ -383,7 +385,7 @@ class Advisor:
             yield {"type": "error", "message": str(exc)}
 
     def _advise(self, property_view: PropertyView, detail: bool, started: float) -> Iterator[dict]:
-        llm = self.llm or AgentLLM()
+        llm = self.llm or AgentLLM(meter=self.meter)
         yield {"type": "status", "text": "Reading the building's systems…"}
         profile = build_profile(property_view)
         measures = candidate_measures(profile.codes)

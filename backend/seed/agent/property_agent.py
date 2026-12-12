@@ -17,6 +17,7 @@ from typing import Any
 
 from seed.agent.columns import state_value
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LanguageModel
+from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
 from seed.agent.retrieval import Passage, retrieve, retrieve_reference
 from seed.models import Column, OrganizationAgent, PropertyView
@@ -133,8 +134,9 @@ def source_events(record: str, passages: Sequence[Passage]) -> list[dict]:
 
 
 class PropertyAgent:
-    def __init__(self, llm: LanguageModel | None = None):
+    def __init__(self, llm: LanguageModel | None = None, meter: UsageMeter | None = None):
         self.llm = llm
+        self.meter = meter
 
     def plan(self, llm: LanguageModel, question: str, history: Sequence[dict]) -> tuple[str, list[str]]:
         transcript = "".join(f"{message['role'].capitalize()}: {message['content'][:600]}\n" for message in history[-4:])
@@ -159,7 +161,7 @@ class PropertyAgent:
         if not question:
             yield {"type": "error", "message": "Ask a question."}
             return
-        llm = self.llm or AgentLLM()
+        llm = self.llm or AgentLLM(meter=self.meter)
         yield {"type": "status", "text": "Understanding the question…"}
         standalone, queries = self.plan(llm, question, history)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}

@@ -29,12 +29,14 @@ from seed.agent.advisor import Advisor
 from seed.agent.documents import index_document
 from seed.agent.knowledge import add_defaults, index_source
 from seed.agent.llm import AgentLLM, AgentLLMError
+from seed.agent.metering import UsageMeter
 from seed.agent.org_agent import OrgAgent
 from seed.agent.property_agent import PropertyAgent, property_record_text
 from seed.agent.usage import admin_usage, config_summary
 from seed.models import (
     AgentKnowledgeChunk,
     AgentKnowledgeSource,
+    AgentUsage,
     Column,
     Cycle,
     InventoryDocument,
@@ -149,6 +151,24 @@ class LiveModelServerTests(LiveAgentTestCase):
         pieces = list(AgentLLM().stream([{"role": "user", "content": "Count from one to five in words."}], max_tokens=60))
         self.assertGreater(len(pieces), 3)
         self.assertIn("three", "".join(pieces).lower())
+
+    def test_the_tokens_of_real_calls_are_counted(self):
+        meter = UsageMeter(self.org.id, None, AgentUsage.ADVICE)
+        llm = AgentLLM(meter=meter)
+
+        llm.chat([{"role": "user", "content": "Reply with the single word: ready"}], max_tokens=20)
+        list(llm.stream([{"role": "user", "content": "Count from one to five in words."}], max_tokens=60))
+
+        # The server reports chat and streamed tokens: an estimate would mean it ignored `stream_options`
+        self.assertEqual((meter.chat_calls, meter.estimated_calls), (2, 0))
+        self.assertGreater(meter.prompt_tokens, 0)
+        self.assertGreater(meter.completion_tokens, 0)
+
+        llm.embed(["boiler plant", "heating hot water boilers"])
+
+        # Some servers report no embedding tokens (LM Studio sends zeros), and then they are estimated
+        self.assertEqual(meter.embedding_calls, 1)
+        self.assertGreater(meter.embedding_tokens, 0)
 
     def test_the_status_endpoint_reports_the_server(self):
         response = self.client.get(reverse("api:v4:agent-agent-status") + f"?organization_id={self.org.id}")

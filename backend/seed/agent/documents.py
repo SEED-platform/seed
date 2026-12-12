@@ -15,8 +15,9 @@ import numpy as np
 from django.db import transaction
 
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
+from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
-from seed.models import AgentKnowledgeChunk, InventoryDocument, InventoryDocumentChunk
+from seed.models import AgentKnowledgeChunk, AgentUsage, InventoryDocument, InventoryDocumentChunk
 
 logger = logging.getLogger(__name__)
 
@@ -138,10 +139,14 @@ def index_document(document: InventoryDocument, llm: LanguageModel | None = None
             [InventoryDocumentChunk(document=document, seq=seq, page=page, text=text) for seq, (page, text) in enumerate(pieces)]
         )
         _save(document, error="")
+    # Nobody asked for this, so the tokens are the organization's alone
+    meter = UsageMeter(document.property.organization_id, None, AgentUsage.INDEXING)
     try:
-        embed_chunks(llm or AgentLLM(), chunks)
+        embed_chunks(llm or AgentLLM(meter=meter), chunks)
     except AgentLLMError as exc:
         logger.warning("Embedding inventory document %s failed: %s", document.pk, exc)
+    finally:
+        meter.record()
     return STATUS_INDEXED
 
 

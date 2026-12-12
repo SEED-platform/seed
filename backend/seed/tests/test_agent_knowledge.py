@@ -21,7 +21,6 @@ from seed.agent.knowledge import (
     add_defaults,
     csv_pieces,
     default_sources,
-    estimate_tokens,
     index_source,
     json_pieces,
     page_text_pieces,
@@ -102,9 +101,6 @@ class DefaultKnowledgeTests(SimpleTestCase):
     def test_page_markers_split_a_manual(self):
         pieces = page_text_pieces("front matter\f[page 1]\nfirst page\f[page 2]\nsecond page")
         self.assertEqual([(piece.page, piece.text) for piece in pieces], [(None, "front matter"), (1, "first page"), (2, "second page")])
-
-    def test_estimated_tokens(self):
-        self.assertEqual([estimate_tokens(n) for n in (0, 1, 4, 5, 400)], [0, 1, 1, 2, 100])
 
 
 class ReadingFilesTests(SimpleTestCase):

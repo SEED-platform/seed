@@ -3,17 +3,29 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 How much an organization's agent can read: its reference library (knowledge sources) and the documents uploaded for its
-properties. Sizes are "contexts" (the searchable passages), characters, and estimated tokens. Only counts leave this module,
-never text.
+properties. Sizes are "contexts" (the searchable passages), characters, and estimated tokens. And how many tokens the agent
+has spent for each organization and user (see seed.agent.metering). Only counts leave this module, never text.
 """
 
-from django.conf import settings
-from django.db.models import Count, Q, Sum
-from django.db.models.functions import Coalesce, Length
+from datetime import timedelta
 
-from seed.agent.knowledge import default_sources, estimate_tokens, source_status
+from django.conf import settings
+from django.db.models import Count, Max, Q, Sum
+from django.db.models.functions import Coalesce, Length
+from django.utils import timezone
+
+from seed.agent.knowledge import default_sources, source_status
+from seed.agent.metering import estimate_tokens
+from seed.landing.models import SEEDUser
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
-from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, InventoryDocument, InventoryDocumentChunk, OrganizationAgent
+from seed.models import (
+    AgentKnowledgeChunk,
+    AgentKnowledgeSource,
+    AgentUsage,
+    InventoryDocument,
+    InventoryDocumentChunk,
+    OrganizationAgent,
+)
 
 
 def _usage(contexts: int, characters: int, embedded: int) -> dict:
@@ -158,3 +170,98 @@ def admin_usage() -> dict:
         totals["tokens"] += tokens
         totals["embedded_contexts"] += reference_usage["embedded_contexts"] + uploaded_usage["embedded_contexts"]
     return {"organizations": organizations, "totals": totals, "embedding_model": settings.SEED_AGENT_EMBED_MODEL or None}
+
+
+def _spent() -> dict:
+    """The aggregates of AgentUsage rows that every table of `token_usage` shows"""
+    return {
+        "requests": Count("id"),
+        "prompt_tokens": Coalesce(Sum("prompt_tokens"), 0),
+        "completion_tokens": Coalesce(Sum("completion_tokens"), 0),
+        "embedding_tokens": Coalesce(Sum("embedding_tokens"), 0),
+        "estimated_requests": Count("id", filter=Q(estimated_calls__gt=0)),
+        "last_used": Max("created"),
+    }
+
+
+def _with_total(row: dict) -> dict:
+    return {**row, "total_tokens": row["prompt_tokens"] + row["completion_tokens"] + row["embedding_tokens"]}
+
+
+def token_usage(days: int | None = None) -> dict:
+    """
+    The tokens the agent spent, for each organization and for each user in each organization, over the last `days` days (all
+    time if None). For superusers: counts and who spent them, never what was asked.
+    """
+    rows = AgentUsage.objects.all()
+    since = None
+    if days is not None:
+        since = timezone.now() - timedelta(days=days)
+        rows = rows.filter(created__gte=since)
+
+    by_organization = {row["organization_id"]: row for row in rows.values("organization_id").annotate(**_spent()).order_by()}
+    by_user = list(rows.values("organization_id", "user_id").annotate(**_spent()).order_by())
+    by_feature = list(rows.values("feature").annotate(**_spent()).order_by())
+    totals = rows.aggregate(**_spent())
+
+    users_per_organization: dict[int, int] = {}
+    for row in by_user:
+        if row["user_id"] is not None:
+            users_per_organization[row["organization_id"]] = users_per_organization.get(row["organization_id"], 0) + 1
+    enabled = dict(OrganizationAgent.objects.values_list("organization_id", "enabled"))
+    empty = dict.fromkeys(("requests", "prompt_tokens", "completion_tokens", "embedding_tokens", "estimated_requests"), 0)
+    organizations = []
+    for organization in Organization.objects.values("id", "name", "parent_org_id"):
+        spent = {key: value for key, value in by_organization.get(organization["id"], {}).items() if key != "organization_id"}
+        organizations.append(
+            _with_total(
+                {
+                    "id": organization["id"],
+                    "name": organization["name"],
+                    "parent_org_id": organization["parent_org_id"],
+                    "agent_enabled": enabled.get(organization["id"], True),
+                    "users": users_per_organization.get(organization["id"], 0),
+                    "last_used": None,
+                    **empty,
+                    **spent,
+                }
+            )
+        )
+    organizations.sort(key=lambda row: (-row["total_tokens"], row["name"].lower(), row["id"]))
+    names = {organization["id"]: organization["name"] for organization in organizations}
+
+    people = {
+        person["id"]: person
+        for person in SEEDUser.objects.filter(pk__in={row["user_id"] for row in by_user if row["user_id"] is not None}).values(
+            "id", "email", "first_name", "last_name"
+        )
+    }
+    users = []
+    for row in by_user:
+        person = people.get(row["user_id"])
+        users.append(
+            _with_total(
+                {
+                    "organization_id": row["organization_id"],
+                    "organization_name": names.get(row["organization_id"], ""),
+                    # No user: work nobody started (reading an uploaded document), or a user who has since been deleted
+                    "user_id": row["user_id"],
+                    "email": person["email"] if person else None,
+                    "name": f"{person['first_name']} {person['last_name']}".strip() if person else None,
+                    **{key: value for key, value in row.items() if key not in ("organization_id", "user_id")},
+                }
+            )
+        )
+    users.sort(key=lambda row: (-row["total_tokens"], row["organization_name"].lower(), row["email"] or ""))
+
+    labels = dict(AgentUsage.FEATURES)
+    features = [_with_total({"feature": row["feature"], "label": labels.get(row["feature"], row["feature"]), **row}) for row in by_feature]
+    features.sort(key=lambda row: -row["total_tokens"])
+
+    return {
+        "period": {"days": days, "since": since},
+        "totals": _with_total(totals),
+        "organizations": organizations,
+        "users": users,
+        "features": features,
+    }

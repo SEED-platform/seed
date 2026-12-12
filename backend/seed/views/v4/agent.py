@@ -21,12 +21,13 @@ from rest_framework.decorators import action
 from seed.agent.advisor import Advisor
 from seed.agent.documents import document_status
 from seed.agent.llm import AgentLLM, AgentLLMError
+from seed.agent.metering import UsageMeter
 from seed.agent.org_agent import OrgAgent
 from seed.agent.property_agent import PropertyAgent
 from seed.agent.tasks import index_inventory_document
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance
-from seed.models import Cycle, OrganizationAgent, PropertyView
+from seed.models import AgentUsage, Cycle, OrganizationAgent, PropertyView
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
 
@@ -76,6 +77,14 @@ def ndjson_response(request, events: Iterator[dict]) -> StreamingHttpResponse:
     response["Cache-Control"] = "no-cache, no-store"
     response["X-Accel-Buffering"] = "no"
     return response
+
+
+def metered(meter: UsageMeter, events: Iterator[dict]) -> Generator[dict]:
+    """Pass the events on, and record the tokens they spent when they end: also when the reader stops early"""
+    try:
+        yield from events
+    finally:
+        meter.record()
 
 
 def body_of(request) -> Mapping:
@@ -231,7 +240,8 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         if question is None:
             return _error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
         logger.info("SEED Agent property question: user=%s property_view=%s", request.user.pk, property_view.pk)
-        return ndjson_response(request, PropertyAgent().ask(property_view, question, history))
+        meter = self._meter(request, AgentUsage.PROPERTY_QUESTION)
+        return ndjson_response(request, metered(meter, PropertyAgent(meter=meter).ask(property_view, question, history)))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
@@ -253,7 +263,8 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
             return _error("No such property.", status.HTTP_404_NOT_FOUND)
         detail = body_of(request).get("detail") is True
         logger.info("SEED Agent advisor: user=%s property_view=%s detail=%s", request.user.pk, property_view.pk, detail)
-        return ndjson_response(request, Advisor().advise(property_view, detail=detail))
+        meter = self._meter(request, AgentUsage.ADVICE)
+        return ndjson_response(request, metered(meter, Advisor(meter=meter).advise(property_view, detail=detail)))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
@@ -285,7 +296,13 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
             return _error("No such cycle.", status.HTTP_404_NOT_FOUND)
         access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
         logger.info("SEED Agent inventory question: user=%s organization=%s cycle=%s", request.user.pk, organization.pk, cycle.pk)
-        return ndjson_response(request, OrgAgent().ask(organization, access_level_instance, cycle, question, history))
+        meter = UsageMeter(organization.id, request.user.pk, AgentUsage.INVENTORY_QUESTION)
+        events = OrgAgent(meter=meter).ask(organization, access_level_instance, cycle, question, history)
+        return ndjson_response(request, metered(meter, events))
+
+    def _meter(self, request, feature: str) -> UsageMeter:
+        """What counts the tokens of a question the request's user asks in the request's organization"""
+        return UsageMeter(self.get_organization(request, return_obj=True).id, request.user.pk, feature)
 
     def _available(self, request) -> bool:
         """Whether the agent is on for the request's organization: on for the server, and not switched off by its owner"""

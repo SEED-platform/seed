@@ -97,6 +97,50 @@ class AgentKnowledgeChunk(models.Model):
         constraints = [models.UniqueConstraint(fields=["source", "seq"], name="agent_knowledge_chunk_unique_seq")]
 
 
+class AgentUsage(models.Model):
+    """
+    The tokens one question to the SEED Agent (or the reading of one document) spent on the model server, for the organization
+    it was asked in and the user who asked. Counts only: no question, answer or text is kept. Seen by superusers alone
+    (see seed.agent.usage.token_usage).
+    """
+
+    PROPERTY_QUESTION = "property_question"
+    INVENTORY_QUESTION = "inventory_question"
+    ADVICE = "advice"
+    INDEXING = "indexing"
+    FEATURES = (
+        (PROPERTY_QUESTION, "Property question"),
+        (INVENTORY_QUESTION, "Inventory question"),
+        (ADVICE, "Efficiency measures"),
+        (INDEXING, "Reading documents"),
+    )
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="agent_usage")
+    # Empty for work no user started (reading an uploaded document), and for users who were deleted
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    feature = models.CharField(max_length=30, choices=FEATURES)
+    created = models.DateTimeField(auto_now_add=True)
+    chat_model = models.CharField(max_length=255, blank=True, default="")
+    chat_calls = models.PositiveIntegerField(default=0)
+    prompt_tokens = models.PositiveBigIntegerField(default=0)
+    completion_tokens = models.PositiveBigIntegerField(default=0)
+    embedding_model = models.CharField(max_length=255, blank=True, default="")
+    embedding_calls = models.PositiveIntegerField(default=0)
+    embedding_tokens = models.PositiveBigIntegerField(default=0)
+    # Calls whose tokens were estimated from the text's length, because the model server did not report them
+    estimated_calls = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-created", "-id"]
+        indexes = [
+            models.Index(fields=["organization", "created"], name="agent_usage_org_created"),
+            models.Index(fields=["user", "created"], name="agent_usage_user_created"),
+        ]
+
+    def __str__(self):
+        return f"Agent usage {self.pk}: organization {self.organization_id}"
+
+
 @receiver(post_save, sender=Organization)
 def create_blank_agent(sender, instance, created, **kwargs):
     """Every new organization gets an agent, which knows nothing until its owner adds knowledge"""

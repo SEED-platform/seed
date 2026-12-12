@@ -16,7 +16,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 
 from seed.agent.knowledge import ALLOWED_EXTENSIONS, UnknownDefaultError, add_defaults
 from seed.agent.tasks import index_knowledge_source, queue_pending, run_in_background
-from seed.agent.usage import admin_usage, config_summary, source_summary
+from seed.agent.usage import admin_usage, config_summary, source_summary, token_usage
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import AgentKnowledgeSource, OrganizationAgent
@@ -71,6 +71,34 @@ ADMIN_USAGE_SCHEMA = {
     },
     "embedding_model": "string",
 }
+SPENT_FIELDS = {
+    "requests": "integer",
+    "prompt_tokens": "integer",
+    "completion_tokens": "integer",
+    "embedding_tokens": "integer",
+    "total_tokens": "integer",
+    "estimated_requests": "integer",
+    "last_used": "string",
+}
+TOKEN_USAGE_SCHEMA = {
+    "period": {"days": "integer", "since": "string"},
+    "totals": SPENT_FIELDS,
+    "organizations": [
+        {"id": "integer", "name": "string", "parent_org_id": "integer", "agent_enabled": "boolean", "users": "integer", **SPENT_FIELDS}
+    ],
+    "users": [
+        {
+            "organization_id": "integer",
+            "organization_name": "string",
+            "user_id": "integer",
+            "email": "string",
+            "name": "string",
+            **SPENT_FIELDS,
+        }
+    ],
+    "features": [{"feature": "string", "label": "string", **SPENT_FIELDS}],
+}
+MAX_TOKEN_USAGE_DAYS = 3650
 
 
 def _error(message: str, code: int = status.HTTP_400_BAD_REQUEST) -> JsonResponse:
@@ -224,6 +252,33 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         if not settings.SEED_AGENT_ENABLED:
             return self._disabled()
         return JsonResponse(admin_usage())
+
+    @extend_schema(
+        parameters=[
+            AutoSchemaHelper.query_integer_field(
+                "days", False, f"Only count the last this many days (1 to {MAX_TOKEN_USAGE_DAYS}); all time if left out"
+            )
+        ],
+        responses={200: AutoSchemaHelper.schema_factory(TOKEN_USAGE_SCHEMA)},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
+    @action(detail=False, methods=["GET"], url_path=r"admin/token_usage")
+    def tokens(self, request):
+        """
+        The tokens the agent has spent, by organization and by user, for superusers: who asked and how much it cost, never
+        what was asked
+        """
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        days = None
+        if request.query_params.get("days"):
+            try:
+                days = int(request.query_params["days"])
+            except ValueError:
+                days = 0
+            if not 1 <= days <= MAX_TOKEN_USAGE_DAYS:
+                return _error(f"days must be a whole number from 1 to {MAX_TOKEN_USAGE_DAYS}.")
+        return JsonResponse(token_usage(days))
 
     @staticmethod
     def _disabled() -> JsonResponse:

@@ -27,8 +27,9 @@ from django.db import transaction
 
 from seed.agent.documents import EMBED_BATCH_SIZE, UnreadableDocumentError, chunk_text, embed_chunks
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
+from seed.agent.metering import UsageMeter
 from seed.lib.superperms.orgs.models import Organization
-from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource
+from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, AgentUsage
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,6 @@ BUNDLED_DIR = Path(__file__).parent / "defaults"
 ALLOWED_EXTENSIONS = ("pdf", "txt", "md", "json", "csv")
 MAX_CHUNKS_PER_SOURCE = 20_000
 INSERT_BATCH_SIZE = 1000
-CHARACTERS_PER_TOKEN = 4  # the usual rough estimate; the agent has no tokenizer of its own
 _PAGE_MARKER = re.compile(r"\f\[page (\d+)\]\n")
 _TITLE_FIELDS = ("name", "title", "measure_name", "measure", "id")
 
@@ -61,10 +61,6 @@ class DefaultKnowledge:
     kind: int
     description: str
     read: Callable[[], list[Piece]]
-
-
-def estimate_tokens(characters: int) -> int:
-    return -(-characters // CHARACTERS_PER_TOKEN)
 
 
 # --- the TKBL catalog ---------------------------------------------------------------------------------------------------
@@ -356,16 +352,20 @@ def index_source(source: AgentKnowledgeSource, llm: LanguageModel | None = None)
             )
         _save_state(source, error="")
 
+    # Whoever added the source is charged for reading it; a default added by no known user is the organization's alone
+    meter = UsageMeter(source.organization_id, source.uploaded_by_id, AgentUsage.INDEXING)
     try:
-        embed_source(source, llm)
+        embed_source(source, llm, meter)
     except AgentLLMError as exc:
         logger.warning("Embedding agent knowledge source %s failed: %s", source.pk, exc)
+    finally:
+        meter.record()
     return STATUS_INDEXED
 
 
-def embed_source(source: AgentKnowledgeSource, llm: LanguageModel | None = None) -> int:
+def embed_source(source: AgentKnowledgeSource, llm: LanguageModel | None = None, meter: UsageMeter | None = None) -> int:
     """Embed the source's passages that have no vector from the model in use; returns how many were embedded"""
-    llm = llm or AgentLLM()
+    llm = llm or AgentLLM(meter=meter)
     if not llm.has_semantic_search:
         return 0
     pending = source.chunks.exclude(embedding_id=llm.embedding_id).order_by("seq")

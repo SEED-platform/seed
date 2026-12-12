@@ -183,7 +183,29 @@ user to contact the administrator with the steps in the next section. It also wa
 agent is set up but its model server cannot be reached.
 
 Superusers also have **Organizations > Agent Admin**, which lists every organization's agent size
-(reference sources, property documents, contexts, and estimated tokens, counts only).
+(reference sources, property documents, contexts, and estimated tokens, counts only), and below it
+the **tokens the agent has spent**: a table per organization and a table per user in each
+organization, over the last 7, 30, 90 or 365 days or all time. See `Token usage`_.
+
+Token usage
+-----------
+
+Every question to the agent (about a property, about the inventory, or for efficiency measures)
+records the tokens the model server spent on it, for the organization it was asked in and the user
+who asked: prompt tokens (what was sent to the model), completion tokens (what it wrote), and
+embedding tokens (searching the documents). Reading an uploaded document or reference source
+records its embedding tokens, for the user who added the source, or for the organization alone when
+nobody is known (documents uploaded to a building). One row is kept for each question, with the
+number of calls it made; no question, answer, or document text is kept.
+
+Servers report their own token counts. When a server leaves them out (or, like LM Studio for
+embeddings, sends zeros), SEED estimates them from the length of the text (about four characters per
+token) and marks the row, and the Agent Admin tables show how many requests were estimated. A
+reader that leaves in the middle of an answer is still charged for what was generated. If a user is
+deleted, their rows stay and are shown without a name; deleting an organization deletes its rows.
+
+Only superusers see the tables. Owners and members of an organization cannot, and no organization
+sees another's use.
 
 Setting up the server (for administrators)
 ------------------------------------------
@@ -292,6 +314,8 @@ Data isolation
   keeps the status code only), and the client does not follow redirects, which would carry the
   prompt and the API key elsewhere.
 * Logs record the user, organization, and counts, never questions or document text.
+* Token usage is counts only (see `Token usage`_), is kept for the organization and user it was
+  spent for, and is returned only to superusers.
 
 API
 ---
@@ -310,13 +334,18 @@ for details. Questions stream newline-delimited JSON events: ``status``, ``sourc
 * ``POST knowledge/defaults/``, ``POST knowledge/upload/``, ``DELETE knowledge/{id}/``,
   ``POST knowledge/{id}/reindex/``: owners only
 * ``GET admin/usage/``: every organization's agent size, superusers only (takes no ``organization_id``)
+* ``GET admin/token_usage/``: the tokens spent by each organization and by each user in each
+  organization, superusers only (takes no ``organization_id``). ``?days=N`` (1 to 3650) limits it to
+  the last N days; leave it out for all time
 
 Testing
 -------
 
 Most agent tests use a scripted stand-in for the model (``seed/tests/test_agent.py`` and
 ``seed/tests/test_agent_knowledge.py``), so they run anywhere and check the plumbing exactly:
-isolation, permissions, filters, retrieval, sizes.
+isolation, permissions, filters, retrieval, sizes. ``seed/tests/test_agent_metering.py`` checks the
+token counts against a small model server that runs inside the test (so reported and missing usage,
+streamed replies and readers that leave are real HTTP), and the superuser-only usage tables.
 
 ``seed/tests/test_agent_live.py`` runs a **real model**. It skips unless ``SEED_AGENT_LIVE_LLM=1``
 is set and the model server answers, so CI and ordinary runs never need one:
