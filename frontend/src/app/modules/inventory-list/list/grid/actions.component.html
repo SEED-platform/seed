@@ -51,17 +51,21 @@
       <span>{{ t('Only Show Populated Columns') }}</span>
     </button>
     @if (!groupMode) {
-      <!-- Access Levels -->
-      <mat-divider class="my-0"></mat-divider>
-      <span class="text-sm text-secondary" id="inventory-actions-access-levels">{{ t('Access Levels') }}</span>
-      <div role="group" aria-labelledby="inventory-actions-access-levels">
-        @if (type === 'properties') {
-          <button [disabled]="!hasSelection" (click)="openAliChangeModal()" mat-menu-item>{{ t('Edit') }}</button>
-        }
-        <button class="text-secondary" (click)="toggleAccessLevels.emit()" mat-menu-item>
-          {{ showAccessLevelInstances ? t('Hide') : t('Show') }}
-        </button>
-      </div>
+      <!-- Access Levels (tax lots only have the show / hide item, so they need levels to have a section) -->
+      @if (type === 'properties' || hasAccessLevels) {
+        <mat-divider class="my-0"></mat-divider>
+        <span class="text-sm text-secondary" id="inventory-actions-access-levels">{{ t('Access Levels') }}</span>
+        <div role="group" aria-labelledby="inventory-actions-access-levels">
+          @if (type === 'properties') {
+            <button [disabled]="!hasSelection" (click)="openAliChangeModal()" mat-menu-item>{{ t('Edit') }}</button>
+          }
+          @if (hasAccessLevels) {
+            <button class="text-secondary" (click)="toggleAccessLevels.emit()" mat-menu-item>
+              {{ showAccessLevelInstances ? t('Hide') : t('Show') }}
+            </button>
+          }
+        </div>
+      }
       <!-- Analyses -->
       @if (type === 'properties') {
         <mat-divider class="my-0"></mat-divider>

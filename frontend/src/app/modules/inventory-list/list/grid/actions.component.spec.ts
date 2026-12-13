@@ -1,6 +1,8 @@
 import { DOCUMENT } from '@angular/core'
+import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
+import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { BehaviorSubject, of } from 'rxjs'
 import type { ConfigResponse, Organization } from '@seed/api'
 import { AuditTemplateService, ConfigService, InventoryService, OrganizationService } from '@seed/api'
@@ -74,5 +76,57 @@ describe('ActionsComponent Salesforce update', () => {
     component.type = 'properties'
     component.groupMode = true
     expect(component.showSalesforceUpdate).toBe(false)
+  })
+})
+
+describe('ActionsComponent access levels menu', () => {
+  let fixture: ComponentFixture<ActionsComponent>
+
+  const open = async ({ levels, type = 'properties', shown = true }: { levels: string[]; type?: 'properties' | 'taxlots'; shown?: boolean }) => {
+    await TestBed.configureTestingModule({
+      imports: [ActionsComponent, MatIconTestingModule, getTranslocoTestingModule()],
+      providers: [
+        { provide: AuditTemplateService, useValue: {} },
+        { provide: ConfigService, useValue: { config$: of({ integrations: { salesforce: false, better: false } } as ConfigResponse) } },
+        { provide: InventoryService, useValue: {} },
+        { provide: MatDialog, useValue: {} },
+        { provide: OrganizationService, useValue: { currentOrganization$: of({ access_level_names: levels } as Organization) } },
+        { provide: SnackBarService, useValue: {} },
+      ],
+    }).compileComponents()
+
+    fixture = TestBed.createComponent(ActionsComponent)
+    fixture.componentInstance.type = type
+    fixture.componentInstance.selectedStateIds = []
+    fixture.componentInstance.selectedViewIds = []
+    fixture.componentInstance.showAccessLevelInstances = shown
+    fixture.detectChanges()
+    ;(fixture.nativeElement as HTMLElement).querySelector('button').click()
+    fixture.detectChanges()
+    await fixture.whenStable()
+    return [...document.querySelectorAll('.mat-mdc-menu-panel [mat-menu-item], .mat-mdc-menu-panel #inventory-actions-access-levels')].map(
+      (item) => item.textContent.trim(),
+    )
+  }
+
+  it('offers to hide or show the access levels when the org has levels below its root', async () => {
+    expect(await open({ levels: ['Root', 'Building'] })).toContain('Hide')
+  })
+
+  it('offers to show them when they are hidden', async () => {
+    const items = await open({ levels: ['Root', 'Building'], shown: false })
+    expect(items).toContain('Show')
+    expect(items).not.toContain('Hide')
+  })
+
+  it('has no show / hide item when the org only has a root level, but still lets properties be edited', async () => {
+    const items = await open({ levels: ['Root'] })
+    expect(items).toContain('Edit')
+    expect(items).not.toContain('Hide')
+    expect(items).not.toContain('Show')
+  })
+
+  it('has no empty Access Levels section for tax lots in an org without levels', async () => {
+    expect(await open({ levels: ['Root'], type: 'taxlots' })).not.toContain('Access Levels')
   })
 })

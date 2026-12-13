@@ -72,6 +72,11 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   organization: Organization | null = null
   salesforceDeploymentEnabled = false
 
+  // The levels below the organization's root, which the list shows as columns that can be hidden
+  get hasAccessLevels(): boolean {
+    return (this.organization?.access_level_names?.length ?? 0) > 1
+  }
+
   // The property-level Salesforce integration, not Building Benchmarking (bb_salesforce_enabled), which is for the portfolio summary
   get showSalesforceUpdate(): boolean {
     return (
