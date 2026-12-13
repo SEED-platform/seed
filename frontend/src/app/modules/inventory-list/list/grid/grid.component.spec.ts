@@ -296,4 +296,32 @@ describe('InventoryGridComponent server-side filtering', () => {
       expect(component.gridApi.getColumn('notes_count').isSortable()).toBe(true)
     })
   })
+
+  describe('Labels column', () => {
+    const width = (colId: string) => component.gridApi.getColumn(colId).getActualWidth()
+
+    it('starts as narrow as the other shortcut columns', () => {
+      expect(width('labels')).toBe(width('merged_indicator'))
+    })
+
+    it('opens wide and shrinks back to its collapsed width', () => {
+      const collapsed = width('labels')
+
+      component.toggleLabels()
+      expect(width('labels')).toBeGreaterThan(collapsed)
+
+      component.toggleLabels()
+      expect(width('labels')).toBe(collapsed)
+    })
+
+    it('shrinks back after being resized by hand', () => {
+      const collapsed = width('labels')
+      component.gridApi.setColumnWidths([{ key: 'labels', newWidth: 150 }])
+
+      component.toggleLabels()
+      component.toggleLabels()
+
+      expect(width('labels')).toBe(collapsed)
+    })
+  })
 })
