@@ -365,6 +365,7 @@ describe('InventoryComponent agent result', () => {
   let inventoryService: jasmine.SpyObj<InventoryService>
 
   beforeEach(() => {
+    sessionStorage.clear()
     gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['setFilterModel', 'applyColumnState', 'getFilterModel'])
     gridApi.getFilterModel.and.callFake(() => structuredClone(gridApi.setFilterModel.calls.mostRecent()?.args[0] ?? {}))
     inventoryService = jasmine.createSpyObj<InventoryService>('InventoryService', ['getAgInventory'])
@@ -377,6 +378,7 @@ describe('InventoryComponent agent result', () => {
       appliedLabels: [],
       chunk: 100,
       columnDefs: [{ field: 'site_eui_1' }, { field: 'city_2' }],
+      currentUser: { id: 7 },
       cycle: { organization: 1 },
       cycleId: 2,
       gridApi,
@@ -392,12 +394,133 @@ describe('InventoryComponent agent result', () => {
     refresh = spyOn(component.refreshInventory$, 'next')
   })
 
+  afterEach(() => {
+    sessionStorage.clear()
+  })
+
+  // The list as it is when the user comes back to it, after leaving it
+  const comeBack = (fields: Record<string, unknown> = {}) => {
+    const returned = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      type: 'properties',
+      currentUser: { id: 7 },
+      orgId: 1,
+      cycleId: 2,
+      ...fields,
+    })
+    returned.restoreAgentViewIds()
+    return returned.agentViewIds
+  }
+
   // The body of the latest inventory request
   const requestBody = () => {
     component.loadInventory().subscribe()
     TestBed.tick()
     return inventoryService.getAgInventory.calls.mostRecent().args[1]
   }
+
+  describe('coming back to the list', () => {
+    it("limits the inventory again to the records of a result that its filters alone don't find", () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      expect(comeBack()).toEqual([4, 5, 6])
+    })
+
+    it('has no records to limit the inventory to for a result that its filters find, which are saved with the filters', () => {
+      component.onAgentApplied(agentResult({ exact: true }))
+
+      expect(comeBack()).toBeNull()
+    })
+
+    it('forgets the records when a result that its filters find replaces them', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      component.onAgentApplied(agentResult({ exact: true }))
+
+      expect(comeBack()).toBeNull()
+    })
+
+    it('forgets the records when the result is cleared', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      component.onAgentCleared()
+
+      expect(comeBack()).toBeNull()
+    })
+
+    it('forgets the records when the chip is removed', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      component.onAgentViewIdsRemoved()
+      TestBed.tick()
+
+      expect(comeBack()).toBeNull()
+    })
+
+    it('forgets the records when the cycle changes', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      Object.assign(component, { cycles: [{ id: 3 }], cycleId$: new Subject<number>(), _fetchAppliedLabels: () => undefined })
+      component.onCycleChange(3)
+
+      expect(comeBack()).toBeNull()
+      expect(comeBack({ cycleId: 3 })).toBeNull()
+    })
+
+    it('is for the cycle, organization and user of the result, and not for tax lots', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      expect(comeBack({ cycleId: 3 })).toBeNull()
+      expect(comeBack({ orgId: 2 })).toBeNull()
+      expect(comeBack({ currentUser: { id: 8 } })).toBeNull()
+      expect(comeBack({ type: 'taxlots' })).toBeNull()
+      expect(comeBack()).toEqual([4, 5, 6])
+    })
+
+    it('shows the result, not the filters from before it, when the user comes back', () => {
+      const user = { id: 7, org_user_id: 3, settings: { ...component.userSettings, profile: { list: {} } } }
+      Object.assign(component, { currentUser: user, userSettings: user.settings })
+      component.onAgentApplied(agentResult({ exact: true }))
+
+      const returned = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+        type: 'properties',
+        orgId: 1,
+        labelMap: {},
+      })
+      returned.setDependencies([[], user, [{ id: 2 }], [], []] as never)
+
+      expect(returned.filters).toEqual(filterModel)
+      expect(returned.sorts).toEqual(['-site_eui_1'])
+    })
+
+    describe('when the list loads', () => {
+      const load = (cycleId: number) => {
+        const returned = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+          type: 'properties',
+          orgId: 1,
+          labelMap: {},
+        })
+        const user = { id: 7, org_user_id: 3, settings: { cycleId, profile: { list: {} } } }
+        returned.setDependencies([[], user, [{ id: 2 }, { id: 3 }], [], []] as never)
+        return returned.agentViewIds
+      }
+
+      it("limits the inventory to the result's records for the cycle it shows", () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+
+        expect(load(2)).toEqual([4, 5, 6])
+      })
+
+      it('does not for another cycle', () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+
+        expect(load(3)).toBeNull()
+      })
+    })
+
+    it('keeps nothing before the user, organization and cycle are known', () => {
+      Object.assign(component, { currentUser: undefined })
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      expect(component.agentViewIds).toEqual([4, 5, 6])
+      expect(comeBack()).toBeNull()
+    })
+  })
 
   describe('limiting the inventory to its records', () => {
     it("doesn't limit the inventory without a result", () => {

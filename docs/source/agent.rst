@@ -266,6 +266,12 @@ Inventory questions
     which is shown with the result and given to the model, and a filter by building ids is
     applied to the grid, as for meter based questions.
 
+    A result that is applied to the grid stays there when the user leaves the list and comes back.
+    Filters on columns are saved with the user's other grid filters. A filter by building ids is
+    kept for the browser tab only, since it lists the buildings that were found at that time:
+    changing the cycle or organization, applying another result, or removing the "Agent result"
+    chip clears it.
+
 Energy efficiency advice
     The property's **Recommend measures** action. It reads the property's Uniformat-coded
     elements (``Element``) and orders its systems by remaining service life, then age. Without
