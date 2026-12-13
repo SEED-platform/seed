@@ -26,7 +26,6 @@ MAX_TERM_CHARS = 40
 MAX_TERMS = 10
 EVIDENCE_PER_BUILDING = 3
 SNIPPET_CHARS = 90  # on either side of the word found in a document
-MAX_ROWS = 20_000  # per source; a safety limit for a very large portfolio
 
 ELEMENT = "element"
 MEASURE = "measure"
@@ -63,14 +62,40 @@ def snippet(text: str, terms: Sequence[str]) -> str:
     return redact(("…" if start else "") + excerpt + ("…" if end < len(text) else ""))
 
 
-def find_mentions(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
+def mentioning(views, terms: Sequence[str]) -> set[int]:
     """
-    Property id -> evidence, for the properties of the property views that mention any of the terms. `views` is a queryset
-    that the caller has already limited to what the user may see, and is the only thing read.
+    Ids of the properties of the property views that mention any of the terms. `views` is a queryset that the caller has
+    already limited to what the user may see, and is the only thing read. Nothing is capped, so "without" is exact too.
     """
     if not terms:
-        return {}
+        return set()
     property_ids = views.values("property_id")
+    found = set(
+        Element.objects.filter(property_id__in=property_ids)
+        .filter(any_term(["description", "code__category"], terms))
+        .values_list("property_id", flat=True)
+        .distinct()
+    )
+    states = (
+        PropertyMeasure.objects.filter(property_state_id__in=views.values("state_id"))
+        .filter(any_term(["property_measure_name", "measure__display_name", "description"], terms))
+        .values("property_state_id")
+    )
+    found.update(views.filter(state_id__in=states).values_list("property_id", flat=True))
+    found.update(
+        InventoryDocumentChunk.objects.filter(document__property_id__in=property_ids)
+        .filter(any_term(["text"], terms))
+        .values_list("document__property_id", flat=True)
+        .distinct()
+    )
+    return found
+
+
+def evidence(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
+    """
+    Property id -> why it mentions the terms, at most EVIDENCE_PER_BUILDING items each. For the few property views an
+    answer shows, so each is read on its own.
+    """
     found: dict[int, list[Evidence]] = {}
 
     def add(property_id: int, kind: str, text: str) -> None:
@@ -78,37 +103,37 @@ def find_mentions(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
         if len(items) < EVIDENCE_PER_BUILDING and not any(item.text == text for item in items):
             items.append(Evidence(kind, text))
 
-    elements = (
-        Element.objects.filter(property_id__in=property_ids)
-        .filter(any_term(["description", "code__category"], terms))
-        .select_related("code")
-        .order_by("property_id", "id")[:MAX_ROWS]
-    )
-    for element in elements:
-        label = element.code.category.capitalize() if element.code.category.isupper() else element.code.category
-        installed = f", installed {element.installation_date.isoformat()}" if element.installation_date else ""
-        what = f"{element.description} ({label})" if element.description else label
-        add(element.property_id, ELEMENT, f"{what}{installed}")
+    for state_id, property_id in views.values_list("state_id", "property_id"):
+        elements = (
+            Element.objects.filter(property_id=property_id)
+            .filter(any_term(["description", "code__category"], terms))
+            .select_related("code")
+            .order_by("id")[:EVIDENCE_PER_BUILDING]
+        )
+        for element in elements:
+            label = element.code.category.capitalize() if element.code.category.isupper() else element.code.category
+            installed = f", installed {element.installation_date.isoformat()}" if element.installation_date else ""
+            what = f"{element.description} ({label})" if element.description else label
+            add(property_id, ELEMENT, f"{what}{installed}")
 
-    property_of_state = dict(views.values_list("state_id", "property_id"))
-    measures = (
-        PropertyMeasure.objects.filter(property_state_id__in=list(property_of_state))
-        .filter(any_term(["property_measure_name", "measure__display_name", "description"], terms))
-        .select_related("measure")
-        .order_by("property_state_id", "id")[:MAX_ROWS]
-    )
-    for item in measures:
-        status = item.get_implementation_status_display().lower()
-        add(property_of_state[item.property_state_id], MEASURE, f"{item.property_measure_name or item.measure.display_name} ({status})")
+        measures = (
+            PropertyMeasure.objects.filter(property_state_id=state_id)
+            .filter(any_term(["property_measure_name", "measure__display_name", "description"], terms))
+            .select_related("measure")
+            .order_by("id")[:EVIDENCE_PER_BUILDING]
+        )
+        for item in measures:
+            status = item.get_implementation_status_display().lower()
+            add(property_id, MEASURE, f"{item.property_measure_name or item.measure.display_name} ({status})")
 
-    chunks = (
-        InventoryDocumentChunk.objects.filter(document__property_id__in=property_ids)
-        .filter(any_term(["text"], terms))
-        .select_related("document")
-        .order_by("document__property_id", "document_id", "seq")[:MAX_ROWS]
-    )
-    for chunk in chunks:
-        page = f", page {chunk.page}" if chunk.page else ""
-        add(chunk.document.property_id, DOCUMENT, f"{chunk.document.filename}{page}: {snippet(chunk.text, terms)}")
+        chunks = (
+            InventoryDocumentChunk.objects.filter(document__property_id=property_id)
+            .filter(any_term(["text"], terms))
+            .select_related("document")
+            .order_by("document_id", "seq")[:EVIDENCE_PER_BUILDING]
+        )
+        for chunk in chunks:
+            page = f", page {chunk.page}" if chunk.page else ""
+            add(property_id, DOCUMENT, f"{chunk.document.filename}{page}: {snippet(chunk.text, terms)}")
 
-    return found
+    return {property_id: items for property_id, items in found.items() if items}

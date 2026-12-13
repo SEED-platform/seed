@@ -140,6 +140,20 @@ class BuildingSearchTests(AccessLevelBaseTestCase):
         facts = json.loads(llm.stream_calls[0][-1]["content"].split("Facts:\n", 1)[1])
         self.assertEqual(facts["assumptions"], [NO_MENTION_NOTE])
 
+    def test_every_mention_counts_however_many_another_building_has(self):
+        # one building with far more mentions than the evidence shows, and the last one created
+        self.add_document(self.alpha, "boiler-log.idf", " ".join(["The boiler was serviced. " + "x" * 1200] * 60))
+        self.add_element(self.echo, "D302001", "Spare boiler", date(2020, 1, 1))
+
+        _, by_type, _ = self.ask(BOILERS)
+        result = by_type["result"][0]
+        self.assertIn(self.echo.id, result["view_ids"])
+        evidence = {entry["name"]: entry["items"] for entry in result["evidence"]}
+        self.assertEqual(len(evidence["Alpha Tower"]), 3)
+
+        _, by_type, _ = self.ask({"conditions": [{"field": "search", "op": "not_mentions", "value": ["boiler"]}]})
+        self.assertEqual(by_type["result"][0]["view_ids"], [self.beta.id])
+
     def test_words_that_are_too_short_are_not_searched(self):
         events, by_type, _ = self.ask({"conditions": [{"field": "search", "op": "mentions", "value": ["a", "be"]}]})
 

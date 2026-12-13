@@ -28,7 +28,7 @@ from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.metrics import ENERGY_USE, METRICS, MONTH_NUMBERS, SEASONS, Metric, MetricData, metric_data, months_metric
 from seed.agent.property_agent import clean_history
-from seed.agent.search import MIN_TERM_CHARS, Evidence, clean_terms, find_mentions
+from seed.agent.search import MIN_TERM_CHARS, Evidence, clean_terms, evidence, mentioning
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
 from seed.models import Column, Cycle, PropertyView
 from seed.utils.search import FilterError
@@ -171,7 +171,7 @@ class Resolved:
     metrics: list[tuple[Metric, str, float, float | None]] = field(default_factory=list)  # metric, op, value, value_to
     metric_data: dict[str, MetricData] = field(default_factory=dict)  # metric name -> its values and the period of readings
     searches: list[tuple[list[str], bool]] = field(default_factory=list)  # the words to look for, and whether to want their absence
-    evidence: dict[int, list[Evidence]] = field(default_factory=dict)  # property id -> why it matched a search, once matched
+    evidence: dict[int, list[Evidence]] = field(default_factory=dict)  # property id -> why it matched a search, for the views shown
     interpretation: list[dict] = field(default_factory=list)
     assumptions: list[str] = field(default_factory=list)
 
@@ -495,15 +495,19 @@ class OrgAgent:
             rows = [(view_id, property_id) for view_id, property_id in rows if property_id in keep]
 
         for words, absent in resolved.searches:
-            found = find_mentions(views, words)
-            if absent:
-                rows = [row for row in rows if row[1] not in found]
-                continue
-            rows = [row for row in rows if row[1] in found]
-            for _, property_id in rows:
-                known = resolved.evidence.setdefault(property_id, [])
-                known.extend(item for item in found[property_id] if item not in known)
+            found = mentioning(views, words)
+            rows = [row for row in rows if (row[1] in found) != absent]
         return rows
+
+    def gather_evidence(self, resolved: Resolved, view_ids: Sequence[int]) -> None:
+        """Why the shown views matched each search for what they have"""
+        views = PropertyView.objects.filter(id__in=view_ids)
+        for words, absent in resolved.searches:
+            if absent:
+                continue
+            for property_id, items in evidence(views, words).items():
+                known = resolved.evidence.setdefault(property_id, [])
+                known.extend(item for item in items if item not in known)
 
     def facts(
         self, plan: Plan, resolved: Resolved, rows: list[tuple[int, int]], total: int, organization: Organization, cycle: Cycle
@@ -540,6 +544,7 @@ class OrgAgent:
         if ranked_by:
             missing = -math.inf if descending else math.inf
             ordered = sorted(view_ids, key=lambda view_id: numbers[ranked_by.id].get(view_id, missing), reverse=descending)
+        self.gather_evidence(resolved, ordered[:TOP_ROWS])
         top_views = {view.id: view for view in PropertyView.objects.filter(id__in=ordered[:TOP_ROWS]).select_related("state")}
         top = []
         for view_id in ordered[:TOP_ROWS]:
