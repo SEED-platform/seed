@@ -11,6 +11,7 @@ import {
   output,
   ViewEncapsulation,
 } from '@angular/core'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { filter, Subject, takeUntil } from 'rxjs'
 import { Animations } from '@seed/animations'
 import { MaterialImports } from '@seed/materials'
@@ -26,7 +27,7 @@ import type { AlertAppearance, AlertType } from './alert.types'
   changeDetection: ChangeDetectionStrategy.OnPush,
   animations: Animations,
   exportAs: 'seedAlert',
-  imports: [MaterialImports],
+  imports: [TranslocoPipe, MaterialImports],
 })
 export class AlertComponent implements OnInit, OnDestroy {
   private _alertService = inject(AlertService)

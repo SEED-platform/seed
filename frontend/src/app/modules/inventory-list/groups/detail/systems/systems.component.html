@@ -65,7 +65,14 @@
               <tr class="border-b hover:bg-default">
                 <td class="w-8 px-1 py-2 text-center">
                   @if (system.services?.length) {
-                    <button class="scale-75" (click)="toggleServices(system.id)" mat-icon-button matTooltip="Toggle Services">
+                    <button
+                      class="scale-75"
+                      [attr.aria-label]="'Toggle Services' | transloco"
+                      [attr.aria-expanded]="expandedSystems.has(system.id)"
+                      [matTooltip]="'Toggle Services' | transloco"
+                      (click)="toggleServices(system.id)"
+                      mat-icon-button
+                    >
                       <mat-icon
                         class="text-secondary transition-transform"
                         [class.rotate-180]="expandedSystems.has(system.id)"
@@ -102,13 +109,31 @@
                     <span class="mr-1 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-600">
                       {{ system.services?.length ?? 0 }} {{ (system.services?.length ?? 0) === 1 ? 'service' : 'services' }}
                     </span>
-                    <button class="scale-75" (click)="createService(system)" mat-icon-button matTooltip="Add Service">
+                    <button
+                      class="scale-75"
+                      [attr.aria-label]="'Add Service' | transloco"
+                      [matTooltip]="'Add Service' | transloco"
+                      (click)="createService(system)"
+                      mat-icon-button
+                    >
                       <mat-icon class="fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
                     </button>
-                    <button class="scale-75" (click)="editSystem(system)" mat-icon-button matTooltip="Edit System">
+                    <button
+                      class="scale-75"
+                      [attr.aria-label]="'Edit System' | transloco"
+                      [matTooltip]="'Edit System' | transloco"
+                      (click)="editSystem(system)"
+                      mat-icon-button
+                    >
                       <mat-icon class="fill-cyan-600" svgIcon="fa-solid:pencil"></mat-icon>
                     </button>
-                    <button class="scale-75" (click)="deleteSystem(system)" mat-icon-button matTooltip="Delete System">
+                    <button
+                      class="scale-75"
+                      [attr.aria-label]="'Delete System' | transloco"
+                      [matTooltip]="'Delete System' | transloco"
+                      (click)="deleteSystem(system)"
+                      mat-icon-button
+                    >
                       <mat-icon class="fill-red-700" svgIcon="fa-solid:trash"></mat-icon>
                     </button>
                   </div>
@@ -135,10 +160,22 @@
                               <button class="h-7 text-xs" (click)="viewServiceDetail(system, service)" mat-stroked-button>
                                 View Details
                               </button>
-                              <button class="scale-75" (click)="editService(system, service)" mat-icon-button matTooltip="Edit Service">
+                              <button
+                                class="scale-75"
+                                [attr.aria-label]="'Edit Service' | transloco"
+                                [matTooltip]="'Edit Service' | transloco"
+                                (click)="editService(system, service)"
+                                mat-icon-button
+                              >
                                 <mat-icon class="fill-cyan-600" svgIcon="fa-solid:pencil"></mat-icon>
                               </button>
-                              <button class="scale-75" (click)="deleteService(system, service)" mat-icon-button matTooltip="Delete Service">
+                              <button
+                                class="scale-75"
+                                [attr.aria-label]="'Delete Service' | transloco"
+                                [matTooltip]="'Delete Service' | transloco"
+                                (click)="deleteService(system, service)"
+                                mat-icon-button
+                              >
                                 <mat-icon class="fill-red-700" svgIcon="fa-solid:trash"></mat-icon>
                               </button>
                             </td>

@@ -149,10 +149,15 @@
           <div class="-mt-1 flex items-center gap-1 text-sm">
             <span class="mr-1 text-secondary">{{ t('Currently Viewing:') }}</span>
             <span class="font-semibold">{{ currentCycleGoal.current_cycle.name }}</span>
-            <button [title]="t('Edit cycle')" (click)="openEditCycleGoal()" mat-icon-button>
+            <button [attr.aria-label]="'Edit cycle' | transloco" [title]="t('Edit cycle')" (click)="openEditCycleGoal()" mat-icon-button>
               <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
             </button>
-            <button [title]="t('Delete cycle')" (click)="openDeleteCycleGoal()" mat-icon-button>
+            <button
+              [attr.aria-label]="'Delete cycle' | transloco"
+              [title]="t('Delete cycle')"
+              (click)="openDeleteCycleGoal()"
+              mat-icon-button
+            >
               <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
             </button>
           </div>
@@ -258,10 +263,22 @@
                     >
                   }
                   <span>{{ propertiesPagination.start }}–{{ propertiesPagination.end }} of {{ propertiesPagination.total }}</span>
-                  <button [disabled]="!propertiesPagination.has_previous" (click)="changePage(propertyPage - 1)" mat-icon-button>
+                  <button
+                    [attr.aria-label]="'Previous page' | transloco"
+                    [matTooltip]="'Previous page' | transloco"
+                    [disabled]="!propertiesPagination.has_previous"
+                    (click)="changePage(propertyPage - 1)"
+                    mat-icon-button
+                  >
                     <mat-icon class="icon-size-4" svgIcon="fa-solid:chevron-left"></mat-icon>
                   </button>
-                  <button [disabled]="!propertiesPagination.has_next" (click)="changePage(propertyPage + 1)" mat-icon-button>
+                  <button
+                    [attr.aria-label]="'Next page' | transloco"
+                    [matTooltip]="'Next page' | transloco"
+                    [disabled]="!propertiesPagination.has_next"
+                    (click)="changePage(propertyPage + 1)"
+                    mat-icon-button
+                  >
                     <mat-icon class="icon-size-4" svgIcon="fa-solid:chevron-right"></mat-icon>
                   </button>
                 </div>

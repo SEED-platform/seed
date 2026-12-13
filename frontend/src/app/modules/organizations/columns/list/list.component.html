@@ -42,27 +42,15 @@
       <ng-container matColumnDef="actions">
         <th class="select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
         <td class="w-50 py-2" *matCellDef="let c" mat-cell>
-          <button class="mr-2" [attr.aria-label]="t('Edit Column')" (click)="edit(c)" mat-icon-button>
-            <mat-icon
-              class="scale-75 fill-cyan-600 dark:fill-cyan-400"
-              [matTooltip]="t('Edit Column')"
-              svgIcon="fa-solid:pencil"
-            ></mat-icon>
+          <button class="mr-2" [attr.aria-label]="t('Edit Column')" [matTooltip]="t('Edit Column')" (click)="edit(c)" mat-icon-button>
+            <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
           </button>
-          <button class="mr-2" [attr.aria-label]="t('Rename Column')" (click)="rename(c)" mat-icon-button>
-            <mat-icon
-              class="scale-75 fill-cyan-600 dark:fill-cyan-400"
-              [matTooltip]="t('Rename Column')"
-              svgIcon="fa-solid:copy"
-            ></mat-icon>
+          <button class="mr-2" [attr.aria-label]="t('Rename Column')" [matTooltip]="t('Rename Column')" (click)="rename(c)" mat-icon-button>
+            <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:copy"></mat-icon>
           </button>
           @if (c.is_extra_data) {
-            <button [attr.aria-label]="t('Delete Column')" (click)="delete(c)" mat-icon-button>
-              <mat-icon
-                class="scale-75 fill-red-700 dark:fill-red-400"
-                [matTooltip]="t('Delete Column')"
-                svgIcon="fa-solid:trash"
-              ></mat-icon>
+            <button [attr.aria-label]="t('Delete Column')" [matTooltip]="t('Delete Column')" (click)="delete(c)" mat-icon-button>
+              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
             </button>
           }
         </td>

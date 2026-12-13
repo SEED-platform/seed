@@ -57,7 +57,7 @@
     </div>
 
     <!-- Dismiss button -->
-    <button class="seed-alert-dismiss-button" (click)="dismiss()" mat-icon-button>
+    <button class="seed-alert-dismiss-button" [attr.aria-label]="'Dismiss' | transloco" (click)="dismiss()" mat-icon-button>
       <mat-icon svgIcon="heroicons-solid:x-mark"></mat-icon>
     </button>
   </div>

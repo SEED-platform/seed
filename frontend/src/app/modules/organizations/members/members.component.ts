@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
+import { TranslocoPipe } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { BriefOrganization, OrganizationUser, UserAuth } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
@@ -18,7 +19,7 @@ import { ResetPasswordsModalComponent } from './modal/reset-passwords-modal.comp
   selector: 'seed-organizations-members',
   templateUrl: './members.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, SharedImports, TableContainerComponent],
+  imports: [TranslocoPipe, MaterialImports, PageComponent, SharedImports, TableContainerComponent],
 })
 export class MembersComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)

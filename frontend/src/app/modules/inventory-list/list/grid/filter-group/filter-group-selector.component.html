@@ -21,32 +21,41 @@
       <div class="flex items-center gap-2">
         <button
           class="size-8! min-w-0!"
+          [attr.aria-label]="'Save Filter Group' | transloco"
           [disabled]="!selectedFilterGroup || !modified"
+          [matTooltip]="'Save' | transloco"
           (click)="saveFilterGroup()"
           mat-icon-button
-          matTooltip="Save"
         >
           <mat-icon class="scale-75 text-green-600" svgIcon="fa-solid:floppy-disk" />
         </button>
         <button
           class="size-8! min-w-0!"
+          [attr.aria-label]="'Rename Filter Group' | transloco"
           [disabled]="!selectedFilterGroup"
+          [matTooltip]="'Rename' | transloco"
           (click)="renameFilterGroup()"
           mat-icon-button
-          matTooltip="Rename"
         >
           <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil" />
         </button>
         <button
           class="size-8! min-w-0!"
+          [attr.aria-label]="'Delete Filter Group' | transloco"
           [disabled]="!selectedFilterGroup"
+          [matTooltip]="'Delete' | transloco"
           (click)="deleteFilterGroup()"
           mat-icon-button
-          matTooltip="Delete"
         >
           <mat-icon class="scale-75 text-red-500" svgIcon="fa-solid:trash" />
         </button>
-        <button class="size-8! min-w-0!" (click)="newFilterGroup()" mat-icon-button matTooltip="New Filter Group">
+        <button
+          class="size-8! min-w-0!"
+          [attr.aria-label]="'New Filter Group' | transloco"
+          [matTooltip]="'New Filter Group' | transloco"
+          (click)="newFilterGroup()"
+          mat-icon-button
+        >
           <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus" />
         </button>
       </div>
