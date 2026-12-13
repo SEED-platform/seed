@@ -30,6 +30,7 @@ class InventoryDocument(models.Model):
 
     # Set when the SEED Agent has read the document (see seed.agent.documents); the error explains an unreadable one
     indexed_at = models.DateTimeField(null=True, blank=True)
+    index_requested_at = models.DateTimeField(null=True, blank=True)
     index_error = models.CharField(blank=True, default="", max_length=500)
 
     def __str__(self):
@@ -78,10 +79,10 @@ def queue_agent_indexing(sender, instance, created, **kwargs):
     """Have the SEED Agent read a new document, once the upload is saved (never fails the upload)"""
     if not (created and settings.SEED_AGENT_ENABLED and instance.file):
         return
-    from seed.agent.tasks import index_inventory_document, run_in_background
+    from seed.agent.indexing import queue_documents
     from seed.models.agent import OrganizationAgent
 
     # An organization whose owner switched the agent off keeps its documents out of the model server's reach
     if not OrganizationAgent.is_available(instance.property.organization):
         return
-    transaction.on_commit(lambda: run_in_background(index_inventory_document, instance.pk))
+    transaction.on_commit(lambda: queue_documents([instance.pk]))

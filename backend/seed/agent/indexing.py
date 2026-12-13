@@ -1,0 +1,86 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+
+Queues the reading of property documents and reference files for the SEED Agent: one file, an organization's, or every
+organization's. Used on upload, by the reindex buttons, and by `manage.py agent_index`.
+"""
+
+from collections.abc import Callable, Iterable
+
+from django.db.models import F, Q
+from django.utils import timezone
+
+from seed.agent import tasks
+from seed.agent.status import stuck_after
+from seed.models import AgentKnowledgeSource, InventoryDocument
+
+PENDING = "pending"  # never read, failed, or stuck
+ALL = "all"
+MODES = (PENDING, ALL)
+
+SUPPORTED_FILE_TYPES = (InventoryDocument.PDF, InventoryDocument.OSM, InventoryDocument.IDF)
+
+
+def _waiting() -> Q:
+    return Q(index_requested_at__isnull=False, index_error="") & (Q(indexed_at__isnull=True) | Q(indexed_at__lt=F("index_requested_at")))
+
+
+def _in_flight() -> Q:
+    return _waiting() & Q(index_requested_at__gte=timezone.now() - stuck_after())
+
+
+def _unread() -> Q:
+    return Q(indexed_at__isnull=True) | ~Q(index_error="") | Q(indexed_at__lt=F("index_requested_at"))
+
+
+def _agent_on(prefix: str) -> Q:
+    """Organizations whose owner has not switched the agent off (one with no agent row yet is on)"""
+    return ~Q(**{f"{prefix}agent__enabled": False})
+
+
+def documents_to_read(mode: str = PENDING, *, organization=None, properties=None):
+    """Readable documents of the organization (or every one), not already being read; with PENDING, only the unread"""
+    documents = InventoryDocument.objects.filter(_agent_on("property__organization__"), file_type__in=SUPPORTED_FILE_TYPES).exclude(
+        property=None
+    )
+    if organization is not None:
+        documents = documents.filter(property__organization=organization)
+    if properties is not None:
+        documents = documents.filter(property__in=properties)
+    documents = documents.exclude(_in_flight())
+    return documents.filter(_unread()) if mode == PENDING else documents
+
+
+def sources_to_read(mode: str = PENDING, *, organization=None):
+    """Reference files of the organization (or every one), not already being read; with PENDING, only the unread"""
+    sources = AgentKnowledgeSource.objects.filter(_agent_on("organization__"))
+    if organization is not None:
+        sources = sources.filter(organization=organization)
+    sources = sources.exclude(_in_flight())
+    return sources.filter(_unread()) if mode == PENDING else sources
+
+
+def queue_documents(document_ids: Iterable[int], run: Callable | None = None) -> int:
+    """Have the agent read the documents (with `run(task, id)`, by default in the background); returns how many"""
+    ids = list(document_ids)
+    InventoryDocument.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
+    for document_id in ids:
+        (run or tasks.run_in_background)(tasks.index_inventory_document, document_id)
+    return len(ids)
+
+
+def queue_sources(source_ids: Iterable[int], run: Callable | None = None) -> int:
+    """Have the agent read the reference files (with `run(task, id)`, by default in the background); returns how many"""
+    ids = list(source_ids)
+    AgentKnowledgeSource.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
+    for source_id in ids:
+        (run or tasks.run_in_background)(tasks.index_knowledge_source, source_id)
+    return len(ids)
+
+
+def queue_pending(organization) -> int:
+    """Read what was skipped while the organization's agent was off, or never finished"""
+    documents = documents_to_read(PENDING, organization=organization).values_list("pk", flat=True)
+    sources = sources_to_read(PENDING, organization=organization).values_list("pk", flat=True)
+    return queue_documents(documents) + queue_sources(sources)

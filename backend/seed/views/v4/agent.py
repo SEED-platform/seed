@@ -19,13 +19,13 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 
 from seed.agent.advisor import Advisor
-from seed.agent.documents import document_status
+from seed.agent.documents import document_state
+from seed.agent.indexing import ALL, documents_to_read, queue_documents
 from seed.agent.limits import AgentRateThrottle, acquire_stream, release_stream
 from seed.agent.llm import AgentLLM, AgentLLMError
 from seed.agent.metering import UsageMeter
 from seed.agent.org_agent import OrgAgent
 from seed.agent.property_agent import PropertyAgent
-from seed.agent.tasks import index_inventory_document
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import AgentUsage, Cycle, OrganizationAgent, PropertyView
@@ -198,23 +198,22 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         if property_view is None:
             return _error("No such property.", status.HTTP_404_NOT_FOUND)
         documents = property_view.property.inventory_documents.annotate(chunk_count=Count("chunks")).order_by("-created", "-id")
-        return JsonResponse(
-            {
-                "documents": [
-                    {
-                        "id": document.id,
-                        "filename": document.filename,
-                        "file_type": document.get_file_type_display(),
-                        "created": document.created,
-                        "status": document_status(document),
-                        "chunk_count": document.chunk_count,
-                        "indexed_at": document.indexed_at,
-                        "error": document.index_error or None,
-                    }
-                    for document in documents
-                ]
-            }
-        )
+        listed = []
+        for document in documents:
+            reading, error = document_state(document)
+            listed.append(
+                {
+                    "id": document.id,
+                    "filename": document.filename,
+                    "file_type": document.get_file_type_display(),
+                    "created": document.created,
+                    "status": reading,
+                    "chunk_count": document.chunk_count,
+                    "indexed_at": document.indexed_at,
+                    "error": error or None,
+                }
+            )
+        return JsonResponse({"documents": listed})
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
@@ -230,10 +229,9 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
             return _error("No such property.", status.HTTP_404_NOT_FOUND)
-        document_ids = list(property_view.property.inventory_documents.values_list("id", flat=True))
-        for document_id in document_ids:
-            index_inventory_document.delay(document_id)
-        return JsonResponse({"queued": len(document_ids)}, status=status.HTTP_202_ACCEPTED)
+        # Documents being read already are left to finish
+        queued = queue_documents(documents_to_read(ALL, properties=[property_view.property]).values_list("pk", flat=True))
+        return JsonResponse({"queued": queued}, status=status.HTTP_202_ACCEPTED)
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],

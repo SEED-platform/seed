@@ -242,6 +242,18 @@ steps the page gives to users who find it not set up:
 3. Restart the SEED web server and its Celery workers.
 4. Ask an organization owner to open **Organizations > Agent Documents** and add the documents.
 
+5. Read the documents uploaded before the agent was on (and, after changing the embedding model,
+   everything again):
+
+   .. code-block:: bash
+
+       uv run python manage.py agent_index            # never read, failed, or stuck
+       uv run python manage.py agent_index --all      # everything
+       # --org ID (repeatable), --documents or --knowledge only, --sync to read without Celery
+
+   A read that has not finished after twice ``SEED_AGENT_INDEX_TIME_LIMIT`` is shown as failed, so it
+   can be read again.
+
 The sections below on running it locally and on the settings describe each of these in detail.
 
 **Nothing is shared between organizations.** Even the default sources are copied into each

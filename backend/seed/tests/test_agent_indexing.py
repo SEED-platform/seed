@@ -1,0 +1,112 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+"""
+
+import io
+from datetime import timedelta
+from unittest import mock
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
+from django.test import override_settings
+from django.utils import timezone
+
+from seed.agent.indexing import ALL, PENDING, documents_to_read, queue_documents, sources_to_read
+from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, STATUS_PENDING, state, stuck_after
+from seed.agent.tasks import index_inventory_document, index_knowledge_source
+from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent, User
+from seed.test_helpers.fake import FakePropertyFactory
+from seed.tests.util import AccessLevelBaseTestCase
+from seed.utils.organizations import create_organization
+
+
+@override_settings(SEED_AGENT_ENABLED=True)
+class IndexingTests(AccessLevelBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.property = FakePropertyFactory(organization=self.org).get_property(access_level_instance=self.org.root)
+        self.now = timezone.now()
+        self.unread = self.document("unread.idf")
+        self.read = self.document("read.idf", indexed_at=self.now)
+        self.failed = self.document("failed.idf", index_error="The PDF could not be read.")
+        self.reading = self.document("reading.idf", index_requested_at=self.now)
+        self.stuck = self.document("stuck.idf", index_requested_at=self.now - stuck_after() - timedelta(minutes=1))
+        self.drawing = self.document("plan.dxf", file_type=InventoryDocument.DXF)
+        self.source = AgentKnowledgeSource.objects.create(organization=self.org, name="Manual", kind=AgentKnowledgeSource.TRM)
+
+    def document(self, filename, organization=None, file_type=InventoryDocument.IDF, **fields):
+        prprty = self.property if organization is None else FakePropertyFactory(organization=organization).get_property()
+        document = InventoryDocument.objects.create(
+            property=prprty, filename=filename, file_type=file_type, file=SimpleUploadedFile(filename, b"boiler")
+        )
+        InventoryDocument.objects.filter(pk=document.pk).update(**fields)
+        document.refresh_from_db()
+        return document
+
+    def ids(self, queryset):
+        return set(queryset.values_list("pk", flat=True))
+
+    def test_a_read_that_never_finished_is_reported_as_failed(self):
+        self.assertEqual(state(self.unread), (STATUS_PENDING, ""))
+        self.assertEqual(state(self.read), (STATUS_INDEXED, ""))
+        self.assertEqual(state(self.reading), (STATUS_PENDING, ""))
+        status, error = state(self.stuck)
+        self.assertEqual(status, STATUS_FAILED)
+        self.assertIn("did not finish", error)
+
+    def test_pending_is_what_was_never_read_failed_or_stuck_and_not_being_read(self):
+        self.assertEqual(self.ids(documents_to_read(PENDING, organization=self.org)), {self.unread.pk, self.failed.pk, self.stuck.pk})
+        self.assertEqual(
+            self.ids(documents_to_read(ALL, organization=self.org)),
+            {self.unread.pk, self.read.pk, self.failed.pk, self.stuck.pk},
+        )
+
+    def test_another_organization_and_one_with_the_agent_off_are_left_out(self):
+        other_org, _, _ = create_organization(User.objects.create_user("indexing-other@demo.com", password="x"), "indexing-other")
+        other = self.document("other.idf", organization=other_org)
+        self.assertNotIn(other.pk, self.ids(documents_to_read(PENDING, organization=self.org)))
+        self.assertIn(other.pk, self.ids(documents_to_read(PENDING)))
+
+        OrganizationAgent.objects.filter(organization=other_org).update(enabled=False)
+        self.assertNotIn(other.pk, self.ids(documents_to_read(PENDING)))
+
+    def test_queueing_marks_the_request_and_clears_an_old_error(self):
+        with mock.patch("seed.agent.tasks.run_in_background") as run:
+            self.assertEqual(queue_documents([self.failed.pk]), 1)
+        run.assert_called_once_with(index_inventory_document, self.failed.pk)
+        self.failed.refresh_from_db()
+        self.assertEqual(state(self.failed), (STATUS_PENDING, ""))
+        # being read now, so not queued twice
+        self.assertNotIn(self.failed.pk, self.ids(documents_to_read(ALL, organization=self.org)))
+
+    def test_the_command_queues_what_is_pending(self):
+        out = io.StringIO()
+        with mock.patch("seed.agent.tasks.run_in_background") as run:
+            call_command("agent_index", stdout=out)
+        queued = {call.args for call in run.call_args_list}
+        self.assertEqual(
+            queued,
+            {(index_inventory_document, pk) for pk in (self.unread.pk, self.failed.pk, self.stuck.pk)}
+            | {(index_knowledge_source, self.source.pk)},
+        )
+        self.assertIn("Queued 3 documents and 1 reference files.", out.getvalue())
+
+    def test_the_command_takes_organizations_kinds_and_all(self):
+        other_org, _, _ = create_organization(User.objects.create_user("indexing-cmd@demo.com", password="x"), "indexing-cmd")
+        other = self.document("other.idf", organization=other_org)
+        with mock.patch("seed.agent.tasks.run_in_background") as run:
+            call_command("agent_index", "--org", str(other_org.pk), "--documents", "--all", stdout=io.StringIO())
+        self.assertEqual([call.args for call in run.call_args_list], [(index_inventory_document, other.pk)])
+        self.assertEqual(self.ids(sources_to_read(PENDING, organization=self.org)), {self.source.pk})
+
+    def test_the_command_can_read_in_its_own_process(self):
+        with mock.patch("seed.agent.tasks.index_knowledge_source") as task:
+            call_command("agent_index", "--knowledge", "--sync", stdout=io.StringIO())
+        task.assert_called_once_with(self.source.pk)
+
+    def test_the_command_refuses_when_it_cannot_run(self):
+        with self.assertRaisesMessage(CommandError, "No organization with id 987654321"):
+            call_command("agent_index", "--org", "987654321")
+        with override_settings(SEED_AGENT_ENABLED=False), self.assertRaisesMessage(CommandError, "not enabled"):
+            call_command("agent_index")

@@ -907,7 +907,7 @@ class AgentViewTests(AccessLevelBaseTestCase):
             InventoryDocument.objects.create(
                 property=property_view.property, filename="a.idf", file_type=InventoryDocument.IDF, file=SimpleUploadedFile("a.idf", b"x")
             )
-        with mock.patch("seed.views.v4.agent.index_inventory_document") as task:
+        with mock.patch("seed.agent.tasks.index_inventory_document") as task:
             response = self.post("reindex", {}, property_view_id=self.root_view.id)
         self.assertEqual((response.status_code, response.json()), (202, {"queued": 1}))
         task.delay.assert_called_once_with(self.root_view.property.inventory_documents.get().id)
@@ -916,7 +916,7 @@ class AgentViewTests(AccessLevelBaseTestCase):
         viewer = User.objects.create_user("viewer@demo.com", password="test_pass")
         self.org.add_member(viewer, self.org.root.id, ROLE_VIEWER)
         self.client.login(username="viewer@demo.com", password="test_pass")
-        with mock.patch("seed.views.v4.agent.index_inventory_document") as task:
+        with mock.patch("seed.agent.tasks.index_inventory_document") as task:
             self.assertEqual(self.post("reindex", {}, property_view_id=self.root_view.id).status_code, 403)
         task.delay.assert_not_called()
         self.assertEqual(self.post("ask-property", {"question": "boiler?"}, property_view_id=self.root_view.id).status_code, 200)

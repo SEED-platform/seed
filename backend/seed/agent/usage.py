@@ -14,8 +14,9 @@ from django.db.models import Count, Max, Q, Sum
 from django.db.models.functions import Coalesce, Length
 from django.utils import timezone
 
-from seed.agent.knowledge import default_sources, source_status
+from seed.agent.knowledge import default_sources
 from seed.agent.metering import estimate_tokens
+from seed.agent.status import state
 from seed.landing.models import SEEDUser
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
 from seed.models import (
@@ -43,22 +44,25 @@ def source_summaries(organization: Organization) -> list[dict]:
         )
         .order_by("-created", "-id")
     )
-    return [
-        {
-            "id": source.id,
-            "name": source.name,
-            "kind": source.get_kind_display(),
-            "origin": "default" if source.default_key else "upload",
-            "default_key": source.default_key or None,
-            "filename": source.filename or None,
-            "created": source.created,
-            "status": source_status(source),
-            "indexed_at": source.indexed_at,
-            "error": source.index_error or None,
-            **_usage(source.contexts, source.characters, source.embedded),
-        }
-        for source in sources
-    ]
+    summaries = []
+    for source in sources:
+        status, error = state(source)
+        summaries.append(
+            {
+                "id": source.id,
+                "name": source.name,
+                "kind": source.get_kind_display(),
+                "origin": "default" if source.default_key else "upload",
+                "default_key": source.default_key or None,
+                "filename": source.filename or None,
+                "created": source.created,
+                "status": status,
+                "indexed_at": source.indexed_at,
+                "error": error or None,
+                **_usage(source.contexts, source.characters, source.embedded),
+            }
+        )
+    return summaries
 
 
 def source_summary(source: AgentKnowledgeSource) -> dict:

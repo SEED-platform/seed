@@ -14,8 +14,8 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 
+from seed.agent.indexing import queue_pending, queue_sources
 from seed.agent.knowledge import ALLOWED_EXTENSIONS, UnknownDefaultError, add_defaults
-from seed.agent.tasks import index_knowledge_source, queue_pending, run_in_background
 from seed.agent.usage import admin_usage, config_summary, source_summary, token_usage
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance
@@ -169,7 +169,7 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         except UnknownDefaultError as exc:
             return _error(f"There is no default named {str(exc)[:60]!r}.")
         for source in created:
-            transaction.on_commit(lambda source=source: run_in_background(index_knowledge_source, source.pk))
+            transaction.on_commit(lambda source=source: queue_sources([source.pk]))
         queued = [source_summary(source) for source in created]
         return JsonResponse({"queued": queued, "skipped": skipped}, status=status.HTTP_202_ACCEPTED)
 
@@ -206,7 +206,7 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         source = AgentKnowledgeSource.objects.create(
             organization=organization, name=name, kind=kind, file=the_file, filename=the_file.name[:255], uploaded_by=request.user
         )
-        transaction.on_commit(lambda: run_in_background(index_knowledge_source, source.pk))
+        transaction.on_commit(lambda: queue_sources([source.pk]))
         return JsonResponse(source_summary(source), status=status.HTTP_201_CREATED)
 
     @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field(), SOURCE_ID], responses={204: None})
@@ -241,7 +241,7 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         source.indexed_at = None
         source.index_error = ""
         source.save(update_fields=["indexed_at", "index_error"])
-        transaction.on_commit(lambda: run_in_background(index_knowledge_source, source.pk))
+        transaction.on_commit(lambda: queue_sources([source.pk]))
         return JsonResponse(source_summary(source), status=status.HTTP_202_ACCEPTED)
 
     @extend_schema(responses={200: AutoSchemaHelper.schema_factory(ADMIN_USAGE_SCHEMA)})

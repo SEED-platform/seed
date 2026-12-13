@@ -28,6 +28,7 @@ from django.db import transaction
 from seed.agent.documents import EMBED_BATCH_SIZE, UnreadableDocumentError, chunk_text, embed_chunks, read_pdf
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
+from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, state
 from seed.lib.superperms.orgs.models import Organization
 from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, AgentUsage
 
@@ -39,10 +40,6 @@ MAX_CHUNKS_PER_SOURCE = 20_000
 INSERT_BATCH_SIZE = 1000
 _PAGE_MARKER = re.compile(r"\f\[page (\d+)\]\n")
 _TITLE_FIELDS = ("name", "title", "measure_name", "measure", "id")
-
-STATUS_PENDING = "pending"
-STATUS_INDEXED = "indexed"
-STATUS_FAILED = "failed"
 
 
 @dataclass(frozen=True)
@@ -291,9 +288,7 @@ def add_defaults(organization: Organization, keys: Iterable[str], user=None) -> 
 
 
 def source_status(source: AgentKnowledgeSource) -> str:
-    if source.index_error:
-        return STATUS_FAILED
-    return STATUS_INDEXED if source.indexed_at else STATUS_PENDING
+    return state(source)[0]
 
 
 def read_source(source: AgentKnowledgeSource) -> list[Piece]:

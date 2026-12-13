@@ -66,6 +66,7 @@ class AgentKnowledgeSource(models.Model):
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     created = models.DateTimeField(auto_now_add=True)
     indexed_at = models.DateTimeField(null=True, blank=True)
+    index_requested_at = models.DateTimeField(null=True, blank=True)
     index_error = models.CharField(max_length=500, blank=True, default="")
 
     class Meta:

@@ -25,6 +25,11 @@ class Migration(migrations.Migration):
             name="indexed_at",
             field=models.DateTimeField(blank=True, null=True),
         ),
+        migrations.AddField(
+            model_name="inventorydocument",
+            name="index_requested_at",
+            field=models.DateTimeField(blank=True, null=True),
+        ),
         migrations.CreateModel(
             name="AgentKnowledgeSource",
             fields=[
@@ -36,6 +41,7 @@ class Migration(migrations.Migration):
                 ("filename", models.CharField(blank=True, default="", max_length=255)),
                 ("created", models.DateTimeField(auto_now_add=True)),
                 ("indexed_at", models.DateTimeField(blank=True, null=True)),
+                ("index_requested_at", models.DateTimeField(blank=True, null=True)),
                 ("index_error", models.CharField(blank=True, default="", max_length=500)),
                 (
                     "organization",

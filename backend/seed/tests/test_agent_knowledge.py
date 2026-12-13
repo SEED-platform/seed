@@ -347,7 +347,7 @@ class AgentKnowledgeViewTests(AccessLevelBaseTestCase):
         self.other_owner = User.objects.create_user("other_owner@demo.com", password="test_pass")
         self.other_org, _, _ = create_organization(self.other_owner, "other-agent-org")
         self.login_as_root_owner()
-        patcher = mock.patch("seed.views.v4.agent_knowledge.run_in_background")
+        patcher = mock.patch("seed.agent.tasks.run_in_background")
         self.background = patcher.start()
         self.addCleanup(patcher.stop)
 

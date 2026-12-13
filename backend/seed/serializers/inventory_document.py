@@ -17,4 +17,4 @@ class InventoryDocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = InventoryDocument
         # Not the SEED Agent's bookkeeping, which has its own endpoint (/api/v4/agent/.../documents/)
-        exclude = ("indexed_at", "index_error")
+        exclude = ("indexed_at", "index_requested_at", "index_error")

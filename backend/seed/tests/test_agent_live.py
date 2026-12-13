@@ -715,7 +715,7 @@ class LiveEndToEndTests(LiveAgentTestCase):
         # the owner adds the default catalog and uploads a manual; each is read (here at once, as a worker would)
         with (
             self.captureOnCommitCallbacks(execute=True),
-            mock.patch("seed.views.v4.agent_knowledge.run_in_background", side_effect=lambda task, *args: task(*args)),
+            mock.patch("seed.agent.tasks.run_in_background", side_effect=lambda task, *args: task(*args)),
         ):
             added = self.post("agent-knowledge-add-defaults", {"keys": ["tkbl"]})
             uploaded = self.client.post(

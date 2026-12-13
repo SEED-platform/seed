@@ -183,7 +183,7 @@ class DocumentIsolationTests(BuildingIsolationTestCase):
         self.assertEqual([document["filename"] for document in listing["documents"]], ["alpha-audit.idf"])
         self.assert_none_of(BRAVO_WORDS, listing)
 
-        with mock.patch("seed.views.v4.agent.index_inventory_document") as task:
+        with mock.patch("seed.agent.tasks.index_inventory_document") as task:
             response = self.client.post(self.url("reindex", self.alpha), data="{}", content_type="application/json")
 
         self.assertEqual(response.status_code, 202)
@@ -365,7 +365,7 @@ class AccessLevelIsolationTests(BuildingIsolationTestCase):
                 for view_id in (self.bravo.id, 987_654_321):
                     url = reverse(f"api:v4:agent-{name}", kwargs={"property_view_id": view_id}) + f"?organization_id={self.org.id}"
                     extra = {"data": json.dumps({"question": "boiler?"}), "content_type": "application/json"} if method == "post" else {}
-                    with mock.patch("seed.views.v4.agent.index_inventory_document") as task:
+                    with mock.patch("seed.agent.tasks.index_inventory_document") as task:
                         response = getattr(self.client, method)(url, **extra)
                     task.delay.assert_not_called()
                     responses.append((response.status_code, response.getvalue()))

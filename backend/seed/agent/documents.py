@@ -18,6 +18,7 @@ from django.db import transaction
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
+from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, state
 from seed.models import AgentKnowledgeChunk, AgentUsage, InventoryDocument, InventoryDocumentChunk
 
 logger = logging.getLogger(__name__)
@@ -28,9 +29,6 @@ MAX_CHUNKS_PER_DOCUMENT = 1500
 EMBED_BATCH_SIZE = 32
 TEXT_FILE_TYPES = {InventoryDocument.OSM, InventoryDocument.IDF}
 
-STATUS_INDEXED = "indexed"
-STATUS_PENDING = "pending"
-STATUS_FAILED = "failed"
 STATUS_UNSUPPORTED = "unsupported"
 
 
@@ -42,12 +40,13 @@ def is_supported(document: InventoryDocument) -> bool:
     return document.file_type == InventoryDocument.PDF or document.file_type in TEXT_FILE_TYPES
 
 
+def document_state(document: InventoryDocument) -> tuple[str, str]:
+    """(status, error), as `seed.agent.status.state`, or unsupported"""
+    return (STATUS_UNSUPPORTED, "") if not is_supported(document) else state(document)
+
+
 def document_status(document: InventoryDocument) -> str:
-    if not is_supported(document):
-        return STATUS_UNSUPPORTED
-    if document.index_error:
-        return STATUS_FAILED
-    return STATUS_INDEXED if document.indexed_at else STATUS_PENDING
+    return document_state(document)[0]
 
 
 def read_pdf(handle) -> list[tuple[str, int]]:

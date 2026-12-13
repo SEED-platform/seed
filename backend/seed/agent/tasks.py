@@ -91,13 +91,3 @@ def index_knowledge_source(source_id: int) -> str | None:
     except Exception:
         logger.exception("SEED Agent could not index knowledge source %s", source_id)
     return None
-
-
-def queue_pending(organization) -> None:
-    """Read what was skipped while the organization's agent was off: its documents and sources that were never read"""
-    documents = InventoryDocument.objects.filter(property__organization=organization, indexed_at__isnull=True, index_error="")
-    for document_id in documents.values_list("pk", flat=True):
-        run_in_background(index_inventory_document, document_id)
-    sources = AgentKnowledgeSource.objects.filter(organization=organization, indexed_at__isnull=True, index_error="")
-    for source_id in sources.values_list("pk", flat=True):
-        run_in_background(index_knowledge_source, source_id)
