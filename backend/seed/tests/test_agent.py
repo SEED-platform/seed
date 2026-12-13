@@ -4,17 +4,18 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import json
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from unittest import mock
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from seed.agent.documents import STATUS_FAILED, STATUS_INDEXED, STATUS_UNSUPPORTED, chunk_text, document_status, index_document
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LLMConfig, hashed_embeddings, host_policy
-from seed.agent.metrics import METRICS
+from seed.agent.metrics import METRICS, cycle_window, metric_data, month_span
 from seed.agent.org_agent import (
     Field,
     OrgAgent,
@@ -161,6 +162,16 @@ class TextToolsTests(SimpleTestCase):
         self.assertEqual((question, queries), ("Which boiler?", ["boiler", "heating plant"]))
 
 
+def local(year, month, day=1):
+    """A moment in the server's time zone, which is where the agent's months begin"""
+    return datetime(year + (month - 1) // 12, (month - 1) % 12 + 1, day, tzinfo=timezone.get_current_timezone())
+
+
+def monthly(year, amounts):
+    """Readings that each cover a whole calendar month: (start, end, kBtu) for each month and amount of `amounts`"""
+    return [(local(year, month), local(year, month + 1), kbtu) for month, kbtu in amounts.items()]
+
+
 class PlanValidationTests(SimpleTestCase):
     def setUp(self):
         self.fields = {
@@ -168,6 +179,7 @@ class PlanValidationTests(SimpleTestCase):
             "property_type_2": Field("property_type_2", "Property Type", "text"),
             "year_ending_3": Field("year_ending_3", "Year Ending", "date"),
             "summer_energy": Field("summer_energy", "Summer energy", "metric", metric=METRICS["summer_energy"], unit="kBtu"),
+            "energy_use": Field("energy_use", "Energy use in the given months", "metric", unit="kBtu"),
         }
 
     def plan(self, *conditions, **extra):
@@ -203,6 +215,55 @@ class PlanValidationTests(SimpleTestCase):
         ):
             with self.subTest(condition=condition), pytest.raises(PlanError):
                 self.plan(condition)
+
+    def test_energy_use_takes_its_months_from_the_condition(self):
+        july = self.plan({"field": "energy_use", "months": [7], "op": "top_percent"}).conditions[0].field
+        self.assertEqual((july.metric.months, july.metric.short, july.metric.span), ((7,), "Energy use in July", "July"))
+
+        for months, expected in (
+            (["June", "july", "Aug"], (6, 7, 8)),
+            ("6, 7, 8", (6, 7, 8)),
+            (["summer"], (6, 7, 8)),
+            ([12, 1, 2], (12, 1, 2)),
+            ([9, 6, 7, 8], (6, 7, 8, 9)),
+        ):
+            with self.subTest(months=months):
+                metric = self.plan({"field": "energy_use", "months": months, "op": ">", "value": 1}).conditions[0].field.metric
+                self.assertEqual(metric.months, expected)
+        self.assertEqual(
+            self.plan({"field": "energy_use", "months": [6, 7, 8, 9], "op": ">", "value": 1}).conditions[0].field.metric.span,
+            "June-September",
+        )
+        self.assertEqual(
+            self.plan({"field": "energy_use", "months": [1, 7], "op": ">", "value": 1}).conditions[0].field.metric.span, "January, July"
+        )
+
+    def test_a_season_or_the_year_given_as_months_is_the_named_metric(self):
+        summer, winter = (
+            self.plan({"field": "energy_use", "months": months, "op": "top_percent"}).conditions[0].field
+            for months in ([6, 7, 8], [12, 1, 2])
+        )
+        self.assertIs(summer, self.fields["summer_energy"])
+        self.assertEqual(winter.metric.name, "winter_energy")
+        self.assertEqual(
+            self.plan({"field": "energy_use", "months": list(range(1, 13)), "op": "top_percent"}).conditions[0].field.metric.name,
+            "annual_energy",
+        )
+
+    def test_conditions_on_the_same_months_share_a_field(self):
+        plan = self.plan(
+            {"field": "energy_use", "months": [7], "op": ">", "value": 1},
+            {"field": "energy_use", "months": ["July"], "op": "<", "value": 9},
+        )
+        self.assertIs(plan.conditions[0].field, plan.conditions[1].field)
+
+    def test_energy_use_needs_valid_months(self):
+        for months in (None, [], [13], [0], ["smarch"], [7, "smarch"], "", {"month": 7}):
+            with self.subTest(months=months), pytest.raises(PlanError) as error:
+                self.plan({"field": "energy_use", "months": months, "op": "top_percent"})
+            # the model is asked again, with the reason
+            self.assertTrue(error.value.retry)
+            self.assertIn("months", str(error.value))
 
     def test_rejects_replies_that_are_not_a_plan(self):
         for reply in ("no json here", '{"conditions": "all"}', "{"):
@@ -373,6 +434,41 @@ class DocumentTests(TestCase):
 
 
 @override_settings(SEED_AGENT_ENABLED=True)
+class CycleWindowTests(SimpleTestCase):
+    def window(self, start, end):
+        first, after, adjusted = cycle_window(Cycle(name="Cycle", start=start, end=end))
+        return first.date(), after.date(), adjusted
+
+    def test_a_cycle_about_a_year_long_is_used_as_it_is(self):
+        self.assertEqual(self.window(date(2023, 1, 1), date(2023, 12, 31)), (date(2023, 1, 1), date(2024, 1, 1), ""))
+        self.assertEqual(self.window(date(2023, 1, 1), date(2024, 1, 1)), (date(2023, 1, 1), date(2024, 1, 2), ""))
+        # a fiscal year
+        self.assertEqual(self.window(date(2022, 10, 1), date(2023, 9, 30)), (date(2022, 10, 1), date(2023, 10, 1), ""))
+
+    def test_a_cycle_longer_than_a_year_is_read_as_its_first_year(self):
+        # some cycles end decades out
+        self.assertEqual(self.window(date(2025, 1, 1), date(2065, 1, 1)), (date(2025, 1, 1), date(2026, 1, 1), "its first year"))
+        self.assertEqual(self.window(date(2020, 3, 1), date(2022, 3, 1))[1:], (date(2021, 3, 1), "its first year"))
+
+    def test_a_cycle_shorter_than_a_year_is_read_as_the_year_it_begins_in(self):
+        for start, end in (
+            (date(2024, 9, 4), date(2024, 12, 5)),
+            (date(2050, 1, 1), date(2050, 1, 1)),
+            (date(2023, 1, 1), date(2023, 1, 31)),
+        ):
+            with self.subTest(start=start):
+                first, after, adjusted = self.window(start, end)
+                self.assertEqual((first, after), (date(start.year, 1, 1), date(start.year + 1, 1, 1)))
+                self.assertIn(f"the calendar year it begins in, {start.year}", adjusted)
+
+    def test_months_are_named_as_a_run(self):
+        self.assertEqual(month_span((6, 7, 8)), "June-August")
+        self.assertEqual(month_span((12, 1, 2)), "December-February")
+        self.assertEqual(month_span((7,)), "July")
+        self.assertEqual(month_span((1, 7)), "January, July")
+        self.assertEqual(month_span(range(1, 13)), "January-December")
+
+
 class OrgAgentTests(AccessLevelBaseTestCase):
     def setUp(self):
         super().setUp()
@@ -531,47 +627,163 @@ class OrgAgentTests(AccessLevelBaseTestCase):
         self.assertIn("2 of 4 buildings", "".join(event["text"] for event in by_type["token"]))
         self.assertEqual(events[-1]["type"], "done")
 
+    def add_readings(self, name, readings, meter_type=Meter.ELECTRICITY, **meter_fields):
+        meter = Meter.objects.create(property=self.views[name].property, type=meter_type, source=Meter.GREENBUTTON, **meter_fields)
+        for start, end, kbtu in readings:
+            MeterReading.objects.create(meter=meter, start_time=start, end_time=end, reading=kbtu, conversion_factor=1)
+        return meter
+
+    def summer_energy(self, name):
+        """The building's kBtu in June-August of the cycle"""
+        property_id = self.views[name].property_id
+        data = metric_data(METRICS["summer_energy"], [property_id], self.cycle)
+        if data is None:
+            raise AssertionError(f"no readings for {name}")
+        return data.values[property_id]
+
+    def facts_of(self, llm):
+        return json.loads(llm.stream_calls[0][-1]["content"].split("Facts:\n", 1)[1])
+
     def test_meter_metrics_filter_by_season(self):
-        zone = UTC
-        for name, summer, winter in (("Alpha Tower", 5000, 100), ("Beta Plaza", 300, 9000), ("Gamma Hall", 7000, 8000)):
-            meter = Meter.objects.create(property=self.views[name].property, type=Meter.ELECTRICITY, source=Meter.GREENBUTTON)
-            for month, reading in ((7, summer), (1, winter)):
-                MeterReading.objects.create(
-                    meter=meter,
-                    start_time=datetime(2023, month, 10, tzinfo=zone),
-                    end_time=datetime(2023, month, 11, tzinfo=zone),
-                    reading=reading,
-                    conversion_factor=1,
-                )
-        # a reading from another cycle and a water meter must not count
-        meter = Meter.objects.get(property=self.views["Beta Plaza"].property)
-        MeterReading.objects.create(
-            meter=meter,
-            start_time=datetime(2022, 7, 10, tzinfo=zone),
-            end_time=datetime(2022, 7, 11, tzinfo=zone),
-            reading=99999,
-            conversion_factor=1,
-        )
-        water = Meter.objects.create(property=self.views["Beta Plaza"].property, type=Meter.POTABLE_INDOOR, source=Meter.GREENBUTTON)
-        MeterReading.objects.create(
-            meter=water,
-            start_time=datetime(2023, 7, 10, tzinfo=zone),
-            end_time=datetime(2023, 7, 11, tzinfo=zone),
-            reading=99999,
-            conversion_factor=1,
-        )
+        # kBtu in each month of June-August, and of December-February
+        for name, summer, winter in (("Alpha Tower", 1700, 40), ("Beta Plaza", 100, 3000), ("Gamma Hall", 2400, 2700)):
+            self.add_readings(name, monthly(2023, {6: summer, 7: summer, 8: summer, 1: winter, 2: winter, 12: winter}))
+        # a reading of another cycle and a water meter must not count
+        self.add_readings("Beta Plaza", monthly(2022, {6: 99999, 7: 99999, 8: 99999}), Meter.ELECTRICITY)
+        self.add_readings("Beta Plaza", monthly(2023, {6: 99999, 7: 99999, 8: 99999}), Meter.POTABLE_INDOOR)
 
         _, by_type = self.ask({"conditions": [{"field": "summer_energy", "op": ">=", "value": 4000}]})
         result = by_type["result"][0]
         self.assertEqual(sorted(result["view_ids"]), sorted([self.views["Alpha Tower"].id, self.views["Gamma Hall"].id]))
         self.assertFalse(result["exact"])
         self.assertEqual(result["filter_model"], {})
+        self.assertEqual(result["interpretation"][0]["text"], "Summer energy use (2023) >= 4,000 kBtu")
 
         _, by_type = self.ask({"conditions": [{"field": "summer_energy", "op": "top_percent", "value": 40}]})
         self.assertEqual(by_type["result"][0]["view_ids"], [self.views["Gamma Hall"].id])
 
         _, by_type = self.ask({"conditions": [{"field": "winter_energy", "op": ">", "value": 8500}]})
         self.assertEqual(by_type["result"][0]["view_ids"], [self.views["Beta Plaza"].id])
+
+    def test_the_answer_says_what_the_energy_use_assumes(self):
+        for name in ("Alpha Tower", "Beta Plaza"):
+            self.add_readings(name, monthly(2023, {6: 500, 7: 500, 8: 500}))
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": "summer_energy", "op": "top_percent"}]})])
+        self.ask(None, llm=llm)
+
+        facts = self.facts_of(llm)
+        self.assertEqual(facts["meter_readings"], {"Summer energy use": {"period": "2023", "buildings_with_readings": 2}})
+        for note in ("(all fuels, in kBtu), not per square foot", "Summer was read as June-August.", "“large” was read as the top 10%"):
+            self.assertTrue(any(note in item for item in facts["assumptions"]), (note, facts["assumptions"]))
+
+    def test_readings_are_shared_among_the_months_they_cover(self):
+        # bills that run from the 16th to the 16th, at 100, 200, 300 and 400 kBtu a day
+        bills = [
+            (local(2023, 5, 16), local(2023, 6, 16), 31 * 100),
+            (local(2023, 6, 16), local(2023, 7, 16), 30 * 200),
+            (local(2023, 7, 16), local(2023, 8, 16), 31 * 300),
+            (local(2023, 8, 16), local(2023, 9, 16), 31 * 400),
+        ]
+        self.add_readings("Alpha Tower", bills)
+
+        # June: 15 days at 100 and 15 at 200; July: 15 at 200 and 16 at 300; August: 15 at 300 and 16 at 400
+        self.assertEqual(self.summer_energy("Alpha Tower"), pytest.approx(4500 + 7800 + 10900))
+
+    def test_a_reading_that_covers_a_year_is_spread_over_its_days(self):
+        self.add_readings("Alpha Tower", [(local(2023, 1), local(2024, 1), 365_000)])
+
+        self.assertEqual(self.summer_energy("Alpha Tower"), pytest.approx(92_000))
+
+    def test_every_energy_meter_adds_up_but_not_what_a_meter_sends_away(self):
+        self.add_readings("Alpha Tower", monthly(2023, {6: 100, 7: 100, 8: 100}), Meter.ELECTRICITY)
+        self.add_readings("Alpha Tower", monthly(2023, {6: 10, 7: 10, 8: 10}), Meter.NATURAL_GAS)
+        self.add_readings("Alpha Tower", monthly(2023, {6: 9999, 7: 9999, 8: 9999}), Meter.ELECTRICITY, connection_type=Meter.EXPORTED)
+
+        self.assertEqual(self.summer_energy("Alpha Tower"), pytest.approx(330))
+
+    def test_a_building_missing_a_month_is_left_out_rather_than_taken_for_a_low_user(self):
+        self.add_readings("Alpha Tower", monthly(2023, {6: 500, 7: 500, 8: 500}))
+        self.add_readings("Beta Plaza", monthly(2023, {6: 1, 7: 1}))
+        # readings for most of a month are enough, readings for a few days are not
+        self.add_readings("Gamma Hall", [*monthly(2023, {6: 5, 7: 5}), (local(2023, 8, 1), local(2023, 8, 4), 5)])
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": "summer_energy", "op": ">=", "value": 0}]})])
+        _, by_type = self.ask(None, llm=llm)
+
+        self.assertEqual(by_type["result"][0]["view_ids"], [self.views["Alpha Tower"].id])
+        facts = self.facts_of(llm)
+        self.assertIn("2 buildings with readings for only some of those months were left out.", facts["assumptions"])
+        self.assertEqual(facts["meter_readings"]["Summer energy use"]["buildings_with_readings"], 1)
+
+    def test_the_closest_year_with_readings_is_used_when_the_cycle_has_none(self):
+        # nothing in 2023, but two years either side; 2022 and 2024 are equally close, so the earlier one is used
+        self.add_readings("Alpha Tower", [*monthly(2021, {6: 9, 7: 9, 8: 9}), *monthly(2022, {6: 1000, 7: 1000, 8: 1000})])
+        self.add_readings("Alpha Tower", monthly(2024, {6: 7, 7: 7, 8: 7}), Meter.NATURAL_GAS)
+        self.add_readings("Beta Plaza", monthly(2022, {6: 100, 7: 100, 8: 100}))
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": "summer_energy", "op": ">", "value": 1000}]})])
+        _, by_type = self.ask(None, llm=llm)
+
+        result = by_type["result"][0]
+        self.assertEqual(result["view_ids"], [self.views["Alpha Tower"].id])
+        self.assertEqual(result["interpretation"][0]["text"], "Summer energy use (June-August 2022) > 1,000 kBtu")
+        facts = self.facts_of(llm)
+        self.assertEqual(facts["meter_readings"]["Summer energy use"]["period"], "June-August 2022")
+        self.assertTrue(any("used June-August 2022, the closest year that has them" in item for item in facts["assumptions"]), facts)
+
+    def test_the_cycle_is_used_when_it_has_readings(self):
+        self.add_readings("Alpha Tower", [*monthly(2022, {6: 9, 7: 9, 8: 9}), *monthly(2023, {6: 1000, 7: 1000, 8: 1000})])
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": "summer_energy", "op": ">", "value": 100}]})])
+        self.ask(None, llm=llm)
+
+        facts = self.facts_of(llm)
+        self.assertEqual(facts["meter_readings"]["Summer energy use"]["period"], "2023")
+        self.assertFalse(any("closest year" in item for item in facts["assumptions"]))
+
+    def test_a_cycle_that_is_not_a_year_long_is_read_as_a_year_and_the_answer_says_so(self):
+        # a compliance cycle of one month: summer is that calendar year's
+        short = Cycle.objects.create(organization=self.org, name="Compliance", start=date(2023, 1, 1), end=date(2023, 1, 31))
+        for view in self.views.values():
+            view.cycle = short
+            view.save()
+        self.add_readings("Alpha Tower", monthly(2023, {6: 500, 7: 500, 8: 500}))
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": "summer_energy", "op": ">", "value": 0}]})])
+        list(OrgAgent(llm).ask(self.org, self.org.root, short, "Which buildings have large summer energy use?"))
+
+        facts = self.facts_of(llm)
+        self.assertIn("Compliance is not a year long, so I used the calendar year it begins in, 2023.", facts["assumptions"])
+        self.assertEqual(facts["meter_readings"]["Summer energy use"]["buildings_with_readings"], 1)
+
+    def test_a_cycle_without_buildings_is_not_searched(self):
+        empty = Cycle.objects.create(organization=self.org, name="2030", start=date(2030, 1, 1), end=date(2030, 12, 31))
+        events = list(OrgAgent(FakeLLM()).ask(self.org, self.org.root, empty, "Which buildings have large summer energy use?"))
+
+        self.assertEqual(events, [{"type": "error", "message": "2030 has no buildings that you can see. Choose another cycle."}])
+
+    def test_it_says_so_when_no_building_has_readings_for_the_months(self):
+        self.add_readings("Alpha Tower", monthly(2023, {1: 5, 2: 5, 12: 5}))
+        _, by_type = self.ask({"conditions": [{"field": "summer_energy", "op": "top_percent"}]})
+
+        self.assertEqual(
+            by_type["error"][0]["message"],
+            "No building has meter readings for every month of June-August in any year, so I can't use summer energy use.",
+        )
+        self.assertNotIn("result", by_type)
+
+    def test_energy_use_in_chosen_months(self):
+        for name, july, august in (("Alpha Tower", 900, 10), ("Beta Plaza", 100, 800), ("Gamma Hall", 300, 700)):
+            self.add_readings(name, monthly(2023, {7: july, 8: august}))
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": "energy_use", "months": ["July"], "op": ">", "value": 250}]})])
+        _, by_type = self.ask(None, llm=llm)
+
+        result = by_type["result"][0]
+        self.assertEqual(sorted(result["view_ids"]), sorted([self.views["Alpha Tower"].id, self.views["Gamma Hall"].id]))
+        self.assertEqual(result["interpretation"][0]["text"], "Energy use in July (2023) > 250 kBtu")
+        facts = self.facts_of(llm)
+        self.assertEqual(list(facts["meter_readings"]), ["Energy use in July"])
+        self.assertFalse(any("was read as" in item for item in facts["assumptions"]))
+
+        _, by_type = self.ask({"conditions": [{"field": "energy_use", "months": [7, 8], "op": "top_percent", "value": 40}]})
+        self.assertEqual(by_type["result"][0]["interpretation"][0]["text"][:30], "Energy use in July-August (202")
+        self.assertEqual(by_type["result"][0]["view_ids"], [self.views["Gamma Hall"].id])
 
 
 @override_settings(SEED_AGENT_ENABLED=True)

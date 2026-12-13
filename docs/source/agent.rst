@@ -251,12 +251,21 @@ Property questions
 
 Inventory questions
     The model never writes queries. It chooses fields from the organization's own columns (and the
-    meter based ``summer_energy``, ``winter_energy``, and ``annual_energy`` in kBtu) and operators
+    meter based ``summer_energy``, ``winter_energy``, ``spring_energy``, ``fall_energy`` and
+    ``annual_energy`` in kBtu, or ``energy_use`` with a list of months) and operators
     from a fixed list, and replies with JSON. SEED validates that plan, turns relative words such as
     "large" into numbers (the top 10% of the buildings that have a value), and filters through
     the same code as the inventory grid, so numbers use the organization's display units. The model
     then summarizes the computed facts. The answer includes the grid's filter model, so the grid
     shows exactly the buildings that were found.
+
+    Questions about seasons or months ("which buildings have large summer energy use?", "...used
+    the most energy in July?") are answered from the buildings' meter readings, and the answer
+    says what it assumed: the months (summer is June to August), the period of readings used, how
+    many buildings have readings, and that energy use is the total over all energy meters, not per
+    square foot. When no building has readings for those months in the selected cycle, the closest
+    year that has them is used, and the answer says so. See the notes under *Limits* for how
+    readings are counted.
 
     Open questions about what buildings *have* ("which buildings have boilers?") use the plan's
     ``search`` field. The model only chooses the words (with plurals and synonyms); SEED looks for
@@ -384,8 +393,9 @@ misses a required fact. They cover:
 * the reference library: a manual and the TKBL catalog are cited, the owner can leave them out, and
   another organization's library never appears;
 * inventory questions: "EUI over 100" becomes the right grid filter and finds the right buildings,
-  "large summer energy use" uses meter data (not the annual total), "offices or hospitals in
-  Denver", follow-ups, access levels and other organizations' buildings, and nonsense;
+  "large summer energy use" uses meter data (not the annual total), as do winter and single
+  months, "offices or hospitals in Denver", follow-ups, access levels and other organizations'
+  buildings, and nonsense;
 * the HTTP API end to end: adding and uploading knowledge, reading it with real embeddings, a
   streamed question, and the usage numbers the admin page shows.
 
@@ -449,8 +459,17 @@ Limits
   not the free text of columns (use a column condition for those). What it finds is what the
   records say, not what is installed today, and "without boilers" means that none was found: a
   building with no records may have one.
-* "Summer" is June to August and "winter" is December to February, by the start of each meter
-  reading in the server's time zone. Only energy meters count (not cost, water, or weather).
+* Energy use from meter readings is the total of every energy meter of a building (all fuels, in
+  kBtu, not per square foot); cost, water and weather meters count for nothing, nor does energy
+  a meter sends away (exported, or returned to a service). Summer is June to August, winter is
+  December to February, spring is March to May and fall is September to November (the northern
+  hemisphere's), in the server's time zone. A reading is shared among the calendar months it
+  covers in proportion to the time in each, so billing periods that don't match the calendar, and
+  readings that cover a year, are counted in the right months. A building counts only if its
+  readings cover at least half of each of the months asked about; the others are left out (and
+  the answer says how many), so that a building with missing readings is not taken for one that
+  uses little. The months are those within the selected cycle: the first year of a cycle that is
+  longer than a year, and the calendar year a shorter cycle begins in.
 * Scanned PDFs have no text and are reported as unreadable; DXF drawings are not read.
 * Answers come from a language model and can be wrong. They cite sources, and filters show how
   the question was interpreted.
