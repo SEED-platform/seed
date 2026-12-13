@@ -45,7 +45,13 @@
         </mat-form-field>
 
         @if (parameters.controls.length > 1) {
-          <button class="mt-7" (click)="deleteParameter($index)" mat-icon-button>
+          <button
+            class="mt-7"
+            [attr.aria-label]="'Delete parameter' | transloco"
+            [matTooltip]="'Delete parameter' | transloco"
+            (click)="deleteParameter($index)"
+            mat-icon-button
+          >
             <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
           </button>
         }

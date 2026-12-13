@@ -17,13 +17,30 @@
       }
     </mat-select>
     <!-- Profile Controls -->
-    <button [disabled]="!profile" (click)="applyProfile()" matTooltip="Apply Profile" mat-icon-button>
+    <button
+      [attr.aria-label]="'Apply Profile' | transloco"
+      [disabled]="!profile"
+      [matTooltip]="'Apply Profile' | transloco"
+      (click)="applyProfile()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:check"></mat-icon>
     </button>
-    <button [disabled]="!profile" (click)="saveProfile()" matTooltip="Save Profile" mat-icon-button>
+    <button
+      [attr.aria-label]="'Save Profile' | transloco"
+      [disabled]="!profile"
+      [matTooltip]="'Save Profile' | transloco"
+      (click)="saveProfile()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-green-700" svgIcon="fa-solid:floppy-disk"></mat-icon>
     </button>
-    <button (click)="createProfile()" matTooltip="Create Profile" mat-icon-button>
+    <button
+      [attr.aria-label]="'Create Profile' | transloco"
+      [matTooltip]="'Create Profile' | transloco"
+      (click)="createProfile()"
+      mat-icon-button
+    >
       <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
     </button>
   </div>

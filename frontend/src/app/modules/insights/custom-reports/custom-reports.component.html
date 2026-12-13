@@ -259,10 +259,20 @@
 
                 @if (!editing && selectedReport) {
                   <div class="flex gap-1">
-                    <button (click)="clickEdit()" mat-icon-button matTooltip="Edit">
+                    <button
+                      [attr.aria-label]="'Edit report' | transloco"
+                      [matTooltip]="'Edit' | transloco"
+                      (click)="clickEdit()"
+                      mat-icon-button
+                    >
                       <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil" />
                     </button>
-                    <button (click)="clickDelete(selectedReport)" mat-icon-button matTooltip="Delete">
+                    <button
+                      [attr.aria-label]="'Delete report' | transloco"
+                      [matTooltip]="'Delete' | transloco"
+                      (click)="clickDelete(selectedReport)"
+                      mat-icon-button
+                    >
                       <mat-icon class="scale-75 text-red-500" svgIcon="fa-solid:trash" />
                     </button>
                   </div>

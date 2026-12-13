@@ -5,7 +5,7 @@ import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angul
 import { MatDialog } from '@angular/material/dialog'
 import type { MatSelectChange } from '@angular/material/select'
 import { Router, RouterLink } from '@angular/router'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, CellValueChangedEvent, ColDef, GridApi, GridReadyEvent, SelectionChangedEvent } from 'ag-grid-community'
 import { Chart } from 'chart.js/auto'
@@ -75,6 +75,7 @@ const LABEL_COLOR_MAP: Record<string, string> = {
   templateUrl: './portfolio-summary.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    TranslocoPipe,
     AgGridAngular,
     AsyncPipe,
     CommonModule,
