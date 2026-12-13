@@ -1,8 +1,8 @@
 # Default agent knowledge
 
-Files here are the reference texts an organization's owner can add to its SEED Agent from the agent settings page ("Add
-default TRM data"). Each organization gets its own copy of the text in its own tables; nothing is shared between
-organizations. The ESTCP TKBL measure catalog needs no file: it is read from the `tkbl` Python package.
+Files here are the reference texts an organization's owner can add to its SEED Agent from **Organizations > Agent Documents**
+(**Add documents**, under "Default documents"). Each organization gets its own copy of the text in its own tables; nothing is
+shared between organizations. The ESTCP TKBL measure catalog needs no file: it is read from the `tkbl` Python package.
 
 ## `nys-trm-v13.txt.gz`
 
