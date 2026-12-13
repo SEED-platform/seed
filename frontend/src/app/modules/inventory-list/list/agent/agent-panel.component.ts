@@ -39,6 +39,7 @@ export class AgentPanelComponent {
   // Keys, which the chat translates
   readonly examples = [
     'Which buildings have EUI > 100?',
+    'Which buildings have source EUI > 150?',
     'Which buildings have large summer energy use?',
     'Which buildings have boilers?',
   ]

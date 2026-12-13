@@ -2318,6 +2318,7 @@
   "Which buildings have EUI > 100?": "Quels bâtiments ont un EUI > 100?",
   "Which buildings have boilers?": "Quels bâtiments ont des chaudières?",
   "Which buildings have large summer energy use?": "Quels bâtiments ont une forte consommation d'énergie en été?",
+  "Which buildings have source EUI > 150?": "Quels bâtiments ont un EUI à la source > 150?",
   "Why these matched": "Pourquoi ceux-ci correspondent",
   "Wood": "Bois",
   "Work nobody started, or a deleted user": "Tâche que personne n'a lancée, ou utilisateur supprimé",

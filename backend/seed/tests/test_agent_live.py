@@ -564,6 +564,30 @@ class LiveInventoryAgentTests(LiveAgentTestCase):
         self.assertTrue(any(name in summary for name in ("Alpha Offices", "Beta Hospital", "Echo Retail")), summary)
         self.assertNotIn("Foxtrot", summary)
 
+    def test_source_eui_is_not_mistaken_for_site_eui(self):
+        # Site EUI above 150 is only Beta Hospital, so the right answer can only come from the source EUI column
+        source_euis = {
+            "Alpha Offices": 300,
+            "Beta Hospital": 520,
+            "Gamma Offices": 120,
+            "Delta School": 90,
+            "Echo Retail": 210,
+            "Foxtrot Warehouse": 60,
+        }
+        for name, source_eui in source_euis.items():
+            state = self.views[name].state
+            state.source_eui = source_eui
+            state.save()
+        source_column = Column.objects.get(organization=self.org, table_name="PropertyState", column_name="source_eui")
+
+        events, result = self.ask("Which buildings have source EUI > 150?", until=lambda result: result["count"] == 3)
+
+        self.assertEqual(sorted(result["view_ids"]), self.ids("Alpha Offices", "Beta Hospital", "Echo Retail"))
+        self.assertEqual(list(result["filter_model"]), [f"source_eui_{source_column.id}"])
+        condition = result["filter_model"][f"source_eui_{source_column.id}"]
+        self.assertEqual((condition["type"], condition["filter"]), ("greaterThan", 150.0))
+        self.assertTrue(answer_of(events).strip())
+
     def test_large_summer_energy_use_uses_the_meter_data(self):
         events, result = self.ask(
             "Which buildings have large summer energy use?", until=lambda result: self.views["Alpha Offices"].id in result["view_ids"]
