@@ -156,6 +156,12 @@ All settings are environment variables read in ``config/settings/common.py``.
    * - ``SEED_AGENT_MAX_UPLOAD_MB``
      - ``100``
      - Largest reference file an owner can upload.
+   * - ``SEED_AGENT_MAX_PDF_PAGES``
+     - ``2000``
+     - Pages read of a PDF; later pages are not searched.
+   * - ``SEED_AGENT_INDEX_TIME_LIMIT``
+     - ``900``
+     - Seconds a Celery worker may spend reading one file before it is marked failed.
    * - ``SEED_AGENT_THREAD_WHEN_EAGER``
      - ``true``
      - With eager Celery, read reference files in a thread so requests return at once.

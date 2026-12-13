@@ -3,16 +3,22 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import io
 import json
 from datetime import date
 from unittest import mock
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.core.cache import cache
-from django.test import override_settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
+from pypdf import PdfWriter
 
-from seed.models import Cycle
+from seed.agent.documents import read_pdf
+from seed.agent.tasks import index_inventory_document, index_knowledge_source
+from seed.models import AgentKnowledgeSource, Cycle, InventoryDocument
 from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.test_agent import FakeLLM, read_events
 from seed.tests.util import AccessLevelBaseTestCase
@@ -71,3 +77,42 @@ class AgentLimitTests(AccessLevelBaseTestCase):
         self.ask().close()
         self.assertEqual(self.ask().status_code, 200)
         self.assertEqual(self.llm.stream_calls, [])  # neither answer was read
+
+
+def blank_pdf(pages: int) -> bytes:
+    writer = PdfWriter()
+    for _ in range(pages):
+        writer.add_blank_page(width=200, height=200)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+class PdfPageLimitTests(SimpleTestCase):
+    @override_settings(SEED_AGENT_MAX_PDF_PAGES=2)
+    def test_only_the_first_pages_are_read(self):
+        self.assertEqual([number for _, number in read_pdf(io.BytesIO(blank_pdf(5)))], [1, 2])
+
+
+@override_settings(SEED_AGENT_ENABLED=True)
+class IndexTimeLimitTests(AccessLevelBaseTestCase):
+    def test_a_document_that_takes_too_long_is_marked_failed(self):
+        prprty = FakePropertyFactory(organization=self.org).get_property(access_level_instance=self.org.root)
+        with mock.patch("seed.agent.tasks.run_in_background"):
+            document = InventoryDocument.objects.create(
+                property=prprty, filename="a.pdf", file_type=InventoryDocument.PDF, file=SimpleUploadedFile("a.pdf", blank_pdf(1))
+            )
+        with mock.patch("seed.agent.tasks.index_document", side_effect=SoftTimeLimitExceeded()):
+            index_inventory_document(document.id)
+
+        document.refresh_from_db()
+        self.assertIn("took longer than", document.index_error)
+        self.assertIsNone(document.indexed_at)
+
+    def test_a_reference_file_that_takes_too_long_is_marked_failed(self):
+        source = AgentKnowledgeSource.objects.create(organization=self.org, name="Manual", kind=AgentKnowledgeSource.TRM)
+        with mock.patch("seed.agent.tasks.index_source", side_effect=SoftTimeLimitExceeded()):
+            index_knowledge_source(source.id)
+
+        source.refresh_from_db()
+        self.assertIn("took longer than", source.index_error)

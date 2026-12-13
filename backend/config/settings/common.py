@@ -482,6 +482,9 @@ SEED_AGENT_REASONING_EFFORT = os.environ.get("SEED_AGENT_REASONING_EFFORT", "")
 # ones bundled in seed/agent/defaults
 SEED_AGENT_DEFAULT_KNOWLEDGE_DIR = os.environ.get("SEED_AGENT_DEFAULT_KNOWLEDGE_DIR", "")
 SEED_AGENT_MAX_UPLOAD_MB = int(os.environ.get("SEED_AGENT_MAX_UPLOAD_MB", "100"))
+# Pages read of a PDF, and seconds a Celery worker spends reading one document or reference file
+SEED_AGENT_MAX_PDF_PAGES = int(os.environ.get("SEED_AGENT_MAX_PDF_PAGES", "2000"))
+SEED_AGENT_INDEX_TIME_LIMIT = int(os.environ.get("SEED_AGENT_INDEX_TIME_LIMIT", "900"))
 # With eager Celery (local development, no worker) reading a large manual would hold up the request that asked for it, so a
 # thread of the web process reads it instead
 SEED_AGENT_THREAD_WHEN_EAGER = yn(os.environ.get("SEED_AGENT_THREAD_WHEN_EAGER", "true"))

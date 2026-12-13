@@ -7,15 +7,25 @@ import logging
 import threading
 
 from celery import shared_task
+from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.db import connections
 
 from seed.agent.documents import index_document
+from seed.agent.documents import mark_failed as mark_document_failed
 from seed.agent.knowledge import index_source
+from seed.agent.knowledge import mark_failed as mark_source_failed
 from seed.agent.llm import AgentLLMError
 from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent
 
 logger = logging.getLogger(__name__)
+
+# Applies in a Celery worker; reading in a thread of the web process (eager Celery) has no limit
+LIMITS = {"soft_time_limit": settings.SEED_AGENT_INDEX_TIME_LIMIT, "time_limit": settings.SEED_AGENT_INDEX_TIME_LIMIT + 60}
+
+
+def _too_long() -> str:
+    return f"Reading took longer than {settings.SEED_AGENT_INDEX_TIME_LIMIT // 60} minutes."
 
 
 def run_in_background(task, *args) -> None:
@@ -36,7 +46,7 @@ def _run_and_release(task, args) -> None:
         connections.close_all()
 
 
-@shared_task
+@shared_task(**LIMITS)
 def index_inventory_document(document_id: int) -> str | None:
     """
     Read an inventory document for the SEED Agent. Never raises (an upload's request runs this directly when Celery is
@@ -52,6 +62,8 @@ def index_inventory_document(document_id: int) -> str | None:
         return None
     try:
         return index_document(document)
+    except SoftTimeLimitExceeded:
+        mark_document_failed(document, _too_long())
     except AgentLLMError as exc:
         logger.warning("SEED Agent could not index inventory document %s: %s", document_id, exc)
     except Exception:
@@ -59,7 +71,7 @@ def index_inventory_document(document_id: int) -> str | None:
     return None
 
 
-@shared_task
+@shared_task(**LIMITS)
 def index_knowledge_source(source_id: int) -> str | None:
     """Read a knowledge source (a default or an upload) into passages and embed them. Never raises, like the task above."""
     if not settings.SEED_AGENT_ENABLED:
@@ -72,6 +84,8 @@ def index_knowledge_source(source_id: int) -> str | None:
         return None
     try:
         return index_source(source)
+    except SoftTimeLimitExceeded:
+        mark_source_failed(source, _too_long())
     except AgentLLMError as exc:
         logger.warning("SEED Agent could not index knowledge source %s: %s", source_id, exc)
     except Exception:

@@ -25,7 +25,7 @@ from typing import Any
 from django.conf import settings
 from django.db import transaction
 
-from seed.agent.documents import EMBED_BATCH_SIZE, UnreadableDocumentError, chunk_text, embed_chunks
+from seed.agent.documents import EMBED_BATCH_SIZE, UnreadableDocumentError, chunk_text, embed_chunks, read_pdf
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.lib.superperms.orgs.models import Organization
@@ -199,16 +199,7 @@ def read_file_pieces(filename: str, handle) -> list[Piece]:
     name = filename.rsplit(".", 1)[0]
     try:
         if extension == "pdf":
-            from pypdf import PdfReader
-            from pypdf.errors import PyPdfError
-
-            try:
-                reader = PdfReader(handle)
-                if reader.is_encrypted:
-                    raise UnreadableDocumentError("The PDF is password protected.")
-                return [piece for number, page in enumerate(reader.pages, 1) for piece in _windows(number, page.extract_text() or "")]
-            except PyPdfError as exc:
-                raise UnreadableDocumentError(f"The PDF could not be read: {exc}"[:500]) from exc
+            return [piece for text, number in read_pdf(handle) for piece in _windows(number, text)]
         text = handle.read().decode("utf-8-sig", errors="replace")
         if extension == "json":
             try:
@@ -315,6 +306,10 @@ def read_source(source: AgentKnowledgeSource) -> list[Piece]:
         raise UnreadableDocumentError("The file is missing.")
     with source.file.open("rb") as handle:
         return read_file_pieces(source.filename or source.file.name, handle)
+
+
+def mark_failed(source: AgentKnowledgeSource, error: str) -> None:
+    _save_state(source, error=error)
 
 
 def _save_state(source: AgentKnowledgeSource, *, error: str) -> None:
