@@ -588,6 +588,22 @@ class LiveInventoryAgentTests(LiveAgentTestCase):
         self.assertEqual((condition["type"], condition["filter"]), ("greaterThan", 150.0))
         self.assertTrue(answer_of(events).strip())
 
+    def test_a_floor_area_in_the_millions_is_a_plain_number(self):
+        # None of the buildings is that large until two of them are given the floor areas of a campus and a warehouse park
+        for name, floor_area in {"Beta Hospital": 1_500_000, "Foxtrot Warehouse": 2_400_000}.items():
+            state = self.views[name].state
+            state.gross_floor_area = floor_area
+            state.save()
+        area_column = Column.objects.get(organization=self.org, table_name="PropertyState", column_name="gross_floor_area")
+
+        events, result = self.ask("Which buildings are larger than 1,000,000 sqft?", until=lambda result: result["count"] == 2)
+
+        self.assertEqual(sorted(result["view_ids"]), self.ids("Beta Hospital", "Foxtrot Warehouse"))
+        self.assertEqual(list(result["filter_model"]), [f"gross_floor_area_{area_column.id}"])
+        condition = result["filter_model"][f"gross_floor_area_{area_column.id}"]
+        self.assertEqual((condition["type"], condition["filter"]), ("greaterThan", 1_000_000.0))
+        self.assertTrue(answer_of(events).strip())
+
     def test_large_summer_energy_use_uses_the_meter_data(self):
         events, result = self.ask(
             "Which buildings have large summer energy use?", until=lambda result: self.views["Alpha Offices"].id in result["view_ids"]

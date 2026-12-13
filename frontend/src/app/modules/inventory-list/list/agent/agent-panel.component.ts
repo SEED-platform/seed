@@ -40,6 +40,7 @@ export class AgentPanelComponent {
   readonly examples = [
     'Which buildings have EUI > 100?',
     'Which buildings have source EUI > 150?',
+    'Which buildings are larger than 1,000,000 sqft?',
     'Which buildings have large summer energy use?',
     'Which buildings have boilers?',
   ]

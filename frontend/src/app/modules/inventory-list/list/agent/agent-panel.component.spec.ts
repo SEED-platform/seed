@@ -67,6 +67,7 @@ describe('AgentPanelComponent', () => {
   it('offers example questions', () => {
     expect(element().textContent).toContain('Which buildings have EUI > 100?')
     expect(element().textContent).toContain('Which buildings have source EUI > 150?')
+    expect(element().textContent).toContain('Which buildings are larger than 1,000,000 sqft?')
     expect(element().textContent).toContain('Which buildings have large summer energy use?')
     expect(element().textContent).toContain('Which buildings have boilers?')
   })

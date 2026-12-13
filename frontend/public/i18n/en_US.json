@@ -2315,6 +2315,7 @@
   "When checked, properties\/taxlots will be matched to existing cycles based on the 'year_ending' column or the default cycle if there is no match": "When checked, properties\/taxlots will be matched to existing cycles based on the 'year_ending' column or the default cycle if there is no match",
   "When enabled, data is accessible via the \/v3\/public endpoints. Configure which fields are shared in the table below.": "When enabled, data is accessible via the \/v3\/public endpoints. Configure which fields are shared in the table below.",
   "Where would you like to move these buildings?": "Where would you like to move these buildings?",
+  "Which buildings are larger than 1,000,000 sqft?": "Which buildings are larger than 1,000,000 sqft?",
   "Which buildings have EUI > 100?": "Which buildings have EUI > 100?",
   "Which buildings have boilers?": "Which buildings have boilers?",
   "Which buildings have large summer energy use?": "Which buildings have large summer energy use?",

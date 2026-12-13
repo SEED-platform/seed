@@ -2315,6 +2315,7 @@
   "When checked, properties\/taxlots will be matched to existing cycles based on the 'year_ending' column or the default cycle if there is no match": "Si se selecciona esta opción, las propiedades\/parcelas fiscales se ajustarán a los ciclos existentes en función de la columna \"year_ending\" o al ciclo predeterminado si no hay ninguna coincidencia",
   "When enabled, data is accessible via the \/v3\/public endpoints. Configure which fields are shared in the table below.": "Cuando está habilitada, los datos son accesibles a través de los puntos finales \/v3\/public. Configure qué campos se comparten en la tabla a continuación.",
   "Where would you like to move these buildings?": "¿Dónde le gustaría trasladar estos edificios?",
+  "Which buildings are larger than 1,000,000 sqft?": "¿Qué edificios tienen más de 1,000,000 pies cuadrados?",
   "Which buildings have EUI > 100?": "¿Qué edificios tienen un EUI > 100?",
   "Which buildings have boilers?": "¿Qué edificios tienen calderas?",
   "Which buildings have large summer energy use?": "¿Qué edificios tienen un gran consumo de energía en verano?",
