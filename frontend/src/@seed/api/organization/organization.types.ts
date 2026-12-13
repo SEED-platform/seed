@@ -128,6 +128,8 @@ export type OrganizationUserSettings = {
   [key: string]: unknown;
   colorScheme?: 'dark' | 'light';
   cycleId?: number;
+  // Whether the inventory lists hide their access level columns
+  hideAccessLevels?: boolean;
   sorts?: UserSettingsSorts;
   filters?: UserSettingsFilters;
   profile?: UserSettingsProfiles;

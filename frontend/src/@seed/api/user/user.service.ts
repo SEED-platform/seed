@@ -200,6 +200,8 @@ export class UserService {
     userSettings.filters.properties ??= {}
     userSettings.filters.taxlots ??= {}
 
+    userSettings.hideAccessLevels ??= false
+
     userSettings.labels ??= { ids: [], operator: 'and' }
 
     userSettings.profile ??= {}

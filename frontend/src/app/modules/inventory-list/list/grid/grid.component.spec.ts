@@ -129,6 +129,20 @@ describe('InventoryGridComponent server-side filtering', () => {
     ])
   })
 
+  it('shows the access level columns unless the user hid them', () => {
+    const accessLevelColumn = () => component.gridApi.getColumn('Building')
+    expect(accessLevelColumn().isVisible()).toBe(true)
+    expect(component.getAccessLevelColumns().map(({ hide }) => hide)).toEqual([false])
+
+    component.userSettings = { hideAccessLevels: true }
+    expect(component.getAccessLevelColumns().map(({ hide }) => hide)).toEqual([true])
+
+    component.showAccessLevelColumns(false)
+    expect(accessLevelColumn().isVisible()).toBe(false)
+    component.showAccessLevelColumns(true)
+    expect(accessLevelColumn().isVisible()).toBe(true)
+  })
+
   it('keeps every row the server returned, including after new rows arrive', async () => {
     component.gridApi.setFilterModel(excludingFilters)
     await fixture.whenStable()

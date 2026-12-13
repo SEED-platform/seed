@@ -1,3 +1,4 @@
+export * from './access-levels-toggle.component'
 export * from './actions.component'
 export * from './cell-header-menu.component'
 export * from './filter-group'

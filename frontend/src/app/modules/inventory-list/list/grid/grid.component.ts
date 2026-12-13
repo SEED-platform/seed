@@ -118,7 +118,6 @@ export class InventoryGridComponent implements OnChanges {
   darkMode: boolean
   // rowHeight trims ~3px off the top and bottom of the default 42px row so more records fit on screen
   gridTheme$ = this._configService.gridTheme$.pipe(map((theme) => theme.withParams({ cellHorizontalPadding: 8, rowHeight: 36 })))
-  showAccessLevelInstances = true
   labelsExpanded = false
 
   readonly gridContext = {
@@ -251,12 +250,13 @@ export class InventoryGridComponent implements OnChanges {
     }))
   }
 
-  toggleAccessLevelInstances() {
-    this.showAccessLevelInstances = !this.showAccessLevelInstances
-    if (this.gridApi) {
-      const names = (this.accessLevelNames ?? []).slice(1)
-      this.gridApi.setColumnsVisible(names, this.showAccessLevelInstances)
-    }
+  // The user's setting, which the page changes
+  get showAccessLevelInstances(): boolean {
+    return !this.userSettings?.hideAccessLevels
+  }
+
+  showAccessLevelColumns(show: boolean) {
+    this.gridApi?.setColumnsVisible((this.accessLevelNames ?? []).slice(1), show)
   }
 
   toggleLabels(): void {

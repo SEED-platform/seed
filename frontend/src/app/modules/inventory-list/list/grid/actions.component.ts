@@ -53,6 +53,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   @Input() profiles: Profile[]
   @Input() selectedStateIds: number[]
   @Input() selectedViewIds: number[]
+  @Input() showAccessLevelInstances = true
   @Input() type: InventoryType
   @Output() refreshInventory = new EventEmitter<number | null>()
   @Output() selectedAll = new EventEmitter<void>()
@@ -70,7 +71,6 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   hasSelection: boolean
   organization: Organization | null = null
   salesforceDeploymentEnabled = false
-  showAccessLevelInstances = true
 
   // The property-level Salesforce integration, not Building Benchmarking (bb_salesforce_enabled), which is for the portfolio summary
   get showSalesforceUpdate(): boolean {
@@ -135,11 +135,6 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
           this._snackBar.alert(result.message || this._transloco.translate('Error updating Salesforce.'))
         }
       })
-  }
-
-  toggleAccessLevelInstances() {
-    this.showAccessLevelInstances = !this.showAccessLevelInstances
-    this.toggleAccessLevels.emit()
   }
 
   // The parent fetches every matching id so filters, labels, and groups are respected

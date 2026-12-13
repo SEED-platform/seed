@@ -34,6 +34,7 @@ import type {
   State,
 } from 'app/modules/inventory'
 import {
+  AccessLevelsToggleComponent,
   ActionsComponent,
   ConfigSelectorComponent,
   FilterGroupSelectorComponent,
@@ -115,6 +116,7 @@ export function updatePageSelection(selectedViewIds: number[], pageViewIds: numb
   host: { class: 'flex flex-col flex-auto min-h-0' },
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    AccessLevelsToggleComponent,
     ActionsComponent,
     ConfigSelectorComponent,
     FilterGroupSelectorComponent,
@@ -427,8 +429,22 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.gridApi = gridApi
   }
 
+  // The levels below the organization's root, which the list shows as columns
+  get accessLevelColumnNames(): string[] {
+    return this.accessLevelNames.slice(1)
+  }
+
+  get accessLevelsShown(): boolean {
+    return !this.userSettings?.hideAccessLevels
+  }
+
   onToggleAccessLevelInstances() {
-    this.gridComponent?.toggleAccessLevelInstances()
+    const hide = this.accessLevelsShown
+    this.userSettings.hideAccessLevels = hide
+    // The list reads the settings from the app's copy of the user when it is shown again, which may not be the page's object
+    if (this.currentUser?.settings) this.currentUser.settings.hideAccessLevels = hide
+    this.gridComponent?.showAccessLevelColumns(!hide)
+    this.updateOrgUserSettings().pipe(take(1)).subscribe()
   }
 
   onSelectionChanged() {

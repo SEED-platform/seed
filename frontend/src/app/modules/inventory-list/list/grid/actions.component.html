@@ -58,7 +58,7 @@
         @if (type === 'properties') {
           <button [disabled]="!hasSelection" (click)="openAliChangeModal()" mat-menu-item>{{ t('Edit') }}</button>
         }
-        <button class="text-secondary" (click)="toggleAccessLevelInstances()" mat-menu-item>
+        <button class="text-secondary" (click)="toggleAccessLevels.emit()" mat-menu-item>
           {{ showAccessLevelInstances ? t('Hide') : t('Show') }}
         </button>
       </div>

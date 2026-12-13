@@ -28,6 +28,7 @@
         [profiles]="profiles"
         [selectedStateIds]="selectedStateIds"
         [selectedViewIds]="selectedViewIds"
+        [showAccessLevelInstances]="accessLevelsShown"
         [type]="type"
         (refreshInventory)="onRefreshInventory($event)"
         (selectedAll)="selectAllMatching()"
@@ -87,6 +88,15 @@
       (selectionChanged)="onSelectionChanged()"
       (selectAllMatching)="selectAllMatching()"
     >
+      <!-- Access levels (rendered next to the reset grid icon) -->
+      @if (accessLevelColumnNames.length) {
+        <seed-access-levels-toggle
+          [names]="accessLevelColumnNames"
+          [shown]="accessLevelsShown"
+          (toggled)="onToggleAccessLevelInstances()"
+        ></seed-access-levels-toggle>
+      }
+
       <!-- Filter, label, and sort badges (rendered next to the reset grid icon) -->
       @if (gridApi && columnDefs) {
         <seed-inventory-filter-sort-chips

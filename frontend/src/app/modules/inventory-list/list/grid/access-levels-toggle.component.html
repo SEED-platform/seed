@@ -1,0 +1,24 @@
+<ng-container *transloco="let t">
+  @if (shown) {
+    <button
+      class="flex items-center gap-1 rounded-sm border border-gray-500 py-0.5 pr-2 pl-1 text-sm hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:hover:bg-gray-700 dark:focus-visible:outline-primary-400"
+      [matTooltip]="names.join(', ')"
+      (click)="toggled.emit()"
+      type="button"
+    >
+      <mat-icon class="icon-size-4" svgIcon="fa-solid:sitemap"></mat-icon>
+      {{ t('Hide Access Levels') }}
+    </button>
+  } @else {
+    <button
+      class="flex items-center gap-1 rounded-sm bg-primary-600 py-0.5 pr-1 pl-1 text-sm font-medium text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
+      [matTooltip]="names.join(', ')"
+      (click)="toggled.emit()"
+      type="button"
+    >
+      <mat-icon class="icon-size-4 text-white" svgIcon="fa-solid:sitemap"></mat-icon>
+      {{ t('Show Access Levels') }}
+      <span class="rounded-full bg-white px-1.5 text-xs text-primary-700">{{ names.length }}</span>
+    </button>
+  }
+</ng-container>

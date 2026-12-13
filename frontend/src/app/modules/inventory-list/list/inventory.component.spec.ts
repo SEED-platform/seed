@@ -4,7 +4,7 @@ import type { ColDef, GridApi } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
 import { of, Subject } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
-import type { FilterGroup } from '@seed/api'
+import type { FilterGroup, OrganizationUserResponse } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { Profile } from 'app/modules/inventory'
 import { FilterGroupSelectorComponent, FilterSortChipsComponent, InventoryGridControlsComponent } from './grid'
@@ -116,6 +116,62 @@ describe('InventoryComponent saved sorts', () => {
     ])
     expect(gridApi.applyColumnState).not.toHaveBeenCalled()
     expect(gridApi.onSortChanged).not.toHaveBeenCalled()
+  })
+})
+
+describe('InventoryComponent access levels', () => {
+  let component: InventoryComponent
+  let showAccessLevelColumns: Mock
+  let updateOrganizationUser: Mock
+  let cachedSettings: { hideAccessLevels?: boolean }
+
+  beforeEach(() => {
+    showAccessLevelColumns = vi.fn().mockName('InventoryGridComponent.showAccessLevelColumns')
+    updateOrganizationUser = vi.fn().mockName('OrganizationService.updateOrganizationUser')
+    updateOrganizationUser.mockReturnValue(of({} as OrganizationUserResponse))
+    // The app's copy of the user, which is not the page's settings object once the page's settings are replaced (e.g., after a save)
+    cachedSettings = {}
+    // Without Angular, which these handlers don't use
+    component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      accessLevelNames: ['Root', 'Campus', 'Building'],
+      currentUser: { settings: cachedSettings },
+      gridComponent: { showAccessLevelColumns },
+      orgId: 1,
+      orgUserId: 9,
+      userSettings: {},
+      _organizationService: { updateOrganizationUser },
+    })
+  })
+
+  it('shows the levels below the root as columns, until the user hides them', () => {
+    expect(component.accessLevelColumnNames).toEqual(['Campus', 'Building'])
+    expect(component.accessLevelsShown).toBe(true)
+  })
+
+  it('hides them, and keeps that for the next visit to the list and for the next session', () => {
+    component.onToggleAccessLevelInstances()
+
+    expect(component.accessLevelsShown).toBe(false)
+    expect(showAccessLevelColumns).toHaveBeenCalledExactlyOnceWith(false)
+    expect(cachedSettings.hideAccessLevels).toBe(true)
+    expect(updateOrganizationUser).toHaveBeenCalledExactlyOnceWith(9, 1, { hideAccessLevels: true })
+  })
+
+  it('shows them again', () => {
+    component.userSettings.hideAccessLevels = true
+    cachedSettings.hideAccessLevels = true
+
+    component.onToggleAccessLevelInstances()
+
+    expect(component.accessLevelsShown).toBe(true)
+    expect(showAccessLevelColumns).toHaveBeenCalledExactlyOnceWith(true)
+    expect(cachedSettings.hideAccessLevels).toBe(false)
+    expect(updateOrganizationUser).toHaveBeenCalledExactlyOnceWith(9, 1, { hideAccessLevels: false })
+  })
+
+  it('has no access level columns for an organization with only a root level', () => {
+    component.accessLevelNames = ['Root']
+    expect(component.accessLevelColumnNames).toEqual([])
   })
 })
 
