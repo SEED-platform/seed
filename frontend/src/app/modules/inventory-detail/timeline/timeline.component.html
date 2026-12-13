@@ -9,20 +9,22 @@
 >
   <div class="m-5 flex flex-col gap-4">
     <!-- Controls -->
-    <div class="flex items-center justify-between">
-      <div class="text-sm text-secondary">{{ t('{{count}} cycle(s)', { count: timeline.length }) }}</div>
-      <div class="flex items-center gap-3">
-        <span class="text-sm text-secondary">{{ t('Sort:') }}</span>
-        <button class="text-sm" (click)="toggleSort()" mat-stroked-button>
-          {{ sortDesc ? t('Oldest to Newest') : t('Newest to Oldest') }}
-        </button>
+    @if (timeline.length) {
+      <div class="flex items-center justify-between">
+        <div class="text-sm text-secondary">{{ t('{{count}} cycle(s)', { count: timeline.length }) }}</div>
+        <div class="flex items-center gap-3">
+          <span class="text-sm text-secondary">{{ t('Sort:') }}</span>
+          <button class="text-sm" (click)="toggleSort()" mat-stroked-button>
+            {{ sortDesc ? t('Oldest to Newest') : t('Newest to Oldest') }}
+          </button>
+        </div>
       </div>
-    </div>
+    }
 
     @if (loading) {
       <mat-progress-bar mode="indeterminate"></mat-progress-bar>
     } @else if (!timeline.length) {
-      <div class="py-8 text-center text-sm text-secondary">{{ t('No timeline events found.') }}</div>
+      <seed-not-found [message]="t('No Timeline Events Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     } @else {
       <!-- Cycle groups -->
       @for (cycle of timeline; track cycle.cycle) {

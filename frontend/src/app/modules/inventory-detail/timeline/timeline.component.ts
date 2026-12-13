@@ -7,7 +7,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { forkJoin, take } from 'rxjs'
 import type { Cycle, OrganizationUser, Scenario } from '@seed/api'
 import { CycleService, InventoryService, OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './timeline.types'
@@ -16,7 +16,7 @@ import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './tim
   selector: 'seed-inventory-detail-timeline',
   templateUrl: './timeline.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, PageComponent, TranslocoDirective],
+  imports: [CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class TimelineComponent implements OnInit {
   private _cycleService = inject(CycleService)
