@@ -2,8 +2,8 @@ import { CommonModule } from '@angular/common'
 import type { OnChanges, OnInit, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
-import { type MatSelect } from '@angular/material/select'
 import { Router } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, take, tap } from 'rxjs'
@@ -23,11 +23,28 @@ import { ExportBuildingSyncXlsxModalComponent } from './modal/export-building-sy
 import { UpdateWithBuildingSyncModalComponent } from './modal/update-with-building-sync-modal.component'
 import { UpdateWithEspmModalComponent } from './modal/update-with-espm-modal.component'
 
+export type DetailAction = {
+  // A translation key
+  name: string;
+  action: () => void;
+  disabled: boolean;
+  icon?: string;
+}
+
+// The sections of the Actions menu, grouped and ordered like the inventory list's: Labels first, then actions that
+// belong to no group, then the groups alphabetically
+export type DetailActionSection = {
+  id: string;
+  // A translation key. Sections without a heading are listed with their icons, without a group
+  heading?: string;
+  items: DetailAction[];
+}
+
 @Component({
   selector: 'seed-inventory-detail-header',
   templateUrl: './header.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, LabelComponent, MapComponent, MaterialImports],
+  imports: [AgGridAngular, CommonModule, LabelComponent, MapComponent, MaterialImports, TranslocoDirective],
 })
 export class HeaderComponent implements OnInit, OnChanges {
   @Input() currentProfile: Profile
@@ -54,9 +71,6 @@ export class HeaderComponent implements OnInit, OnChanges {
     return this.view?.property?.group_mappings ?? []
   }
 
-  get shownLabels(): Label[] {
-    return this.labels?.filter((label) => label.show_in_list) ?? []
-  }
   accessLevelInstance: AccessLevelInstance
   aliDataSource = []
   aliColumns: string[] = []
@@ -65,7 +79,7 @@ export class HeaderComponent implements OnInit, OnChanges {
   enableMap: boolean
   gridApi: GridApi
   gridTheme$ = this._configService.gridTheme$
-  actions: { name: string; action: () => void; disabled: boolean }[] = []
+  actionSections: DetailActionSection[] = []
   salesforceEnabled = true
 
   ngOnInit(): void {
@@ -85,121 +99,96 @@ export class HeaderComponent implements OnInit, OnChanges {
     }
   }
 
+  /**
+   * Builds the Actions menu like the inventory list's: Labels first, the actions that belong to no group, then the groups
+   * alphabetically. Groups that only apply to properties are left out for tax lots, as the list does.
+   */
   buildActions(): void {
     const isProperties = this.type === 'properties'
-    this.actions = [
+    const sections: DetailActionSection[] = [
       {
-        name: 'Add to/Remove from Groups',
-        action: () => {
-          this.openGroupsModal()
-        },
-        disabled: false,
+        id: 'labels',
+        heading: 'Labels',
+        items: [{ name: 'Add / Remove', action: () => { this.openLabelsModal() }, disabled: false }],
       },
       {
-        name: 'Add/Remove Labels',
-        action: () => {
-          this.openLabelsModal()
-        },
-        disabled: false,
+        id: 'general',
+        items: [
+          { name: 'Only Show Populated Columns', action: () => { this.openShowPopulatedColumnsModal() }, disabled: false, icon: 'fa-solid:filter' },
+        ],
       },
-      {
-        name: 'Add/Update UBID',
-        action: () => {
-          this.openUbidModal()
-        },
-        disabled: false,
-      },
-      {
-        name: 'Export Audit Template File (XML)',
-        action: this.exportAuditTemplateXml.bind(this) as () => void,
-        disabled: !isProperties,
-      },
-      {
-        name: 'Export BuildingSync',
-        action: () => {
-          this.openExportBuildingSyncModal()
-        },
-        disabled: !isProperties,
-      },
-      {
-        name: 'Export BuildingSync (Excel)',
-        action: () => {
-          this.openExportBuildingSyncXlsxModal()
-        },
-        disabled: !isProperties,
-      },
-      {
-        name: 'Export to Audit Template',
-        action: () => {
-          this.openAuditTemplateExportModal()
-        },
-        disabled: !isProperties || !this.org?.audit_template_user,
-      },
-      {
-        name: 'Merge and Link Matches',
-        action: () => {
-          this.openMergeAndLinkConfirmation()
-        },
-        disabled: false,
-      },
-      {
-        name: 'Only Show Populated Columns',
-        action: () => {
-          this.openShowPopulatedColumnsModal()
-        },
-        disabled: false,
-      },
-      {
-        name: 'Run Analysis',
-        action: () => {
-          this.openRunAnalysisModal()
-        },
-        disabled: !isProperties,
-      },
-      {
-        name: 'Update with Audit Template',
-        action: () => {
-          this.openAuditTemplateImportModal()
-        },
-        disabled: !isProperties || !this.org?.audit_template_user || !this.org?.audit_template_sync_enabled,
-      },
-      {
-        name: 'Update with BuildingSync',
-        action: () => {
-          this.openUpdateWithBuildingSyncModal()
-        },
-        disabled: !isProperties,
-      },
-      {
-        name: 'Update with ESPM',
-        action: () => {
-          this.openUpdateWithEspmModal()
-        },
-        disabled: !isProperties,
-      },
-      ...(this.view?.history?.length > 1
-        ? [
-            {
-              name: 'Unmerge Last',
-              action: () => {
-                this.openUnmergeConfirmation()
-              },
-              disabled: false,
-            },
-          ]
-        : []),
-      ...(this.salesforceEnabled && this.org?.bb_salesforce_enabled && isProperties
-        ? [
-            {
-              name: 'Update Salesforce',
-              action: () => {
-                this.updateSalesforce()
-              },
-              disabled: false,
-            },
-          ]
-        : []),
     ]
+
+    if (isProperties) {
+      sections.push(
+        {
+          id: 'analyses',
+          heading: 'Analyses',
+          items: [{ name: 'Run', action: () => { this.openRunAnalysisModal() }, disabled: false }],
+        },
+        {
+          id: 'audit-template',
+          heading: 'Audit Template',
+          items: [
+            { name: 'Export', action: () => { this.openAuditTemplateExportModal() }, disabled: !this.org?.audit_template_user },
+            { name: 'Export File (XML)', action: () => { this.exportAuditTemplateXml() }, disabled: false },
+            {
+              name: 'Update',
+              action: () => { this.openAuditTemplateImportModal() },
+              disabled: !this.org?.audit_template_user || !this.org?.audit_template_sync_enabled,
+            },
+          ],
+        },
+        {
+          id: 'building-sync',
+          heading: 'BuildingSync',
+          items: [
+            { name: 'Export', action: () => { this.openExportBuildingSyncModal() }, disabled: false },
+            { name: 'Export (Excel)', action: () => { this.openExportBuildingSyncXlsxModal() }, disabled: false },
+            { name: 'Update', action: () => { this.openUpdateWithBuildingSyncModal() }, disabled: false },
+          ],
+        },
+        {
+          id: 'espm',
+          heading: 'ESPM',
+          items: [{ name: 'Update', action: () => { this.openUpdateWithEspmModal() }, disabled: false }],
+        },
+      )
+    }
+
+    sections.push(
+      {
+        id: 'groups',
+        heading: 'Groups',
+        items: [{ name: 'Add / Remove', action: () => { this.openGroupsModal() }, disabled: false }],
+      },
+      {
+        id: 'merge',
+        heading: 'Merge',
+        items: [
+          { name: 'Merge and Link Matches', action: () => { this.openMergeAndLinkConfirmation() }, disabled: false },
+          ...(this.view?.history?.length > 1
+            ? [{ name: 'Unmerge Last', action: () => { this.openUnmergeConfirmation() }, disabled: false }]
+            : []),
+        ],
+      },
+    )
+
+    if (this.salesforceEnabled && this.org?.bb_salesforce_enabled && isProperties) {
+      sections.push({
+        id: 'salesforce',
+        heading: 'Salesforce',
+        items: [{ name: 'Update', action: () => { this.updateSalesforce() }, disabled: false }],
+      })
+    }
+
+    sections.push({
+      id: 'ubid',
+      heading: 'UBID',
+      items: [{ name: 'Add / Update', action: () => { this.openUbidModal() }, disabled: false }],
+    })
+
+    this.actionSections = sections
   }
 
   setAliGrid() {
@@ -408,13 +397,6 @@ export class HeaderComponent implements OnInit, OnChanges {
         }),
       )
       .subscribe()
-  }
-
-  onAction(action: () => void, select: MatSelect) {
-    select.writeValue(null)
-    setTimeout(() => {
-      action()
-    })
   }
 
   onChangeProfile(profileId: number) {
