@@ -34,6 +34,20 @@ EMBEDDING_PREFIXES = {"nomic": ("search_document: ", "search_query: ")}
 # Chat models that think before they answer, and the marker their chat template reads at the end of the question to keep that
 # thinking short. LM Studio ignores `reasoning_effort` and chat-template options for them, so the marker is the only switch.
 LOW_EFFORT_MARKERS = {"granite-4.2": "{reasoning effort: low}"}
+# Causes of an HTTP error that a model server names in its reply, found by their wording: (label, wordings, what to tell the user).
+# The server's own text is never kept, since it can echo the prompt: only these fixed sentences are shown
+KNOWN_SERVER_ERRORS = (
+    (
+        "context",
+        ("context length", "context window", "tokens to keep", "maximum context"),
+        "The question is longer than the model's context window. Load the model with a larger context length.",
+    ),
+    (
+        "model",
+        ("model unloaded", "failed to load", "not loaded", "insufficient system resources", "out of memory"),
+        "The model is not loaded or could not be loaded. Load it in the model server, and free memory if it is short.",
+    ),
+)
 # Thinking counts against the token budget. A reply that used it all before answering is asked for again with this many times it
 THINKING_RETRY_FACTOR = 4
 HASHED_EMBEDDING_DIMENSIONS = 512
@@ -143,12 +157,25 @@ class AgentLLM:
         try:
             return self._opener.open(request, timeout=timeout or self.config.timeout)
         except urllib.error.HTTPError as exc:
-            # The body can echo the prompt, so only the status code is kept, for the log and for the user
-            logger.warning("SEED Agent: the model server returned HTTP %s for %s", exc.code, path)
-            raise AgentLLMError(f"The model server returned HTTP {exc.code}.") from exc
+            # The body can echo the prompt, so only the status code and a known cause are kept, for the log and for the user
+            label, hint = self._known_server_error(exc)
+            logger.warning("SEED Agent: the model server returned HTTP %s for %s%s", exc.code, path, f" ({label})" if label else "")
+            raise AgentLLMError(f"The model server returned HTTP {exc.code}. {hint}".strip()) from exc
         except (urllib.error.URLError, OSError) as exc:
             logger.warning("SEED Agent: cannot reach the model server (%s)", type(exc).__name__)
             raise AgentLLMUnavailableError("Cannot reach the model server.") from exc
+
+    @staticmethod
+    def _known_server_error(error: urllib.error.HTTPError) -> tuple[str, str]:
+        """(label, sentence for the user) of a cause the server's reply names, or two empty strings"""
+        try:
+            reply = error.read(4096).decode("utf-8", "replace").lower()
+        except (OSError, ValueError, AttributeError):
+            return "", ""
+        for label, wordings, hint in KNOWN_SERVER_ERRORS:
+            if any(wording in reply for wording in wordings):
+                return label, hint
+        return "", ""
 
     def _json(self, path: str, payload: dict | None = None, *, timeout: float | None = None) -> dict:
         with self._open(path, payload, timeout=timeout) as response:

@@ -18,7 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from seed.agent.knowledge import index_source
-from seed.agent.llm import AgentLLM, AgentLLMUnavailableError, LLMConfig
+from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LLMConfig
 from seed.agent.metering import UsageMeter, estimate_tokens, reported_tokens
 from seed.agent.usage import token_usage
 from seed.models import AgentKnowledgeSource, AgentUsage, Column, Cycle, User
@@ -34,7 +34,7 @@ CHAT_USAGE = {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150
 class ScriptedModelServer:
     """A model server on this computer that replies as scripted and remembers what it was sent"""
 
-    def __init__(self, test, *, usage=CHAT_USAGE, embedding_usage=None, thinks_up_to=0, answer_ends="stop"):
+    def __init__(self, test, *, usage=CHAT_USAGE, embedding_usage=None, thinks_up_to=0, answer_ends="stop", fails_with=None):
         self.requests = []
         server = self
 
@@ -45,7 +45,12 @@ class ScriptedModelServer:
                 # A thinking model: a budget of `thinks_up_to` tokens or less is all spent on thinking, and nothing is answered
                 still_thinking = body.get("max_tokens", 0) <= thinks_up_to
                 try:
-                    if self.path.endswith("/embeddings"):
+                    if fails_with:  # (HTTP status, reply body)
+                        self.send_response(fails_with[0])
+                        self.send_header("Content-Length", str(len(fails_with[1])))
+                        self.end_headers()
+                        self.wfile.write(fails_with[1].encode())
+                    elif self.path.endswith("/embeddings"):
                         rows = [{"index": index, "embedding": [1.0, 0.0]} for index, _ in enumerate(body["input"])]
                         self.send_json({"data": rows, **({"usage": embedding_usage} if embedding_usage is not None else {})})
                     elif body.get("stream"):
@@ -253,6 +258,49 @@ class ThinkingModelTests(SimpleTestCase):
         self.assertEqual(server.llm(None).chat(self.messages, max_tokens=500), "Hello there")
 
         self.assertEqual(self.budgets(server), [500, 500])
+
+
+class ModelServerErrorTests(SimpleTestCase):
+    """An HTTP error says what it can of its cause, in fixed sentences: the server's own text can echo the prompt"""
+
+    SECRET = "the top secret passage of a building's audit"
+    # What LM Studio answers when the prompt does not fit the context the model was loaded with
+    CONTEXT_REPLY = (
+        '{"error":"The number of tokens to keep from the initial prompt is greater than the context length. '
+        'Try to load the model with a larger context length, or provide a shorter input"}'
+    )
+
+    def error_message(self, reply, call="chat"):
+        llm = ScriptedModelServer(self, fails_with=(400, reply)).llm(None)
+        messages = [{"role": "user", "content": "x"}]
+        ask = llm.chat if call == "chat" else lambda messages: list(llm.stream(messages))
+        with pytest.raises(AgentLLMError) as caught:
+            ask(messages)
+        return str(caught.value)
+
+    def test_a_prompt_longer_than_the_context_window_is_named(self):
+        for call in ("chat", "stream"):
+            message = self.error_message(self.CONTEXT_REPLY, call)
+            self.assertTrue(message.startswith("The model server returned HTTP 400. "), message)
+            self.assertIn("larger context length", message)
+
+    def test_a_model_that_is_not_loaded_is_named(self):
+        for reply in ('{"error":"Model unloaded."}', '{"error":"Failed to load model \\"granite\\". Operation canceled."}'):
+            self.assertIn("could not be loaded", self.error_message(reply), reply)
+
+    def test_any_other_reply_shows_only_its_code(self):
+        self.assertEqual(self.error_message('{"error":"Bad things happened"}'), "The model server returned HTTP 400.")
+        self.assertEqual(self.error_message(""), "The model server returned HTTP 400.")
+
+    def test_neither_the_message_nor_the_log_ever_carries_the_servers_text(self):
+        for reply in (f'{{"error":"the prompt was: {self.SECRET}"}}', f'{{"error":"context length exceeded by: {self.SECRET}"}}'):
+            with self.assertLogs("seed.agent.llm", level="WARNING") as logged:
+                message = self.error_message(reply)
+
+            self.assertNotIn(self.SECRET, message)
+            self.assertNotIn(self.SECRET, "\n".join(logged.output))
+        # the second one still named its cause, in the log as well
+        self.assertIn("(context)", "\n".join(logged.output))
 
 
 class UsageMeterTests(TestCase):
