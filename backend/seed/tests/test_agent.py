@@ -99,6 +99,27 @@ class HostPolicyTests(SimpleTestCase):
         quiet = AgentLLM(LLMConfig(base_url="http://127.0.0.1:1234/v1", chat_model="m", reasoning_effort="none"))
         self.assertEqual(quiet._chat_payload(messages, 0.0, 10, True)["reasoning_effort"], "none")
 
+    def test_a_granite_4_2_question_ends_with_the_marker_that_keeps_its_thinking_short(self):
+        messages = [
+            {"role": "system", "content": "Be brief."},
+            {"role": "user", "content": "first question"},
+            {"role": "assistant", "content": "an answer"},
+            {"role": "user", "content": "second question"},
+        ]
+        granite = AgentLLM(LLMConfig(base_url="http://127.0.0.1:1234/v1", chat_model="granite-4.2-8b-mlx"))
+
+        sent = granite._chat_payload(messages, 0.0, 10, False)["messages"]
+
+        self.assertEqual(sent[3]["content"], "second question\n\n{reasoning effort: low}")
+        self.assertEqual([m["content"] for m in sent[:3]], ["Be brief.", "first question", "an answer"])  # only the last question
+        self.assertEqual(messages[3]["content"], "second question")  # the caller's messages are not changed
+
+    def test_other_models_and_a_wish_for_more_thinking_get_the_question_unchanged(self):
+        messages = [{"role": "user", "content": "a question"}]
+        for model, effort in (("gemma-4-12b-it-mlx", ""), ("granite-4.0-h-tiny-mlx", ""), ("granite-4.2-8b-mlx", "high")):
+            llm = AgentLLM(LLMConfig(base_url="http://127.0.0.1:1234/v1", chat_model=model, reasoning_effort=effort))
+            self.assertEqual(llm._chat_payload(messages, 0.0, 10, False)["messages"], messages, (model, effort))
+
     def test_embeddings_are_unit_length_and_deterministic(self):
         vectors = hashed_embeddings(["boiler plant", "boiler plant", "chiller"])
         self.assertAlmostEqual(float((vectors[0] ** 2).sum()), 1.0, places=5)

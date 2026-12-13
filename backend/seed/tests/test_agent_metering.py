@@ -34,7 +34,7 @@ CHAT_USAGE = {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150
 class ScriptedModelServer:
     """A model server on this computer that replies as scripted and remembers what it was sent"""
 
-    def __init__(self, test, *, usage=CHAT_USAGE, embedding_usage=None):
+    def __init__(self, test, *, usage=CHAT_USAGE, embedding_usage=None, thinks_up_to=0, answer_ends="stop"):
         self.requests = []
         server = self
 
@@ -42,6 +42,8 @@ class ScriptedModelServer:
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 server.requests.append((self.path, body))
+                # A thinking model: a budget of `thinks_up_to` tokens or less is all spent on thinking, and nothing is answered
+                still_thinking = body.get("max_tokens", 0) <= thinks_up_to
                 try:
                     if self.path.endswith("/embeddings"):
                         rows = [{"index": index, "embedding": [1.0, 0.0]} for index, _ in enumerate(body["input"])]
@@ -50,14 +52,27 @@ class ScriptedModelServer:
                         self.send_response(200)
                         self.send_header("Content-Type", "text/event-stream")
                         self.end_headers()
-                        for piece in ("Hel", "lo ", "there"):
-                            self.send_event({"choices": [{"delta": {"content": piece}}]})
+                        if still_thinking:
+                            self.send_event({"choices": [{"delta": {"reasoning_content": "Let me think"}}]})
+                            self.send_event({"choices": [{"delta": {}, "finish_reason": "length"}]})
+                        else:
+                            for piece in ("Hel", "lo ", "there"):
+                                self.send_event({"choices": [{"delta": {"content": piece}}]})
+                            self.send_event({"choices": [{"delta": {}, "finish_reason": answer_ends}]})
                         # Like OpenAI and LM Studio: the usage is the last chunk, and only when it was asked for
                         if usage and body.get("stream_options", {}).get("include_usage"):
                             self.send_event({"choices": [], "usage": usage})
                         self.wfile.write(b"data: [DONE]\n\n")
+                    elif still_thinking:
+                        message = {"content": "", "reasoning_content": "Let me think"}
+                        self.send_json(
+                            {"choices": [{"message": message, "finish_reason": "length"}], **({"usage": usage} if usage else {})}
+                        )
                     else:
-                        self.send_json({"choices": [{"message": {"content": "Hello there"}}], **({"usage": usage} if usage else {})})
+                        message = {"content": "Hello there"}
+                        self.send_json(
+                            {"choices": [{"message": message, "finish_reason": answer_ends}], **({"usage": usage} if usage else {})}
+                        )
                 except (BrokenPipeError, ConnectionResetError):
                     pass  # the reader stopped early
 
@@ -184,6 +199,60 @@ class ModelClientMeteringTests(SimpleTestCase):
         llm.embed(["alpha", "beta"])
 
         self.assertEqual(self.meter.embedding_calls, 0)
+
+
+class ThinkingModelTests(SimpleTestCase):
+    """A model that thinks spends its token budget on the thinking; a reply with no answer is asked for again with more room"""
+
+    def setUp(self):
+        self.meter = UsageMeter(1, None, AgentUsage.INDEXING)
+        self.messages = [{"role": "user", "content": "x" * 400}]
+
+    def budgets(self, server):
+        return [body["max_tokens"] for path, body in server.requests if path.endswith("/chat/completions")]
+
+    def test_a_chat_reply_that_used_the_whole_budget_thinking_is_asked_for_again_with_more_room(self):
+        server = ScriptedModelServer(self, thinks_up_to=500)
+
+        reply = server.llm(self.meter).chat(self.messages, max_tokens=500)
+
+        self.assertEqual(reply, "Hello there")
+        self.assertEqual(self.budgets(server), [500, 2000])
+        # both calls spent tokens, so both are charged
+        self.assertEqual((self.meter.chat_calls, self.meter.prompt_tokens, self.meter.completion_tokens), (2, 240, 60))
+
+    def test_a_streamed_reply_that_used_the_whole_budget_thinking_is_asked_for_again_with_more_room(self):
+        server = ScriptedModelServer(self, thinks_up_to=500)
+
+        pieces = list(server.llm(self.meter).stream(self.messages, max_tokens=500))
+
+        self.assertEqual(pieces, ["Hel", "lo ", "there"])
+        self.assertEqual(self.budgets(server), [500, 2000])
+        self.assertEqual(self.meter.chat_calls, 2)
+
+    def test_a_reply_that_fits_the_budget_is_asked_for_once(self):
+        server = ScriptedModelServer(self, thinks_up_to=100)
+
+        self.assertEqual(server.llm(None).chat(self.messages, max_tokens=500), "Hello there")
+        self.assertEqual(list(server.llm(None).stream(self.messages, max_tokens=500)), ["Hel", "lo ", "there"])
+
+        self.assertEqual(self.budgets(server), [500, 500])
+
+    def test_the_second_attempt_is_the_last(self):
+        server = ScriptedModelServer(self, thinks_up_to=10**6)
+
+        self.assertEqual(server.llm(None).chat(self.messages, max_tokens=500), "")
+        self.assertEqual(list(server.llm(None).stream(self.messages, max_tokens=500)), [])
+
+        self.assertEqual(self.budgets(server), [500, 2000, 500, 2000])
+
+    def test_an_answer_cut_off_by_the_budget_is_not_asked_for_again_and_never_shown_twice(self):
+        server = ScriptedModelServer(self, answer_ends="length")
+
+        self.assertEqual(list(server.llm(None).stream(self.messages, max_tokens=500)), ["Hel", "lo ", "there"])
+        self.assertEqual(server.llm(None).chat(self.messages, max_tokens=500), "Hello there")
+
+        self.assertEqual(self.budgets(server), [500, 500])
 
 
 class UsageMeterTests(TestCase):

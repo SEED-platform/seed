@@ -17,10 +17,11 @@ TEST ?= seed
 # Local model server for the in-app SEED Agent (docs/source/agent.rst). Uses the LM Studio CLI (`lms`), like the Confluence project.
 # AGENT_*_MODEL is what `lms get` downloads; AGENT_*_KEY is the id the model is loaded as and the agent asks for.
 # Any variable can be set on the command line to use another chat model, e.g. AGENT_LLM_MODEL=... AGENT_LLM_KEY=...
-# (and AGENT_REASONING_EFFORT=none for a reasoning model that should not spend its token budget thinking).
+# (and AGENT_REASONING_EFFORT=none for a reasoning model that should not spend its token budget thinking; the default,
+# Granite 4.2, ignores it in LM Studio and is kept brief by SEED itself, see docs/source/agent.rst).
 LMS ?= lms
-AGENT_LLM_MODEL ?= lmstudio-community/gemma-4-12B-it-MLX-4bit
-AGENT_LLM_KEY ?= gemma-4-12b-it-mlx
+AGENT_LLM_MODEL ?= lmstudio-community/granite-4.2-8b-MLX-4bit
+AGENT_LLM_KEY ?= granite-4.2-8b-mlx
 AGENT_EMBED_MODEL ?= nomic-ai/nomic-embed-text-v1.5-GGUF
 AGENT_EMBED_KEY ?= text-embedding-nomic-embed-text-v1.5
 AGENT_CONTEXT_LENGTH ?= 16384

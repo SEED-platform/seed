@@ -62,10 +62,19 @@ shared the GPU, so expect better on a quiet machine.
      - Memory
      - Speed
      - Live tests
-   * - ``gemma-4-12b-it-mlx`` (default)
+   * - ``granite-4.2-8b-mlx`` (IBM, default)
+     - 5 GB
+     - ~25
+     - 27 of 27 (the whole suite). A reasoning model whose thinking cannot be turned off in LM
+       Studio, and thinking uses the token budget, so a filter plan could run out of tokens before
+       it answered. SEED ends each question with the ``{reasoning effort: low}`` marker the model's
+       chat template reads (a plan then takes a few seconds, not up to two minutes), and asks again
+       with four times the budget when a reply is empty because thinking used it all.
+   * - ``gemma-4-12b-it-mlx``
      - 7 GB
      - ~15
-     - 22 of 22.
+     - 22 of 22 (when the suite had 22 tests). The previous default: larger and slower, and it does
+       not think first.
    * - ``google/gemma-4-e4b``
      - 7 GB
      - ~25
@@ -83,19 +92,16 @@ shared the GPU, so expect better on a quiet machine.
      - Not recommended. No faster than the 12B model; its advisor summary repeats one measure and
        cites sources that do not exist, and with a looser prompt its detailed report invented costs
        and savings. LM Studio refuses to load it beside other large models.
-   * - ``granite-4.2-8b-mlx`` (IBM)
-     - 5 GB
-     - ~25
-     - Not usable. A reasoning model whose thinking cannot be turned off, so a filter plan runs out
-       of tokens before it answers.
    * - ``llama-3.2-3b-instruct`` (Meta)
      - 2 GB
      - ~57
      - 14 of 22; too small to rely on.
 
-The smaller models are faster but make mistakes the 12B model does not, so prefer the default.
+The smaller models are faster but make mistakes the default does not, so prefer the default.
 Other models have not been evaluated; run the live tests (see Testing) against one before relying
-on it.
+on it. An 8B model can still slip, for example by writing a component's "condition index" of 90 out of
+100 as "90%" or by adding a rule of thumb that no source states; the advisor's instructions forbid
+both, and the live tests check for invented figures.
 
 Settings
 --------
@@ -134,7 +140,10 @@ All settings are environment variables read in ``config/settings/common.py``.
      - (empty)
      - Sent as ``reasoning_effort`` with chat requests when set. Use ``none`` with reasoning
        models such as ``gemma-4-e4b``, which otherwise spend the whole token budget thinking and
-       return an empty answer. Leave empty for servers that reject the parameter.
+       return an empty answer. Leave empty for servers that reject the parameter. Granite 4.2
+       ignores the parameter in LM Studio; SEED keeps its thinking short by ending each question
+       with the ``{reasoning effort: low}`` marker its chat template reads, unless this is
+       ``medium`` or ``high``.
    * - ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``
      - (empty)
      - Folder of extra reference files offered as defaults beside the bundled ones.

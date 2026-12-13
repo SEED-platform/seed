@@ -72,8 +72,9 @@ NO_LIBRARY_NOTE = (
 
 INTEGRITY_RULES = """\
 Only the numbers in the Sources list exist: the components and candidate measures have no numbers, so never cite them. Never write a \
-cost, savings, payback, percentage or any other figure for a measure unless a source states it, and then cite that source. Where a \
-source gives no figure, write "not stated in the sources" and do not estimate one.
+cost, savings, payback, percentage or any other figure for a measure unless a source states it, and then cite that source. This \
+includes what you know from general experience, such as a "typical" saving or an "up to" range: leave it out. Where a source gives \
+no figure, write "not stated in the sources" and do not estimate one. A condition index is a score out of 100, never a percentage.
 """
 
 ADVISOR_SYSTEM = (

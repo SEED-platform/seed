@@ -31,6 +31,11 @@ logger = logging.getLogger(__name__)
 
 # Models trained with task prefixes need them for good retrieval; others get the text unchanged
 EMBEDDING_PREFIXES = {"nomic": ("search_document: ", "search_query: ")}
+# Chat models that think before they answer, and the marker their chat template reads at the end of the question to keep that
+# thinking short. LM Studio ignores `reasoning_effort` and chat-template options for them, so the marker is the only switch.
+LOW_EFFORT_MARKERS = {"granite-4.2": "{reasoning effort: low}"}
+# Thinking counts against the token budget. A reply that used it all before answering is asked for again with this many times it
+THINKING_RETRY_FACTOR = 4
 HASHED_EMBEDDING_DIMENSIONS = 512
 _TOKEN = re.compile(r"[a-z0-9]+")
 
@@ -101,7 +106,9 @@ class LLMConfig:
     api_key: str = ""
     allowed_hosts: tuple[str, ...] = ()
     timeout: float = 300.0
-    reasoning_effort: str = ""  # empty: not sent. "none" turns off the hidden thinking of reasoning models such as gemma-4-e4b
+    # empty: not sent. "none" turns off the hidden thinking of reasoning models such as gemma-4-e4b. Models that read a low-effort
+    # marker (LOW_EFFORT_MARKERS) get it unless this is "medium" or "high"
+    reasoning_effort: str = ""
 
     @classmethod
     def from_settings(cls) -> "LLMConfig":
@@ -199,8 +206,24 @@ class AgentLLM:
 
     # --- chat --------------------------------------------------------------------------------
 
+    def _with_low_effort(self, messages: list[dict]) -> list[dict]:
+        """The messages, with the marker that keeps a thinking model's hidden reasoning short on the last question, for models that read one"""
+        model = self.chat_model().lower()
+        marker = next((marker for name, marker in LOW_EFFORT_MARKERS.items() if name in model), "")
+        last_user = next((index for index in range(len(messages) - 1, -1, -1) if messages[index].get("role") == "user"), None)
+        if not marker or last_user is None or self.config.reasoning_effort in {"medium", "high"}:
+            return messages
+        question = {**messages[last_user], "content": f"{messages[last_user].get('content') or ''}\n\n{marker}"}
+        return [*messages[:last_user], question, *messages[last_user + 1 :]]
+
     def _chat_payload(self, messages: list[dict], temperature: float, max_tokens: int, stream: bool) -> dict:
-        payload = {"model": self.chat_model(), "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": stream}
+        payload = {
+            "model": self.chat_model(),
+            "messages": self._with_low_effort(messages),
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": stream,
+        }
         if self.config.reasoning_effort:
             payload["reasoning_effort"] = self.config.reasoning_effort
         return payload
@@ -216,21 +239,37 @@ class AgentLLM:
             counts = (estimate_tokens(prompt_characters), estimate_tokens(reply_characters))
         self.meter.add_chat(self.chat_model(), *counts, estimated=estimated)
 
-    def chat(self, messages: list[dict], *, temperature: float = 0.0, max_tokens: int = 600) -> str:
+    def _chat_once(self, messages: list[dict], temperature: float, max_tokens: int) -> tuple[str, str]:
+        """The reply's text and why the server stopped"""
         reply = self._json("/chat/completions", self._chat_payload(messages, temperature, max_tokens, False))
         try:
-            text = reply["choices"][0]["message"]["content"] or ""
+            choice = reply["choices"][0]
+            text = choice["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
             raise AgentLLMError("The model server sent a reply SEED could not read.") from exc
         self._meter_chat(messages, len(text), reply.get("usage"))
+        return text, choice.get("finish_reason") or ""
+
+    def chat(self, messages: list[dict], *, temperature: float = 0.0, max_tokens: int = 600) -> str:
+        text, finish_reason = self._chat_once(messages, temperature, max_tokens)
+        if not text.strip() and finish_reason == "length":
+            # A thinking model used the whole budget before it began to answer
+            text, _ = self._chat_once(messages, temperature, max_tokens * THINKING_RETRY_FACTOR)
         return text
 
     def stream(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000) -> Generator[str]:
         """Yield the reply text piece by piece; closing the generator closes the HTTP stream."""
+        finish_reason, characters = yield from self._stream_once(messages, temperature, max_tokens)
+        if finish_reason == "length" and not characters:
+            # A thinking model used the whole budget before it began to answer (nothing has been shown yet)
+            yield from self._stream_once(messages, temperature, max_tokens * THINKING_RETRY_FACTOR)
+
+    def _stream_once(self, messages: list[dict], temperature: float, max_tokens: int) -> Generator[str, None, tuple[str, int]]:
+        """Yield the reply text piece by piece, then return why the server stopped and how many characters it sent"""
         payload = self._chat_payload(messages, temperature, max_tokens, True)
         if self.meter is not None:
             payload["stream_options"] = {"include_usage": True}  # the final chunk then reports the tokens used
-        usage, reply_characters = None, 0
+        usage, finish_reason, reply_characters = None, "", 0
         with self._open("/chat/completions", payload) as response:
             try:
                 for raw in response:
@@ -239,16 +278,19 @@ class AgentLLM:
                         continue
                     body = line[5:].strip()
                     if body == "[DONE]":
-                        return
+                        break
                     try:
                         chunk = json.loads(body)
                         usage = chunk.get("usage") or usage
-                        delta = chunk["choices"][0].get("delta", {}).get("content")
+                        choice = chunk["choices"][0]
+                        finish_reason = choice.get("finish_reason") or finish_reason
+                        delta = choice.get("delta", {}).get("content")
                     except (ValueError, KeyError, IndexError, AttributeError):
                         continue
                     if delta:
                         reply_characters += len(delta)
                         yield delta
+                return finish_reason, reply_characters
             finally:
                 # Also when the reader stops early: the server has spent tokens on what it generated
                 self._meter_chat(messages, reply_characters, usage)
