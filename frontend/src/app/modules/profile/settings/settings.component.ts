@@ -52,6 +52,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
 
     this.saving = true
     this._configService.config = { scheme }
+    this._userService.rememberColorScheme(this.currentUser.id, scheme)
     this._organizationService
       .updateOrganizationUser(this.currentUser.org_user_id, this.currentUser.org_id, settings)
       .pipe(takeUntil(this._unsubscribeAll$))
@@ -63,6 +64,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
         },
         error: () => {
           this._configService.config = { scheme: previousScheme ?? 'auto' }
+          this._userService.rememberColorScheme(this.currentUser.id, previousScheme ?? null)
           this.saving = false
         },
       })

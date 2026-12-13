@@ -20,6 +20,10 @@ import type {
 import { ErrorService } from '@seed/services'
 import { type OrganizationUserSettings } from '../organization'
 
+type ColorScheme = NonNullable<OrganizationUserSettings['colorScheme']>
+
+const isColorScheme = (value: unknown): value is ColorScheme => value === 'dark' || value === 'light'
+
 @Injectable({ providedIn: 'root' })
 export class UserService {
   private _httpClient = inject(HttpClient)
@@ -50,6 +54,7 @@ export class UserService {
     return this._httpClient.get<CurrentUser>('/api/v3/users/current/').pipe(
       tap((user) => {
         this.checkUserSettings(user.settings)
+        this._shareColorScheme(user)
         this._currentUser.next(user)
         this._currentOrganizationId.next(user.org_id)
       }),
@@ -96,6 +101,7 @@ export class UserService {
   updateUser(userId: number, params: UserUpdateRequest): Observable<CurrentUser> {
     return this._httpClient.put<CurrentUser>(`/api/v3/users/${userId}/`, params).pipe(
       tap((user) => {
+        this._shareColorScheme(user)
         this._currentUser.next(user)
       }),
       catchError((error: HttpErrorResponse) => {
@@ -184,6 +190,18 @@ export class UserService {
     )
   }
 
+  /**
+   * Remember the color scheme a user chose, in this browser, for the organizations where they have not chosen one. Pass null to forget it.
+   */
+  rememberColorScheme(userId: number, scheme: ColorScheme | null) {
+    try {
+      if (scheme) localStorage.setItem(this._colorSchemeKey(userId), scheme)
+      else localStorage.removeItem(this._colorSchemeKey(userId))
+    } catch {
+      // Storage is unavailable (for example, blocked), so the choice then only applies to the organization it was saved in
+    }
+  }
+
   // applies defaults to an org users settings
   checkUserSettings(userSettings: OrganizationUserSettings) {
     userSettings ??= {}
@@ -220,5 +238,29 @@ export class UserService {
     userSettings.insights ??= {}
     userSettings.insights.propertyInsights ??= {}
     userSettings.insights.propertyInsights.datasetVisibility ??= ['compliant', 'non-compliant', 'unknown', 'whisker']
+  }
+
+  private _colorSchemeKey(userId: number) {
+    return `color_scheme_${userId}`
+  }
+
+  /**
+   * The color scheme is saved with the user's settings in each organization, so an organization where none was chosen used to fall
+   * back to the system's, turning the page dark after the user chose light elsewhere. It takes the user's last choice instead.
+   */
+  private _shareColorScheme({ id, settings }: CurrentUser) {
+    if (!settings) return
+
+    if (isColorScheme(settings.colorScheme)) {
+      this.rememberColorScheme(id, settings.colorScheme)
+      return
+    }
+
+    try {
+      const remembered = localStorage.getItem(this._colorSchemeKey(id))
+      if (isColorScheme(remembered)) settings.colorScheme = remembered
+    } catch {
+      // Storage is unavailable, so the system's scheme applies
+    }
   }
 }
