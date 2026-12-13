@@ -622,7 +622,10 @@ class LiveInventoryAgentTests(LiveAgentTestCase):
     def test_winter_and_single_months_use_the_meter_data_too(self):
         # Beta uses the most in the winter (450,000 a month) and Alpha the most in the summer
         events, result = self.ask(
-            "Which buildings have high winter energy use?", until=lambda result: self.views["Beta Hospital"].id in result["view_ids"]
+            "Which buildings have high winter energy use?",
+            until=lambda result: (
+                self.views["Beta Hospital"].id in result["view_ids"] and self.views["Alpha Offices"].id not in result["view_ids"]
+            ),
         )
         self.assertIn(self.views["Beta Hospital"].id, result["view_ids"])
         self.assertNotIn(self.views["Alpha Offices"].id, result["view_ids"])
@@ -630,7 +633,10 @@ class LiveInventoryAgentTests(LiveAgentTestCase):
         self.assertTrue(any("winter" in item["text"].lower() for item in result["interpretation"]), result["interpretation"])
 
         events, result = self.ask(
-            "Which buildings used the most energy in July?", until=lambda result: self.views["Alpha Offices"].id in result["view_ids"]
+            "Which buildings used the most energy in July?",
+            until=lambda result: (
+                self.views["Alpha Offices"].id in result["view_ids"] and self.views["Delta School"].id not in result["view_ids"]
+            ),
         )
         self.assertIn(self.views["Alpha Offices"].id, result["view_ids"])
         self.assertNotIn(self.views["Delta School"].id, result["view_ids"])
