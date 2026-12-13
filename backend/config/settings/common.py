@@ -310,6 +310,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": os.environ.get("LOGIN_THROTTLE_RATE", "30/minute") or None,
         "account_email": os.environ.get("ACCOUNT_EMAIL_THROTTLE_RATE", "10/hour") or None,
+        # Per user, for the SEED Agent's questions (`seed.agent.limits`)
+        "agent": os.environ.get("SEED_AGENT_THROTTLE_RATE", "20/minute") or None,
     },
 }
 
@@ -471,6 +473,8 @@ SEED_AGENT_EMBED_MODEL = os.environ.get("SEED_AGENT_EMBED_MODEL", "text-embeddin
 SEED_AGENT_API_KEY = os.environ.get("SEED_AGENT_API_KEY", "")
 SEED_AGENT_ALLOWED_HOSTS = [host.strip().lower() for host in os.environ.get("SEED_AGENT_ALLOWED_HOSTS", "").split(",") if host.strip()]
 SEED_AGENT_TIMEOUT_SECONDS = int(os.environ.get("SEED_AGENT_TIMEOUT_SECONDS", "300"))
+# Answers an organization can stream at once; 0 for no limit
+SEED_AGENT_MAX_STREAMS_PER_ORG = int(os.environ.get("SEED_AGENT_MAX_STREAMS_PER_ORG", "3"))
 # Sent as `reasoning_effort` with chat requests when set; "none" stops reasoning models (gemma-4-e4b, ...) from spending the
 # token budget on hidden thinking. Leave empty for servers that reject the parameter (OpenAI's non-reasoning models).
 SEED_AGENT_REASONING_EFFORT = os.environ.get("SEED_AGENT_REASONING_EFFORT", "")

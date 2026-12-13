@@ -266,6 +266,8 @@ export class AgentService {
 
   private _errorEvent(error: unknown): AgentErrorEvent {
     if (!(error instanceof HttpErrorResponse)) return this._interruptedEvent()
+    // Too many questions: the server's text is not translated
+    if (error.status === 429) return { type: 'error', message: this._statusMessage(429) }
     return { type: 'error', message: agentErrorMessage(error) ?? this._statusMessage(error.status) }
   }
 
@@ -281,6 +283,8 @@ export class AgentService {
         return this._transloco.translate('You do not have permission to use the agent')
       case 404:
         return this._transloco.translate('The agent is not available')
+      case 429:
+        return this._transloco.translate('The agent is busy. Try again in a minute')
       default:
         return this._transloco.translate('The agent could not answer')
     }

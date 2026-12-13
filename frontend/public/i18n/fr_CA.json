@@ -2052,6 +2052,7 @@
   "The URL of your Salesforce instance": "L'URL de votre instance Salesforce",
   "The agent can then cite measure catalogs and technical reference manuals as well as the property.": "L'agent pourra alors citer des catalogues de mesures et des manuels techniques de référence, en plus de la propriété.",
   "The agent could not answer": "L'agent n'a pas pu répondre",
+  "The agent is busy. Try again in a minute": "L’agent est occupé. Réessayez dans une minute",
   "The agent is not available": "L'agent n'est pas disponible",
   "The agent is not enabled on this server.": "L'agent n'est pas activé sur ce serveur.",
   "The agent settings could not be loaded.": "Les paramètres de l'agent n'ont pas pu être chargés.",

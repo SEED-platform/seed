@@ -136,6 +136,12 @@ All settings are environment variables read in ``config/settings/common.py``.
    * - ``SEED_AGENT_TIMEOUT_SECONDS``
      - ``300``
      - Timeout of a request to the model server.
+   * - ``SEED_AGENT_THROTTLE_RATE``
+     - ``20/minute``
+     - Questions per user (property, inventory and advice together). Empty for no limit.
+   * - ``SEED_AGENT_MAX_STREAMS_PER_ORG``
+     - ``3``
+     - Answers an organization can stream at once; more get HTTP 429. ``0`` for no limit.
    * - ``SEED_AGENT_REASONING_EFFORT``
      - (empty)
      - Sent as ``reasoning_effort`` with chat requests when set. Use ``none`` with reasoning

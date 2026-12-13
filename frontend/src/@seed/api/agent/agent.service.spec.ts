@@ -227,6 +227,14 @@ describe('AgentService', () => {
       expect(events).toEqual([{ type: 'error', message: 'The agent could not answer' }])
     })
 
+    it('says the agent is busy when there are too many questions, in its own words', () => {
+      const { events } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
+      const body = JSON.stringify({ detail: 'Request was throttled. Expected available in 42 seconds.' })
+      http.expectOne(ASK_URL).flush(body, { status: 429, statusText: 'Too Many Requests' })
+
+      expect(events).toEqual([{ type: 'error', message: 'The agent is busy. Try again in a minute' }])
+    })
+
     it('reports a response that ends before the answer does', () => {
       const { events } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
       http.expectOne(ASK_URL).flush(line({ type: 'token', text: 'Half' }))

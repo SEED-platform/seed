@@ -6,7 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Generator, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Generator, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
@@ -20,6 +20,7 @@ from rest_framework.decorators import action
 
 from seed.agent.advisor import Advisor
 from seed.agent.documents import document_status
+from seed.agent.limits import AgentRateThrottle, acquire_stream, release_stream
 from seed.agent.llm import AgentLLM, AgentLLMError
 from seed.agent.metering import UsageMeter
 from seed.agent.org_agent import OrgAgent
@@ -68,12 +69,28 @@ async def _lines_in_one_thread(lines: Generator[str]) -> AsyncIterator[str]:
         executor.shutdown(wait=False)
 
 
-def ndjson_response(request, events: Iterator[dict]) -> StreamingHttpResponse:
+class _StreamResponse(StreamingHttpResponse):
+    """Runs `on_close` when the response closes, also when the client left before the stream started"""
+
+    def __init__(self, *args, on_close: Callable[[], None] | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._on_close = on_close
+
+    def close(self):
+        try:
+            super().close()
+        finally:
+            if self._on_close:
+                on_close, self._on_close = self._on_close, None
+                on_close()
+
+
+def ndjson_response(request, events: Iterator[dict], on_close: Callable[[], None] | None = None) -> StreamingHttpResponse:
     """Stream events as newline-delimited JSON; each is flushed as it happens so the UI can show progress and tokens"""
     lines = (json.dumps(event, default=str) + "\n" for event in events)
     # ASGI requests carry a scope; WSGI ones (runserver) are served by iterating in the request's own thread
     is_asgi = hasattr(getattr(request, "_request", request), "scope")
-    response = StreamingHttpResponse(_lines_in_one_thread(lines) if is_asgi else lines, content_type="application/x-ndjson")
+    response = _StreamResponse(_lines_in_one_thread(lines) if is_asgi else lines, content_type="application/x-ndjson", on_close=on_close)
     response["Cache-Control"] = "no-cache, no-store"
     response["X-Accel-Buffering"] = "no"
     return response
@@ -228,7 +245,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         responses={200: STREAM_RESPONSE},
     )
     @method_decorator([api_endpoint, has_perm("requires_viewer"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
-    @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/ask")
+    @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/ask", throttle_classes=[AgentRateThrottle])
     def ask_property(self, request, property_view_id):
         """Ask a question about a property; answers come from its record and uploaded documents, with citations"""
         if not self._available(request):
@@ -241,7 +258,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
             return _error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
         logger.info("SEED Agent property question: user=%s property_view=%s", request.user.pk, property_view.pk)
         meter = self._meter(request, AgentUsage.PROPERTY_QUESTION)
-        return ndjson_response(request, metered(meter, PropertyAgent(meter=meter).ask(property_view, question, history)))
+        return self._stream(request, meter, PropertyAgent(meter=meter).ask(property_view, question, history))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
@@ -253,7 +270,9 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         responses={200: STREAM_RESPONSE},
     )
     @method_decorator([api_endpoint, has_perm("requires_viewer"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
-    @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/advise")
+    @action(
+        detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/advise", throttle_classes=[AgentRateThrottle]
+    )
     def advise_property(self, request, property_view_id):
         """Recommend energy efficiency measures for a property, from its systems, the ESTCP TKBL and the reference library"""
         if not self._available(request):
@@ -264,7 +283,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         detail = body_of(request).get("detail") is True
         logger.info("SEED Agent advisor: user=%s property_view=%s detail=%s", request.user.pk, property_view.pk, detail)
         meter = self._meter(request, AgentUsage.ADVICE)
-        return ndjson_response(request, metered(meter, Advisor(meter=meter).advise(property_view, detail=detail)))
+        return self._stream(request, meter, Advisor(meter=meter).advise(property_view, detail=detail))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
@@ -277,7 +296,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         responses={200: STREAM_RESPONSE},
     )
     @method_decorator([api_endpoint, has_perm("requires_viewer")])
-    @action(detail=False, methods=["POST"], url_path=r"inventory/ask")
+    @action(detail=False, methods=["POST"], url_path=r"inventory/ask", throttle_classes=[AgentRateThrottle])
     def ask_inventory(self, request):
         """Ask which buildings match a description; the answer is a summary and a filter of the inventory grid"""
         if not self._available(request):
@@ -297,8 +316,17 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
         logger.info("SEED Agent inventory question: user=%s organization=%s cycle=%s", request.user.pk, organization.pk, cycle.pk)
         meter = UsageMeter(organization.id, request.user.pk, AgentUsage.INVENTORY_QUESTION)
-        events = OrgAgent(meter=meter).ask(organization, access_level_instance, cycle, question, history)
-        return ndjson_response(request, metered(meter, events))
+        return self._stream(request, meter, OrgAgent(meter=meter).ask(organization, access_level_instance, cycle, question, history))
+
+    def _stream(self, request, meter: UsageMeter, events: Iterator[dict]):
+        """The events as a streamed response, holding one of the organization's stream slots until it closes"""
+        organization_id = meter.organization_id
+        if not acquire_stream(organization_id):
+            events.close()
+            return _error(
+                "The SEED Agent is busy with other questions in this organization. Try again shortly.", status.HTTP_429_TOO_MANY_REQUESTS
+            )
+        return ndjson_response(request, metered(meter, events), on_close=lambda: release_stream(organization_id))
 
     def _meter(self, request, feature: str) -> UsageMeter:
         """What counts the tokens of a question the request's user asks in the request's organization"""
