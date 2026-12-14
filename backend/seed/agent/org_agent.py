@@ -14,7 +14,7 @@ import json
 import math
 import statistics
 import time
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Generator, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -232,7 +232,7 @@ def parse_months(value: Any) -> tuple[int, ...]:
     months: set[int] = set()
     for item in items[:12]:
         text = str(item).strip().lower()
-        if text.isdigit() and 1 <= int(text) <= 12:
+        if text.isascii() and text.isdigit() and 1 <= int(text) <= 12:
             months.add(int(text))
         elif text in MONTH_NUMBERS:
             months.add(MONTH_NUMBERS[text])
@@ -603,7 +603,7 @@ class OrgAgent:
         cycle: Cycle,
         question: str,
         history: Sequence[dict] | None = None,
-    ) -> Iterator[dict]:
+    ) -> Generator[dict]:
         """Yield status, result, token, and done events (or an error event) for a question about the user's buildings"""
         started = time.monotonic()
         try:

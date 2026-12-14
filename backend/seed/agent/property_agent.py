@@ -11,7 +11,7 @@ found with `retrieve`, and the model answers only from numbered sources. Events 
 
 import json
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Iterator, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -149,7 +149,7 @@ class PropertyAgent:
             return question, [question]
         return parse_rewrite(reply, question)
 
-    def ask(self, property_view: PropertyView, question: str, history: Sequence[dict] | None = None) -> Iterator[dict]:
+    def ask(self, property_view: PropertyView, question: str, history: Sequence[dict] | None = None) -> Generator[dict]:
         """Yield status, sources, token, and done events (or an error event) for a question about the property view"""
         started = time.monotonic()
         try:

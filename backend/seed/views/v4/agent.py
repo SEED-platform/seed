@@ -316,7 +316,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         meter = UsageMeter(organization.id, request.user.pk, AgentUsage.INVENTORY_QUESTION)
         return self._stream(request, meter, OrgAgent(meter=meter).ask(organization, access_level_instance, cycle, question, history))
 
-    def _stream(self, request, meter: UsageMeter, events: Iterator[dict]):
+    def _stream(self, request, meter: UsageMeter, events: Generator[dict]):
         """The events as a streamed response, holding one of the organization's stream slots until it closes"""
         organization_id = meter.organization_id
         if not acquire_stream(organization_id):

@@ -12,6 +12,8 @@ from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.signals import request_finished
+from django.db import close_old_connections
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from pypdf import PdfWriter
@@ -27,6 +29,15 @@ from seed.tests.util import AccessLevelBaseTestCase
 def agent_rate(rate):
     rates = {**settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], "agent": rate}
     return override_settings(REST_FRAMEWORK={**settings.REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": rates})
+
+
+def close_unread(response):
+    """Close a response as a server does when the client has left; like Django's test client, without closing the test's database"""
+    request_finished.disconnect(close_old_connections)
+    try:
+        response.close()
+    finally:
+        request_finished.connect(close_old_connections)
 
 
 @override_settings(SEED_AGENT_ENABLED=True)
@@ -74,7 +85,7 @@ class AgentLimitTests(AccessLevelBaseTestCase):
 
     @override_settings(SEED_AGENT_MAX_STREAMS_PER_ORG=1)
     def test_a_stream_closed_before_it_started_frees_its_slot(self):
-        self.ask().close()
+        close_unread(self.ask())
         self.assertEqual(self.ask().status_code, 200)
         self.assertEqual(self.llm.stream_calls, [])  # neither answer was read
 

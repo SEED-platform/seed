@@ -16,7 +16,7 @@ Events (`status`, `advisor`, `sources`, `token`, `done`, `error`) are yielded as
 """
 
 import time
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -377,7 +377,7 @@ class Advisor:
         self.llm = llm
         self.meter = meter
 
-    def advise(self, property_view: PropertyView, *, detail: bool = False) -> Iterator[dict]:
+    def advise(self, property_view: PropertyView, *, detail: bool = False) -> Generator[dict]:
         """Yield status, advisor, sources, token, and done events (or an error event) for the property view"""
         started = time.monotonic()
         try:

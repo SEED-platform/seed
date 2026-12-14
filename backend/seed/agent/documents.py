@@ -75,7 +75,7 @@ def read_pages(document: InventoryDocument) -> list[tuple[str, int | None]]:
         raise UnreadableDocumentError("The file is missing.")
     if document.file_type == InventoryDocument.PDF:
         with document.file.open("rb") as handle:
-            return read_pdf(handle)
+            return list(read_pdf(handle))
     if document.file_type in TEXT_FILE_TYPES:
         with document.file.open("rb") as handle:
             return [(handle.read().decode("utf-8", errors="replace"), None)]

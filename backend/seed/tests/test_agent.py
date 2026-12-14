@@ -258,7 +258,7 @@ class PlanValidationTests(SimpleTestCase):
         self.assertIs(plan.conditions[0].field, plan.conditions[1].field)
 
     def test_energy_use_needs_valid_months(self):
-        for months in (None, [], [13], [0], ["smarch"], [7, "smarch"], "", {"month": 7}):
+        for months in (None, [], [13], [0], ["smarch"], [7, "smarch"], "", {"month": 7}, ["²"], ["٣"]):
             with self.subTest(months=months), pytest.raises(PlanError) as error:
                 self.plan({"field": "energy_use", "months": months, "op": "top_percent"})
             # the model is asked again, with the reason
