@@ -34,7 +34,7 @@ from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
 from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
-from seed.views.v4.agent import body_of
+from seed.views.v4.agent_helpers import body_of, error, requires_agent
 
 logger = logging.getLogger(__name__)
 
@@ -125,51 +125,54 @@ def _mode(request) -> str | None:
     return mode if mode in MODES else None
 
 
-def _error(message: str, code: int = status.HTTP_400_BAD_REQUEST) -> JsonResponse:
-    return JsonResponse({"status": "error", "message": message}, status=code)
-
-
 class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     """
     The reference library of an organization's agent and its settings. Everything is scoped to the request's organization:
     a source of another organization is as good as missing, and only owners change anything.
     """
 
+    @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field()], responses={200: AutoSchemaHelper.schema_factory(CONFIG_SCHEMA)})
+    @method_decorator([api_endpoint, has_perm("requires_viewer")])
+    @action(detail=False, methods=["GET"], url_path="config")
+    @requires_agent()
+    def config(self, request):
+        """The organization's agent settings, reference library, sizes and reading status"""
+        return self._config(request)
+
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
         request=AutoSchemaHelper.json_body(
             {"enabled": "boolean", "use_reference_library": "boolean"},
-            description="PUT only; both are optional.\n- enabled: Turns the organization's agent on or off\n"
+            description="Both are optional.\n- enabled: Turns the organization's agent on or off\n"
             "- use_reference_library: Whether answers about properties draw on the reference library",
         ),
         responses={200: AutoSchemaHelper.schema_factory(CONFIG_SCHEMA)},
     )
-    @method_decorator([api_endpoint, has_perm("requires_viewer")])
-    @action(detail=False, methods=["GET", "PUT"], url_path="config")
-    def config(self, request):
-        """The organization's agent settings, reference library and sizes (GET); change its switches (PUT, owners)"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
+    @config.mapping.put
+    @method_decorator([api_endpoint, has_perm("requires_owner")])
+    @requires_agent()
+    def update_config(self, request):
+        """Turn the organization's agent, or its use of the reference library, on or off (owners)"""
         organization = self.get_organization(request, return_obj=True)
-        if request.method == "PUT":
-            if denied := self._require_owner(request):
-                return denied
-            body = body_of(request)
-            changes = {}
-            for field in ("enabled", "use_reference_library"):
-                if field in body:
-                    if not isinstance(body[field], bool):
-                        return _error(f"{field} must be true or false.")
-                    changes[field] = body[field]
-            agent = OrganizationAgent.for_organization(organization)
-            was_enabled = agent.enabled
-            for field, value in changes.items():
-                setattr(agent, field, value)
-            agent.save(update_fields=[*changes, "updated"])
-            if changes.get("enabled") and not was_enabled:
-                transaction.on_commit(lambda: queue_pending(organization))
-        access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
-        return JsonResponse(config_summary(organization, access_level_instance))
+        body = body_of(request)
+        changes = {}
+        for field in ("enabled", "use_reference_library"):
+            if field in body:
+                if not isinstance(body[field], bool):
+                    return error(f"{field} must be true or false.")
+                changes[field] = body[field]
+        agent = OrganizationAgent.for_organization(organization)
+        was_enabled = agent.enabled
+        for field, value in changes.items():
+            setattr(agent, field, value)
+        agent.save(update_fields=[*changes, "updated"])
+        if changes.get("enabled") and not was_enabled:
+            transaction.on_commit(lambda: queue_pending(organization))
+        return self._config(request)
+
+    def _config(self, request) -> JsonResponse:
+        organization = self.get_organization(request, return_obj=True)
+        return JsonResponse(config_summary(organization, self._access_level_instance(request)))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
@@ -180,18 +183,17 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["POST"], url_path=r"knowledge/defaults")
+    @requires_agent()
     def add_defaults(self, request):
         """Copy default knowledge (the TKBL catalog, a TRM) into the organization's agent; it is read in the background"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         keys = body_of(request).get("keys")
         if not isinstance(keys, list) or not keys or len(keys) > MAX_DEFAULT_KEYS or not all(isinstance(key, str) for key in keys):
-            return _error("keys must list the defaults to add.")
+            return error("keys must list the defaults to add.")
         organization = self.get_organization(request, return_obj=True)
         try:
             created, skipped = add_defaults(organization, keys, request.user)
         except UnknownDefaultError as exc:
-            return _error(f"There is no default named {str(exc)[:60]!r}.")
+            return error(f"There is no default named {str(exc)[:60]!r}.")
         for source in created:
             transaction.on_commit(lambda source=source: queue_sources([source.pk]))
         queued = [source_summary(source) for source in created]
@@ -209,21 +211,20 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["POST"], url_path=r"knowledge/upload", parser_classes=(MultiPartParser, FormParser))
+    @requires_agent()
     def upload(self, request):
         """Add a technical reference manual (TRM) or another reference file to the organization's agent; it is read in the background"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         the_file = request.FILES.get("file")
         if the_file is None:
-            return _error("Send the file as a multipart form post.")
+            return error("Send the file as a multipart form post.")
         extension = the_file.name.rsplit(".", 1)[-1].lower() if "." in the_file.name else ""
         if extension not in ALLOWED_EXTENSIONS:
-            return _error(f"Upload a {', '.join(ALLOWED_EXTENSIONS)} file.")
+            return error(f"Upload a {', '.join(ALLOWED_EXTENSIONS)} file.")
         if the_file.size > settings.SEED_AGENT_MAX_UPLOAD_MB * 1024 * 1024:
-            return _error(f"The file is larger than {settings.SEED_AGENT_MAX_UPLOAD_MB} MB.", status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+            return error(f"The file is larger than {settings.SEED_AGENT_MAX_UPLOAD_MB} MB.", status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
         kind = AgentKnowledgeSource.KIND_NAMES.get(str(request.data.get("kind", "other")).lower())
         if kind is None:
-            return _error(f"kind must be one of {', '.join(AgentKnowledgeSource.KIND_NAMES)}.")
+            return error(f"kind must be one of {', '.join(AgentKnowledgeSource.KIND_NAMES)}.")
 
         organization = self.get_organization(request, return_obj=True)
         name = str(request.data.get("name") or "").strip()[:255] or the_file.name.rsplit(".", 1)[0][:255]
@@ -236,13 +237,12 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field(), SOURCE_ID], responses={204: None})
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["DELETE"], url_path=r"knowledge/(?P<source_id>\d+)")
+    @requires_agent()
     def remove_source(self, request, source_id):
         """Remove a source and everything read from it"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         source = self._source(request, source_id)
         if source is None:
-            return _error("No such source.", status.HTTP_404_NOT_FOUND)
+            return error("No such source.", status.HTTP_404_NOT_FOUND)
         if source.file:
             source.file.delete(save=False)
         source.delete()
@@ -255,13 +255,12 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["POST"], url_path=r"knowledge/(?P<source_id>\d+)/reindex")
+    @requires_agent()
     def reindex_source(self, request, source_id):
         """Read a source again, for example after the embedding model changed"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         source = self._source(request, source_id)
         if source is None:
-            return _error("No such source.", status.HTTP_404_NOT_FOUND)
+            return error("No such source.", status.HTTP_404_NOT_FOUND)
         source.indexed_at = None
         source.index_error = ""
         source.save(update_fields=["indexed_at", "index_error"])
@@ -271,10 +270,9 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     @extend_schema(responses={200: AutoSchemaHelper.schema_factory(ADMIN_USAGE_SCHEMA)})
     @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
     @action(detail=False, methods=["GET"], url_path=r"admin/usage")
+    @requires_agent()
     def usage(self, request):
         """How much each organization's agent can read (counts only), for superusers"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         return JsonResponse(admin_usage())
 
     @extend_schema(
@@ -287,13 +285,12 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
     @action(detail=False, methods=["GET"], url_path=r"admin/token_usage")
+    @requires_agent()
     def tokens(self, request):
         """
         The tokens the agent has spent, by organization and by user, for superusers: who asked and how much it cost, never
         what was asked
         """
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         days = None
         if request.query_params.get("days"):
             try:
@@ -301,47 +298,59 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
             except ValueError:
                 days = 0
             if not 1 <= days <= MAX_TOKEN_USAGE_DAYS:
-                return _error(f"days must be a whole number from 1 to {MAX_TOKEN_USAGE_DAYS}.")
+                return error(f"days must be a whole number from 1 to {MAX_TOKEN_USAGE_DAYS}.")
         return JsonResponse(token_usage(days))
 
-    @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field()], request=MODE_BODY, responses=QUEUED)
+    @extend_schema(
+        operation_id="v4_agent_documents_reindex_all",
+        parameters=[AutoSchemaHelper.query_org_id_field()],
+        request=MODE_BODY,
+        responses=QUEUED,
+    )
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["POST"], url_path=r"documents/reindex")
+    @requires_agent()
     def reindex_documents(self, request):
         """Read the documents of the buildings the owner may see: the unread, failed or stuck ones, or all of them"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         if (mode := _mode(request)) is None:
-            return _error(f"mode must be {PENDING} or {ALL}.")
+            return error(f"mode must be {PENDING} or {ALL}.")
         organization = self.get_organization(request, return_obj=True)
         documents = documents_to_read(mode, organization=organization, access_level_instance=self._access_level_instance(request))
         return JsonResponse({"queued": queue_documents(documents.values_list("pk", flat=True))}, status=status.HTTP_202_ACCEPTED)
 
-    @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field(), DOCUMENT_ID], request=None, responses=QUEUED)
+    @extend_schema(
+        operation_id="v4_agent_document_reindex",
+        parameters=[AutoSchemaHelper.query_org_id_field(), DOCUMENT_ID],
+        request=None,
+        responses=QUEUED,
+    )
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["POST"], url_path=r"documents/(?P<document_id>\d+)/reindex")
+    @requires_agent()
     def reindex_document(self, request, document_id):
         """Read one document again, e.g., one that failed"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         organization = self.get_organization(request, return_obj=True)
         scope = in_access_level(InventoryDocument.objects.all(), organization, self._access_level_instance(request))
         document = scope.filter(pk=document_id).first()
         if document is None:
-            return _error("No such document.", status.HTTP_404_NOT_FOUND)
+            return error("No such document.", status.HTTP_404_NOT_FOUND)
         if not is_supported(document):
-            return _error("The agent does not read this type of document.")
+            return error("The agent does not read this type of document.")
         return JsonResponse({"queued": queue_documents([document.pk])}, status=status.HTTP_202_ACCEPTED)
 
-    @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field()], request=MODE_BODY, responses=QUEUED)
+    @extend_schema(
+        operation_id="v4_agent_knowledge_reindex_all",
+        parameters=[AutoSchemaHelper.query_org_id_field()],
+        request=MODE_BODY,
+        responses=QUEUED,
+    )
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["POST"], url_path=r"knowledge/reindex")
+    @requires_agent()
     def reindex_library(self, request):
         """Read the reference library: the unread, failed or stuck sources, or all of them"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         if (mode := _mode(request)) is None:
-            return _error(f"mode must be {PENDING} or {ALL}.")
+            return error(f"mode must be {PENDING} or {ALL}.")
         sources = sources_to_read(mode, organization=self.get_organization(request, return_obj=True))
         return JsonResponse({"queued": queue_sources(sources.values_list("pk", flat=True))}, status=status.HTTP_202_ACCEPTED)
 
@@ -366,10 +375,9 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
     @action(detail=False, methods=["GET"], url_path=r"admin/config")
+    @requires_agent()
     def admin_config(self, request):
         """The server's agent settings (the API key only as set or not), its model server, and its embedded passages"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         return JsonResponse(server_config())
 
     @extend_schema(
@@ -380,10 +388,9 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
     @action(detail=False, methods=["POST"], url_path=r"admin/test")
+    @requires_agent()
     def admin_test(self, request):
         """Try the model server: list its models, embed a short text, and ask for a short reply (spends a few tokens)"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         return JsonResponse({"steps": test_connection()})
 
     @extend_schema(
@@ -395,12 +402,11 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
     @action(detail=False, methods=["POST"], url_path=r"admin/reindex")
+    @requires_agent()
     def admin_reindex(self, request):
         """Read every organization's documents and reference files (the unread ones, or all after changing the embedding model)"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         if (mode := _mode(request)) is None:
-            return _error(f"mode must be {PENDING} or {ALL}.")
+            return error(f"mode must be {PENDING} or {ALL}.")
         return self._queue_all(request, mode, organization=None)
 
     @extend_schema(
@@ -412,16 +418,15 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
     @action(detail=False, methods=["POST"], url_path=r"admin/organizations/(?P<organization_id>\d+)")
+    @requires_agent()
     def admin_organization(self, request, organization_id):
         """Switch an organization's agent off for its owner too, or allow it again"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         organization = Organization.objects.filter(pk=organization_id).first()
         if organization is None:
-            return _error("No such organization.", status.HTTP_404_NOT_FOUND)
+            return error("No such organization.", status.HTTP_404_NOT_FOUND)
         admin_disabled = body_of(request).get("admin_disabled")
         if not isinstance(admin_disabled, bool):
-            return _error("admin_disabled must be true or false.")
+            return error("admin_disabled must be true or false.")
         agent = OrganizationAgent.for_organization(organization)
         was_on = agent.is_on
         agent.admin_disabled = admin_disabled
@@ -440,15 +445,14 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
     @action(detail=False, methods=["POST"], url_path=r"admin/organizations/(?P<organization_id>\d+)/reindex")
+    @requires_agent()
     def admin_organization_reindex(self, request, organization_id):
         """Read one organization's documents and reference files"""
-        if not settings.SEED_AGENT_ENABLED:
-            return self._disabled()
         organization = Organization.objects.filter(pk=organization_id).first()
         if organization is None:
-            return _error("No such organization.", status.HTTP_404_NOT_FOUND)
+            return error("No such organization.", status.HTTP_404_NOT_FOUND)
         if (mode := _mode(request)) is None:
-            return _error(f"mode must be {PENDING} or {ALL}.")
+            return error(f"mode must be {PENDING} or {ALL}.")
         return self._queue_all(request, mode, organization=organization)
 
     def _queue_all(self, request, mode: str, organization) -> JsonResponse:
@@ -463,14 +467,6 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     def _access_level_instance(self, request) -> AccessLevelInstance:
         organization = self.get_organization(request, return_obj=True)
         return AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
-
-    @staticmethod
-    def _disabled() -> JsonResponse:
-        return _error("The SEED Agent is not enabled on this server.", status.HTTP_404_NOT_FOUND)
-
-    def _require_owner(self, request):
-        """None if the user owns the organization, else the response that says no"""
-        return has_perm("requires_owner")(lambda *_args, **_kwargs: None)(request)
 
     def _source(self, request, source_id) -> AgentKnowledgeSource | None:
         """The knowledge source, only if it belongs to the request's organization"""

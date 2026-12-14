@@ -6,7 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Callable, Generator, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
@@ -31,6 +31,7 @@ from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import AgentUsage, Cycle, OrganizationAgent, PropertyView
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
+from seed.views.v4.agent_helpers import body_of, error, requires_agent
 
 logger = logging.getLogger(__name__)
 
@@ -38,14 +39,6 @@ MAX_QUESTION_CHARS = 1000
 PROPERTY_VIEW_ID = AutoSchemaHelper.path_id_field("Property view ID", name="property_view_id")
 STREAM_RESPONSE = OpenApiResponse(description="Newline-delimited JSON events: status, sources, token, result, advisor, done, or error")
 HISTORY_FIELD = {"history": [{"role": "string", "content": "string"}]}
-
-
-def _error(message: str, code: int = status.HTTP_400_BAD_REQUEST) -> JsonResponse:
-    return JsonResponse({"status": "error", "message": message}, status=code)
-
-
-def _disabled() -> JsonResponse:
-    return _error("The SEED Agent is not enabled on this server.", status.HTTP_404_NOT_FOUND)
 
 
 async def _lines_in_one_thread(lines: Generator[str]) -> AsyncIterator[str]:
@@ -102,11 +95,6 @@ def metered(meter: UsageMeter, events: Iterator[dict]) -> Generator[dict]:
         yield from events
     finally:
         meter.record()
-
-
-def body_of(request) -> Mapping:
-    """The request's JSON object or form, or an empty one for any other body (a list, say), so a wrong body is a 400, not a 500"""
-    return request.data if isinstance(request.data, Mapping) else {}
 
 
 def _question_and_history(request) -> tuple[str | None, list]:
@@ -187,17 +175,16 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_viewer"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
     @action(detail=False, methods=["GET"], url_path=r"property_views/(?P<property_view_id>\d+)/documents")
+    @requires_agent(organization=True)
     def documents(self, request, property_view_id):
         """The documents uploaded for a property, and whether the agent has read them"""
-        if not self._available(request):
-            return _disabled()
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
-            return _error("No such property.", status.HTTP_404_NOT_FOUND)
+            return error("No such property.", status.HTTP_404_NOT_FOUND)
         documents = property_view.property.inventory_documents.annotate(chunk_count=Count("chunks")).order_by("-created", "-id")
         listed = []
         for document in documents:
-            reading, error = document_state(document)
+            reading, problem = document_state(document)
             listed.append(
                 {
                     "id": document.id,
@@ -207,7 +194,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                     "status": reading,
                     "chunk_count": document.chunk_count,
                     "indexed_at": document.indexed_at,
-                    "error": error or None,
+                    "error": problem or None,
                 }
             )
         return JsonResponse({"documents": listed})
@@ -219,13 +206,12 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("can_modify_data"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
     @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/documents/reindex")
+    @requires_agent(organization=True)
     def reindex(self, request, property_view_id):
         """Have the agent read a property's documents again (for example after the embedding model changed)"""
-        if not self._available(request):
-            return _disabled()
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
-            return _error("No such property.", status.HTTP_404_NOT_FOUND)
+            return error("No such property.", status.HTTP_404_NOT_FOUND)
         # Documents being read already are left to finish
         queued = queue_documents(documents_to_read(ALL, properties=[property_view.property]).values_list("pk", flat=True))
         return JsonResponse({"queued": queued}, status=status.HTTP_202_ACCEPTED)
@@ -241,16 +227,15 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_viewer"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
     @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/ask", throttle_classes=[AgentRateThrottle])
+    @requires_agent(organization=True)
     def ask_property(self, request, property_view_id):
         """Ask a question about a property; answers come from its record and uploaded documents, with citations"""
-        if not self._available(request):
-            return _disabled()
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
-            return _error("No such property.", status.HTTP_404_NOT_FOUND)
+            return error("No such property.", status.HTTP_404_NOT_FOUND)
         question, history = _question_and_history(request)
         if question is None:
-            return _error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
+            return error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
         logger.info("SEED Agent property question: user=%s property_view=%s", request.user.pk, property_view.pk)
         meter = self._meter(request, AgentUsage.PROPERTY_QUESTION)
         return self._stream(request, meter, PropertyAgent(meter=meter).ask(property_view, question, history))
@@ -268,13 +253,12 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     @action(
         detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/advise", throttle_classes=[AgentRateThrottle]
     )
+    @requires_agent(organization=True)
     def advise_property(self, request, property_view_id):
         """Recommend energy efficiency measures for a property, from its systems, the ESTCP TKBL and the reference library"""
-        if not self._available(request):
-            return _disabled()
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
-            return _error("No such property.", status.HTTP_404_NOT_FOUND)
+            return error("No such property.", status.HTTP_404_NOT_FOUND)
         detail = body_of(request).get("detail") is True
         logger.info("SEED Agent advisor: user=%s property_view=%s detail=%s", request.user.pk, property_view.pk, detail)
         meter = self._meter(request, AgentUsage.ADVICE)
@@ -292,22 +276,21 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_viewer")])
     @action(detail=False, methods=["POST"], url_path=r"inventory/ask", throttle_classes=[AgentRateThrottle])
+    @requires_agent(organization=True)
     def ask_inventory(self, request):
         """Ask which buildings match a description; the answer is a summary and a filter of the inventory grid"""
-        if not self._available(request):
-            return _disabled()
         body = body_of(request)
         if body.get("inventory_type", "properties") != "properties":
-            return _error("Only properties can be asked about.")
+            return error("Only properties can be asked about.")
         question, history = _question_and_history(request)
         if question is None:
-            return _error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
+            return error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
 
         organization = self.get_organization(request, return_obj=True)
         try:
             cycle = Cycle.objects.get(pk=int(body.get("cycle_id") or 0), organization_id=organization.id)
         except (Cycle.DoesNotExist, TypeError, ValueError):
-            return _error("No such cycle.", status.HTTP_404_NOT_FOUND)
+            return error("No such cycle.", status.HTTP_404_NOT_FOUND)
         access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
         logger.info("SEED Agent inventory question: user=%s organization=%s cycle=%s", request.user.pk, organization.pk, cycle.pk)
         meter = UsageMeter(organization.id, request.user.pk, AgentUsage.INVENTORY_QUESTION)
@@ -318,7 +301,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         organization_id = meter.organization_id
         if not acquire_stream(organization_id):
             events.close()
-            return _error(
+            return error(
                 "The SEED Agent is busy with other questions in this organization. Try again shortly.", status.HTTP_429_TOO_MANY_REQUESTS
             )
         return ndjson_response(request, metered(meter, events), on_close=lambda: release_stream(organization_id))
