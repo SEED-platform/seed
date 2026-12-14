@@ -21,8 +21,9 @@ What the numbers mean, since a question never says:
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import datetime
 
+from dateutil.relativedelta import relativedelta
 from django.db.models import QuerySet
 from django.db.models.functions import ExtractMonth, ExtractYear
 from django.utils import timezone
@@ -33,10 +34,6 @@ from seed.models import Cycle, MeterReading
 MIN_MONTH_COVERAGE = 0.5
 # How many other years are tried when the selected cycle has no readings for the months
 MAX_OTHER_YEARS = 8
-# Cycles are meant to be a year. A shorter one (days to months) is read as the calendar year it begins in, and a longer one
-# (some end decades out) as its first year.
-MIN_CYCLE_DAYS = 300
-MAX_CYCLE_DAYS = 400
 
 MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 MONTH_NUMBERS = {name.lower(): number for number, name in enumerate(MONTH_NAMES, 1)} | {
@@ -119,32 +116,11 @@ class MetricData:
     partial: int = 0  # buildings with readings, but not for each of the months
 
 
-def cycle_bounds(cycle: Cycle) -> tuple[datetime, datetime]:
-    """The cycle's first instant and the instant after its last day (its end date is inclusive)"""
-    zone = timezone.get_current_timezone()
-    return (
-        datetime.combine(cycle.start, time.min, tzinfo=zone),
-        datetime.combine(cycle.end + timedelta(days=1), time.min, tzinfo=zone),
-    )
-
-
 def cycle_window(cycle: Cycle) -> tuple[datetime, datetime, str]:
     """The year of readings to use for a cycle, with how the cycle was read if it isn't about a year long"""
-    start, end = cycle_bounds(cycle)
-    days = (end - start).days
-    if days > MAX_CYCLE_DAYS:
-        return start, shift_years(start, 1), "its first year"
-    if days < MIN_CYCLE_DAYS:
-        year = start.replace(month=1, day=1)
-        return year, shift_years(year, 1), f"the calendar year it begins in, {start.year}"
-    return start, end, ""
-
-
-def shift_years(moment: datetime, years: int) -> datetime:
-    try:
-        return moment.replace(year=moment.year + years)
-    except ValueError:  # February 29
-        return moment.replace(year=moment.year + years, day=28)
+    start, end, read_as = cycle.year_window()
+    how = {Cycle.FIRST_YEAR: "its first year", Cycle.CALENDAR_YEAR: f"the calendar year it begins in, {start.year}"}
+    return start, end, how.get(read_as, "")
 
 
 def month_slots(metric: Metric, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
@@ -193,7 +169,7 @@ def other_periods(metric: Metric, properties: Collection[int] | QuerySet, start:
     )
     shifts = sorted({year - start.year for year in years} - {0}, key=lambda shift: (abs(shift), shift))
     for shift in shifts[:MAX_OTHER_YEARS]:
-        first, after = shift_years(start, shift), shift_years(end, shift)
+        first, after = start + relativedelta(years=shift), end + relativedelta(years=shift)
         slots = month_slots(metric, first, after)
         if slots:
             first_year, last_year = slots[0][0].year, slots[-1][0].year
