@@ -302,8 +302,9 @@ class MeterReadingQuerySet(models.QuerySet):
         if months is not None:
             bounds += " AND EXTRACT(MONTH FROM m.local_first)::int = ANY(%s::int[])"
             bound_params.append(sorted({int(month) for month in months}))
-        overlap = "EXTRACT(EPOCH FROM LEAST(r.end_time, m.after) - GREATEST(r.start_time, m.first))"
-        share = f"r.reading * {overlap} / EXTRACT(EPOCH FROM r.end_time - r.start_time)"
+        # double precision, since EXTRACT returns numeric (a Decimal in Python) from PostgreSQL 14
+        overlap = "EXTRACT(EPOCH FROM LEAST(r.end_time, m.after) - GREATEST(r.start_time, m.first))::double precision"
+        share = f"r.reading * {overlap} / EXTRACT(EPOCH FROM r.end_time - r.start_time)::double precision"
         if per_reading:
             select, tail = f"{share}, {overlap}", "ORDER BY r.meter_id, r.start_time, m.local_first"
         else:

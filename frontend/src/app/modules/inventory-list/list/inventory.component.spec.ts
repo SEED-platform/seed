@@ -513,7 +513,7 @@ describe('InventoryComponent agent result', () => {
         return returned
       }
 
-      it("shows the result, limited to its records, in the cycle it shows", () => {
+      it('shows the result, limited to its records, in the cycle it shows', () => {
         component.onAgentApplied(agentResult({ exact: false }))
 
         expect(load(2).agentViewIds).toEqual([4, 5, 6])

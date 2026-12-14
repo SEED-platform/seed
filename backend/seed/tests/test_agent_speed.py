@@ -97,8 +97,9 @@ class SpeedTests(AccessLevelBaseTestCase):
         chunk = InventoryDocumentChunk.objects.get(document=document)
         self.assertIn("boiler", str(chunk.search_vector))
 
+        # a passage matching both words is fewer than MIN_KEYWORD_RESULTS, so matches for either word top it up
         ids, mode = keyword_ranking(InventoryDocumentChunk.objects.filter(document=document), "boiler chiller")
-        self.assertEqual((ids, mode), ([chunk.id], "all"))
+        self.assertEqual((ids, mode), ([chunk.id], "any"))
         self.assertEqual(keyword_ranking(InventoryDocumentChunk.objects.filter(document=document), "elevator"), ([], "any"))
 
     def test_the_inventory_search_finds_any_form_of_a_word_in_documents(self):

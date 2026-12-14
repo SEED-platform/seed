@@ -180,6 +180,11 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
     return id
   }
 
+  ngOnDestroy() {
+    this._unsubscribeAll$.next()
+    this._unsubscribeAll$.complete()
+  }
+
   private _withBusy(row: AgentAdminRow, request$: Observable<unknown>) {
     this.busyIds.update((ids) => new Set(ids).add(row.id))
     request$
@@ -197,10 +202,5 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
       .subscribe(() => {
         this.load()
       })
-  }
-
-  ngOnDestroy() {
-    this._unsubscribeAll$.next()
-    this._unsubscribeAll$.complete()
   }
 }

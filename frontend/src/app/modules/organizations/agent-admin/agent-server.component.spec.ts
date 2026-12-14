@@ -24,7 +24,13 @@ describe('AgentServerComponent', () => {
   let confirmationService: jasmine.SpyObj<ConfirmationService>
 
   const element = () => fixture.nativeElement as HTMLElement
-  const text = () => element().textContent.replace(/\s+/g, ' ')
+  // The component's text with a space between its elements, as a reader hears it (cells of a table have no whitespace between)
+  const text = () => {
+    const parts: string[] = []
+    const walker = document.createTreeWalker(element(), NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) parts.push(node.textContent)
+    return parts.join(' ').replace(/\s+/g, ' ')
+  }
   const button = (label: string) => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === label)
 
   beforeEach(async () => {

@@ -38,11 +38,17 @@ const defaults: AgentDefaultKnowledge[] = [
 ]
 
 const makeConfig = ({
-  sources = [] as AgentKnowledgeSource[],
+  sources = [],
   defaultItems = defaults,
   enabled = true,
   adminDisabled = false,
-  reading = null as AgentReading | null,
+  reading = null,
+}: {
+  sources?: AgentKnowledgeSource[];
+  defaultItems?: AgentDefaultKnowledge[];
+  enabled?: boolean;
+  adminDisabled?: boolean;
+  reading?: AgentReading | null;
 } = {}): AgentConfig => ({
   agent: { enabled, admin_disabled: adminDisabled, use_reference_library: true },
   knowledge: {

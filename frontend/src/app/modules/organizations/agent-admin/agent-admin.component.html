@@ -133,7 +133,9 @@
               <td class="text-right whitespace-nowrap" *matCellDef="let row" mat-cell>
                 <button
                   [attr.aria-label]="
-                    row.adminDisabled ? t('Allow the agent for {{name}}', { name: row.name }) : t('Switch the agent off for {{name}}', { name: row.name })
+                    row.adminDisabled
+                      ? t('Allow the agent for {{name}}', { name: row.name })
+                      : t('Switch the agent off for {{name}}', { name: row.name })
                   "
                   [disabled]="busyIds().has(row.id)"
                   [matTooltip]="row.adminDisabled ? t('Allow the agent') : t('Switch the agent off')"

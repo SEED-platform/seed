@@ -13,7 +13,11 @@
     <div class="grid gap-6 lg:grid-cols-2">
       <div class="table-scroll">
         <table class="w-full text-sm">
-          <caption class="sr-only">{{ t('Settings') }}</caption>
+          <caption class="sr-only">
+            {{
+              t('Settings')
+            }}
+          </caption>
           <tbody>
             @for (setting of server.settings; track setting.name) {
               <tr class="border-b">
@@ -52,7 +56,11 @@
         </dl>
         @if (server.embeddings.other_model) {
           <p class="text-sm" role="status">
-            {{ t('Some passages have vectors from another embedding model, which semantic search skips. Read everything again to replace them.') }}
+            {{
+              t(
+                'Some passages have vectors from another embedding model, which semantic search skips. Read everything again to replace them.'
+              )
+            }}
           </p>
         }
 
@@ -78,7 +86,7 @@
             @for (step of testSteps; track step.step) {
               <li class="flex items-start gap-2">
                 <mat-icon
-                  class="icon-size-4 mt-0.5 shrink-0"
+                  class="mt-0.5 icon-size-4 shrink-0"
                   [class]="step.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'"
                   [svgIcon]="step.ok ? 'fa-solid:circle-check' : 'fa-solid:circle-xmark'"
                   aria-hidden="true"

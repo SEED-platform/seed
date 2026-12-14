@@ -81,8 +81,8 @@ export class AgentServerComponent implements OnDestroy, OnInit {
 
   // Everything again asks first: it spends embedding tokens on every file of every organization
   read(mode: AgentReadMode) {
-    const confirmed$ =
-      mode === 'pending'
+    const confirmed$
+      = mode === 'pending'
         ? this._agentService.adminRead({ mode })
         : this._confirmationService
             .open({

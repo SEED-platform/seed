@@ -122,7 +122,11 @@
           <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-reading-heading">
             <h2 class="mb-1 text-lg font-semibold" id="agent-reading-heading">{{ t('Reading property documents') }}</h2>
             <p class="mb-3 text-sm text-secondary">
-              {{ t('The agent reads PDF, OSM and IDF documents uploaded to the buildings you can see. A read that fails or stops can be started again.') }}
+              {{
+                t(
+                  'The agent reads PDF, OSM and IDF documents uploaded to the buildings you can see. A read that fails or stops can be started again.'
+                )
+              }}
             </p>
             <dl class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
               @for (tile of readingTiles(); track tile.label) {
@@ -133,7 +137,9 @@
               }
             </dl>
             @if (reading.in_progress) {
-              <p class="mb-3 text-sm text-secondary" role="status">{{ t('Reading {{count}} documents now.', { count: reading.in_progress }) }}</p>
+              <p class="mb-3 text-sm text-secondary" role="status">
+                {{ t('Reading {{count}} documents now.', { count: reading.in_progress }) }}
+              </p>
             }
             <div class="mb-4 flex flex-wrap gap-3">
               <button

@@ -9,13 +9,13 @@ import type { AgentResult, Column, CurrentUser, Cycle, Label, OrganizationUserRe
 import {
   AgentService,
   ColumnService,
-  recallAgentResult,
-  rememberAgentResult,
   CycleService,
   GroupsService,
   InventoryService,
   LabelService,
   OrganizationService,
+  recallAgentResult,
+  rememberAgentResult,
   UserService,
 } from '@seed/api'
 import { PageComponent } from '@seed/components'
