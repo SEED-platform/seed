@@ -115,6 +115,57 @@ describe('AgentService', () => {
     })
   })
 
+  describe('reading', () => {
+    beforeEach(() => {
+      http.expectOne(STATUS_URL).flush({ enabled: true })
+    })
+
+    const posted = async <T>(request$: Promise<T>, url: string, body: unknown, response: unknown) => {
+      const req = http.expectOne(url)
+      expect(req.request.method).toBe('POST')
+      expect(req.request.body).toEqual(body)
+      req.flush(response, { status: 202, statusText: 'Accepted' })
+      return request$
+    }
+
+    it("reads an organization's documents, one document, and its library", async () => {
+      const queued = { queued: 2 }
+      expect(
+        await posted(firstValueFrom(service.readDocuments({ orgId: 1, mode: 'pending' })), '/api/v4/agent/documents/reindex/?organization_id=1', { mode: 'pending' }, queued),
+      ).toEqual(queued)
+      expect(
+        await posted(firstValueFrom(service.readDocument({ orgId: 1, documentId: 41 })), '/api/v4/agent/documents/41/reindex/?organization_id=1', {}, queued),
+      ).toEqual(queued)
+      expect(
+        await posted(firstValueFrom(service.readLibrary({ orgId: 1, mode: 'all' })), '/api/v4/agent/knowledge/reindex/?organization_id=1', { mode: 'all' }, queued),
+      ).toEqual(queued)
+      expect(snackBar.success).toHaveBeenCalledTimes(3)
+    })
+
+    it('reads every organization, or one, and switches one off, for superusers', async () => {
+      const read = { documents: 3, knowledge: 1 }
+      expect(await posted(firstValueFrom(service.adminRead({ mode: 'all' })), '/api/v4/agent/admin/reindex/', { mode: 'all' }, read)).toEqual(read)
+      expect(
+        await posted(firstValueFrom(service.adminRead({ organizationId: 5, mode: 'pending' })), '/api/v4/agent/admin/organizations/5/reindex/', { mode: 'pending' }, read),
+      ).toEqual(read)
+      await posted(
+        firstValueFrom(service.setAdminDisabled({ organizationId: 5, adminDisabled: true })),
+        '/api/v4/agent/admin/organizations/5/',
+        { admin_disabled: true },
+        { enabled: true, admin_disabled: true },
+      )
+    })
+
+    it("gets the server's setup and tests its model server", async () => {
+      const config = firstValueFrom(service.getAdminConfig())
+      http.expectOne('/api/v4/agent/admin/config/').flush({ settings: [], llm: { reachable: false, error: 'down' }, embeddings: {} })
+      expect((await config).llm.error).toBe('down')
+
+      const steps = [{ step: 'configuration', ok: false, seconds: 0, detail: 'Refusing to send SEED data' }]
+      expect(await posted(firstValueFrom(service.testConnection()), '/api/v4/agent/admin/test/', {}, { steps })).toEqual(steps as never)
+    })
+  })
+
   describe('asking', () => {
     beforeEach(() => {
       http.expectOne(STATUS_URL).flush({ enabled: true })

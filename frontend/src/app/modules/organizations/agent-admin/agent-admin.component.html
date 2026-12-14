@@ -8,6 +8,8 @@
         <button (click)="load()" mat-stroked-button type="button">{{ t('Retry') }}</button>
       </div>
     } @else if (usage(); as agentUsage) {
+      <seed-agent-server></seed-agent-server>
+
       <p class="text-secondary">
         {{
           t('The reference library and property documents that each organization agent can search. Each is private to its organization.')
@@ -50,7 +52,7 @@
                       : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100'
                   "
                 >
-                  {{ row.enabled ? t('On') : t('Off') }}
+                  {{ row.adminDisabled ? t('Off (administrator)') : row.enabled ? t('On') : t('Off') }}
                 </span>
               </td>
               <td *matFooterCellDef mat-footer-cell></td>
@@ -124,6 +126,39 @@
                   <span class="sr-only">{{ t('None') }}</span>
                 }
               </td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
+              <td class="text-right whitespace-nowrap" *matCellDef="let row" mat-cell>
+                <button
+                  [attr.aria-label]="
+                    row.adminDisabled ? t('Allow the agent for {{name}}', { name: row.name }) : t('Switch the agent off for {{name}}', { name: row.name })
+                  "
+                  [disabled]="busyIds().has(row.id)"
+                  [matTooltip]="row.adminDisabled ? t('Allow the agent') : t('Switch the agent off')"
+                  (click)="toggleAdminDisabled(row)"
+                  mat-icon-button
+                  type="button"
+                >
+                  <mat-icon
+                    class="scale-75"
+                    [class]="row.adminDisabled ? 'fill-green-700 dark:fill-green-400' : 'fill-red-700 dark:fill-red-400'"
+                    [svgIcon]="row.adminDisabled ? 'fa-solid:circle-check' : 'fa-solid:ban'"
+                  ></mat-icon>
+                </button>
+                <button
+                  [attr.aria-label]="t('Read the unread files of {{name}}', { name: row.name })"
+                  [disabled]="busyIds().has(row.id) || row.adminDisabled"
+                  [matTooltip]="t('Read unread and failed files')"
+                  (click)="readOrganization(row)"
+                  mat-icon-button
+                  type="button"
+                >
+                  <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:rotate"></mat-icon>
+                </button>
+              </td>
+              <td *matFooterCellDef mat-footer-cell></td>
             </ng-container>
 
             <thead>

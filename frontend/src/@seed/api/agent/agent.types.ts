@@ -228,6 +228,8 @@ export type AgentUsage = {
 export type AgentConfig = {
   agent: {
     enabled: boolean;
+    // Switched off by a superuser, which the owner can't undo
+    admin_disabled: boolean;
     use_reference_library: boolean;
   };
   knowledge: {
@@ -236,7 +238,31 @@ export type AgentConfig = {
   };
   defaults: AgentDefaultKnowledge[];
   documents: AgentUsage & { documents: number };
+  reading: AgentReading | null;
 }
+
+// How reading the documents of the buildings the user may see went
+export type AgentReading = {
+  counts: Record<AgentDocumentStatus, number>;
+  // Pending documents being read now, as opposed to never read
+  in_progress: number;
+  // The latest failed or stuck ones
+  failed: AgentFailedDocument[];
+}
+
+export type AgentFailedDocument = {
+  id: number;
+  filename: string;
+  property_view_id: number | null;
+  property_name: string | null;
+  error: string;
+  created: string;
+}
+
+// Only what was never read, failed or stuck, or everything
+export type AgentReadMode = 'pending' | 'all'
+
+export type AgentQueuedResponse = { queued: number }
 
 export type AgentConfigUpdate = {
   orgId: number;
@@ -276,6 +302,7 @@ export type AgentAdminOrganization = {
   name: string;
   parent_org_id: number | null;
   agent_enabled: boolean;
+  agent_admin_disabled: boolean;
   knowledge: AgentUsage & { sources: number };
   documents: AgentUsage & { documents: number };
   contexts: number;
@@ -340,3 +367,37 @@ export type AgentTokenUsage = {
   users: AgentTokenUser[];
   features: AgentTokenKind[];
 }
+
+// The server's setup, for superusers
+
+export type AgentAdminSetting = { name: string; value: string | number | boolean | null }
+
+export type AgentAdminConfig = {
+  settings: AgentAdminSetting[];
+  llm: {
+    reachable: boolean;
+    chat_model?: string | null;
+    embedding_model?: string | null;
+    semantic_search?: boolean;
+    location?: 'local' | 'remote';
+    embedding_id?: string | null;
+    error: string | null;
+  };
+  // Passages with a vector from the embedding model in use, from another model (to read again), and with none
+  embeddings: { current: number; other_model: number; missing: number };
+}
+
+export type AgentConnectionStep = {
+  step: 'configuration' | 'models' | 'embedding' | 'chat';
+  ok: boolean;
+  seconds: number;
+  detail: string;
+}
+
+export type AgentAdminReadRequest = {
+  mode: AgentReadMode;
+  documents?: boolean;
+  knowledge?: boolean;
+}
+
+export type AgentAdminReadResponse = { documents: number; knowledge: number }

@@ -6,6 +6,8 @@ export type AgentAdminRow = {
   id: number;
   name: string;
   enabled: boolean;
+  // Switched off by a superuser, whatever its owner sets
+  adminDisabled: boolean;
   sources: number;
   documents: number;
   // The reference library's and the property documents' together
@@ -16,9 +18,9 @@ export type AgentAdminRow = {
   embeddedFraction: number | null;
 }
 
-export type AgentAdminTotals = Omit<AgentAdminRow, 'id' | 'name' | 'enabled'> & { organizations: number }
+export type AgentAdminTotals = Omit<AgentAdminRow, 'id' | 'name' | 'enabled' | 'adminDisabled'> & { organizations: number }
 
-export type AgentAdminSortColumn = keyof Omit<AgentAdminRow, 'id'>
+export type AgentAdminSortColumn = keyof Omit<AgentAdminRow, 'id' | 'adminDisabled'>
 
 export type AgentAdminSort = {
   active: AgentAdminSortColumn;
@@ -34,6 +36,7 @@ export const toAgentAdminRow = (organization: AgentAdminOrganization): AgentAdmi
     id: organization.id,
     name: organization.name,
     enabled: organization.agent_enabled,
+    adminDisabled: organization.agent_admin_disabled,
     sources: knowledge.sources,
     documents: documents.documents,
     contexts: organization.contexts,

@@ -13,6 +13,7 @@ const organization = (id: number, name: string, tokens: number): AgentAdminOrgan
   name,
   parent_org_id: null,
   agent_enabled: id !== 2,
+  agent_admin_disabled: false,
   knowledge: { sources: 1, contexts: 40, tokens: tokens - 1000, embedded_contexts: 40 },
   documents: { documents: 2, contexts: 10, tokens: 1000, embedded_contexts: 0 },
   contexts: 50,
@@ -118,7 +119,9 @@ describe('AgentAdminComponent', () => {
   }
 
   beforeEach(async () => {
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminUsage', 'getTokenUsage'])
+    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminUsage', 'getTokenUsage', 'getAdminConfig'])
+    // The server panel's specs are its own
+    agentService.getAdminConfig.and.returnValue(NEVER)
     agentService.getAdminUsage.and.returnValue(of(usage))
     // The size table's specs don't need the tokens, which stay loading
     agentService.getTokenUsage.and.returnValue(NEVER)

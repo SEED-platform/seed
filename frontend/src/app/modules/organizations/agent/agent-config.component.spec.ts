@@ -4,7 +4,7 @@ import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { provideRouter } from '@angular/router'
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs'
-import type { AgentConfig, AgentDefaultKnowledge, AgentKnowledgeSource, AgentStatus } from '@seed/api'
+import type { AgentConfig, AgentDefaultKnowledge, AgentKnowledgeSource, AgentReading, AgentStatus } from '@seed/api'
 import { AgentService, UserService } from '@seed/api'
 import { ConfirmationService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -37,15 +37,37 @@ const defaults: AgentDefaultKnowledge[] = [
   { key: 'nys-trm-v13', name: 'NYS TRM v13', kind: 'TRM', description: 'New York technical reference manual.', added: false },
 ]
 
-const makeConfig = ({ sources = [] as AgentKnowledgeSource[], defaultItems = defaults, enabled = true } = {}): AgentConfig => ({
-  agent: { enabled, use_reference_library: true },
+const makeConfig = ({
+  sources = [] as AgentKnowledgeSource[],
+  defaultItems = defaults,
+  enabled = true,
+  adminDisabled = false,
+  reading = null as AgentReading | null,
+} = {}): AgentConfig => ({
+  agent: { enabled, admin_disabled: adminDisabled, use_reference_library: true },
   knowledge: {
     sources,
     totals: { sources: sources.length, contexts: 1234, tokens: 56_789, embedded_contexts: 600 },
   },
   defaults: defaultItems,
   documents: { documents: 4, contexts: 20, tokens: 3000, embedded_contexts: 10 },
+  reading,
 })
+
+const reading: AgentReading = {
+  counts: { indexed: 12, pending: 3, failed: 1, unsupported: 2 },
+  in_progress: 0,
+  failed: [
+    {
+      id: 41,
+      filename: 'audit.pdf',
+      property_view_id: 9,
+      property_name: '100 Main St',
+      error: 'The PDF is password protected.',
+      created: '2026-01-15T00:00:00Z',
+    },
+  ],
+}
 
 const healthy: AgentStatus = {
   enabled: true,
@@ -94,7 +116,7 @@ describe('AgentConfigComponent', () => {
     const status$ = new BehaviorSubject<AgentStatus>(healthy)
     agentService = jasmine.createSpyObj<AgentService>(
       'AgentService',
-      ['getConfig', 'getStatus', 'updateConfig', 'addDefaultKnowledge', 'reindexKnowledge', 'deleteKnowledge'],
+      ['getConfig', 'getStatus', 'updateConfig', 'addDefaultKnowledge', 'reindexKnowledge', 'deleteKnowledge', 'readDocuments', 'readDocument', 'readLibrary'],
       { status$: status$.asObservable() },
     )
     // As the service does: the status is the latest fetched
@@ -114,6 +136,7 @@ describe('AgentConfigComponent', () => {
         'Add {{name}}',
         '{{name}} is added',
         '{{embedded}} of {{contexts}} contexts',
+        'Read {{name}} again',
       ].map((key) => [key, key]),
     )
     await TestBed.configureTestingModule({
@@ -580,4 +603,68 @@ describe('AgentConfigComponent', () => {
       expect(agentService.getConfig).toHaveBeenCalled()
     }))
   })
+
+  describe('reading property documents', () => {
+    it('shows how reading went, with the documents that failed and the property of each', fakeAsync(() => {
+      open({ config: makeConfig({ reading }) })
+
+      expect(text()).toContain('Reading property documents')
+      expect(text()).toContain('12')
+      expect(text()).toContain('The PDF is password protected.')
+      const link = element().querySelector<HTMLAnchorElement>('a[href="/properties/9"]')
+      expect(link.textContent.trim()).toBe('100 Main St')
+    }))
+
+    it('reads one failed document again, and fetches the settings again', fakeAsync(() => {
+      open({ config: makeConfig({ reading }) })
+      agentService.readDocument.and.returnValue(of({ queued: 1 }))
+      agentService.getConfig.calls.reset()
+
+      labelled('Read audit.pdf again').click()
+      settle()
+
+      expect(agentService.readDocument).toHaveBeenCalledOnceWith({ orgId: 1, documentId: 41 })
+      expect(agentService.getConfig).toHaveBeenCalled()
+    }))
+
+    it('reads what is unread at once, and asks before reading everything again', fakeAsync(() => {
+      open({ config: makeConfig({ reading, sources: [source(1)] }) })
+      agentService.readDocuments.and.returnValue(of({ queued: 3 }))
+      agentService.readLibrary.and.returnValue(of({ queued: 1 }))
+
+      button('Read unread and failed documents').click()
+      settle()
+      expect(confirmationService.open).not.toHaveBeenCalled()
+      expect(agentService.readDocuments).toHaveBeenCalledOnceWith({ orgId: 1, mode: 'pending' })
+
+      confirmationService.open.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<ConfirmationService['open']>)
+      button('Read all documents again').click()
+      settle()
+      expect(agentService.readDocuments).toHaveBeenCalledTimes(1)
+
+      confirmationService.open.and.returnValue({ afterClosed: () => of('confirmed') } as ReturnType<ConfirmationService['open']>)
+      button('Read all documents again').click()
+      button('Read the whole library again').click()
+      settle()
+      expect(agentService.readDocuments).toHaveBeenCalledWith({ orgId: 1, mode: 'all' })
+      expect(agentService.readLibrary).toHaveBeenCalledOnceWith({ orgId: 1, mode: 'all' })
+    }))
+
+    it('lets only owners start reading', fakeAsync(() => {
+      open({ owner: false, config: makeConfig({ reading, sources: [source(1)] }) })
+
+      expect(button('Read unread and failed documents').disabled).toBeTrue()
+      expect(button('Read all documents again').disabled).toBeTrue()
+      expect(button('Read the whole library again').disabled).toBeTrue()
+      expect(labelled('Read audit.pdf again').disabled).toBeTrue()
+    }))
+  })
+
+  it('says a SEED administrator switched the agent off, which the owner cannot undo', fakeAsync(() => {
+    open({ config: makeConfig({ adminDisabled: true }) })
+
+    expect(text()).toContain('A SEED administrator switched the agent off for this organization.')
+    expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('false')
+    expect(toggle('Agent enabled').disabled).toBeTrue()
+  }))
 })

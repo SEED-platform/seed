@@ -1,0 +1,100 @@
+<section class="rounded-2xl bg-card p-5 shadow-sm" *transloco="let t" aria-labelledby="agent-server-heading">
+  <h2 class="mb-1 text-lg font-semibold" id="agent-server-heading">{{ t('Server') }}</h2>
+  <p class="mb-3 text-sm text-secondary">
+    {{ t('These are environment variables of the SEED server. Change them there and restart SEED: they decide where SEED data is sent.') }}
+  </p>
+
+  @if (failed()) {
+    <div class="flex items-center gap-3" role="alert">
+      <p class="text-secondary">{{ t('The agent settings could not be loaded.') }}</p>
+      <button (click)="load()" mat-stroked-button type="button">{{ t('Retry') }}</button>
+    </div>
+  } @else if (config(); as server) {
+    <div class="grid gap-6 lg:grid-cols-2">
+      <div class="table-scroll">
+        <table class="w-full text-sm">
+          <caption class="sr-only">{{ t('Settings') }}</caption>
+          <tbody>
+            @for (setting of server.settings; track setting.name) {
+              <tr class="border-b">
+                <th class="py-1.5 pr-3 text-left font-mono font-normal text-secondary" scope="row">{{ setting.name }}</th>
+                <td class="py-1.5 font-mono wrap-break-word">{{ settingValue(setting.value) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-col gap-4">
+        <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt class="text-secondary">{{ t('Model server') }}</dt>
+          <dd>
+            @if (server.llm.reachable) {
+              {{ server.llm.location === 'remote' ? t('Reachable (remote)') : t('Reachable (on this computer)') }}
+            } @else {
+              <span class="text-red-700 dark:text-red-400">{{ t('Not reachable') }}</span>
+            }
+          </dd>
+          @if (server.llm.error) {
+            <dt class="text-secondary">{{ t('Message') }}</dt>
+            <dd>{{ server.llm.error }}</dd>
+          }
+          <dt class="text-secondary">{{ t('Chat model') }}</dt>
+          <dd>{{ server.llm.chat_model ?? '—' }}</dd>
+          <dt class="text-secondary">{{ t('Embedding model') }}</dt>
+          <dd>{{ server.llm.embedding_model ?? t('None (keyword search only)') }}</dd>
+          <dt class="text-secondary">{{ t('Passages with vectors from this model') }}</dt>
+          <dd>{{ server.embeddings.current | number }}</dd>
+          <dt class="text-secondary">{{ t('Passages with vectors from another model') }}</dt>
+          <dd>{{ server.embeddings.other_model | number }}</dd>
+          <dt class="text-secondary">{{ t('Passages without vectors') }}</dt>
+          <dd>{{ server.embeddings.missing | number }}</dd>
+        </dl>
+        @if (server.embeddings.other_model) {
+          <p class="text-sm" role="status">
+            {{ t('Some passages have vectors from another embedding model, which semantic search skips. Read everything again to replace them.') }}
+          </p>
+        }
+
+        <div class="flex flex-wrap gap-3">
+          <button [disabled]="testing()" (click)="test()" mat-stroked-button type="button">
+            <mat-icon svgIcon="fa-solid:plug"></mat-icon>
+            {{ t('Test connection') }}
+          </button>
+          <button [disabled]="reading()" (click)="read('pending')" mat-stroked-button type="button">
+            <mat-icon svgIcon="fa-solid:book-open"></mat-icon>
+            {{ t('Read unread and failed files') }}
+          </button>
+          <button [disabled]="reading()" (click)="read('all')" mat-stroked-button type="button">
+            <mat-icon svgIcon="fa-solid:rotate"></mat-icon>
+            {{ t('Read everything again') }}
+          </button>
+        </div>
+
+        @if (testing()) {
+          <mat-progress-bar [attr.aria-label]="t('Testing')" mode="indeterminate"></mat-progress-bar>
+        } @else if (steps(); as testSteps) {
+          <ol class="flex flex-col gap-1 text-sm" [attr.aria-label]="t('Connection test')">
+            @for (step of testSteps; track step.step) {
+              <li class="flex items-start gap-2">
+                <mat-icon
+                  class="icon-size-4 mt-0.5 shrink-0"
+                  [class]="step.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'"
+                  [svgIcon]="step.ok ? 'fa-solid:circle-check' : 'fa-solid:circle-xmark'"
+                  aria-hidden="true"
+                ></mat-icon>
+                <span>
+                  <span class="font-medium">{{ t(stepLabel(step.step)) }}</span>
+                  <span class="sr-only">{{ step.ok ? t('passed') : t('failed') }}</span>
+                  ({{ step.seconds | number: '1.0-2' }} s): {{ step.detail }}
+                </span>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    </div>
+  } @else {
+    <mat-progress-bar [attr.aria-label]="t('Loading')" mode="indeterminate"></mat-progress-bar>
+  }
+</section>

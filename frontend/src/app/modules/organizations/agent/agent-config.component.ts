@@ -3,9 +3,11 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop'
 import { MatDialog } from '@angular/material/dialog'
+import { RouterLink } from '@angular/router'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
-import { catchError, EMPTY, filter, finalize, map, startWith, Subject, switchMap, take, takeUntil, takeWhile, tap, timer } from 'rxjs'
-import type { AgentConfig, AgentConfigUpdate, AgentKnowledgeSource, AgentKnowledgeStatus } from '@seed/api'
+import type { Observable } from 'rxjs'
+import { catchError, EMPTY, filter, finalize, map, of, startWith, Subject, switchMap, take, takeUntil, takeWhile, tap, timer } from 'rxjs'
+import type { AgentConfig, AgentConfigUpdate, AgentFailedDocument, AgentKnowledgeSource, AgentKnowledgeStatus, AgentReadMode } from '@seed/api'
 import { agentEmbeddedFraction, agentIsIndexing, AgentService, UserService } from '@seed/api'
 import { PageComponent } from '@seed/components'
 import type { Config } from '@seed/components/page/page.types'
@@ -51,7 +53,7 @@ const PAGE_CONFIG: Config = { title: 'Agent Documents', titleIcon: 'fa-solid:boo
   selector: 'seed-organizations-agent',
   templateUrl: './agent-config.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgentSetupNoticeComponent, DatePipe, DecimalPipe, MaterialImports, PageComponent, PercentPipe, TranslocoDirective],
+  imports: [AgentSetupNoticeComponent, DatePipe, DecimalPipe, MaterialImports, PageComponent, PercentPipe, RouterLink, TranslocoDirective],
 })
 export class AgentConfigComponent implements OnDestroy, OnInit {
   private _agentService = inject(AgentService)
@@ -71,8 +73,10 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
   config = signal<AgentConfig | null>(null)
   loadFailed = signal(false)
   saving = signal(false)
-  // The sources with a request under way
+  // The sources and documents with a request under way
   busySourceIds = signal<ReadonlySet<number>>(new Set())
+  busyDocumentIds = signal<ReadonlySet<number>>(new Set())
+  readingBusy = signal(false)
   isOwner = toSignal(this._userService.auth$.pipe(map((auth) => auth?.requires_owner ?? false)), { initialValue: false })
 
   // Fresh when the page opens, and as the organization's agent is switched
@@ -105,6 +109,17 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
       { label: 'Documents', value: documents.documents },
       { label: 'Contexts', value: documents.contexts },
       { label: 'Tokens (estimated)', value: documents.tokens },
+    ]
+  })
+  readingTiles = computed<UsageTile[]>(() => {
+    const counts = this.config()?.reading?.counts
+    if (!counts) return []
+
+    return [
+      { label: 'Read', value: counts.indexed },
+      { label: 'Not read yet', value: counts.pending },
+      { label: 'Failed', value: counts.failed },
+      { label: 'Not readable', value: counts.unsupported },
     ]
   })
   ngOnInit() {
@@ -140,6 +155,48 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
 
   setUseReferenceLibrary(useReferenceLibrary: boolean) {
     this._save({ useReferenceLibrary })
+  }
+
+  // Everything again asks first: it spends embedding tokens on every document
+  readDocuments(mode: AgentReadMode) {
+    this._confirmAll({
+      mode,
+      message: 'Read every document of the buildings you can see again? This spends embedding tokens on each one.',
+    }).subscribe(() => {
+      this._startReading(this._agentService.readDocuments({ orgId: this.orgId, mode }))
+    })
+  }
+
+  readLibrary() {
+    this._confirmAll({
+      mode: 'all',
+      message: 'Read every document of the reference library again? This spends embedding tokens on each one.',
+    }).subscribe(() => {
+      this._startReading(this._agentService.readLibrary({ orgId: this.orgId, mode: 'all' }))
+    })
+  }
+
+  readDocument(document: AgentFailedDocument) {
+    if (!this.isOwner()) return
+
+    this.busyDocumentIds.update((ids) => new Set(ids).add(document.id))
+    this._agentService
+      .readDocument({ orgId: this.orgId, documentId: document.id })
+      .pipe(
+        take(1),
+        takeUntil(this._unsubscribeAll$),
+        finalize(() => {
+          this.busyDocumentIds.update((ids) => {
+            const next = new Set(ids)
+            next.delete(document.id)
+            return next
+          })
+        }),
+        catchError(() => EMPTY),
+      )
+      .subscribe(() => {
+        this._reload$.next()
+      })
   }
 
   reindex(source: AgentKnowledgeSource) {
@@ -282,6 +339,43 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
       )
       .subscribe((config) => {
         this.config.set(config)
+      })
+  }
+
+  private _confirmAll({ mode, message }: { mode: AgentReadMode; message: string }) {
+    if (!this.isOwner()) return EMPTY
+    if (mode === 'pending') return of(true)
+
+    return this._confirmationService
+      .open({
+        title: this._transloco.translate('Read again'),
+        message: this._transloco.translate(message),
+        actions: {
+          confirm: { label: this._transloco.translate('Read again'), color: 'primary' },
+          cancel: { show: true, label: this._transloco.translate('Cancel') },
+        },
+      })
+      .afterClosed()
+      .pipe(
+        take(1),
+        filter((result) => result === 'confirmed'),
+        takeUntil(this._unsubscribeAll$),
+      )
+  }
+
+  private _startReading(request$: Observable<unknown>) {
+    this.readingBusy.set(true)
+    request$
+      .pipe(
+        take(1),
+        takeUntil(this._unsubscribeAll$),
+        finalize(() => {
+          this.readingBusy.set(false)
+        }),
+        catchError(() => EMPTY),
+      )
+      .subscribe(() => {
+        this._reload$.next()
       })
   }
 

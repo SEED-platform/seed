@@ -109,7 +109,7 @@ export const agentHasPendingSources = (config: AgentConfig): boolean => {
  * answers; a server without an embedding model never embeds any, so it stops there.
  */
 export const agentIsIndexing = ({ previous, current }: { previous: AgentConfig | null; current: AgentConfig }): boolean => {
-  if (agentHasPendingSources(current)) return true
+  if (agentHasPendingSources(current) || (current.reading?.in_progress ?? 0) > 0) return true
 
   const { sources } = current.knowledge
   if (!previous) return sources.some((source) => source.embedded_contexts < source.contexts)

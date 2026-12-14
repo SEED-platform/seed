@@ -8,7 +8,11 @@ import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { UserService } from '../user'
 import type {
+  AgentAdminConfig,
+  AgentAdminReadRequest,
+  AgentAdminReadResponse,
   AgentAdminUsage,
+  AgentConnectionStep,
   AgentAdviceRequest,
   AgentConfig,
   AgentConfigUpdate,
@@ -24,6 +28,8 @@ import type {
   AgentKnowledgeSourceRequest,
   AgentKnowledgeUpload,
   AgentPropertyQuestion,
+  AgentQueuedResponse,
+  AgentReadMode,
   AgentReindexResponse,
   AgentStatus,
   AgentTokenUsage,
@@ -174,6 +180,67 @@ export class AgentService {
   }
 
   /**
+   * Reads the documents of the buildings the owner may see: those never read, failed or stuck, or all of them.
+   */
+  readDocuments({ orgId, mode }: { orgId: number; mode: AgentReadMode }): Observable<AgentQueuedResponse> {
+    return this._queue(`${BASE_URL}/documents/reindex/?organization_id=${orgId}`, { mode })
+  }
+
+  // Reads one document again, e.g., one that failed
+  readDocument({ orgId, documentId }: { orgId: number; documentId: number }): Observable<AgentQueuedResponse> {
+    return this._queue(`${BASE_URL}/documents/${documentId}/reindex/?organization_id=${orgId}`, {})
+  }
+
+  readLibrary({ orgId, mode }: { orgId: number; mode: AgentReadMode }): Observable<AgentQueuedResponse> {
+    return this._queue(`${BASE_URL}/knowledge/reindex/?organization_id=${orgId}`, { mode })
+  }
+
+  /**
+   * The server's agent settings, its model server, and its embedded passages, for superusers.
+   */
+  getAdminConfig(): Observable<AgentAdminConfig> {
+    return this._httpClient.get<AgentAdminConfig>(`${BASE_URL}/admin/config/`).pipe(
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching agent settings'))
+      }),
+    )
+  }
+
+  // Tries each thing the agent asks of the model server, which spends a few tokens
+  testConnection(): Observable<AgentConnectionStep[]> {
+    return this._httpClient.post<{ steps: AgentConnectionStep[] }>(`${BASE_URL}/admin/test/`, {}).pipe(
+      map(({ steps }) => steps),
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error testing the model server'))
+      }),
+    )
+  }
+
+  /**
+   * Reads every organization's files, or one organization's, for superusers.
+   */
+  adminRead({ organizationId, ...body }: AgentAdminReadRequest & { organizationId?: number }): Observable<AgentAdminReadResponse> {
+    const url = organizationId ? `${BASE_URL}/admin/organizations/${organizationId}/reindex/` : `${BASE_URL}/admin/reindex/`
+    return this._httpClient.post<AgentAdminReadResponse>(url, body).pipe(
+      tap(() => {
+        this._snackBar.success(this._transloco.translate('Reading started'))
+      }),
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error starting to read'))
+      }),
+    )
+  }
+
+  // Switches an organization's agent off in a way its owner can't undo, or allows it again
+  setAdminDisabled({ organizationId, adminDisabled }: { organizationId: number; adminDisabled: boolean }): Observable<unknown> {
+    return this._httpClient.post(`${BASE_URL}/admin/organizations/${organizationId}/`, { admin_disabled: adminDisabled }).pipe(
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error saving agent settings'))
+      }),
+    )
+  }
+
+  /**
    * Every organization's agent and its size, for superusers.
    */
   getAdminUsage(): Observable<AgentAdminUsage> {
@@ -220,6 +287,18 @@ export class AgentService {
   askInventory({ orgId, cycleId, question, history }: AgentInventoryQuestion): Observable<AgentEvent> {
     const url = `${BASE_URL}/inventory/ask/?organization_id=${orgId}`
     return this._stream({ url, body: { question, cycle_id: cycleId, inventory_type: 'properties', history } })
+  }
+
+  private _queue(url: string, body: object): Observable<AgentQueuedResponse> {
+    return this._httpClient.post<AgentQueuedResponse>(url, body).pipe(
+      tap(({ queued }) => {
+        const message = queued ? 'Reading {{count}} files' : 'Nothing to read'
+        this._snackBar.success(this._transloco.translate(message, { count: queued }))
+      }),
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error starting to read'))
+      }),
+    )
   }
 
   /*

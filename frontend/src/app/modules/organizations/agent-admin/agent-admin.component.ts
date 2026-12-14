@@ -2,14 +2,16 @@ import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/c
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core'
 import type { Sort } from '@angular/material/sort'
-import { TranslocoDirective } from '@jsverse/transloco'
-import type { Subscription } from 'rxjs'
-import { catchError, EMPTY, finalize, Subject, take, takeUntil, tap } from 'rxjs'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
+import type { Observable, Subscription } from 'rxjs'
+import { catchError, EMPTY, filter, finalize, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { AgentAdminUsage, AgentTokenUsage } from '@seed/api'
 import { AgentService } from '@seed/api'
 import { PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
-import type { AgentAdminSort, AgentAdminSortColumn } from './agent-admin.utils'
+import { ConfirmationService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
+import type { AgentAdminRow, AgentAdminSort, AgentAdminSortColumn } from './agent-admin.utils'
 import {
   AGENT_TOKEN_COUNTS,
   AGENT_TOKEN_PERIODS,
@@ -23,6 +25,7 @@ import {
   toAgentAdminRow,
   toAgentAdminTotals,
 } from './agent-admin.utils'
+import { AgentServerComponent } from './agent-server.component'
 
 /**
  * For superusers: every organization's agent, and how much it has to search (its reference library and its property
@@ -32,14 +35,16 @@ import {
   selector: 'seed-organizations-agent-admin',
   templateUrl: './agent-admin.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DatePipe, DecimalPipe, MaterialImports, NgTemplateOutlet, PageComponent, PercentPipe, TranslocoDirective],
+  imports: [AgentServerComponent, DatePipe, DecimalPipe, MaterialImports, NgTemplateOutlet, PageComponent, PercentPipe, TranslocoDirective],
 })
 export class AgentAdminComponent implements OnDestroy, OnInit {
   private _agentService = inject(AgentService)
+  private _confirmationService = inject(ConfirmationService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _tokenSubscription: Subscription | null = null
 
-  readonly columns: AgentAdminSortColumn[] = [
+  readonly columns: (AgentAdminSortColumn | 'actions')[] = [
     'name',
     'enabled',
     'sources',
@@ -49,6 +54,7 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
     'documentTokens',
     'tokens',
     'embeddedFraction',
+    'actions',
   ]
   readonly periods = AGENT_TOKEN_PERIODS
   readonly tokenCounts = AGENT_TOKEN_COUNTS
@@ -66,6 +72,8 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
   tokensFailed = signal(false)
   periodId = signal(DEFAULT_AGENT_TOKEN_PERIOD_ID)
   userFilter = signal('')
+  // The organizations with a request under way
+  busyIds = signal<ReadonlySet<number>>(new Set())
 
   unsortedRows = computed(() => (this.usage()?.organizations ?? []).map((organization) => toAgentAdminRow(organization)))
   rows = computed(() => sortAgentAdminRows({ rows: this.unsortedRows(), ...this.sort() }))
@@ -128,6 +136,36 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
       .subscribe()
   }
 
+  // Switching an organization off asks first; allowing it again doesn't
+  toggleAdminDisabled(row: AgentAdminRow) {
+    const adminDisabled = !row.adminDisabled
+    const confirmed$ = adminDisabled
+      ? this._confirmationService
+          .open({
+            title: this._transloco.translate('Switch the agent off'),
+            // The message is shown as HTML, and users choose the name
+            message: this._transloco.translate('Switch the agent off for {{name}}? Its owners will not be able to switch it back on.', {
+              name: escapeHtml(row.name),
+            }),
+            actions: {
+              confirm: { label: this._transloco.translate('Switch off'), color: 'warn' },
+              cancel: { show: true, label: this._transloco.translate('Cancel') },
+            },
+          })
+          .afterClosed()
+          .pipe(
+            take(1),
+            filter((result) => result === 'confirmed'),
+          )
+      : of(true)
+    this._withBusy(row, confirmed$.pipe(switchMap(() => this._agentService.setAdminDisabled({ organizationId: row.id, adminDisabled }))))
+  }
+
+  // Reads what the organization never read, or failed to
+  readOrganization(row: AgentAdminRow) {
+    this._withBusy(row, this._agentService.adminRead({ organizationId: row.id, mode: 'pending' }))
+  }
+
   onPeriodChange(periodId: string) {
     this.periodId.set(periodId)
     this.loadTokens()
@@ -140,6 +178,25 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
 
   trackById(_index: number, { id }: { id: number }): number {
     return id
+  }
+
+  private _withBusy(row: AgentAdminRow, request$: Observable<unknown>) {
+    this.busyIds.update((ids) => new Set(ids).add(row.id))
+    request$
+      .pipe(
+        takeUntil(this._unsubscribeAll$),
+        finalize(() => {
+          this.busyIds.update((ids) => {
+            const next = new Set(ids)
+            next.delete(row.id)
+            return next
+          })
+        }),
+        catchError(() => EMPTY),
+      )
+      .subscribe(() => {
+        this.load()
+      })
   }
 
   ngOnDestroy() {

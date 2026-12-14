@@ -1,0 +1,78 @@
+import type { ComponentFixture } from '@angular/core/testing'
+import { TestBed } from '@angular/core/testing'
+import { MatIconTestingModule } from '@angular/material/icon/testing'
+import { of } from 'rxjs'
+import type { AgentAdminConfig } from '@seed/api'
+import { AgentService } from '@seed/api'
+import { ConfirmationService } from '@seed/services'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
+import { AgentServerComponent } from './agent-server.component'
+
+const config: AgentAdminConfig = {
+  settings: [
+    { name: 'SEED_AGENT_ENABLED', value: true },
+    { name: 'SEED_AGENT_API_KEY', value: 'set' },
+    { name: 'SEED_AGENT_CHAT_MODEL', value: '' },
+  ],
+  llm: { reachable: true, chat_model: 'chat', embedding_model: 'embed', semantic_search: true, location: 'local', error: null },
+  embeddings: { current: 1200, other_model: 30, missing: 0 },
+}
+
+describe('AgentServerComponent', () => {
+  let fixture: ComponentFixture<AgentServerComponent>
+  let agentService: jasmine.SpyObj<AgentService>
+  let confirmationService: jasmine.SpyObj<ConfirmationService>
+
+  const element = () => fixture.nativeElement as HTMLElement
+  const text = () => element().textContent.replace(/\s+/g, ' ')
+  const button = (label: string) => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === label)
+
+  beforeEach(async () => {
+    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminConfig', 'testConnection', 'adminRead'])
+    agentService.getAdminConfig.and.returnValue(of(config))
+    confirmationService = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['open'])
+    await TestBed.configureTestingModule({
+      imports: [AgentServerComponent, MatIconTestingModule, getTranslocoTestingModule()],
+      providers: [
+        { provide: AgentService, useValue: agentService },
+        { provide: ConfirmationService, useValue: confirmationService },
+      ],
+    }).compileComponents()
+    fixture = TestBed.createComponent(AgentServerComponent)
+    fixture.detectChanges()
+  })
+
+  it('shows the settings as the server has them, and passages from another embedding model', () => {
+    expect(text()).toContain('SEED_AGENT_ENABLED Yes')
+    expect(text()).toContain('SEED_AGENT_API_KEY set')
+    expect(text()).toContain('SEED_AGENT_CHAT_MODEL —')
+    expect(text()).toContain('1,200')
+    expect(text()).toContain('Some passages have vectors from another embedding model')
+  })
+
+  it('shows each step of a connection test', () => {
+    agentService.testConnection.and.returnValue(
+      of([
+        { step: 'configuration', ok: true, seconds: 0, detail: 'local model server' },
+        { step: 'models', ok: false, seconds: 3, detail: 'Cannot reach the model server.' },
+      ]),
+    )
+
+    button('Test connection').click()
+    fixture.detectChanges()
+
+    expect(text()).toContain('Configuration passed (0 s): local model server')
+    expect(text()).toContain('Models failed (3 s): Cannot reach the model server.')
+  })
+
+  it('reads what is unread at once, and asks before reading everything again', () => {
+    agentService.adminRead.and.returnValue(of({ documents: 2, knowledge: 1 }))
+    confirmationService.open.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<ConfirmationService['open']>)
+
+    button('Read unread and failed files').click()
+    button('Read everything again').click()
+
+    expect(agentService.adminRead).toHaveBeenCalledOnceWith({ mode: 'pending' })
+    expect(confirmationService.open).toHaveBeenCalledTimes(1)
+  })
+})

@@ -14,6 +14,7 @@ import {
 const organization = (overrides: Partial<AgentAdminOrganization> & Pick<AgentAdminOrganization, 'id' | 'name'>): AgentAdminOrganization => ({
   parent_org_id: null,
   agent_enabled: true,
+  agent_admin_disabled: false,
   knowledge: { sources: 2, contexts: 80, tokens: 4000, embedded_contexts: 60 },
   documents: { documents: 3, contexts: 20, tokens: 1000, embedded_contexts: 20 },
   contexts: 100,
@@ -27,6 +28,7 @@ describe('toAgentAdminRow', () => {
       id: 1,
       name: 'Acme',
       enabled: true,
+      adminDisabled: false,
       sources: 2,
       documents: 3,
       contexts: 100,
@@ -81,6 +83,7 @@ describe('sortAgentAdminRows', () => {
   const row = (overrides: Partial<AgentAdminRow> & Pick<AgentAdminRow, 'name'>): AgentAdminRow => ({
     id: 0,
     enabled: true,
+    adminDisabled: false,
     sources: 0,
     documents: 0,
     contexts: 0,

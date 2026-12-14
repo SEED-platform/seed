@@ -53,10 +53,16 @@
         <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-settings-heading">
           <h2 class="mb-3 text-lg font-semibold" id="agent-settings-heading">{{ t('Settings') }}</h2>
           <div class="flex flex-col gap-4">
+            @if (agentConfig.agent.admin_disabled) {
+              <p class="flex items-start gap-2 text-red-700 dark:text-red-400" id="agent-admin-disabled" role="status">
+                <mat-icon class="icon-size-5 shrink-0" aria-hidden="true" svgIcon="fa-solid:ban"></mat-icon>
+                <span>{{ t('A SEED administrator switched the agent off for this organization.') }}</span>
+              </p>
+            }
             <div class="flex flex-col gap-1">
               <mat-slide-toggle
-                [checked]="agentConfig.agent.enabled"
-                [disabled]="!isOwner() || saving()"
+                [checked]="agentConfig.agent.enabled && !agentConfig.agent.admin_disabled"
+                [disabled]="!isOwner() || saving() || agentConfig.agent.admin_disabled"
                 [aria-describedby]="describedBy('agent-enabled-hint')"
                 (change)="setEnabled($event.checked)"
               >
@@ -110,6 +116,92 @@
             }
           </dl>
         </section>
+
+        <!-- READING PROPERTY DOCUMENTS -->
+        @if (agentConfig.reading; as reading) {
+          <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-reading-heading">
+            <h2 class="mb-1 text-lg font-semibold" id="agent-reading-heading">{{ t('Reading property documents') }}</h2>
+            <p class="mb-3 text-sm text-secondary">
+              {{ t('The agent reads PDF, OSM and IDF documents uploaded to the buildings you can see. A read that fails or stops can be started again.') }}
+            </p>
+            <dl class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              @for (tile of readingTiles(); track tile.label) {
+                <div class="rounded-lg border p-3">
+                  <dt class="text-sm text-secondary">{{ t(tile.label) }}</dt>
+                  <dd class="text-2xl font-semibold">{{ tile.value | number }}</dd>
+                </div>
+              }
+            </dl>
+            @if (reading.in_progress) {
+              <p class="mb-3 text-sm text-secondary" role="status">{{ t('Reading {{count}} documents now.', { count: reading.in_progress }) }}</p>
+            }
+            <div class="mb-4 flex flex-wrap gap-3">
+              <button
+                [attr.aria-describedby]="isOwner() ? null : 'agent-owner-note'"
+                [disabled]="!isOwner() || readingBusy()"
+                (click)="readDocuments('pending')"
+                mat-stroked-button
+                type="button"
+              >
+                <mat-icon svgIcon="fa-solid:book-open"></mat-icon>
+                {{ t('Read unread and failed documents') }}
+              </button>
+              <button
+                [attr.aria-describedby]="isOwner() ? null : 'agent-owner-note'"
+                [disabled]="!isOwner() || readingBusy()"
+                (click)="readDocuments('all')"
+                mat-stroked-button
+                type="button"
+              >
+                <mat-icon svgIcon="fa-solid:rotate"></mat-icon>
+                {{ t('Read all documents again') }}
+              </button>
+            </div>
+
+            @if (reading.failed.length) {
+              <h3 class="mb-2 text-sm font-medium text-secondary" id="agent-failed-heading">{{ t('Documents that could not be read') }}</h3>
+              <div class="table-scroll">
+                <table class="w-full" aria-labelledby="agent-failed-heading">
+                  <thead>
+                    <tr class="border-b text-left text-sm text-secondary">
+                      <th class="py-2 pr-3 font-medium" scope="col">{{ t('Document') }}</th>
+                      <th class="py-2 pr-3 font-medium" scope="col">{{ t('Property') }}</th>
+                      <th class="py-2 pr-3 font-medium" scope="col">{{ t('Reason') }}</th>
+                      <th class="py-2 text-right font-medium" scope="col">{{ t('Actions') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (document of reading.failed; track document.id) {
+                      <tr class="border-b align-top">
+                        <td class="py-2 pr-3 wrap-break-word">{{ document.filename }}</td>
+                        <td class="py-2 pr-3">
+                          @if (document.property_view_id) {
+                            <a class="text-primary underline" [routerLink]="['/properties', document.property_view_id]">
+                              {{ document.property_name || t('Property {{id}}', { id: document.property_view_id }) }}
+                            </a>
+                          }
+                        </td>
+                        <td class="py-2 pr-3 text-sm text-secondary">{{ document.error }}</td>
+                        <td class="py-2 text-right">
+                          <button
+                            [attr.aria-label]="t('Read {{name}} again', { name: document.filename })"
+                            [disabled]="!isOwner() || busyDocumentIds().has(document.id)"
+                            [matTooltip]="t('Read again')"
+                            (click)="readDocument(document)"
+                            mat-icon-button
+                            type="button"
+                          >
+                            <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:rotate"></mat-icon>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        }
 
         <!-- REFERENCE LIBRARY -->
         <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-library-heading">
@@ -244,6 +336,18 @@
               <mat-icon svgIcon="fa-solid:plus"></mat-icon>
               {{ t('Add documents') }}
             </button>
+            @if (sources().length) {
+              <button
+                [attr.aria-describedby]="isOwner() ? null : 'agent-owner-note'"
+                [disabled]="!isOwner() || readingBusy()"
+                (click)="readLibrary()"
+                mat-stroked-button
+                type="button"
+              >
+                <mat-icon svgIcon="fa-solid:rotate"></mat-icon>
+                {{ t('Read the whole library again') }}
+              </button>
+            }
           </div>
         </section>
       } @else if (loadFailed()) {
