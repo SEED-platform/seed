@@ -3,12 +3,12 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
-    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'emscripten'",
-    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version < '3.14' and sys_platform == 'win32'",
@@ -3262,7 +3262,7 @@ dev = [
     { name = "sphinx", specifier = "==9.1.0" },
     { name = "sphinx-rtd-theme", specifier = "==3.1.0" },
     { name = "sphinxcontrib-spelling", specifier = "==8.0.2" },
-    { name = "tox-uv-bare", specifier = "==1.37.12" },
+    { name = "tox-uv-bare", specifier = "==1.38.0" },
     { name = "types-markdown", specifier = ">=3.10.2.20260408" },
     { name = "types-python-dateutil", specifier = ">=2.9.0.20261122" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20260408" },
@@ -3610,15 +3610,15 @@ wheels = [
 
 [[package]]
 name = "tox-uv-bare"
-version = "1.37.12"
+version = "1.38.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
     { name = "tox" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/98/4a/0af51828d2f212652a7f7ba4c28b42b725f4df39514148cac67eb8be467b/tox_uv_bare-1.37.12.tar.gz", hash = "sha256:93b3d687ab34dd7ea29ac68cbc7634573a965b2ff5379062f6fa1583df1dc974", size = 43383, upload-time = "2026-12-06T18:20:19.729Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4a/b2/4d3fc5d92a01709b9ec81a5a8067949e1741255fa62bc670401a14f6a255/tox_uv_bare-1.38.0.tar.gz", hash = "sha256:e355c15ed8d6ddffefa171f381b3e16481f494ab84c365d4676cd60ac2033e33", size = 43655, upload-time = "2026-12-09T02:23:50.734Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/01/4f/f6ed71527cd61b54b6761e4fb5ae5341734668e17e6de4049247d2fec958/tox_uv_bare-1.37.12-py3-none-any.whl", hash = "sha256:5ff3a45e96a97b80e66586f00d30e420231ee7bbd0ad8c25ab4b7454fbfb2ba8", size = 84362, upload-time = "2026-12-06T18:20:18.421Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/7d/497309a3ed078efff24920a3d0d603ad1bdd691721aad9a83a7772e7b1bd/tox_uv_bare-1.38.0-py3-none-any.whl", hash = "sha256:ba166b3ca7f98a7ecda3c9d774b8b4b72db0d72bbec10e33266ca1d0cdea2957", size = 84392, upload-time = "2026-12-09T02:23:49.475Z" },
 ]
 
 [[package]]
