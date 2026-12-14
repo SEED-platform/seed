@@ -75,12 +75,14 @@ upcoming release (approximately two weeks before release date). If your contribu
 incomplete or comes in past the cutoff date for a release, we reserve the right to hold your code
 for a later release.
 
-**Agile Development Process** - Work items are tracked and planned as Agile tasks and/or defects.
-You may be given user credentials to source control and Pivotal Tracker. Your work plan will be
-entered in Pivotal Tracker and tracked as Agile tasks in Pivotal. Our Agile development cycle
-(called iteration) is two weeks long, and you will be asked for progress and completion of your
-tasks planned for the iteration, according to the timeline for the project. A review of your
-contribution will start when the status of your Pivotal task is marked as “accept”.
+**Agile Development Process** - Work items are tracked as GitHub issues. Fork the repository if
+you do not have access to it, and make sure there is an issue for your work that is assigned to
+you. Our Agile development cycle (called iteration) is two weeks long, and you will be asked for
+progress and completion of your tasks planned for the iteration, according to the timeline for the
+project. A review of your contribution will start when you open a pull request against the
+`develop` branch that includes the issue number and assign a reviewer. The
+[contribution instructions](https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst#contribution-instructions-best-practices)
+describe the full workflow.
 
 **Coding Standards** – Make sure you read and follow the coding standards when writing SEED code.
 Although these standards are not complete or very detailed, they should give you an idea of the

@@ -143,9 +143,9 @@ While the containers are running (i.e., after running the docker compose up comm
 
     docker exec -it seed_web uv run manage.py test --settings config.settings.docker_test
 
-Add the setting  :code:`--nocapture` in order to see :code:`stdout` while running tests.  You will need to do this in order to make use of debugging as described below or the output to your debug commands will not display until after the break point has passed and the tests are finished.
+Django's test runner doesn't capture :code:`stdout` unless you add :code:`--buffer`, so :code:`print` output appears while the tests run.
 
-Also worth noting: output from logging (_log.debug, etc) will not display in any situation unless a test fails.
+Also worth noting: SEED's debug and info log messages (:code:`_log.debug`, :code:`_log.info`, etc.) don't display, whether or not a test fails, because the :code:`LOGGING` setting (from :code:`config/settings/docker_dev.py`, or from your :code:`local_untracked.py` if it sets one) has no handler that prints them. Set :code:`LOGGING` in your :code:`local_untracked.py` to see them.
 
 Debugging
 ^^^^^^^^^

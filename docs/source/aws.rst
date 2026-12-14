@@ -24,16 +24,21 @@ Ubuntu Server 24.04 LTS (these steps were tested on it) or another currently sup
     sudo apt-get update
     sudo apt-get install -y curl ca-certificates gdal-bin git nginx
 
-Install `uv`_, which also installs the Python version that SEED needs (``backend/.python-version``), and Node.js
-(24.15 or newer 24.x, or 26 and newer). Node 26 and newer do not bundle Corepack, so install pnpm another way (see
+Install `uv`_ and Node.js (24.15 or newer 24.x, or 26 and newer). ``uv sync`` below downloads the Python version that
+SEED needs (``backend/.python-version``). Node 26 and newer do not bundle Corepack, so install pnpm another way (see
 :ref:`JavaScript Dependencies <aws-javascript-dependencies>` below).
 
-.. note:: Django warns (``gis.W001``) when GDAL is older than 3.9, as it is on Ubuntu 24.04 (GDAL 3.8). The warning
-   does not stop SEED from running; use a release with a newer GDAL to remove it.
+.. _gdal-version-warning:
+
+.. note:: Django warns (``gis.W001``) when GDAL is older than 3.9, as it is on Ubuntu 24.04 (GDAL 3.8). Older GDAL
+   can't block file and network access while it reads a spatial reference, so this install doesn't get Django's
+   protection against malicious spatial references. SEED still runs; use a release with GDAL 3.9 or newer to get the
+   protection.
 
 SEED needs PostgreSQL with the PostGIS and TimescaleDB extensions, and Redis. Do not install PostgreSQL, PostGIS,
-TimescaleDB, or Redis directly on the host for a new SEED deployment. Run the repository's Docker Compose services
-(see :doc:`linux`), or use managed services.
+TimescaleDB, or Redis directly on the host for a new SEED deployment. Install Docker and run the repository's Docker
+Compose services as described in :ref:`Configure Docker Services <linux-docker-services>` (which also clones the
+repository), or use managed services.
 
 Amazon Web Services (AWS) Dependencies
 ++++++++++++++++++++++++++++++++++++++
@@ -51,20 +56,29 @@ The following AWS services can be used for **SEED** but are not required:
 Python Dependencies
 ^^^^^^^^^^^^^^^^^^^
 
-Clone the **SEED** repository from **github**
+Clone the **SEED** repository from **GitHub**, unless you already cloned it to start the Docker services. The clone
+checks out the default branch, ``develop``, which includes unreleased changes. For a production server, check out a
+release after cloning (``git checkout v<version>`` in ``seed/``) and follow that version's documentation, since the
+steps differ between releases.
 
 .. code-block:: console
 
     $ git clone git@github.com:SEED-platform/seed.git
+    $ cd seed
 
-enter the Django project and sync the Python environment with `uv`_
+From the repository root, enter the Django project and sync the Python environment with `uv`_:
 
 .. _uv: https://docs.astral.sh/uv/getting-started/installation/
 
 .. code-block:: console
 
-    $ cd seed/backend
-    $ uv sync --frozen --no-dev
+    $ cd backend
+    $ export UV_NO_DEV=1
+    $ uv sync --frozen
+
+``UV_NO_DEV=1`` keeps ``uv sync`` and ``uv run`` from installing the development dependency group. Add it to your
+shell profile and to the environment of the Celery and web server processes: ``uv run`` without it installs the
+development group again.
 
 
 .. _aws-javascript-dependencies:
@@ -73,14 +87,20 @@ JavaScript Dependencies
 ^^^^^^^^^^^^^^^^^^^^^^^
 
 SEED's JavaScript packages are installed with ``pnpm``. Each project pins its pnpm version in its
-``package.json``, which Corepack uses. Run ``corepack enable`` once (Node 24 includes Corepack; with Node 26 or newer,
-install pnpm another way, for example ``npm install --global pnpm``, and it switches to the pinned version).
+``package.json``, which Corepack uses. With Node 24, enable Corepack once:
+
+.. code-block:: console
+
+    $ corepack enable
+
+Node 26 and newer do not include Corepack. With those versions, skip ``corepack enable`` and install pnpm another
+way, for example ``npm install --global pnpm``; pnpm then switches to the pinned version. If Node is installed
+system-wide (for example, in ``/usr/bin``), run ``corepack enable`` or ``npm install --global`` with ``sudo``.
 
 Install the libraries for the legacy AngularJS application from ``backend/``:
 
 .. code-block:: console
 
-    $ corepack enable
     $ pnpm install --prod --frozen-lockfile --ignore-scripts
 
 Then build the new Angular application. The build is written to ``backend/collected_static/ng-app``, which Django
@@ -121,19 +141,14 @@ TimescaleDB extensions, such as the repository's Docker image (see the note abov
 
     In the above database configuration, ``seed`` is the database name, this
     is arbitrary and any valid name can be used as long as the database exists.
-    The Docker image creates its ``seed`` database for you.
 
-If the database does not exist yet, create it within the postgres ``psql`` shell:
-
-.. code-block:: psql
-
-    CREATE DATABASE seed;
-
-or from the command line:
+The Docker image creates the ``seed`` database for you. On a PostgreSQL server that you provide yourself, create it
+with that service's tools, or install the PostgreSQL client and run ``createdb`` against the server:
 
 .. code-block:: console
 
-    createdb seed
+    $ sudo apt-get install -y postgresql-client
+    $ createdb -h <host> -p <port> -U <user> seed
 
 The migrations create the ``timescaledb`` extension, and Django creates ``postgis``, so the database user that runs
 the migrations must be allowed to create extensions (or create them beforehand).
@@ -142,15 +157,21 @@ create the database tables and migrations:
 
 .. code-block:: console
 
-    $ export UV_NO_DEV=1
     $ uv run manage.py migrate
 
 
-create a superuser to access the system
+create a superuser to access the system. This command doesn't check the password against SEED's password rules, so
+choose a strong one:
 
 .. code-block:: console
 
-    $ uv run manage.py create_default_user --username=demo@example.com --organization=example --password=demo123
+    $ uv run manage.py create_default_user --username=admin@example.com --organization=example --password='<password>'
+
+Then set the domain that SEED uses for the links in invitation and password reset emails (a host name, not a URL):
+
+.. code-block:: console
+
+    $ uv run manage.py update_site --domain seed.example.org --name SEED
 
 
 .. note::
@@ -163,8 +184,9 @@ Cache and Message Broker
 
 The SEED project relies on `redis`_ for both cache and message brokering, and
 is available as an AWS `ElastiCache`_ service.
-``local_untracked.py`` should be updated with the ``CACHES`` and ``CELERY_BROKER_URL``
-settings.
+Update the ``CELERY_BROKER_URL``, ``CACHES``, and ``CELERY_RESULT_BACKEND`` settings in ``local_untracked.py``.
+Edit the lines that the copied ``local_untracked.py.dist`` already has, so that none of them keeps its placeholder
+host. Celery needs the result backend for the chords that run imports and other background jobs.
 
 .. _ElastiCache: https://aws.amazon.com/elasticache/
 
@@ -179,6 +201,15 @@ settings.
             'LOCATION': CELERY_BROKER_URL,
         }
     }
+    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+
+Production Settings
+^^^^^^^^^^^^^^^^^^^
+
+Before you start Celery and the web server, set the production settings in ``local_untracked.py`` (``DEBUG``,
+``SECRET_KEY``, ``ALLOWED_HOSTS``, and the others), collect the static files, and configure nginx and TLS, as
+described in :ref:`Running a production web server <linux-production-web-server>`. Restart Celery and the web server
+whenever you change ``local_untracked.py``.
 
 Running Celery the Background Task Worker
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -203,5 +234,4 @@ Run Hypercorn behind nginx. From the ``backend`` directory, ``bin/start_hypercor
 
     $ bin/start_hypercorn.sh
 
-The production settings (``DEBUG``, ``SECRET_KEY``, and static files), the nginx configuration, and the mail
-services (including SES) are described in :doc:`linux`.
+The mail services (including SES) are described in :doc:`linux`.

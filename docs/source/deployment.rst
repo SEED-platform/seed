@@ -26,9 +26,9 @@ Choosing an Installation Type
   Redis containers. See "Building and Running Containers for Non-Development" in :doc:`setup_docker`, and set the
   secrets and host names described in :doc:`docker` before the first launch.
 * **Kubernetes with Helm.** See :doc:`kubernetes_deployment`. The AWS (EKS) specific steps are marked.
-* **Manual installation on a Linux server.** See :doc:`aws` and :doc:`linux`. These guides are older than the Docker
-  guide, which is the preferred route. PostgreSQL and Redis should come from a managed service or from the
-  repository's Docker images, not be installed directly on the host.
+* **Manual installation on a Linux server.** See :doc:`aws` and :doc:`linux`. Docker Compose is still the preferred
+  route. PostgreSQL and Redis should come from a managed service or from the repository's Docker images, not be
+  installed directly on the host.
 
 AWS is the preferred hosting platform. The guides describe using EC2 (or EKS for Kubernetes), ElastiCache for Redis,
 and SES for email; none of these managed services is required. Amazon RDS for PostgreSQL cannot host the SEED
@@ -42,7 +42,7 @@ Sizing
 Sizing depends on how many people use the instance and how much data you load. As a starting point for a small
 installation, run all the services on one EC2 instance with Docker Compose:
 
-* **AMI:** Ubuntu Server 64-bit. The :doc:`docker` guide says 18.04 or newer; use a release that is still supported.
+* **AMI:** Ubuntu Server 64-bit, a currently supported LTS release.
 * **Type:** ``m5ad.xlarge`` (4 vCPUs, 16 GiB of memory), which the :doc:`docker` guide suggests for production. The
   `EC2 instance comparison`_ lists AWS pricing.
 * **Services:** the web, Celery, PostgreSQL, and Redis containers all run on this one instance.
@@ -94,8 +94,9 @@ able to reach SEED through the proxies. For example:
 * Kubernetes: a layer 4 load balancer (e.g., a ``LoadBalancer`` service) doesn't set X-Forwarded-For, and may replace
   client addresses. Use an ingress controller that sets X-Forwarded-For, or ``externalTrafficPolicy: Local``.
 
-To unlock a user before the lockout ends, find their IP address in the ``AXES: Locking out`` log message, and run
-``./manage.py axes_reset_ip_username <ip address> <username>``.
+To unlock a user before the lockout ends, find their IP address in the ``AXES: Locking out`` log message. With Docker,
+run ``docker exec seed_web ./manage.py axes_reset_ip_username <ip address> <username>``; on a manual installation, run
+``uv run manage.py axes_reset_ip_username <ip address> <username>`` from ``backend/``.
 
 Zip Upload Limits
 -----------------

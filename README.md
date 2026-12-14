@@ -12,8 +12,8 @@ to implement programs, and to target investment activity.
 
 The SEED application is written in Python/Django. The front end includes the
 legacy AngularJS application and a newer Angular application. The back-end
-database is PostgreSQL with PostGIS; Docker development currently uses the
-repository's configured TimescaleDB/Postgres image.
+database is PostgreSQL with the PostGIS and TimescaleDB extensions (the Docker
+Compose files use the `timescale/timescaledb-ha` image).
 
 The repository holds both projects:
 
@@ -120,7 +120,7 @@ remain accessible. Audit Template is independent of the Salesforce and BETTER fl
 
 ### Developer Resources
 
-- Source code documentation is on the [SEED website][code-documentation] and there are links to [older versions][code-documentations-links] as needed.
+- Source code documentation is on the [SEED website][code-documentation] and there are links to [older versions][code-documentation-links] as needed.
 - Several notes regarding Django and AngularJS integration: See [Developer Resources][developer-resources]
 
 #### Testing

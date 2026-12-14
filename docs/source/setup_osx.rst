@@ -282,5 +282,6 @@ MapQuest API Key
 ----------------
 
 Geocoding requires a MapQuest API key. Add the key to the target organization
-from the organization's settings page, or set ``MAPQUEST_API_KEY`` in
-``config/settings/local_untracked.py`` for local development.
+from the organization's settings page; SEED reads it only from there. The
+``TESTING_MAPQUEST_API_KEY`` setting is only for refreshing the geocoding test
+recordings (see :ref:`Testing <developer-resources-testing>`).

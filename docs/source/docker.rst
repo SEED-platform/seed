@@ -14,30 +14,14 @@ understanding of this project's layout.
 Installation
 ^^^^^^^^^^^^
 
-Ubuntu server 18.04 or newer with a m5ad.xlarge (if using in Production instance)
+Ubuntu Server (a currently supported LTS release) on an m7i.2xlarge for a production instance
 
-* After launching the instance, run the following commands to install docker.
+* After launching the instance, install Docker Engine and the Docker Compose plugin with
+  `Docker's Ubuntu instructions <https://docs.docker.com/engine/install/ubuntu/>`_, then add your user to the
+  ``docker`` group.
 
 .. code-block:: console
 
-    # Install any upgrades
-    sudo apt-get update
-    sudo apt-get upgrade -y
-
-    # Remove any old docker engines
-    sudo apt-get remove docker docker-engine docker.io containerd runc
-
-    # Install docker community edition
-    sudo apt-get update
-    sudo apt-get install -y apt-transport-https ca-certificates curl gnupg-agent software-properties-common
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo apt-key add -
-    sudo add-apt-repository \
-        "deb [arch=amd64] https://download.docker.com/linux/ubuntu \
-        $(lsb_release -cs) \
-        stable"
-
-    sudo apt-get update
-    sudo apt-get install -y docker-ce docker-ce-cli containerd.io
     # Add your user to the docker group
     sudo groupadd docker
     sudo usermod -aG docker $USER
@@ -54,18 +38,14 @@ Ubuntu server 18.04 or newer with a m5ad.xlarge (if using in Production instance
     # or
     docker run --rm tutum/dnsutils nslookup email.us-west-2.amazonaws.com
 
-* Install Docker compose
+* Checkout SEED (or install from the releases). The clone checks out the default branch, ``develop``, which includes
+  unreleased changes. For a production instance, check out a release after cloning (``git checkout v<version>`` in
+  ``seed/``) and follow that version's documentation, since the steps differ between releases.
 
 .. code-block:: console
 
-    sudo curl -L "https://github.com/docker/compose/releases/download/1.25.4/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-    sudo chmod +x /usr/local/bin/docker-compose
-
-* Checkout SEED (or install from the releases).
-
-.. code-block:: console
-
-    git clone
+    git clone git@github.com:SEED-platform/seed.git
+    cd seed
 
 * Add the server settings that ``docker-compose.yml`` passes through to the containers into profile.d. For example
   add the content below (appropriately filled out) into /etc/profile.d/seed.sh
@@ -148,11 +128,13 @@ Ubuntu server 18.04 or newer with a m5ad.xlarge (if using in Production instance
 
 .. _`Changing the Secret Key`: developer_resources.html#changing-the-secret-key
 
-* Launch the project
+* Build the image from your checkout and launch the project. Without the build, Docker Compose runs the published
+  release image (``seedplatform/seed:latest``) instead of your checkout.
 
 .. code-block:: console
 
     cd <checkout dir>
+    docker compose build
     docker compose up -d
 
 

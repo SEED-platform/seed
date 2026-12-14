@@ -9,7 +9,8 @@ Development Setup
 
 * :doc:`setup_osx`: macOS and Windows (Docker Desktop with WSL 2). Django runs on your machine and Docker provides
   PostgreSQL and Redis.
-* :doc:`setup_docker`: everything runs in containers, with live reloading and debugging.
+* :doc:`setup_docker`: everything runs in containers, with live reloading of the Python code and debugging. Rebuild
+  the image after changing the Angular code.
 * :doc:`linux`: general Linux setup.
 * The new Angular UI has a hot-reloading development server; see the `Angular README`_.
 
