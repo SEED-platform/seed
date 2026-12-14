@@ -38,20 +38,22 @@ pnpm lint                 # eslint + prettier check + stylelint, in parallel
 pnpm lint:fix             # auto-fix all three
 pnpm test                 # ng test (Karma + Jasmine), which watches for changes and never exits
 pnpm cspell "**/*"        # spell check (also enforced per-file by eslint via @cspell/eslint-plugin)
-pnpm update-translations  # pull translations from Lokalise (needs LOKALISE_TOKEN in ../.env)
+pnpm update-translations  # pull the Lokalise `angular` branch (needs LOKALISE_TOKEN in ../.env)
 ```
 
 - Dev-server proxy target is the `SEED_HOST` env var (default `http://127.0.0.1:8000`), read by
   `proxy.conf.mjs` from the environment or the repository root's `.env` (see `../.env.example`).
 - Spelling: add legitimate domain-specific words to `.spelling.dic`, not inline ignore comments.
-- **Lokalise is the source of truth** for translations — `update-translations` only *pulls*, it
-  never pushes new keys.
+- **Lokalise is the source of truth** for translations — `update-translations` only *pulls* the
+  `angular` branch, it never pushes new keys. Add new keys to that branch through the Lokalise API
+  as described in the root guide's [Translations (Lokalise)](../AGENTS.md#translations-lokalise)
+  section.
 - To run the specs once and exit, as CI does (and as scripts and agents must, or the command hangs),
   use `pnpm test --watch=false --browsers=ChromeHeadless`.
 - To run a single spec: `pnpm test --watch=false --browsers=ChromeHeadless --include='**/some.component.spec.ts'`.
 - CI (the `frontend` job in the root `.github/workflows/ci.yml`) runs `pnpm install`, `pnpm lint`,
   `pnpm test --watch=false --browsers=ChromeHeadless`, and `pnpm build`.
-- Tell me what keys to add to Lokalise in a simple list and I will add them and run update-translations so the public/i18n/*.json files are updated.
+- If you can't add the keys to Lokalise yourself (no `LOKALISE_TOKEN` with write access in the root `.env`), tell me what keys to add to Lokalise in a simple list and I will add them and run update-translations so the public/i18n/*.json files are updated.
 
 ---
 
@@ -214,10 +216,11 @@ file is a flat `Record<string, string>` (no nesting).
   `<div *transloco="let t"><h2>{{ t('My Heading') }}</h2></div>`.
 - **In components** import `TranslocoDirective` (not `TranslocoModule`); for programmatic strings
   (snackbars, titles) inject `TranslocoService` and call `.translate('My string')`.
-- **Workflow:** new keys (key = English string, value = same string) must be registered in
-  Lokalise; `pnpm update-translations` then pulls them and regenerates `public/i18n/*.json`. For
-  local dev you can add a key to `public/i18n/en_US.json`, but the next pull overwrites that file,
-  so report every key you added in the list described under Setup (see `docs/porting-forms.md` §9).
+- **Workflow:** new keys (key = English string, value = same string in `en_US.json`) go in all
+  three `public/i18n/*.json` files (with `es` and `fr_CA` translations) and on Lokalise's `angular`
+  branch, following the root guide's Translations (Lokalise) section, so that the next
+  `pnpm update-translations` pull keeps them. In your summary, list every key you added and whether
+  it's in Lokalise (see `docs/porting-forms.md` §9).
 - Every user-facing string needs a key. `pnpm lint` does **not** catch missing keys — audit
   manually and **flag** any missing ones rather than silently shipping untranslated strings. When
   asked to list strings that lack translations, print a plain list (no quotation marks or colons)

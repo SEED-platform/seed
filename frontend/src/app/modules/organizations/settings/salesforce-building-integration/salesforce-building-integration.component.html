@@ -25,65 +25,64 @@
 
                 <div formGroupName="salesforceConfig">
                   @if (salesforceForm.controls.salesforce_enabled.value) {
+                    @if (needsReconfiguration) {
+                      <seed-alert class="mb-6" [showIcon]="true" type="warning" appearance="outline">
+                        {{ t('SF_RECONFIGURE_TEXT') }}
+                      </seed-alert>
+                    }
                     <div class="flex items-center space-x-2">
                       <mat-icon svgIcon="heroicons-solid:signal" />
                       <div class="text-2xl font-bold text-gray-700">{{ t('Salesforce Connection') }}</div>
                     </div>
-                    <div class="prose mb-4">{{ t('SF_CONNECTION_TEXT') }}</div>
-                    <div class="flex flex-col">
-                      <mat-form-field>
-                        <mat-label>{{ t('Salesforce URL') }}</mat-label>
-                        <input type="text" matInput formControlName="url" />
+                    <div class="prose mb-4">{{ t('SF_OAUTH_CREDENTIALS_TEXT') }}</div>
+                    <div class="mb-4 flex flex-col">
+                      <mat-form-field subscriptSizing="dynamic">
+                        <mat-label>{{ t('Salesforce My Domain URL') }}</mat-label>
+                        <input type="text" matInput formControlName="my_domain_url" autocomplete="off" spellcheck="false" />
+                        <mat-hint>{{ t('SF_MY_DOMAIN_URL_TEXT') }}</mat-hint>
+                        @if (fieldError('my_domain_url'); as error) {
+                          <mat-error>{{ error }}</mat-error>
+                        }
                       </mat-form-field>
                     </div>
-                    <div class="flex flex-col">
-                      <mat-form-field>
-                        <mat-label>{{ t('Username') }}</mat-label>
-                        <input type="text" matInput formControlName="username" />
+                    <div class="mb-4 flex flex-col">
+                      <mat-form-field subscriptSizing="dynamic">
+                        <mat-label>{{ t('Consumer Key') }}</mat-label>
+                        <input type="text" matInput formControlName="consumer_key" autocomplete="off" spellcheck="false" />
+                        <mat-hint>{{ t('SF_CONSUMER_KEY_TEXT') }}</mat-hint>
+                        @if (fieldError('consumer_key'); as error) {
+                          <mat-error>{{ error }}</mat-error>
+                        }
                       </mat-form-field>
                     </div>
-                    <div class="flex flex-col">
-                      <mat-form-field>
-                        <mat-label>{{ t('Password') }}</mat-label>
-                        <input [type]="passwordHidden ? 'password' : 'text'" matInput formControlName="password" />
+                    <div class="mb-4 flex flex-col">
+                      <mat-form-field subscriptSizing="dynamic">
+                        <mat-label>{{ t('Consumer Secret') }}</mat-label>
+                        <input
+                          [type]="consumerSecretHidden ? 'password' : 'text'"
+                          matInput
+                          formControlName="consumer_secret"
+                          autocomplete="new-password"
+                          spellcheck="false"
+                        />
                         <button
-                          [attr.aria-label]="t('Hide password')"
-                          [attr.aria-pressed]="passwordHidden"
-                          (click)="togglePassword()"
+                          [attr.aria-label]="t('Hide consumer secret')"
+                          [attr.aria-pressed]="consumerSecretHidden"
+                          (click)="toggleConsumerSecret()"
                           mat-icon-button
                           matSuffix
                           type="button"
                         >
-                          <mat-icon class="icon-size-5" [svgIcon]="passwordHidden ? 'fa-solid:eye-slash' : 'fa-solid:eye'"></mat-icon>
+                          <mat-icon class="icon-size-5" [svgIcon]="consumerSecretHidden ? 'fa-solid:eye-slash' : 'fa-solid:eye'"></mat-icon>
                         </button>
-                      </mat-form-field>
-                    </div>
-                    <div class="mb-4 flex flex-col">
-                      <mat-form-field>
-                        <mat-label>{{ t('Security Token') }}</mat-label>
-                        <input [type]="tokenHidden ? 'password' : 'text'" matInput formControlName="security_token" />
-                        <button
-                          [attr.aria-label]="t('Hide token')"
-                          [attr.aria-pressed]="tokenHidden"
-                          (click)="toggleToken()"
-                          mat-icon-button
-                          matSuffix
-                          type="button"
-                        >
-                          <mat-icon class="icon-size-5" [svgIcon]="tokenHidden ? 'fa-solid:eye-slash' : 'fa-solid:eye'"></mat-icon>
-                        </button>
-                        <mat-hint>{{ t('SF_SECURITY_TOKEN_TEXT') }}</mat-hint>
-                      </mat-form-field>
-                    </div>
-                    <div class="mb-4 flex flex-col">
-                      <mat-form-field>
-                        <mat-label>{{ t('Domain') }}</mat-label>
-                        <input type="text" matInput formControlName="domain" />
-                        <mat-hint>{{ t('SF_DOMAIN_TEXT') }}</mat-hint>
+                        <mat-hint>{{ t('SF_CONSUMER_SECRET_TEXT') }} {{ t(consumerSecretStatus) }}</mat-hint>
+                        @if (fieldError('consumer_secret'); as error) {
+                          <mat-error>{{ error }}</mat-error>
+                        }
                       </mat-form-field>
                     </div>
                     <div>
-                      <button (click)="testConnection()" type="button" mat-stroked-button>Test Connection</button>
+                      <button (click)="testConnection()" type="button" mat-stroked-button>{{ t('Test Connection') }}</button>
                     </div>
                     @if (testConnectionStatus === 'success') {
                       <div class="mt-2 flex items-center space-x-2 rounded-lg bg-green-50 p-3 text-green-700">

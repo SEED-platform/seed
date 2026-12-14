@@ -6,12 +6,17 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import datetime as dt
 import json
 import logging
+import re
+import time
+from typing import Any, cast
 
+import requests
 from django.conf import settings
 from django.utils import timezone
 from django.utils.timezone import get_current_timezone
 from django_celery_beat.models import CrontabSchedule, PeriodicTask
 from seed_salesforce.salesforce_client import SalesforceClient
+from simple_salesforce.exceptions import SalesforceAuthenticationFailed
 
 from seed.models import Organization, PropertyView
 from seed.models import StatusLabel as Label
@@ -21,10 +26,122 @@ from seed.models.salesforce_configs import SalesforceConfig
 from seed.models.salesforce_mappings import SalesforceMapping
 from seed.serializers.properties import PropertyViewSerializer
 from seed.utils.encrypt import decrypt_secret
+from seed.utils.salesforce_domain import InvalidMyDomainURLError, normalize_my_domain_url, salesforce_login_domain
 
 logger = logging.getLogger(__name__)
 
 AUTO_SYNC_NAME = "salesforce_sync_org-"
+
+DEPLOYMENT_DISABLED_MESSAGE = "Salesforce is disabled on this deployment"
+
+# The connection parameters (as `retrieve_connection_params` returns them), with their names in Salesforce terms
+CREDENTIAL_NAMES = {
+    "my_domain_url": "My Domain URL",
+    "consumer_key": "consumer key",
+    "consumer_secret": "consumer secret",
+}
+CREDENTIALS_NOT_CONFIGURED_MESSAGE = (
+    "Salesforce credentials are not configured. Configure your Salesforce External Client App for the OAuth 2.0 Client "
+    "Credentials Flow and enter its My Domain URL, consumer key, and consumer secret in Organization Settings."
+)
+
+# Sanitized explanations of the OAuth errors that Salesforce's token endpoint returns
+_OAUTH_ERROR_MESSAGES = {
+    "invalid_client_id": "Salesforce did not recognize the consumer key. Check the consumer key of your External Client App.",
+    "invalid_client": (
+        "Salesforce rejected the consumer key or consumer secret. Check the consumer key and consumer secret of your External "
+        "Client App, and enter the secret again if it was rotated."
+    ),
+    "invalid_grant": (
+        "Salesforce refused the client credentials. Check that your External Client App enables the Client Credentials Flow "
+        "and has a Run As (execution) user who is active and has API access."
+    ),
+    "unsupported_grant_type": (
+        "Salesforce did not accept the client credentials grant. Check that your External Client App enables the Client "
+        "Credentials Flow and that the My Domain URL is correct."
+    ),
+    # raised by `_ReauthenticationLimit`, not Salesforce
+    "access_token_rejected": (
+        "Salesforce rejected a new access token as soon as it was issued. Check the session settings of the External Client "
+        "App and its Run As (execution) user, such as IP restrictions or sessions locked to the IP address that started them."
+    ),
+}
+# What an OAuth error code (e.g., "invalid_client") and error description from Salesforce look like. Other values
+# aren't shown, since the content of an unexpected response is unknown.
+_OAUTH_ERROR_CODE = re.compile(r"[a-z_]{1,64}")
+_OAUTH_ERROR_DESCRIPTION = re.compile(r"[\w .,:'()/-]{1,200}")
+
+# The shortest time between authentications after the first one (see `_ReauthenticationLimit`)
+MIN_REAUTHENTICATION_INTERVAL = 60  # seconds
+
+
+class SalesforceConnectionError(Exception):
+    """Why SEED could not connect to Salesforce. The message is sanitized and safe to show to users."""
+
+
+class _ReauthenticationLimit:
+    """
+    Wraps the login of a simple-salesforce client so that it authenticates again (when Salesforce reports that the access
+    token expired) at most once per `MIN_REAUTHENTICATION_INTERVAL`. In simple-salesforce 1.12.11, record reads and writes
+    (SFType methods) retry with a new token without a limit (their retry doesn't pass on the retry count), so a Salesforce
+    org that rejects every new token would otherwise get hundreds of token requests per call, until Python's recursion
+    limit. An access token that really expired is good for much longer than the interval.
+    """
+
+    def __init__(self, login):
+        self._login = login
+        self._last_authenticated = None
+
+    def __call__(self) -> tuple[str, str]:
+        now = time.monotonic()
+        if self._last_authenticated is not None and now - self._last_authenticated < MIN_REAUTHENTICATION_INTERVAL:
+            raise SalesforceAuthenticationFailed("access_token_rejected", None)
+        self._last_authenticated = now
+        return self._login()
+
+
+def _authentication_failed_message(error: SalesforceAuthenticationFailed, my_domain_url: str | None = None) -> str:
+    code = error.code
+    if isinstance(code, int):
+        # the token endpoint returned something other than an OAuth error (e.g., an outage page)
+        if code == 429 or code >= 500:
+            return f"Salesforce is unavailable (HTTP {code}). Try again later."
+        check = f"Check that {my_domain_url} is your My Domain URL." if my_domain_url else "Check the My Domain URL."
+        return f"Salesforce returned an unexpected response (HTTP {code}). {check}"
+
+    code = code if isinstance(code, str) and _OAUTH_ERROR_CODE.fullmatch(code) else None
+    message = _OAUTH_ERROR_MESSAGES.get(code or "", "Salesforce rejected the authentication request.")
+    details = [code] if code else []
+    description = error.auth_message
+    if isinstance(description, str) and _OAUTH_ERROR_DESCRIPTION.fullmatch(description):
+        details.append(description)
+    return f"{message} (Salesforce error: {': '.join(details)})" if details else message
+
+
+def _exception_chain(error: BaseException):
+    """The exception, and the exceptions that caused it (seed-salesforce wraps some errors of simple-salesforce)"""
+    seen = set()
+    link: BaseException | None = error
+    while link is not None and id(link) not in seen:
+        seen.add(id(link))
+        yield link
+        link = link.__cause__ or (None if link.__suppress_context__ else link.__context__)
+
+
+def _salesforce_error_text(error: BaseException) -> str:
+    """
+    Describe an error raised by the Salesforce client during a sync. A failed authentication (simple-salesforce
+    authenticates again when the access token expires) or connection is sanitized like in `connect`, since its message
+    can hold an arbitrary response from the token endpoint.
+    """
+    for link in _exception_chain(error):
+        if isinstance(link, SalesforceAuthenticationFailed):
+            return _authentication_failed_message(link)
+        if isinstance(link, requests.Timeout):
+            return "Salesforce did not respond. Try again later."
+        if isinstance(link, requests.RequestException):
+            return f"Could not connect to Salesforce ({type(link).__name__}). Try again later."
+    return str(error)
 
 
 def refuse_redirects(session):
@@ -32,21 +149,71 @@ def refuse_redirects(session):
     session.max_redirects = 0
 
 
-def test_connection(params):
-    """test Salesforce connection with credentials stored in the salesforce_config model"""
-    status = False
-    message = None
+def connect(params) -> SalesforceClient:
+    """
+    Authenticate to Salesforce with the OAuth 2.0 Client Credentials Flow and return the client, or raise a
+    `SalesforceConnectionError`. `params` are the connection parameters that `retrieve_connection_params` returns.
+
+    No request is made unless the My Domain URL, consumer key, and consumer secret are all present and the URL is a
+    valid My Domain URL, the only host that the credentials are sent to. simple-salesforce uses the instance URL from
+    the token response for API requests, and authenticates again when the access token expires (at most once per
+    `MIN_REAUTHENTICATION_INTERVAL`).
+    """
     if not settings.SEED_SALESFORCE_ENABLED:
-        return status, "Salesforce is disabled on this deployment", None
+        raise SalesforceConnectionError(DEPLOYMENT_DISABLED_MESSAGE)
+
+    params = params or {}
+    my_domain_url = domain = ""
+    if params.get("my_domain_url"):
+        try:
+            my_domain_url = normalize_my_domain_url(params["my_domain_url"])
+            domain = salesforce_login_domain(my_domain_url)
+        except InvalidMyDomainURLError as e:
+            raise SalesforceConnectionError(f"Invalid Salesforce My Domain URL. {e}") from None
+
+    missing = [name for key, name in CREDENTIAL_NAMES.items() if not params.get(key)]
+    if missing:
+        raise SalesforceConnectionError(f"{CREDENTIALS_NOT_CONFIGURED_MESSAGE} Missing: {', '.join(missing)}.")
+
+    # Failures are logged without tracebacks or upstream messages: frames of the login hold the consumer secret, and
+    # error reporting (e.g., Sentry) captures frame locals
     try:
-        sf = SalesforceClient(connection_params=params)
-        refuse_redirects(sf.session)
-        if isinstance(sf, SalesforceClient):
-            status = True
-        return status, message, sf
+        client = SalesforceClient(
+            connection_params={"consumer_key": params["consumer_key"], "consumer_secret": params["consumer_secret"], "domain": domain}
+        )
+    except SalesforceAuthenticationFailed as e:
+        code = e.code if isinstance(e.code, int) or (isinstance(e.code, str) and _OAUTH_ERROR_CODE.fullmatch(e.code)) else None
+        logger.warning("Salesforce authentication to %s failed (code=%s)", my_domain_url, code)
+        raise SalesforceConnectionError(_authentication_failed_message(e, my_domain_url)) from None
+    except requests.Timeout:
+        logger.warning("Salesforce authentication to %s timed out", my_domain_url)
+        raise SalesforceConnectionError(f"Salesforce at {my_domain_url} did not respond. Try again later.") from None
+    except requests.RequestException as e:
+        logger.warning("Salesforce authentication to %s failed (%s)", my_domain_url, type(e).__name__)
+        raise SalesforceConnectionError(
+            f"Could not connect to Salesforce at {my_domain_url}. Check that it is your My Domain URL, or try again later."
+        ) from None
     except Exception as e:
-        message = " ".join(["Salesforce Authentication Failed:", str(e)])
-        return status, message, None
+        logger.warning("Salesforce authentication to %s failed unexpectedly (%s)", my_domain_url, type(e).__name__)
+        raise SalesforceConnectionError(f"Could not connect to Salesforce at {my_domain_url} ({type(e).__name__}).") from None
+
+    refuse_redirects(client.session)
+    # simple-salesforce authenticates again by calling its login partial (a private attribute, typed as that partial)
+    connection = client.connection
+    connection._salesforce_login_partial = cast(Any, _ReauthenticationLimit(connection._salesforce_login_partial))
+    return client
+
+
+def check_salesforce_connection(params):
+    """
+    Connect to Salesforce with connection parameters (see `retrieve_connection_params`), returning a tuple of whether
+    it succeeded, a sanitized error message (or None), and the client (or None)
+    """
+    try:
+        client = connect(params)
+    except SalesforceConnectionError as e:
+        return False, str(e), None
+    return True, None, client
 
 
 def check_salesforce_enabled(org_id):
@@ -102,31 +269,25 @@ def toggle_salesforce_sync(salesforce_enabled, org_id):
 
 
 def retrieve_connection_params(org_id):
-    """retrieve salesforce connection params from the salesforce_config model by org_id"""
-    params = {}
-    try:
-        config = SalesforceConfig.objects.filter(organization_id=org_id)
-    except Exception as e:
-        print("No salesforce configs entered in settings page: " + e)
-        return params
+    """
+    Return the Salesforce connection parameters of an organization (empty if it has no Salesforce configuration):
+    its My Domain URL, consumer key, and decrypted consumer secret. A secret that can't be decrypted is returned as ""
+    (with a warning), so that it counts as not configured and no authentication is attempted with it.
+    """
+    config = SalesforceConfig.objects.filter(organization_id=org_id).first()
+    if config is None:
+        return {}
 
-    if len(config) >= 1:
-        config = config.first()
-        params["instance"] = config.url
-        params["username"] = config.username
-        # a password or token that can't be decrypted is omitted so that no login is attempted with it
-        params["password"] = decrypt_secret(config.password, context=f"organization {org_id} Salesforce password") or None
-        if config.security_token:
-            params["security_token"] = (
-                decrypt_secret(config.security_token, context=f"organization {org_id} Salesforce security_token") or None
-            )
-        else:
-            # an empty token is valid (e.g., for trusted IP ranges)
-            params["security_token"] = config.security_token
-        if config.domain == "test":
-            params["domain"] = config.domain
+    return {
+        "my_domain_url": config.my_domain_url or "",
+        "consumer_key": config.consumer_key or "",
+        "consumer_secret": decrypt_secret(config.consumer_secret, context=f"organization {org_id} Salesforce consumer_secret"),
+    }
 
-    return params
+
+def credentials_configured(params):
+    """Whether connection parameters (see `retrieve_connection_params`) include every credential"""
+    return bool(params) and all(params.get(key) for key in CREDENTIAL_NAMES)
 
 
 def _get_label_names(labels_arr):
@@ -169,12 +330,12 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
     params = {}
 
     if not settings.SEED_SALESFORCE_ENABLED:
-        return status, "Salesforce is disabled on this deployment"
+        return status, DEPLOYMENT_DISABLED_MESSAGE
 
     """ INITIALIZATION """
     # if client is initialized, use it, otherwise initialize it
     if salesforce_client is None:
-        connection_status, message, salesforce_client = test_connection(retrieve_connection_params(org_id))
+        connection_status, message, salesforce_client = check_salesforce_connection(retrieve_connection_params(org_id))
         if not connection_status:
             # connection failed
             return connection_status, message
@@ -290,7 +451,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
         try:
             contact_record = salesforce_client.find_contact_by_email(contact_info["email"])
         except Exception as e:
-            message = f"Error retrieving Salesforce Contact by email for property {property_view.id}: {e!s}"
+            message = f"Error retrieving Salesforce Contact by email for property {property_view.id}: {_salesforce_error_text(e)}"
             return status, message
 
         if not contact_record:
@@ -316,7 +477,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
 
                 account_record = salesforce_client.find_account_by_name(account_name)
             except Exception as e:
-                message = f"Error retrieving Salesforce Account '{account_name}' by name for property {property_view.id}: {e!s}"
+                message = f"Error retrieving Salesforce Account '{account_name}' by name for property {property_view.id}: {_salesforce_error_text(e)}"
                 return status, message
             if not account_record:
                 # create account
@@ -326,7 +487,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
                 try:
                     account_record = salesforce_client.create_account(account_name, **a_details)
                 except Exception as e:
-                    message = f"Error creating Salesforce Account for SEED property {property_view.id}: {e!s}"
+                    message = f"Error creating Salesforce Account for SEED property {property_view.id}: {_salesforce_error_text(e)}"
                     return status, message
 
             account_id = account_record["Id"]
@@ -341,7 +502,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
             try:
                 contact_record = salesforce_client.create_contact(contact_info["email"], **c_details)
             except Exception as e:
-                message = f"Error creating Salesforce Contact for SEED property {property_view.id}: {e!s}"
+                message = f"Error creating Salesforce Contact for SEED property {property_view.id}: {_salesforce_error_text(e)}"
                 return status, message
         # add contact ID to benchmark contact params
         params[config.benchmark_contact_fieldname] = contact_record["Id"]
@@ -383,7 +544,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
         try:
             contact_record = salesforce_client.find_contact_by_email(contact_info["email"])
         except Exception as e:
-            message = f"Error retrieving Salesforce Contact by email for property {property_view.id}: {e!s}"
+            message = f"Error retrieving Salesforce Contact by email for property {property_view.id}: {_salesforce_error_text(e)}"
             return status, message
 
         if not contact_record:
@@ -410,7 +571,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
                 account_record = salesforce_client.find_account_by_name(account_name)
 
             except Exception as e:
-                message = f"Error retrieving Salesforce Account by name for property {property_view.id}: {e!s}"
+                message = f"Error retrieving Salesforce Account by name for property {property_view.id}: {_salesforce_error_text(e)}"
                 return status, message
 
             if not account_record:
@@ -421,7 +582,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
                 try:
                     account_record = salesforce_client.create_account(contact_info["account_name"], **a_details)
                 except Exception as e:
-                    message = f"Error creating Salesforce Account for property {property_view.id}: {e!s}"
+                    message = f"Error creating Salesforce Account for property {property_view.id}: {_salesforce_error_text(e)}"
                     return status, message
 
             account_id = account_record["Id"]
@@ -436,7 +597,7 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
             try:
                 contact_record = salesforce_client.create_contact(contact_info["email"], **c_details)
             except Exception as e:
-                message = f"Error creating Salesforce Contact for property {property_view.id}: {e!s}"
+                message = f"Error creating Salesforce Contact for property {property_view.id}: {_salesforce_error_text(e)}"
                 return status, message
         # add contact ID to data admin param
         params[config.data_admin_contact_fieldname] = contact_record["Id"]
@@ -517,14 +678,22 @@ def update_salesforce_property(org_id, property_id, salesforce_client=None, conf
 
     except Exception as e:
         salesforce_status = getattr(e, "status", None)
-        logger.exception(
-            "Salesforce building sync failed (organization_id=%s, property_view_id=%s, benchmark_id=%s, status=%s)",
+        error_text = _salesforce_error_text(e)
+        # The error (e.g., the request URL and Salesforce's response) is logged without its traceback: the frames of the
+        # Salesforce client, which error reporting (e.g., Sentry) captures, hold the access token in their request
+        # headers, and the consumer secret when the client authenticated again because the token expired
+        logger.error(
+            "Salesforce building sync failed (organization_id=%s, property_view_id=%s, benchmark_id=%s, status=%s): %s: %s",
             org_id,
             property_id,
             benchmark_id,
             salesforce_status,
+            type(e).__name__,
+            error_text,
         )
-        message = f"Property View {property_id} / Benchmark ID {benchmark_id} : An exception of type {type(e).__name__} occurred: {e!s}"
+        message = (
+            f"Property View {property_id} / Benchmark ID {benchmark_id} : An exception of type {type(e).__name__} occurred: {error_text}"
+        )
 
     return status, message
 
@@ -550,7 +719,7 @@ def update_salesforce_properties(org_id, property_ids):
     messages = []
 
     # connect
-    connection_status, message, salesforce_client = test_connection(retrieve_connection_params(org_id))
+    connection_status, message, salesforce_client = check_salesforce_connection(retrieve_connection_params(org_id))
     if not connection_status:
         # connection failed
         return connection_status, [message]
@@ -594,6 +763,11 @@ def auto_sync_salesforce_properties(org_id):
         config = SalesforceConfig.objects.get(organization_id=org_id)
     except Exception:
         messages.append("No Salesforce configs found. Configure Salesforce on the organization settings page")
+        return status, messages
+
+    # don't attempt to authenticate until the organization enters its credentials (e.g., after the upgrade to OAuth)
+    if not credentials_configured(retrieve_connection_params(org_id)):
+        messages.append(CREDENTIALS_NOT_CONFIGURED_MESSAGE)
         return status, messages
 
     # get properties list that have the 'Indication Label' label applied (for adding to Salesforce)

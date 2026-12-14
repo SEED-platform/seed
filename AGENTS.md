@@ -120,6 +120,40 @@ pnpm lint
 - A change that spans the backend API and the Angular app belongs in one pull
   request, so both sides are reviewed and tested together.
 
+## Translations (Lokalise)
+
+Lokalise is the source of truth for UI strings: one project, with a branch for each part of SEED (see
+[Translating SEED](docs/source/translation.rst)).
+
+| Branch          | Used by                                       | Pulled into (by)                                                                                                  |
+| --------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `angular`       | New Angular app                               | `frontend/public/i18n/*.json` (`pnpm update-translations` in `frontend/`)                                         |
+| main (`master`) | Legacy AngularJS app                          | `backend/seed/static/seed/locales/*.json` (`script/get_angular_translations.sh` in `backend/`)                    |
+| `django`        | Django templates, emails, and `gettext` calls | `backend/locale/*/LC_MESSAGES/django.{po,mo}` (`script/get_python_translations.sh` in `backend/`, needs `msgfmt`) |
+
+- Add each new key to the branch of every part of SEED that uses it, and to that part's
+  locale files, in `en_US`, `es`, and `fr_CA`. Match the JSON files' key order and formatting
+  (indentation, `\/`-escaped slashes, final newline). Reuse an existing key when one fits; keys
+  are usually the English text, with `UPPER_SNAKE` keys for long help text. Don't edit the
+  `.po` or `.mo` files by hand: pull them from the `django` branch.
+- Mark `en_US` verified and leave `es` and `fr_CA` unverified unless they've been reviewed.
+- Add keys with the Lokalise API v2, using `LOKALISE_TOKEN` from the gitignored repository-root
+  `.env` (see `.env.example`); read it without printing, logging, or committing it, and send it in
+  the `X-Api-Token` header. The project ID is in the download scripts; address a branch as
+  `<project-id>:<branch>` (the main branch is just `<project-id>`).
+  1. Look up the keys, so as not to create duplicates:
+     `GET https://api.lokalise.com/api2/projects/<project-id>:<branch>/keys?filter_keys=<comma-separated names>&include_translations=1`.
+  2. Create the missing ones with `POST .../projects/<project-id>:<branch>/keys` and
+     `{"keys": [{"key_name": "<key>", "platforms": ["web"], "translations": [{"language_iso": "en_US", "translation": "<text>"}, {"language_iso": "es", "translation": "<text>", "is_unverified": true}, ...]}], "use_automations": false}`,
+     like the existing keys (web platform, no file names or tags), with the same values as the local files.
+  3. Read them back and compare them with the local files.
+- Get the user's approval before changing or deleting existing keys. If `LOKALISE_TOKEN` is
+  missing or can't write (the API returns 401), give the user the new keys in a plain list (no
+  quotation marks or colons).
+- A pull replaces the locale files with the branch's export: it drops keys that exist only
+  locally and brings in other changes on the branch. Add keys to Lokalise before pulling, pull
+  only when asked, and review the diff.
+
 ## Dependency Changes
 
 Review upstream changelogs/migration notes and actual usage. Update
@@ -133,8 +167,8 @@ tested override and when it can be removed.
 - Let `backend/ruff.toml`, `backend/ty.toml`, `.pre-commit-config.yaml`, and the
   frontend configs define formatting/checks. Prefer existing local helpers over
   new abstractions.
-- New project Python files start with this header (historical migrations are not
-  a reason to add unrelated header churn):
+- New project Python files start with this header (migrations are excluded from
+  the header requirement since they're commonly generated automatically by Django:
 
 ```python
 """

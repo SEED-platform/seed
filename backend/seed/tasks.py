@@ -43,7 +43,7 @@ from seed.models import (
     TaxLotView,
 )
 from seed.utils.match import update_sub_progress_total
-from seed.utils.salesforce import auto_sync_salesforce_properties
+from seed.utils.salesforce import auto_sync_salesforce_properties, credentials_configured, retrieve_connection_params
 from seed.utils.tax_lot_properties import export_data
 
 logger = get_task_logger(__name__)
@@ -510,6 +510,12 @@ def _delete_organization_group_chunk(del_ids, prog_key, org_pk, *args, **kwargs)
 
 @shared_task
 def sync_salesforce(org_id):
+    if not credentials_configured(retrieve_connection_params(org_id)):
+        # The organization hasn't entered its Salesforce credentials (e.g., since the upgrade to OAuth), so don't attempt
+        # to authenticate or email the same error every day. The schedule is kept so that syncing resumes once they are.
+        logger.info("Skipping the scheduled Salesforce sync of organization %s: its credentials are not configured", org_id)
+        return
+
     status, messages = auto_sync_salesforce_properties(org_id)
     if not status:
         # send email with errors

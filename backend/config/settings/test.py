@@ -99,14 +99,11 @@ from config.settings._test_overrides import *  # noqa: E402, F403
 logging.getLogger("faker.factory").setLevel(logging.ERROR)
 logging.disable(logging.WARNING)
 
-# salesforce testing
-if "SF_INSTANCE" not in vars():
-    # use env vars
-    SF_INSTANCE = os.environ.get("SF_INSTANCE", "")
-    SF_USERNAME = os.environ.get("SF_USERNAME", "")
-    SF_PASSWORD = os.environ.get("SF_PASSWORD", "")
-    SF_DOMAIN = os.environ.get("SF_DOMAIN", "")
-    SF_SECURITY_TOKEN = os.environ.get("SF_SECURITY_TOKEN", "")
+# Salesforce testing: the My Domain URL (e.g., https://example.my.salesforce.com) and OAuth 2.0 Client Credentials of
+# an External Client App, from env vars unless local_untracked sets them
+SF_DOMAIN = globals().get("SF_DOMAIN", os.environ.get("SF_DOMAIN", ""))
+SF_CONSUMER_KEY = globals().get("SF_CONSUMER_KEY", os.environ.get("SF_CONSUMER_KEY", ""))
+SF_CONSUMER_SECRET = globals().get("SF_CONSUMER_SECRET", os.environ.get("SF_CONSUMER_SECRET", ""))
 
 # load small EEEJ dataset for testing
 EEEJ_LOAD_SMALL_TEST_DATASET = yn(os.environ.get("EEEJ_LOAD_SMALL_TEST_DATASET", "True"))

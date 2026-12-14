@@ -44,7 +44,7 @@ _HKDF_INFO = b"seed.utils.encrypt:fernet:v1"
 # Every field that stores a secret encrypted with `encrypt_secret`, by model label
 ENCRYPTED_FIELDS = {
     "orgs.Organization": ("audit_template_password", "at_organization_token", "better_analysis_api_key", "mapquest_api_key"),
-    "seed.SalesforceConfig": ("password", "security_token"),
+    "seed.SalesforceConfig": ("consumer_secret",),
     "seed.BBSalesforceConfig": ("client_secret",),
 }
 

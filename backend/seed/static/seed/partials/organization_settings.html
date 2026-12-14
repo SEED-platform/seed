@@ -729,15 +729,27 @@
         <div class="section_content_container">
           <div class="section_content with_padding">
             <p translate="SF_CONNECTION_TEXT"></p>
+            <p translate="SF_OAUTH_CREDENTIALS_TEXT"></p>
+            <div ng-if="salesforce_credentials_missing()" class="r-panel r-warning r-margin-top-10" role="alert">
+              <i class="fa-solid fa-triangle-exclamation fa-lg"></i> <span translate="SF_RECONFIGURE_TEXT"></span>
+            </div>
+            <div ng-if="salesforce_config_errors" class="r-panel r-error r-margin-top-10" role="alert">
+              <i class="fa-solid fa-circle-exclamation fa-lg"></i> {$:: 'SF_SAVE_ERROR' | translate $}: {$ salesforce_config_errors.message $}
+              <ul ng-if="salesforce_config_errors.messages.length">
+                <li ng-repeat="message in salesforce_config_errors.messages track by $index">{$ message $}</li>
+              </ul>
+            </div>
           </div>
         </div>
         <div class="section_content_container">
           <div class="section_content with_padding">
             <form class="form-horizontal" role="form">
-              <div class="form-group">
-                <label class="col-sm-2 col-sm-offset-1 control-label" for="url" translate>Salesforce Instance URL</label>
+              <div class="form-group" ng-class="{ 'has-error': salesforce_config_errors.fields.my_domain_url }">
+                <label class="col-sm-2 col-sm-offset-1 control-label" for="my_domain_url" translate>Salesforce My Domain URL</label>
                 <div class="col-sm-5">
-                  <input type="text" class="form-control" id="url" ng-model="conf.url" ng-disabled="::!auth.requires_owner" />
+                  <p translate="SF_MY_DOMAIN_URL_TEXT"></p>
+                  <input type="text" class="form-control" id="my_domain_url" ng-model="conf.my_domain_url" autocomplete="off" spellcheck="false" ng-disabled="::!auth.requires_owner" />
+                  <p class="help-block" ng-repeat="message in salesforce_config_errors.fields.my_domain_url track by $index">{$ message $}</p>
                 </div>
               </div>
             </form>
@@ -746,10 +758,12 @@
         <div class="section_content_container">
           <div class="section_content with_padding">
             <form class="form-horizontal" role="form">
-              <div class="form-group">
-                <label class="col-sm-2 col-sm-offset-1 control-label" for="username" translate>Username</label>
+              <div class="form-group" ng-class="{ 'has-error': salesforce_config_errors.fields.consumer_key }">
+                <label class="col-sm-2 col-sm-offset-1 control-label" for="consumer_key" translate>Consumer Key</label>
                 <div class="col-sm-5">
-                  <input type="text" id="username" class="form-control" ng-model="conf.username" ng-disabled="::!auth.requires_owner" />
+                  <p translate="SF_CONSUMER_KEY_TEXT"></p>
+                  <input type="text" class="form-control" id="consumer_key" ng-model="conf.consumer_key" autocomplete="off" spellcheck="false" ng-disabled="::!auth.requires_owner" />
+                  <p class="help-block" ng-repeat="message in salesforce_config_errors.fields.consumer_key track by $index">{$ message $}</p>
                 </div>
               </div>
             </form>
@@ -758,50 +772,30 @@
         <div class="section_content_container">
           <div class="section_content with_padding">
             <form class="form-horizontal" role="form">
-              <div class="form-group">
-                <label class="col-sm-2 col-sm-offset-1 control-label" for="pwd" translate>Password</label>
+              <div class="form-group" ng-class="{ 'has-error': salesforce_config_errors.fields.consumer_secret }">
+                <label class="col-sm-2 col-sm-offset-1 control-label" for="consumer_secret" translate>Consumer Secret</label>
                 <div class="col-sm-5">
+                  <p translate="SF_CONSUMER_SECRET_TEXT"></p>
+                  <p ng-if="conf.consumer_secret_configured" translate="SF_CONSUMER_SECRET_CONFIGURED"></p>
+                  <p ng-if="!conf.consumer_secret_configured" translate="SF_CONSUMER_SECRET_NOT_CONFIGURED"></p>
                   <div class="input-group">
-                    <input type="{$ secrets['pwd'] $}" class="form-control" id="pwd" ng-model="conf.password" autocomplete="new-password" ng-disabled="::!auth.requires_owner" />
+                    <input
+                      type="{$ secrets['consumer_secret'] $}"
+                      class="form-control"
+                      id="consumer_secret"
+                      ng-model="conf.consumer_secret"
+                      placeholder="{$:: 'Enter a new consumer secret' | translate $}"
+                      autocomplete="new-password"
+                      spellcheck="false"
+                      ng-disabled="::!auth.requires_owner"
+                    />
                     <span class="input-group-btn">
-                      <button class="btn btn-default reveal" type="button" ng-click="toggle_secret('pwd')">
+                      <button class="btn btn-default reveal" type="button" ng-click="toggle_secret('consumer_secret')">
                         <i class="glyphicon glyphicon-eye-open"></i>
                       </button>
                     </span>
                   </div>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-        <div class="section_content_container">
-          <div class="section_content with_padding">
-            <form class="form-horizontal" role="form">
-              <div class="form-group">
-                <label class="col-sm-2 col-sm-offset-1 control-label" for="token" translate>Security Token</label>
-                <div class="col-sm-5">
-                  <p translate="SF_SECURITY_TOKEN_TEXT"></p>
-                  <div class="input-group">
-                    <input type="{$ secrets['token'] $}" class="form-control" id="token" ng-model="conf.security_token" autocomplete="token" ng-disabled="::!auth.requires_owner" />
-                    <span class="input-group-btn">
-                      <button class="btn btn-default reveal" type="button" ng-click="toggle_secret('token')">
-                        <i class="glyphicon glyphicon-eye-open"></i>
-                      </button>
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-        <div class="section_content_container">
-          <div class="section_content with_padding">
-            <form class="form-horizontal" role="form">
-              <div class="form-group">
-                <label class="col-sm-2 col-sm-offset-1 control-label" for="domain" translate>Domain</label>
-                <div class="col-sm-5">
-                  <p translate="SF_DOMAIN_TEXT"></p>
-                  <input type="text" class="form-control" id="domain" ng-model="conf.domain" ng-disabled="::!auth.requires_owner" />
+                  <p class="help-block" ng-repeat="message in salesforce_config_errors.fields.consumer_secret track by $index">{$ message $}</p>
                 </div>
               </div>
             </form>

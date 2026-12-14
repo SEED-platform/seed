@@ -8,11 +8,12 @@ export type SalesforceConfig = {
   last_update_date: string;
   unique_benchmark_id_fieldname: string;
   seed_benchmark_id_column: string;
-  url: string;
-  username: string;
-  password: string;
-  security_token: string;
-  domain: string;
+  my_domain_url: string;
+  consumer_key: string;
+  /** Write-only: never returned. A blank value keeps the stored secret, and a non-blank value replaces it */
+  consumer_secret?: string;
+  /** Read-only: whether a usable consumer secret is stored */
+  consumer_secret_configured: boolean;
   cycle_fieldname: string;
   status_fieldname: string;
   labels_fieldname: string;
@@ -31,6 +32,20 @@ export type SalesforceConfig = {
   update_at_minute: number;
   delete_label_after_sync: boolean;
 }
+
+/** The OAuth 2.0 Client Credentials of a Salesforce External Client App to test, which may not be saved yet */
+export type SalesforceCredentials = {
+  my_domain_url: string;
+  consumer_key: string;
+  /** A blank secret tests the stored one, which requires the stored My Domain URL and consumer key */
+  consumer_secret: string;
+}
+
+/** The backend's messages by field (e.g., `my_domain_url`) for a rejected Salesforce config */
+export type SalesforceConfigFieldErrors = Record<string, string[]>
+
+/** The error of a rejected Salesforce config save that includes the backend's field errors */
+export type SalesforceConfigSaveError = Error & { fieldErrors: SalesforceConfigFieldErrors }
 
 export type SalesforceConfigResponse = {
   status: string;

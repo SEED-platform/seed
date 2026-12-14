@@ -3,40 +3,34 @@ Migrations
 
 Django handles the migration of the database very well; however, there are various changes to SEED that may require some custom (manual) migrations. The migration documentation includes the required changes based on deployment and development for each release.
 
-Version Develop
----------------
+Version 3.5.0
+-------------
+.. warning::
 
-In order to support Redis passwords, the configuration of the Redis/Celery settings changed a bit.
-You will need to add the following to your local_untracked.py configuration file. If you are using
-Docker then you will not need to do this.
+   **Breaking change: Salesforce authentication.** The Salesforce integration for individual properties now
+   authenticates with the OAuth 2.0 Client Credentials Flow of a Salesforce External Client App instead of a username,
+   password, and security token. See :doc:`Salesforce Integration <salesforce>`.
 
-.. code-block:: python
+   #. **Credentials are removed during the upgrade.** The ``seed`` migration
+      ``0261_salesforce_oauth_client_credentials`` clears and drops the saved Salesforce instance URLs, usernames,
+      passwords, security tokens, and domains.
+   #. **Mappings and other settings are kept.** Each Salesforce configuration's labels, columns, field names, mappings,
+      sync schedule, logging email, and last update date are preserved.
+   #. **Before upgrading,** have each organization's Salesforce administrator create and configure an External Client
+      App (see :ref:`salesforce-admin-setup`).
+   #. **After upgrading,** an organization owner must enter the app's My Domain URL, consumer key, and consumer secret
+      in Organization Settings > Salesforce and click Test Connection.
+   #. **Synchronization doesn't resume until valid credentials are saved.** Until then, scheduled syncs skip the
+      organization without emailing errors, and manual syncs and Test Connection report that the credentials are not
+      configured.
+   #. **Rolling back doesn't restore credentials.** Reversing the migration or rolling back the application only
+      restores empty columns; the removed credentials can't be restored. Backups from before the upgrade still
+      contain the old password and security token in readable form, so reset them in Salesforce after upgrading.
 
-    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
-
-If you are using a password, then in your local_untracked.py configuration, add the password to
-the CELERY_BROKER_URL. Your final configuration should look like the following in your
-local_untracked.py file
-
-.. code-block:: python
-
-    CELERY_BROKER_URL = 'redis://:password@127.0.0.1:6379/1'
-    CACHES = {
-        'default': {
-            'BACKEND': 'django_redis.cache.RedisCache',
-            'LOCATION': CELERY_BROKER_URL,
-        }
-    }
-
-    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
-    CELERY_TASK_DEFAULT_QUEUE = 'seed-local'
-    CELERY_TASK_QUEUES = (
-        Queue(
-            CELERY_TASK_DEFAULT_QUEUE,
-            Exchange(CELERY_TASK_DEFAULT_QUEUE),
-            routing_key=CELERY_TASK_DEFAULT_QUEUE
-        ),
-    )
+   Developers and CI: the live Salesforce tests now read ``SF_DOMAIN`` (the full My Domain URL), ``SF_CONSUMER_KEY``,
+   and ``SF_CONSUMER_SECRET`` instead of ``SF_INSTANCE``, ``SF_USERNAME``, ``SF_PASSWORD``, ``SF_SECURITY_TOKEN``, and
+   the old ``SF_DOMAIN`` (``test``). Maintainers must replace the matching GitHub secrets and variables (see
+   :ref:`salesforce-developers`).
 
 Version 3.4.1
 -------------
@@ -259,6 +253,41 @@ Non-Docker Deployment
 For new deployments, use a managed PostgreSQL service with TimescaleDB support
 or the repository's configured Docker PostgreSQL/PostGIS/TimescaleDB image
 instead of installing TimescaleDB directly on the application host.
+
+Redis and Celery Settings
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In order to support Redis passwords, the configuration of the Redis/Celery settings changed a bit.
+You will need to add the following to your local_untracked.py configuration file. If you are using
+Docker then you will not need to do this.
+
+.. code-block:: python
+
+    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+
+If you are using a password, then in your local_untracked.py configuration, add the password to
+the CELERY_BROKER_URL. Your final configuration should look like the following in your
+local_untracked.py file
+
+.. code-block:: python
+
+    CELERY_BROKER_URL = 'redis://:password@127.0.0.1:6379/1'
+    CACHES = {
+        'default': {
+            'BACKEND': 'django_redis.cache.RedisCache',
+            'LOCATION': CELERY_BROKER_URL,
+        }
+    }
+
+    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+    CELERY_TASK_DEFAULT_QUEUE = 'seed-local'
+    CELERY_TASK_QUEUES = (
+        Queue(
+            CELERY_TASK_DEFAULT_QUEUE,
+            Exchange(CELERY_TASK_DEFAULT_QUEUE),
+            routing_key=CELERY_TASK_DEFAULT_QUEUE
+        ),
+    )
 
 Version 2.5.2
 -------------

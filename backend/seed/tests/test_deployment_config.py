@@ -16,7 +16,7 @@ from config.settings.common import deployment_image_url
 from seed.analysis_pipelines.pipeline import AnalysisPipeline, AnalysisPipelineError
 from seed.decorators import get_bb_salesforce_config
 from seed.models import Analysis
-from seed.utils.salesforce import test_connection, update_salesforce_property
+from seed.utils.salesforce import check_salesforce_connection, update_salesforce_property
 
 
 class DeploymentConfigTests(SimpleTestCase):
@@ -90,7 +90,7 @@ class DeploymentConfigTests(SimpleTestCase):
     @override_settings(SEED_SALESFORCE_ENABLED=False, SEED_BETTER_ENABLED=False)
     def test_disabled_integrations_do_not_start_clients(self):
         with patch("seed.utils.salesforce.SalesforceClient") as client:
-            self.assertFalse(test_connection({})[0])
+            self.assertFalse(check_salesforce_connection({})[0])
             client.assert_not_called()
         self.assertEqual(update_salesforce_property(1, 1, salesforce_client=object())[0], False)
 
