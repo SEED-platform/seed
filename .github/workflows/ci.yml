@@ -216,6 +216,9 @@ jobs:
           [[ "${{ needs.django-tests.result }}" == success ]]
       - uses: astral-sh/setup-uv@v7
         if: ${{ env.COVERALLS_REPO_TOKEN != '' }}
+        with:
+          enable-cache: false
+          ignore-empty-workdir: true
       - name: Finish the Coveralls build
         if: ${{ env.COVERALLS_REPO_TOKEN != '' }}
         env:

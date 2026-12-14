@@ -140,7 +140,7 @@ See the information in the [LICENSE.md](LICENSE.md) file.
 [developer-testing-notes]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst#testing
 [build-img]: https://github.com/SEED-platform/seed/actions/workflows/ci.yml/badge.svg?branch=develop
 [build-url]: https://github.com/SEED-platform/seed/actions/workflows/ci.yml?query=branch%3Adevelop
-[coveralls-img]: https://coveralls.io/repos/github/SEED-platform/seed/badge.svg?branch=develop
+[coveralls-img]: https://img.shields.io/coverallsCoverage/github/SEED-platform/seed?branch=develop
 [coveralls-url]: https://coveralls.io/github/SEED-platform/seed?branch=develop
 [release-img]: https://img.shields.io/github/v/release/SEED-platform/seed
 [release-url]: https://github.com/SEED-platform/seed/releases/latest
