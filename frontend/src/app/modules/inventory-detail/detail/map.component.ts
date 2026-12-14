@@ -258,12 +258,9 @@ export class MapComponent implements AfterViewInit {
   }
 
   renderMap() {
-    let layers = []
-    if (this.type === 'properties') {
-      layers = [this.baseLayer, this.buildingBBLayer, this.buildingCentroidLayer]
-    } else {
-      layers = [this.baseLayer, this.taxlotBBLayer, this.taxlotCentroidLayer]
-    }
+    const layers = this.type === 'properties'
+      ? [this.baseLayer, this.buildingBBLayer, this.buildingCentroidLayer]
+      : [this.baseLayer, this.taxlotBBLayer, this.taxlotCentroidLayer]
     this.map = new Map({
       target: 'map',
       layers,

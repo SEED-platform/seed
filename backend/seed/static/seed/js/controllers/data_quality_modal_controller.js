@@ -13,7 +13,6 @@ angular.module('SEED.controller.data_quality_modal', []).controller('data_qualit
   'uploaded',
   'run_id',
   'orgId',
-  // eslint-disable-next-line func-names
   function ($scope, $uibModalInstance, search_service, data_quality_service, naturalSort, dataQualityResults, name, uploaded, run_id, orgId) {
     $scope.name = name;
     $scope.uploaded = moment.utc(uploaded).local().format('MMMM Do YYYY, h:mm:ss A Z');
@@ -139,7 +138,6 @@ angular.module('SEED.controller.data_quality_modal', []).controller('data_qualit
         $scope.sortData();
       }
     };
-    // eslint-disable-next-line func-names
     $scope.search.column_prototype.sorted_class = function () {
       if ($scope.search.sort_column === this.sort_column) {
         if ($scope.search.sort_reverse) {

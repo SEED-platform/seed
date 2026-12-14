@@ -222,7 +222,6 @@ angular.module('SEED.controller.admin', []).controller('admin_controller', [
     };
 
     $scope.confirm_column_mappings_delete = (org) => {
-      // eslint-disable-next-line no-restricted-globals,no-alert
       const yes = confirm(`Are you sure you want to delete the '${org.name}' column mappings?  This will invalidate preexisting mapping review data`);
       if (yes) {
         $scope.delete_org_column_mappings(org);
@@ -246,7 +245,6 @@ angular.module('SEED.controller.admin', []).controller('admin_controller', [
      * for an org's inventory.
      */
     $scope.confirm_inventory_delete = (org) => {
-      // eslint-disable-next-line no-restricted-globals,no-alert
       const yes = confirm(`Are you sure you want to PERMANENTLY delete '${org.name}'s properties and tax lots?`);
       if (yes) {
         $scope.delete_org_inventory(org);
@@ -277,10 +275,8 @@ angular.module('SEED.controller.admin', []).controller('admin_controller', [
     };
 
     $scope.confirm_org_delete = (org) => {
-      // eslint-disable-next-line no-restricted-globals
       const yes = confirm(`Are you sure you want to PERMANENTLY delete the entire '${org.name}' organization?`);
       if (yes) {
-        // eslint-disable-next-line no-restricted-globals
         const again = confirm(`Deleting an organization is permanent. Confirm again to delete '${org.name}'`);
         if (again) {
           $scope.delete_org(org);

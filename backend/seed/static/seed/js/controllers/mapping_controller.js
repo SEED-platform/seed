@@ -160,8 +160,8 @@ angular.module('SEED.controller.mapping', []).controller('mapping_controller', [
           is_omitted: mapping.is_omitted
         };
         const isBuildingSyncProfile =
-            $scope.current_profile.profile_type !== undefined &&
-            [COLUMN_MAPPING_PROFILE_TYPE_BUILDINGSYNC_DEFAULT, COLUMN_MAPPING_PROFILE_TYPE_BUILDINGSYNC_CUSTOM].includes($scope.current_profile.profile_type);
+          $scope.current_profile.profile_type !== undefined &&
+          [COLUMN_MAPPING_PROFILE_TYPE_BUILDINGSYNC_DEFAULT, COLUMN_MAPPING_PROFILE_TYPE_BUILDINGSYNC_CUSTOM].includes($scope.current_profile.profile_type);
 
         if (isBuildingSyncProfile) {
           this_mapping.from_field_value = mapping.from_field_value;

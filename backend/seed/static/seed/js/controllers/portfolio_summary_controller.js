@@ -978,7 +978,6 @@ angular.module('SEED.controller.portfolio_summary', [])
 
           for (const filter of filters) {
             if (_.isEmpty(filter)) {
-              // eslint-disable-next-line no-continue
               continue;
             }
 

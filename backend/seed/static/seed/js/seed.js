@@ -346,7 +346,7 @@
           if (error === 'not authorized' || error === 'Your page could not be located!') {
             $rootScope.load_error_message = $translate.instant(error);
           } else {
-            $rootScope.load_error_message = '' || message || error;
+            $rootScope.load_error_message = message || error;
           }
         }
 
