@@ -18,6 +18,20 @@ def knowledge_upload_path(instance, filename: str) -> str:
     return f"agent_knowledge/{instance.organization_id}/{filename}"
 
 
+class AgentChunk(models.Model):
+    """A passage of text the SEED Agent searches: of a property's document, or of a reference source"""
+
+    seq = models.PositiveIntegerField()
+    page = models.PositiveIntegerField(null=True, blank=True)
+    text = models.TextField()
+    # float32 vector from the model named by `embedding_id`; vectors of different models are never compared
+    embedding = models.BinaryField(null=True, blank=True)
+    embedding_id = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        abstract = True
+
+
 class OrganizationAgent(models.Model):
     """The SEED Agent of an organization, blank until its owner adds reference knowledge (see seed.agent.knowledge)"""
 
@@ -87,17 +101,12 @@ class AgentKnowledgeSource(models.Model):
         return f"Agent knowledge {self.pk}: {self.name}"
 
 
-class AgentKnowledgeChunk(models.Model):
+class AgentKnowledgeChunk(AgentChunk):
     """A passage of a knowledge source, read only through its source's organization (`source__organization`)"""
 
     source = models.ForeignKey(AgentKnowledgeSource, on_delete=models.CASCADE, related_name="chunks")
-    seq = models.PositiveIntegerField()
-    page = models.PositiveIntegerField(null=True, blank=True)
     # What the passage is about (a measure name, a section), shown with its source when cited
     title = models.CharField(max_length=255, blank=True, default="")
-    text = models.TextField()
-    embedding = models.BinaryField(null=True, blank=True)
-    embedding_id = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         ordering = ["source_id", "seq"]

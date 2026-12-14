@@ -9,6 +9,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from seed.models import Property
+from seed.models.agent import AgentChunk
 
 
 class InventoryDocument(models.Model):
@@ -55,19 +56,10 @@ class InventoryDocument(models.Model):
         return value if value in dict(cls.FILE_TYPES) else None
 
 
-class InventoryDocumentChunk(models.Model):
-    """
-    A passage of text from an inventory document, kept for the SEED Agent's search (see seed.agent). Only read through a
-    property's own documents (`document__property`), so a question about one property never reaches another's text.
-    """
+class InventoryDocumentChunk(AgentChunk):
+    """A passage of an inventory document, read only through its property's documents (`document__property`)"""
 
     document = models.ForeignKey(InventoryDocument, on_delete=models.CASCADE, related_name="chunks")
-    seq = models.PositiveIntegerField()
-    page = models.PositiveIntegerField(null=True, blank=True)
-    text = models.TextField()
-    # float32 vector from the model named by `embedding_id`; vectors of different models are never compared
-    embedding = models.BinaryField(null=True, blank=True)
-    embedding_id = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         ordering = ["document_id", "seq"]

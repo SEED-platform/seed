@@ -11,10 +11,8 @@ from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.db import connections
 
-from seed.agent.documents import index_document
-from seed.agent.documents import mark_failed as mark_document_failed
+from seed.agent.documents import index_document, mark_failed
 from seed.agent.knowledge import index_source
-from seed.agent.knowledge import mark_failed as mark_source_failed
 from seed.agent.llm import AgentLLMError
 from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent
 
@@ -63,7 +61,7 @@ def index_inventory_document(document_id: int) -> str | None:
     try:
         return index_document(document)
     except SoftTimeLimitExceeded:
-        mark_document_failed(document, _too_long())
+        mark_failed(document, _too_long())
     except AgentLLMError as exc:
         logger.warning("SEED Agent could not index inventory document %s: %s", document_id, exc)
     except Exception:
@@ -85,7 +83,7 @@ def index_knowledge_source(source_id: int) -> str | None:
     try:
         return index_source(source)
     except SoftTimeLimitExceeded:
-        mark_source_failed(source, _too_long())
+        mark_failed(source, _too_long())
     except AgentLLMError as exc:
         logger.warning("SEED Agent could not index knowledge source %s: %s", source_id, exc)
     except Exception:

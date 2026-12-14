@@ -8,7 +8,8 @@ follows the seed-agent project.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import numpy as np
@@ -19,7 +20,8 @@ from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
 from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, state
-from seed.models import AgentKnowledgeChunk, AgentUsage, InventoryDocument, InventoryDocumentChunk
+from seed.models import AgentUsage, InventoryDocument
+from seed.models.agent import AgentChunk
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +29,19 @@ CHUNK_SIZE = 1200
 CHUNK_OVERLAP = 150
 MAX_CHUNKS_PER_DOCUMENT = 1500
 EMBED_BATCH_SIZE = 32
+INSERT_BATCH_SIZE = 1000
 TEXT_FILE_TYPES = {InventoryDocument.OSM, InventoryDocument.IDF}
 
 STATUS_UNSUPPORTED = "unsupported"
+
+
+@dataclass(frozen=True)
+class Piece:
+    """A passage read from a file: a window of a page, or one entry of a catalog"""
+
+    page: int | None
+    title: str
+    text: str
 
 
 class UnreadableDocumentError(Exception):
@@ -96,8 +108,8 @@ def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) 
     return chunks
 
 
-def chunk_pages(pages: Sequence[tuple[str, int | None]]) -> list[tuple[int | None, str]]:
-    return [(page, chunk) for text, page in pages for chunk in chunk_text(text)][:MAX_CHUNKS_PER_DOCUMENT]
+def chunk_pages(pages: Sequence[tuple[str, int | None]]) -> list[Piece]:
+    return [Piece(page, "", chunk) for text, page in pages for chunk in chunk_text(text)]
 
 
 def vector_to_bytes(vector: np.ndarray) -> bytes:
@@ -108,7 +120,7 @@ def bytes_to_vector(blob: bytes | memoryview) -> np.ndarray:
     return np.frombuffer(bytes(blob), dtype=np.float32)
 
 
-def embed_chunks(llm: LanguageModel, chunks: Sequence[InventoryDocumentChunk | AgentKnowledgeChunk]) -> int:
+def embed_chunks(llm: LanguageModel, chunks: Sequence[AgentChunk]) -> int:
     """Embed the chunks (of documents or knowledge sources, when the agent has an embedding model); returns how many were embedded"""
     if not llm.has_semantic_search:
         return 0
@@ -125,47 +137,75 @@ def embed_chunks(llm: LanguageModel, chunks: Sequence[InventoryDocumentChunk | A
     return embedded
 
 
-def index_document(document: InventoryDocument, llm: LanguageModel | None = None) -> str:
+def embed_pending(owner, llm: LanguageModel) -> int:
+    """Embed the owner's passages that have no vector from the model in use; returns how many were embedded"""
+    if not llm.has_semantic_search:
+        return 0
+    pending = owner.chunks.exclude(embedding_id=llm.embedding_id).order_by("seq")
+    embedded = 0
+    while batch := list(pending[:EMBED_BATCH_SIZE]):
+        embedded += embed_chunks(llm, batch)
+    return embedded
+
+
+def index_chunks(owner, read: Callable[[], list[Piece]], *, kind: str, limit: int, meter: UsageMeter, llm: LanguageModel | None) -> str:
     """
-    Read a document into passages, replacing any it had. Returns its status. An unreadable document is marked failed rather
-    than raising. If the embedding model is down the passages stay searchable by keyword; reindexing adds the vectors.
+    Read a property document or a reference source (the owner) into passages, replacing any it had, then embed them. It
+    counts as indexed once its passages are stored, which keyword search can use; a model server that is down leaves them
+    without vectors until it is read again. An unreadable owner is marked failed rather than raising.
     """
-    if not is_supported(document):
-        return STATUS_UNSUPPORTED
     try:
-        pieces = chunk_pages(read_pages(document))
+        pieces = read()[:limit]
         if not pieces:
-            raise UnreadableDocumentError("The document has no text to read (a scanned PDF needs OCR first).")
+            raise UnreadableDocumentError(f"The {kind} has no text to read (a scanned PDF needs OCR first).")
     except UnreadableDocumentError as exc:
-        _save(document, error=str(exc))
+        mark_failed(owner, str(exc))
         return STATUS_FAILED
     except OSError as exc:
-        logger.warning("Could not open inventory document %s: %s", document.pk, exc)
-        _save(document, error="The file could not be opened.")
+        logger.warning("Could not open SEED Agent %s %s: %s", kind, owner.pk, exc)
+        mark_failed(owner, "The file could not be opened.")
         return STATUS_FAILED
 
+    chunk_model, owner_field = owner.chunks.model, owner.chunks.field.name
+    titled = any(field.name == "title" for field in chunk_model._meta.get_fields())
     with transaction.atomic():
-        document.chunks.all().delete()
-        chunks = InventoryDocumentChunk.objects.bulk_create(
-            [InventoryDocumentChunk(document=document, seq=seq, page=page, text=text) for seq, (page, text) in enumerate(pieces)]
-        )
-        _save(document, error="")
-    # Nobody asked for this, so the tokens are the organization's alone
-    meter = UsageMeter(document.property.organization_id, None, AgentUsage.INDEXING)
+        owner.chunks.all().delete()
+        for start in range(0, len(pieces), INSERT_BATCH_SIZE):
+            chunk_model.objects.bulk_create(
+                [
+                    chunk_model(
+                        **{owner_field: owner}, seq=seq, page=piece.page, text=piece.text, **({"title": piece.title} if titled else {})
+                    )
+                    for seq, piece in enumerate(pieces[start : start + INSERT_BATCH_SIZE], start)
+                ]
+            )
+        _save(owner, error="")
     try:
-        embed_chunks(llm or AgentLLM(meter=meter), chunks)
+        embed_pending(owner, llm or AgentLLM(meter=meter))
     except AgentLLMError as exc:
-        logger.warning("Embedding inventory document %s failed: %s", document.pk, exc)
+        logger.warning("Embedding SEED Agent %s %s failed: %s", kind, owner.pk, exc)
     finally:
         meter.record()
     return STATUS_INDEXED
 
 
-def mark_failed(document: InventoryDocument, error: str) -> None:
-    _save(document, error=error)
+def index_document(document: InventoryDocument, llm: LanguageModel | None = None) -> str:
+    """Read a property document into passages (see index_chunks); returns its status"""
+    if not is_supported(document):
+        return STATUS_UNSUPPORTED
+    # Nobody asked for this, so the tokens are the organization's alone
+    meter = UsageMeter(document.property.organization_id, None, AgentUsage.INDEXING)
+    return index_chunks(
+        document, lambda: chunk_pages(read_pages(document)), kind="document", limit=MAX_CHUNKS_PER_DOCUMENT, meter=meter, llm=llm
+    )
 
 
-def _save(document: InventoryDocument, *, error: str) -> None:
-    document.index_error = error[:500]
-    document.indexed_at = None if error else datetime.now(UTC)
-    document.save(update_fields=["index_error", "indexed_at"])
+def mark_failed(owner, error: str) -> None:
+    """Record why a document or reference source could not be read"""
+    _save(owner, error=error)
+
+
+def _save(owner, *, error: str) -> None:
+    owner.index_error = error[:500]
+    owner.indexed_at = None if error else datetime.now(UTC)
+    owner.save(update_fields=["index_error", "indexed_at"])

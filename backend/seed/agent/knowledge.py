@@ -14,41 +14,26 @@ import csv
 import gzip
 import io
 import json
-import logging
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from django.conf import settings
-from django.db import transaction
 
-from seed.agent.documents import EMBED_BATCH_SIZE, UnreadableDocumentError, chunk_text, embed_chunks, read_pdf
-from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
+from seed.agent.documents import Piece, UnreadableDocumentError, chunk_text, index_chunks, read_pdf
+from seed.agent.llm import LanguageModel
 from seed.agent.metering import UsageMeter
-from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, state
+from seed.agent.status import state
 from seed.lib.superperms.orgs.models import Organization
-from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, AgentUsage
-
-logger = logging.getLogger(__name__)
+from seed.models import AgentKnowledgeSource, AgentUsage
 
 BUNDLED_DIR = Path(__file__).parent / "defaults"
 ALLOWED_EXTENSIONS = ("pdf", "txt", "md", "json", "csv")
 MAX_CHUNKS_PER_SOURCE = 20_000
-INSERT_BATCH_SIZE = 1000
 _PAGE_MARKER = re.compile(r"\f\[page (\d+)\]\n")
 _TITLE_FIELDS = ("name", "title", "measure_name", "measure", "id")
-
-
-@dataclass(frozen=True)
-class Piece:
-    """A passage read from a source: one entry of a catalog, or a window of a manual's page"""
-
-    page: int | None
-    title: str
-    text: str
 
 
 @dataclass(frozen=True)
@@ -303,63 +288,8 @@ def read_source(source: AgentKnowledgeSource) -> list[Piece]:
         return read_file_pieces(source.filename or source.file.name, handle)
 
 
-def mark_failed(source: AgentKnowledgeSource, error: str) -> None:
-    _save_state(source, error=error)
-
-
-def _save_state(source: AgentKnowledgeSource, *, error: str) -> None:
-    source.index_error = error[:500]
-    source.indexed_at = None if error else datetime.now(UTC)
-    source.save(update_fields=["index_error", "indexed_at"])
-
-
 def index_source(source: AgentKnowledgeSource, llm: LanguageModel | None = None) -> str:
-    """
-    Read a source into passages, replacing any it had, then embed them. The source counts as indexed once its passages are
-    stored (they can be searched by keyword); embedding then adds the vectors batch by batch. An unreadable source is
-    marked failed rather than raising, and an embedding model that is down leaves the passages without vectors.
-    """
-    try:
-        pieces = read_source(source)[:MAX_CHUNKS_PER_SOURCE]
-        if not pieces:
-            raise UnreadableDocumentError("The source has no text to read (a scanned PDF needs OCR first).")
-    except UnreadableDocumentError as exc:
-        _save_state(source, error=str(exc))
-        return STATUS_FAILED
-    except OSError as exc:
-        logger.warning("Could not open agent knowledge source %s: %s", source.pk, exc)
-        _save_state(source, error="The file could not be opened.")
-        return STATUS_FAILED
-
-    with transaction.atomic():
-        source.chunks.all().delete()
-        for start in range(0, len(pieces), INSERT_BATCH_SIZE):
-            AgentKnowledgeChunk.objects.bulk_create(
-                [
-                    AgentKnowledgeChunk(source=source, seq=seq, page=piece.page, title=piece.title, text=piece.text)
-                    for seq, piece in enumerate(pieces[start : start + INSERT_BATCH_SIZE], start)
-                ]
-            )
-        _save_state(source, error="")
-
+    """Read a reference source into passages (see seed.agent.documents.index_chunks); returns its status"""
     # Whoever added the source is charged for reading it; a default added by no known user is the organization's alone
     meter = UsageMeter(source.organization_id, source.uploaded_by_id, AgentUsage.INDEXING)
-    try:
-        embed_source(source, llm, meter)
-    except AgentLLMError as exc:
-        logger.warning("Embedding agent knowledge source %s failed: %s", source.pk, exc)
-    finally:
-        meter.record()
-    return STATUS_INDEXED
-
-
-def embed_source(source: AgentKnowledgeSource, llm: LanguageModel | None = None, meter: UsageMeter | None = None) -> int:
-    """Embed the source's passages that have no vector from the model in use; returns how many were embedded"""
-    llm = llm or AgentLLM(meter=meter)
-    if not llm.has_semantic_search:
-        return 0
-    pending = source.chunks.exclude(embedding_id=llm.embedding_id).order_by("seq")
-    embedded = 0
-    while batch := list(pending[:EMBED_BATCH_SIZE]):
-        embedded += embed_chunks(llm, batch)
-    return embedded
+    return index_chunks(source, lambda: read_source(source), kind="source", limit=MAX_CHUNKS_PER_SOURCE, meter=meter, llm=llm)
