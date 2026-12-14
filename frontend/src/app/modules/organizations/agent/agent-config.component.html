@@ -134,10 +134,10 @@
           @if (agentConfig.budget; as budget) {
             <p
               class="mb-2 text-sm"
+              id="agent-budget"
               [class.text-red-700]="budget.exhausted"
               [class.text-amber-700]="budget.warning && !budget.exhausted"
               [attr.role]="budget.warning ? 'status' : null"
-              id="agent-budget"
             >
               {{
                 t('Tokens this month: {{spent}} of {{budget}} ({{share}})', {

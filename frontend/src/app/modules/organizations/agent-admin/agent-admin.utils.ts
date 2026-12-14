@@ -36,6 +36,12 @@ export type AgentAdminSort = {
 // Largest first
 export const DEFAULT_AGENT_ADMIN_SORT: AgentAdminSort = { active: 'tokens', direction: 'desc' }
 
+// The share of a budget spent; a budget of 0 is all spent
+export const agentBudgetShare = (spent: number, budget: number | null): number | null => {
+  if (budget === null) return null
+  return budget ? spent / budget : 1
+}
+
 export const toAgentAdminRow = (organization: AgentAdminOrganization): AgentAdminRow => {
   const { knowledge, documents } = organization
   return {
@@ -57,12 +63,6 @@ export const toAgentAdminRow = (organization: AgentAdminOrganization): AgentAdmi
     spentThisMonth: organization.spent_this_month ?? 0,
     budgetShare: agentBudgetShare(organization.spent_this_month ?? 0, organization.monthly_token_budget ?? null),
   }
-}
-
-// The share of a budget spent; a budget of 0 is all spent
-export const agentBudgetShare = (spent: number, budget: number | null): number | null => {
-  if (budget === null) return null
-  return budget ? spent / budget : 1
 }
 
 /**

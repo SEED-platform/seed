@@ -97,5 +97,5 @@ class BudgetTests(AgentAdminTestCase):
         self.spend(300)
         self.spend(50, when=timezone.now() - timedelta(days=40))
         self.client.login(**self.superuser_details)
-        row = next(item for item in self.client.get(self.url("admin-usage")).json()["organizations"] if item["id"] == self.org.id)
+        row = next(item for item in self.client.get(self.url("usage")).json()["organizations"] if item["id"] == self.org.id)
         self.assertEqual((row["monthly_token_budget"], row["spent_this_month"]), (1000, 300))

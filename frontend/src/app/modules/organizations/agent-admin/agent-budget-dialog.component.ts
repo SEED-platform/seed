@@ -41,8 +41,8 @@ export class AgentBudgetDialogComponent {
 
   save() {
     if (this.budget.invalid) return
-    const value = this.budget.value
-    this._dialogRef.close(value === null || (value as unknown) === '' ? null : Math.round(Number(value)))
+    const value: unknown = this.budget.value
+    this._dialogRef.close(value === null || value === '' ? null : Math.round(Number(value)))
   }
 
   cancel() {

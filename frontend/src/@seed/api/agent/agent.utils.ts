@@ -148,5 +148,7 @@ export const agentErrorMessage = (error: unknown): string | null => {
 }
 
 // Whether members can use a part of the agent: it is on for the organization, and its owner left that part on
-export const agentFeatureOn = (status: AgentStatus | null | undefined, feature: AgentFeature): boolean =>
-  !!status?.enabled && status.features?.[feature] !== false
+export const agentFeatureOn = (status: AgentStatus | null | undefined, feature: AgentFeature): boolean => {
+  if (!status?.enabled) return false
+  return status.features?.[feature] !== false
+}

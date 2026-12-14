@@ -46,6 +46,8 @@ from seed.tests.test_agent import FakeLLM
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.utils.organizations import create_organization, create_suborganization
 
+ALL_FEATURES_ON = {"property_questions": True, "inventory_questions": True, "efficiency_advice": True}
+
 
 def add_source(organization, name, text, *, kind=AgentKnowledgeSource.TRM, filename="manual.md", llm=None, default_key=""):
     source = AgentKnowledgeSource.objects.create(
@@ -372,7 +374,7 @@ class AgentKnowledgeViewTests(AccessLevelBaseTestCase):
 
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["agent"], {"enabled": True, "admin_disabled": False, "use_reference_library": True})
+        self.assertEqual(data["agent"], {**ALL_FEATURES_ON, "enabled": True, "admin_disabled": False, "use_reference_library": True})
         self.assertEqual([item["id"] for item in data["knowledge"]["sources"]], [source.id])
         self.assertEqual(data["knowledge"]["sources"][0]["kind"], "TRM")
         self.assertEqual(data["knowledge"]["sources"][0]["status"], "indexed")
@@ -382,9 +384,12 @@ class AgentKnowledgeViewTests(AccessLevelBaseTestCase):
 
     def test_owners_change_the_switches(self):
         response = self.put({"use_reference_library": False})
-        self.assertEqual(response.json()["agent"], {"enabled": True, "admin_disabled": False, "use_reference_library": False})
         self.assertEqual(
-            self.put({"enabled": False}).json()["agent"], {"enabled": False, "admin_disabled": False, "use_reference_library": False}
+            response.json()["agent"], {**ALL_FEATURES_ON, "enabled": True, "admin_disabled": False, "use_reference_library": False}
+        )
+        self.assertEqual(
+            self.put({"enabled": False}).json()["agent"],
+            {**ALL_FEATURES_ON, "enabled": False, "admin_disabled": False, "use_reference_library": False},
         )
         self.assertFalse(OrganizationAgent.objects.get(organization=self.org).enabled)
         self.assertFalse(OrganizationAgent.objects.get(organization=self.other_org).enabled is False)
@@ -457,7 +462,8 @@ class AgentKnowledgeViewTests(AccessLevelBaseTestCase):
         stored = Path(source.file.path)
         self.assertTrue(stored.exists())
 
-        response = self.client.delete(self.url("remove-source", source_id=source.id))
+        with self.captureOnCommitCallbacks(execute=True):  # the file goes once the deletion commits
+            response = self.client.delete(self.url("remove-source", source_id=source.id))
 
         self.assertEqual(response.status_code, 204)
         self.assertFalse(AgentKnowledgeSource.objects.filter(pk=source.pk).exists())

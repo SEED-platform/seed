@@ -16,8 +16,10 @@ export const DOCUMENT_EXTENSIONS: Record<string, PropertyDocumentExtension> = {
 // A feasibility report is a report to read
 export const FEASIBILITY_REPORT_EXTENSIONS: PropertyDocumentExtension[] = ['PDF', 'DOCX']
 
-export const documentExtension = (filename: string): PropertyDocumentExtension | undefined =>
-  DOCUMENT_EXTENSIONS[filename.split('.').pop()?.toLowerCase() ?? '']
+export const documentExtension = (filename: string): PropertyDocumentExtension | undefined => {
+  const dot = filename.lastIndexOf('.')
+  return dot < 0 ? undefined : DOCUMENT_EXTENSIONS[filename.slice(dot + 1).toLowerCase()]
+}
 
 @Component({
   selector: 'seed-detail-document-upload',

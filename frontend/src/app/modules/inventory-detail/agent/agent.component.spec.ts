@@ -67,7 +67,7 @@ describe('AgentComponent documents', () => {
     agentService = jasmine.createSpyObj<AgentService>('AgentService', ['listDocuments', 'reindexDocuments', 'askProperty'], {
       status$: of({ enabled: true, features }),
     })
-    agentService.listDocuments.and.returnValue(of([]))
+    agentService.listDocuments.and.returnValue(of<AgentDocument[]>([]))
     let component = create()
     expect(component.canAsk()).toBeFalse()
     expect(component.chatActions().length).toBe(2)

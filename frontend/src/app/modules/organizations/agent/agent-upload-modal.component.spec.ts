@@ -244,7 +244,7 @@ describe('AgentUploadModalComponent adding documents', () => {
   it('has the upload form: a file of the formats the agent reads, its kind (TRM or other) and name, and that it is private', async () => {
     await open()
 
-    expect(text()).toContain('Accepted files: PDF, TXT, MD, JSON, CSV')
+    expect(text()).toContain('Accepted files: PDF, DOCX, TXT, MD, JSON, CSV')
     expect(text()).toContain('The file is private to this organization.')
     expect(element().querySelector<HTMLInputElement>('input[type=file]').accept).toBe('.pdf,.docx,.txt,.md,.json,.csv')
     expect(component.kinds.map(({ value, label }) => [value, label])).toEqual([

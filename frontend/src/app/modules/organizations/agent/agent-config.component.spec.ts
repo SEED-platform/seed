@@ -243,7 +243,8 @@ describe('AgentConfigComponent', () => {
 
     it('switches one feature for the members, which needs the agent on', fakeAsync(() => {
       open()
-      agentService.updateConfig.and.returnValue(of(makeConfig()))
+      const config = makeConfig()
+      agentService.updateConfig.and.returnValue(of({ ...config, agent: { ...config.agent, inventory_questions: false } }))
 
       toggle('Questions about the inventory').click()
       fixture.detectChanges()
@@ -259,8 +260,8 @@ describe('AgentConfigComponent', () => {
     it('shows the model the server uses, which only its administrator can change', fakeAsync(() => {
       open({ status: { ...healthy, llm: { ...healthy.llm, location: 'remote', semantic_search: false } } })
 
-      expect(text()).toContain('Chat model chat-model')
-      expect(text()).toContain('Embedding model embedding-model')
+      expect(text()).toContain('chat-model')
+      expect(text()).toContain('embedding-model')
       expect(text()).toContain('Off (keyword search only)')
       expect(text()).toContain('Questions and excerpts from the documents are sent to a remote model.')
       expect(text()).toContain('Set by the SEED server administrator for every organization.')

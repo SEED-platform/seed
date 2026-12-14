@@ -2,8 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http'
 import type { AgentConfig, AgentEvent, AgentKnowledgeSource, AgentResultEvent } from './agent.types'
 import {
   agentEmbeddedFraction,
-  agentFeatureOn,
   agentErrorMessage,
+  agentFeatureOn,
   agentHasPendingSources,
   agentIsIndexing,
   applyAgentEvent,
