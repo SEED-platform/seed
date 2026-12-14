@@ -18,6 +18,14 @@ import { InventoryLabelHeaderComponent } from './label-header.component'
 const SHORTCUT_COLUMN_WIDTH = 34
 const SHORTCUT_COLUMN_PADDING = { paddingLeft: '0', paddingRight: '0' }
 
+// The shortcut columns the server sorts by (as `sorts` of the inventory request), with their headings
+export const SORTABLE_SHORTCUT_COLUMNS: Record<string, string> = {
+  merged_indicator: 'Merged',
+  meters_exist_indicator: 'Meters',
+  notes_count: 'Notes',
+  groups_indicator: 'Groups',
+}
+
 type ShortcutAction = 'detail' | 'notes' | 'meters'
 
 // Shortcut columns whose icon navigates somewhere (by click, or Enter/Space when the cell has keyboard focus)
@@ -256,10 +264,16 @@ export class InventoryGridComponent implements OnChanges {
   getShortcutColumns(): ColDef[] {
     const shortcutColumns = [
       this.buildInfoCell(),
-      this.buildShortcutColumn('merged_indicator', 'Merged', SHORTCUT_COLUMN_WIDTH, 'merge'),
-      this.buildShortcutColumn('meters_exist_indicator', 'Meters', SHORTCUT_COLUMN_WIDTH, 'bolt', 'meters'),
-      this.buildShortcutColumn('notes_count', 'Notes', SHORTCUT_COLUMN_WIDTH, 'mode_comment', 'notes'),
-      this.buildShortcutColumn('groups_indicator', 'Groups', SHORTCUT_COLUMN_WIDTH, 'workspaces'),
+      this.buildShortcutColumn('merged_indicator', SORTABLE_SHORTCUT_COLUMNS.merged_indicator, SHORTCUT_COLUMN_WIDTH, 'merge'),
+      this.buildShortcutColumn(
+        'meters_exist_indicator',
+        SORTABLE_SHORTCUT_COLUMNS.meters_exist_indicator,
+        SHORTCUT_COLUMN_WIDTH,
+        'bolt',
+        'meters',
+      ),
+      this.buildShortcutColumn('notes_count', SORTABLE_SHORTCUT_COLUMNS.notes_count, SHORTCUT_COLUMN_WIDTH, 'mode_comment', 'notes'),
+      this.buildShortcutColumn('groups_indicator', SORTABLE_SHORTCUT_COLUMNS.groups_indicator, SHORTCUT_COLUMN_WIDTH, 'workspaces'),
       this.buildLabelsCell(),
     ]
     // Pin shortcuts so user-pinned columns land after them in the pinned area. Their renderers show their values, which
@@ -284,7 +298,7 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   buildShortcutColumn(field: string, headerName: string, maxWidth: number, icon: string, action: string = null): ColDef {
-    return {
+    const column: ColDef = {
       field,
       headerName,
       headerTooltip: headerName,
@@ -300,6 +314,15 @@ export class InventoryGridComponent implements OnChanges {
       cellClass: 'overflow-hidden',
       cellRenderer: ({ value }) => this.actionRenderer({ value, icon, action, label: headerName }),
     }
+    if (!this._isSortableShortcut(field)) return column
+
+    // The records that have it first, then last, and then as they were
+    column.sortable = true
+    column.sortingOrder = ['desc', 'asc', null]
+    // Shows the saved sort again when the page is reloaded
+    const savedSort = this._savedSort(field)
+    if (savedSort) column.sort = savedSort
+    return column
   }
 
   buildInfoCell() {
@@ -415,6 +438,19 @@ export class InventoryGridComponent implements OnChanges {
   getShownLabels(labelIds: number[]): Label[] {
     if (!labelIds?.length) return []
     return labelIds.map((id) => this.labelMap[id]).filter((label) => label?.show_in_list)
+  }
+
+  // Tax lots have no meters to sort by
+  private _isSortableShortcut(field: string): boolean {
+    if (field === 'meters_exist_indicator') return this.type === 'properties'
+    return Object.hasOwn(SORTABLE_SHORTCUT_COLUMNS, field)
+  }
+
+  // The direction of the user's saved sort of a shortcut column, which the settings save as the field or its negative
+  private _savedSort(field: string): 'asc' | 'desc' | undefined {
+    const sorts = this.userSettings?.sorts?.[this.type] ?? []
+    if (sorts.includes(`-${field}`)) return 'desc'
+    return sorts.includes(field) ? 'asc' : undefined
   }
 
   private _syncSelectedRows(): void {

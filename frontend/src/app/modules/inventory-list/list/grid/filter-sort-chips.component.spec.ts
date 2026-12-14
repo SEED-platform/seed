@@ -51,3 +51,21 @@ describe('FilterSortChipsComponent removing chips', () => {
     expect(gridApi.applyColumnState).not.toHaveBeenCalled()
   })
 })
+
+describe('FilterSortChipsComponent sort chips', () => {
+  it('names a sort of a shortcut column by its heading', () => {
+    const component = new FilterSortChipsComponent()
+    component.type = 'properties'
+    component.columns = []
+    component.columnDefs = [{ field: 'site_eui_3', headerName: 'Site EUI' }]
+    component.userSettings = { sorts: { properties: ['-notes_count', 'meters_exist_indicator', '-site_eui_3'] } }
+
+    component.getSortChips()
+
+    expect(component.sortChips.map(({ original, displayName }) => [original, displayName])).toEqual([
+      ['notes_count', 'Notes desc'],
+      ['meters_exist_indicator', 'Meters asc'],
+      ['site_eui_3', 'Site EUI desc'],
+    ])
+  })
+})

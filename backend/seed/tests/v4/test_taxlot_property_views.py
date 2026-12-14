@@ -24,24 +24,32 @@ from seed.lib.superperms.orgs.models import Organization
 from seed.models import (
     DATA_STATE_MAPPING,
     VIEW_DETAIL,
+    VIEW_LIST_PROPERTY,
     VIEW_LIST_TAXLOT,
     Column,
     ColumnMappingProfile,
     DerivedColumn,
+    InventoryGroupMapping,
+    Meter,
     Property,
+    PropertyAuditLog,
     PropertyState,
     PropertyView,
     StatusLabel,
     TaxLot,
+    TaxLotAuditLog,
     TaxLotProperty,
     TaxLotState,
     TaxLotView,
 )
+from seed.models.auditlog import AUDIT_USER_EDIT
 from seed.serializers.columns import ColumnSerializer
 from seed.test_helpers.fake import (
     FakeColumnFactory,
     FakeColumnListProfileFactory,
     FakeCycleFactory,
+    FakeInventoryGroupFactory,
+    FakeNoteFactory,
     FakePropertyFactory,
     FakePropertyStateFactory,
     FakePropertyViewFactory,
@@ -1186,6 +1194,88 @@ class RelatedTests(AccessLevelBaseTestCase):
     def test_related_sort_is_ignored(self):
         # Related columns aren't sortable, and PropertyState has no jurisdiction_tax_lot_id
         self.assertEqual(self.get_property_results(sorts=[f"-{self.jtlid_name}"]), ["pm-1a", "pm-1b", "pm-2", "pm-3"])
+
+
+class IndicatorSortTests(AccessLevelBaseTestCase):
+    """The grid's shortcut columns (merged, meters, notes and groups) sort the records that have them first or last"""
+
+    def setUp(self):
+        super().setUp()
+        self.cycle = FakeCycleFactory(organization=self.org, user=self.root_owner_user).get_cycle(
+            start=datetime(2001, 1, 1), end=datetime(2002, 1, 1)
+        )
+        notes = FakeNoteFactory(organization=self.org, user=self.root_owner_user)
+        groups = FakeInventoryGroupFactory(organization=self.org)
+        property_group = groups.get_inventory_group(inventory_type=VIEW_LIST_PROPERTY, name="Properties")
+        taxlot_group = groups.get_inventory_group(inventory_type=VIEW_LIST_TAXLOT, name="Tax lots")
+
+        # In the order they were made: nothing, two notes, a meter and a group, merged, and one note
+        property_view_factory = FakePropertyViewFactory(organization=self.org)
+        self.a, self.b, self.c, self.d, self.e = (
+            property_view_factory.get_property_view(cycle=self.cycle, pm_property_id=f"pm-{name}") for name in "abcde"
+        )
+        notes.get_note(property_view=self.b)
+        notes.get_note(property_view=self.b)
+        notes.get_note(property_view=self.e)
+        Meter.objects.create(property=self.c.property, source=Meter.PORTFOLIO_MANAGER, source_id="meter", type=Meter.ELECTRICITY_GRID)
+        InventoryGroupMapping.objects.create(property=self.c.property, group=property_group)
+        # Only a merge counts as merged
+        PropertyAuditLog.objects.create(
+            organization=self.org, state=self.a.state, view=self.a, name="Manual Edit", record_type=AUDIT_USER_EDIT
+        )
+        PropertyAuditLog.objects.create(
+            organization=self.org, state=self.d.state, view=self.d, name="Manual Match", record_type=AUDIT_USER_EDIT
+        )
+
+        # Of tax lots: nothing, a note and a group, and merged
+        taxlot_view_factory = FakeTaxLotViewFactory(organization=self.org)
+        self.x, self.y, self.z = (
+            taxlot_view_factory.get_taxlot_view(cycle=self.cycle, jurisdiction_tax_lot_id=f"jt-{name}") for name in "xyz"
+        )
+        notes.get_note(taxlot_view=self.y)
+        InventoryGroupMapping.objects.create(taxlot=self.y.taxlot, group=taxlot_group)
+        TaxLotAuditLog.objects.create(
+            organization=self.org, state=self.z.state, view=self.z, name="System Match", record_type=AUDIT_USER_EDIT
+        )
+
+    def view_ids(self, inventory_type, sorts, **query):
+        query_string = {
+            "cycle": self.cycle.id,
+            "inventory_type": inventory_type,
+            "include_related": False,
+            "organization_id": self.org.id,
+            **query,
+        }
+        url = reverse("api:v4:tax_lot_properties-filter") + "?" + urlencode(query_string)
+        response = self.client.post(url, data={"sorts": sorts}, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        key = "property_view_id" if inventory_type == "property" else "taxlot_view_id"
+        return [result[key] for result in response.json()["results"]]
+
+    def test_properties_with_an_indicator_are_first_when_descending_and_last_when_ascending(self):
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        self.assertEqual(self.view_ids("property", ["-merged_indicator"]), [d, a, b, c, e])
+        self.assertEqual(self.view_ids("property", ["merged_indicator"]), [a, b, c, e, d])
+        for sort in ("meters_exist_indicator", "groups_indicator"):
+            with self.subTest(sort=sort):
+                self.assertEqual(self.view_ids("property", [f"-{sort}"]), [c, a, b, d, e])
+                self.assertEqual(self.view_ids("property", [sort]), [a, b, d, e, c])
+
+    def test_properties_with_more_notes_come_before_those_with_fewer(self):
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        self.assertEqual(self.view_ids("property", ["-notes_count"]), [b, e, a, c, d])
+        self.assertEqual(self.view_ids("property", ["notes_count"]), [a, c, d, e, b])
+
+    def test_tax_lots_sort_by_their_indicators_and_have_no_meters(self):
+        x, y, z = (view.id for view in (self.x, self.y, self.z))
+        self.assertEqual(self.view_ids("taxlot", ["-notes_count"]), [y, x, z])
+        self.assertEqual(self.view_ids("taxlot", ["-groups_indicator"]), [y, x, z])
+        self.assertEqual(self.view_ids("taxlot", ["-merged_indicator"]), [z, x, y])
+        self.assertCountEqual(self.view_ids("taxlot", ["-meters_exist_indicator"]), [x, y, z])
+
+    def test_records_with_equal_indicators_keep_their_order_from_page_to_page(self):
+        pages = [self.view_ids("property", ["-merged_indicator"], page=page, per_page=2) for page in (1, 2, 3)]
+        self.assertEqual(pages, [[self.d.id, self.a.id], [self.b.id, self.c.id], [self.e.id]])
 
 
 class RoundHalfEvenTests(TestCase):

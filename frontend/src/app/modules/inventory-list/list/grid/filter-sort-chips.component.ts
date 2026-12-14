@@ -8,6 +8,7 @@ import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/
 import { MaterialImports } from '@seed/materials'
 import type { FilterSortChip, FiltersSorts, InventoryType } from '../../../inventory/inventory.types'
 import type { LabelOperator, LabelSelections } from './filter-group/filter-group-selector.component'
+import { SORTABLE_SHORTCUT_COLUMNS } from './grid.component'
 
 export type LabelChip = {
   id: number;
@@ -89,6 +90,12 @@ export class FilterSortChipsComponent implements OnChanges {
         this.sortChips.push({
           field: colDef.field,
           displayName: `${colDef.headerName} ${direction}`,
+          original: sort,
+        })
+      } else if (Object.hasOwn(SORTABLE_SHORTCUT_COLUMNS, sort)) {
+        this.sortChips.push({
+          field: sort,
+          displayName: `${SORTABLE_SHORTCUT_COLUMNS[sort]} ${direction}`,
           original: sort,
         })
       } else {

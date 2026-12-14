@@ -186,4 +186,81 @@ describe('InventoryGridComponent server-side filtering', () => {
 
     expect(component.gridApi.getFilterModel()).toEqual(excludingFilters)
   })
+
+  describe('sorting by a shortcut column', () => {
+    const headerIcon = (colId: string) => {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`.ag-header-cell[col-id="${colId}"] seed-icon-header`)
+    }
+    const sortOf = (colId: string) => component.gridApi.getColumnState().find((state) => state.colId === colId)?.sort ?? null
+    const clickHeader = async (colId: string) => {
+      headerIcon(colId).click()
+      fixture.detectChanges()
+      await fixture.whenStable()
+    }
+    const newRows = async () => {
+      fixture.componentRef.setInput('rowData', rowData.map((row) => ({ ...row })))
+      fixture.detectChanges()
+      await fixture.whenStable()
+    }
+
+    it('shows the records that have it first, then last, then as they were', async () => {
+      const emitted: string[][] = []
+      component.filterSortChange.subscribe(({ sorts }) => emitted.push(sorts))
+
+      await clickHeader('notes_count')
+      expect([sortOf('notes_count'), emitted.at(-1)]).toEqual(['desc', ['-notes_count']])
+      await clickHeader('notes_count')
+      expect([sortOf('notes_count'), emitted.at(-1)]).toEqual(['asc', ['notes_count']])
+      await clickHeader('notes_count')
+      expect([sortOf('notes_count'), emitted.at(-1)]).toEqual([null, []])
+    })
+
+    it('has each of the merged, meters, notes and groups columns sort', async () => {
+      for (const colId of ['merged_indicator', 'meters_exist_indicator', 'notes_count', 'groups_indicator']) {
+        await clickHeader(colId)
+        expect(sortOf(colId)).withContext(colId).toBe('desc')
+        expect(headerIcon(colId).textContent).withContext(colId).toContain('arrow_downward')
+      }
+    })
+
+    it('sorts with Enter on the focused heading', async () => {
+      component.gridApi.setFocusedHeader('meters_exist_indicator')
+      const header = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.ag-header-cell[col-id="meters_exist_indicator"]')
+      header.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await fixture.whenStable()
+
+      expect(sortOf('meters_exist_indicator')).toBe('desc')
+    })
+
+    it("replaces another column's sort", async () => {
+      component.gridApi.applyColumnState({ state: [{ colId: 'address_line_1_1', sort: 'asc' }] })
+      await clickHeader('merged_indicator')
+
+      expect(sortOf('address_line_1_1')).toBeNull()
+      expect(sortOf('merged_indicator')).toBe('desc')
+    })
+
+    it('keeps the sort when a new page arrives, and shows a saved one again', async () => {
+      await clickHeader('groups_indicator')
+      await newRows()
+      expect(sortOf('groups_indicator')).toBe('desc')
+
+      // e.g., after a reload
+      TestBed.resetTestingModule()
+      await createGrid(rowData)
+      fixture.componentRef.setInput('userSettings', { sorts: { properties: ['notes_count'] } })
+      await newRows()
+      expect(sortOf('notes_count')).toBe('asc')
+    })
+
+    it('leaves the other columns of shortcuts unsorted, and tax lots without meters to sort by', async () => {
+      expect(component.gridApi.getColumn('property_view_id').isSortable()).toBeFalse()
+      expect(component.gridApi.getColumn('labels').isSortable()).toBeFalse()
+
+      fixture.componentRef.setInput('type', 'taxlots')
+      await newRows()
+      expect(component.gridApi.getColumn('meters_exist_indicator').isSortable()).toBeFalse()
+      expect(component.gridApi.getColumn('notes_count').isSortable()).toBeTrue()
+    })
+  })
 })
