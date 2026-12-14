@@ -12,7 +12,7 @@ const column = (column_name: string, display_name: string, table_name: Column['t
 
 describe('DataQualityInventoryTableComponent', () => {
   const setup = async () => {
-    const open = jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(null) })
+    const open = vi.fn().mockName('open').mockReturnValue({ afterClosed: () => of(null) })
     const propertyColumns = [column('custom_id_1', 'Custom ID 1', 'PropertyState'), column('custom_id_1', 'Custom ID 1 (Tax Lot)', 'TaxLotState')]
     const taxLotColumns = [column('custom_id_1', 'Custom ID 1', 'TaxLotState'), column('custom_id_1', 'Custom ID 1 (Property)', 'PropertyState')]
     await TestBed.configureTestingModule({
@@ -47,7 +47,7 @@ describe('DataQualityInventoryTableComponent', () => {
     const { component, open } = await setup()
     component.type = 'properties'
     component.editRule({ id: 1, field: 'custom_id_1' } as Rule)
-    const [modal, config] = open.calls.mostRecent().args as [unknown, { data: { tableName: string } }]
+    const [modal, config] = vi.mocked(open).mock.lastCall as [unknown, { data: { tableName: string } }]
     expect(modal).toBe(FormModalComponent)
     expect(config.data.tableName).toBe('PropertyState')
   })

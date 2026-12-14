@@ -14,7 +14,7 @@ import { ModalHeaderComponent } from './modal-header.component'
   `,
 })
 class HostComponent {
-  close = jasmine.createSpy('close')
+  close = vi.fn().mockName('close')
 }
 
 describe('ModalHeaderComponent', () => {
@@ -36,12 +36,17 @@ describe('ModalHeaderComponent', () => {
 
     expect(fixture.componentInstance.close).toHaveBeenCalled()
 
+    // jsdom has no layout, so give both controls a box to pass the CDK's visibility check
+    const firstField = host.querySelector<HTMLInputElement>('#first-field')
+    const box = [new DOMRect()] as unknown as DOMRectList
+    vi.spyOn(button, 'getClientRects').mockReturnValue(box)
+    vi.spyOn(firstField, 'getClientRects').mockReturnValue(box)
     button.focus()
     const header = fixture.debugElement.query((de) => de.componentInstance instanceof ModalHeaderComponent)
       .componentInstance as ModalHeaderComponent
     header.moveInitialFocusPastClose()
 
-    expect(document.activeElement).toBe(host.querySelector('#first-field'))
+    expect(document.activeElement).toBe(firstField)
     fixture.destroy()
   })
 })

@@ -1,4 +1,5 @@
 import type { GridApi } from 'ag-grid-community'
+import type { MockedObject } from 'vitest'
 import type { FiltersSorts } from '../../../inventory/inventory.types'
 import { FilterSortChipsComponent } from './filter-sort-chips.component'
 
@@ -8,13 +9,18 @@ describe('FilterSortChipsComponent removing chips', () => {
     removed_column_2: { filterType: 'number', type: 'equals', filter: 1 },
   }
   let component: FilterSortChipsComponent
-  let gridApi: jasmine.SpyObj<GridApi>
+  let gridApi: MockedObject<GridApi>
   let removed: FiltersSorts[]
 
   beforeEach(() => {
-    gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['getFilterModel', 'setFilterModel', 'getColumnState', 'applyColumnState'])
-    gridApi.getFilterModel.and.returnValue({ address_line_1_1: { ...filters.address_line_1_1 } })
-    gridApi.getColumnState.and.returnValue([{ colId: 'site_eui_3', sort: 'desc' }])
+    gridApi = {
+      getFilterModel: vi.fn().mockName('GridApi.getFilterModel'),
+      setFilterModel: vi.fn().mockName('GridApi.setFilterModel'),
+      getColumnState: vi.fn().mockName('GridApi.getColumnState'),
+      applyColumnState: vi.fn().mockName('GridApi.applyColumnState'),
+    } as unknown as MockedObject<GridApi>
+    gridApi.getFilterModel.mockReturnValue({ address_line_1_1: { ...filters.address_line_1_1 } })
+    gridApi.getColumnState.mockReturnValue([{ colId: 'site_eui_3', sort: 'desc' }])
     component = new FilterSortChipsComponent()
     component.gridApi = gridApi
     component.type = 'properties'

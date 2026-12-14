@@ -8,7 +8,7 @@ import { BuildingFilesGridComponent } from './building-files-grid.component'
 
 describe('BuildingFilesGridComponent', () => {
   it('downloads building files with the media service', async () => {
-    const download = jasmine.createSpy('download').and.returnValue(of(undefined))
+    const download = vi.fn().mockName('download').mockReturnValue(of(undefined))
     await TestBed.configureTestingModule({
       imports: [BuildingFilesGridComponent],
       providers: [
@@ -31,6 +31,6 @@ describe('BuildingFilesGridComponent', () => {
 
     component.onCellClicked({ colDef: { field: 'actions' }, data: component.rowData[0] } as CellClickedEvent)
 
-    expect(download).toHaveBeenCalledOnceWith('/media/buildingsync_files/building.xml', 'building.xml')
+    expect(download).toHaveBeenCalledExactlyOnceWith('/media/buildingsync_files/building.xml', 'building.xml')
   })
 })

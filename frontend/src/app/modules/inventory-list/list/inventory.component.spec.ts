@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
 import { of, Subject } from 'rxjs'
-import type { FilterGroup, FilterGroupService, InventoryService } from '@seed/api'
+import type { Mock, MockedObject } from 'vitest'
+import type { FilterGroup } from '@seed/api'
 import type { Profile } from 'app/modules/inventory'
 import { FilterGroupSelectorComponent, FilterSortChipsComponent, InventoryGridControlsComponent } from './grid'
 import { applyColumnProfile, InventoryComponent, savedFilterModel, updatePageSelection, withLoadingOverlay } from './inventory.component'
@@ -94,7 +95,10 @@ describe('InventoryComponent saved filters', () => {
 describe('InventoryComponent saved sorts', () => {
   it('sorts the next column defs without reporting a sort change', () => {
     const columnDefs: ColDef[] = [{ field: 'address_line_1_1' }, { field: 'site_eui_2' }, { field: 'gross_floor_area_3' }]
-    const gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['applyColumnState', 'onSortChanged'])
+    const gridApi = {
+      applyColumnState: vi.fn().mockName('GridApi.applyColumnState'),
+      onSortChanged: vi.fn().mockName('GridApi.onSortChanged'),
+    }
     const component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
       type: 'properties',
       columnDefs,
@@ -116,7 +120,7 @@ describe('InventoryComponent filter and sort changes', () => {
     Building: { filterType: 'text', type: 'equals', filter: 'A' },
   }
   let component: InventoryComponent
-  let refresh: jasmine.Spy
+  let refresh: Mock
 
   beforeEach(() => {
     // Without Angular, which these handlers don't use
@@ -129,7 +133,7 @@ describe('InventoryComponent filter and sort changes', () => {
       userSettings: { filters: { properties: structuredClone(filters) }, sorts: { properties: ['-site_eui_2'] } },
       requestedFilterSorts: { filters: structuredClone(filters), sorts: ['-site_eui_2'] },
     })
-    refresh = spyOn(component.refreshInventory$, 'next')
+    refresh = vi.spyOn(component.refreshInventory$, 'next').mockReturnValue(undefined)
   })
 
   it('keeps the loaded inventory for the filters and sorts it has, in any order', () => {
@@ -216,9 +220,12 @@ describe('InventoryComponent filter and sort changes', () => {
     })
 
     it("deletes a removed chip's", () => {
-      const gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['getFilterModel', 'getColumnState'])
-      gridApi.getFilterModel.and.callFake(() => structuredClone(filters))
-      gridApi.getColumnState.and.returnValue([{ colId: 'site_eui_2', sort: 'asc' }])
+      const gridApi = {
+        getFilterModel: vi.fn().mockName('GridApi.getFilterModel'),
+        getColumnState: vi.fn().mockName('GridApi.getColumnState'),
+      }
+      gridApi.getFilterModel.mockImplementation(() => structuredClone(filters))
+      gridApi.getColumnState.mockReturnValue([{ colId: 'site_eui_2', sort: 'asc' }])
       const chips = Object.assign(new FilterSortChipsComponent(), { gridApi, type: 'properties', userSettings: component.userSettings })
       // As the template routes them, apart from the grid's events
       chips.savedFilterSortRemoved.subscribe((filtersSorts) => {
@@ -230,12 +237,14 @@ describe('InventoryComponent filter and sort changes', () => {
       chips.removeSort('removed_column_3')
 
       expect(refresh).toHaveBeenCalledTimes(3)
-      expect(component.requestedFilterSorts).toEqual({ filters, sorts: ['site_eui_2'] })
-      expect(component.userSettings).toEqual({ filters: { properties: filters }, sorts: { properties: ['site_eui_2'] } })
+      expect(component.requestedFilterSorts).toStrictEqual({ filters, sorts: ['site_eui_2'] })
+      expect(component.userSettings).toStrictEqual({ filters: { properties: filters }, sorts: { properties: ['site_eui_2'] } })
     })
 
     it('deletes them when resetting the grid', () => {
-      const gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['setFilterModel'])
+      const gridApi = {
+        setFilterModel: vi.fn().mockName('GridApi.setFilterModel'),
+      }
       const controls = Object.assign(Object.create(InventoryGridControlsComponent.prototype) as InventoryGridControlsComponent, {
         gridApi,
         userSettings: component.userSettings,
@@ -247,13 +256,15 @@ describe('InventoryComponent filter and sort changes', () => {
       component.onGridFilterSortChange({ filters: {}, sorts: [] })
 
       expect(refresh).toHaveBeenCalledTimes(2)
-      expect(component.requestedFilterSorts).toEqual({ filters: {}, sorts: [] })
-      expect(component.filters).toEqual({})
+      expect(component.requestedFilterSorts).toStrictEqual({ filters: {}, sorts: [] })
+      expect(component.filters).toStrictEqual({})
       expect(component.sorts).toEqual([])
     })
 
     it("keeps a filter group's filters the grid can't show, e.g., the legacy UI's", () => {
-      const gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['setFilterModel'])
+      const gridApi = {
+        setFilterModel: vi.fn().mockName('GridApi.setFilterModel'),
+      } as unknown as MockedObject<GridApi>
       component.gridApi = gridApi
       const queryDict = { address_line_1_1: { filterType: 'text', type: 'equals', filter: 'Oak' }, ...hiddenFilters }
       component.onFilterGroupApplied({ query_dict: structuredClone(queryDict) })
@@ -261,14 +272,16 @@ describe('InventoryComponent filter and sort changes', () => {
       component.requestedFilterSorts = structuredClone({ filters: component.filters, sorts: component.sorts })
       component.onGridFilterSortChange({ filters: { address_line_1_1: queryDict.address_line_1_1 }, sorts: ['site_eui_2'] })
 
-      expect(gridApi.setFilterModel).toHaveBeenCalledOnceWith({ address_line_1_1: queryDict.address_line_1_1 })
+      expect(gridApi.setFilterModel).toHaveBeenCalledExactlyOnceWith({ address_line_1_1: queryDict.address_line_1_1 })
       expect(refresh).not.toHaveBeenCalled()
       expect(component.filters).toEqual(queryDict)
     })
 
     it('keeps them when deselecting a filter group', () => {
-      const gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['getFilterModel'])
-      gridApi.getFilterModel.and.returnValue(structuredClone(filters))
+      const gridApi = {
+        getFilterModel: vi.fn().mockName('GridApi.getFilterModel'),
+      } as unknown as MockedObject<GridApi>
+      gridApi.getFilterModel.mockReturnValue(structuredClone(filters))
       component.gridApi = gridApi
       component.onFilterGroupApplied(null)
 
@@ -276,9 +289,12 @@ describe('InventoryComponent filter and sort changes', () => {
     })
 
     it('saves them in filter groups', () => {
-      const filterGroupService = jasmine.createSpyObj<FilterGroupService>('FilterGroupService', ['create', 'update'])
-      filterGroupService.create.and.returnValue(of({ id: 2, name: 'New' } as FilterGroup))
-      filterGroupService.update.and.returnValue(of({ id: 1, name: 'Saved' } as FilterGroup))
+      const filterGroupService = {
+        create: vi.fn().mockName('FilterGroupService.create'),
+        update: vi.fn().mockName('FilterGroupService.update'),
+      }
+      filterGroupService.create.mockReturnValue(of({ id: 2, name: 'New' } as FilterGroup))
+      filterGroupService.update.mockReturnValue(of({ id: 1, name: 'Saved' } as FilterGroup))
       const selector = Object.create(FilterGroupSelectorComponent.prototype) as FilterGroupSelectorComponent
       Object.assign(selector, {
         _dialog: { open: () => ({ afterClosed: () => of('New') }) },
@@ -296,16 +312,20 @@ describe('InventoryComponent filter and sort changes', () => {
       selector.saveFilterGroup()
       selector.newFilterGroup()
 
-      expect(filterGroupService.update).toHaveBeenCalledOnceWith(1, 1, jasmine.objectContaining({ query_dict: savedFilters }))
-      expect(filterGroupService.create).toHaveBeenCalledOnceWith(1, jasmine.objectContaining({ query_dict: savedFilters }))
+      expect(filterGroupService.update).toHaveBeenCalledExactlyOnceWith(1, 1, expect.objectContaining({ query_dict: savedFilters }))
+      expect(filterGroupService.create).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({ query_dict: savedFilters }))
     })
 
     it("shows them on the columns a load adds, e.g., a new profile's", () => {
-      const gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['setFilterModel'])
-      const inventoryService = jasmine.createSpyObj<InventoryService>('InventoryService', ['getAgInventory'])
+      const gridApi = {
+        setFilterModel: vi.fn().mockName('GridApi.setFilterModel'),
+      } as unknown as MockedObject<GridApi>
+      const inventoryService = {
+        getAgInventory: vi.fn().mockName('InventoryService.getAgInventory'),
+      }
       // With the column outside the previous profile, and without address_line_1_1
       const columnDefs: ColDef[] = [{ field: 'site_eui_2' }, { field: 'removed_column_3' }]
-      inventoryService.getAgInventory.and.callFake(() => of({ results: [], column_defs: structuredClone(columnDefs) }))
+      inventoryService.getAgInventory.mockImplementation(() => of({ results: [], column_defs: structuredClone(columnDefs) }))
       Object.assign(component, {
         _injector: TestBed.inject(Injector),
         _inventoryService: inventoryService,
@@ -325,9 +345,12 @@ describe('InventoryComponent filter and sort changes', () => {
 
       load()
       expect(component.columnDefs.map(({ sort }) => sort)).toEqual(['asc', 'desc'])
-      expect(gridApi.setFilterModel).toHaveBeenCalledOnceWith({ Building: filters.Building, removed_column_3: hiddenFilters.removed_column_3 })
+      expect(gridApi.setFilterModel).toHaveBeenCalledExactlyOnceWith({ Building: filters.Building, removed_column_3: hiddenFilters.removed_column_3 })
       // As the grid then reports them, having dropped address_line_1_1's filter with its column
-      component.onGridFilterSortChange({ filters: gridApi.setFilterModel.calls.mostRecent().args[0], sorts: ['site_eui_2', '-removed_column_3'] })
+      component.onGridFilterSortChange({
+        filters: gridApi.setFilterModel.mock.lastCall[0],
+        sorts: ['site_eui_2', '-removed_column_3'],
+      })
       expect(refresh).not.toHaveBeenCalled()
       expect(component.userSettings).toEqual({ filters: { properties: savedFilters }, sorts: { properties: savedSorts } })
 
@@ -337,7 +360,7 @@ describe('InventoryComponent filter and sort changes', () => {
 
       // But on the first load, even without API columns (e.g., for the access level columns' filters)
       component.columnDefs = []
-      inventoryService.getAgInventory.and.returnValue(of({ results: [], column_defs: [] }))
+      inventoryService.getAgInventory.mockReturnValue(of({ results: [], column_defs: [] }))
       load()
       expect(gridApi.setFilterModel).toHaveBeenCalledWith({ Building: filters.Building })
     })
@@ -345,15 +368,15 @@ describe('InventoryComponent filter and sort changes', () => {
 })
 
 describe('withLoadingOverlay', () => {
-  let setGridOption: jasmine.Spy
+  let setGridOption: Mock
   let withOverlay: <T>(load$: Observable<T>) => Observable<T>
 
   beforeEach(() => {
-    setGridOption = jasmine.createSpy('setGridOption')
+    setGridOption = vi.fn().mockName('setGridOption')
     withOverlay = withLoadingOverlay(() => ({ setGridOption, isDestroyed: () => false }) as unknown as GridApi)
   })
 
-  const loading = () => setGridOption.calls.mostRecent().args as [string, boolean]
+  const loading = () => vi.mocked(setGridOption).mock.lastCall as [string, boolean]
 
   it('shows until every overlapping load ends', () => {
     const first = new Subject<null>()

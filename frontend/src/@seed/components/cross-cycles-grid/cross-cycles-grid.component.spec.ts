@@ -4,6 +4,7 @@ import { Router } from '@angular/router'
 import { TranslocoService } from '@jsverse/transloco'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs'
+import type { Mock } from 'vitest'
 import type { Column, CurrentUser, Cycle, Organization, OrganizationUserResponse } from '@seed/api'
 import { ColumnService, CycleService, InventoryService, OrganizationService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
@@ -15,10 +16,10 @@ describe('CrossCyclesGridComponent', () => {
   let filterPresent: boolean
   let sortActive: boolean
   let saveSucceeds: boolean
-  let filterByCycle: jasmine.Spy
+  let filterByCycle: Mock
   let cycleService: { cycles$: BehaviorSubject<Cycle[]> }
   let userService: { currentUser$: unknown }
-  let getAgInventory: jasmine.Spy
+  let getAgInventory: Mock
 
   // Cycle ids deliberately out of start-date order
   const cycles = [
@@ -43,11 +44,13 @@ describe('CrossCyclesGridComponent', () => {
     filterPresent = false
     sortActive = false
     saveSucceeds = true
-    filterByCycle = jasmine.createSpy('filterByCycle').and.returnValue(of(dataByCycle))
+    filterByCycle = vi.fn().mockName('filterByCycle').mockReturnValue(of(dataByCycle))
     // a different row per cycle (requested in selectedCycleIds order: 1, then 2)
-    getAgInventory = jasmine
-      .createSpy('getAgInventory')
-      .and.returnValues(of({ results: [{ id: 7, site_eui_56: 10 }] }), of({ results: [{ id: 7, site_eui_56: 20 }] }))
+    getAgInventory = vi
+      .fn()
+      .mockName('getAgInventory')
+      .mockReturnValueOnce(of({ results: [{ id: 7, site_eui_56: 10 }] }))
+      .mockReturnValueOnce(of({ results: [{ id: 7, site_eui_56: 20 }] }))
     cycleService = { cycles$: new BehaviorSubject(cycles) }
     userService = {
       currentUser$: of({ settings: { profile: { list: {} }, crossCycles: { properties: [1, 2] } } } as unknown as CurrentUser),
@@ -81,7 +84,7 @@ describe('CrossCyclesGridComponent', () => {
       setGridOption: () => undefined,
       getRowNode: (id: string) => ({ rowIndex: component.rowData.findIndex((r) => component.getRowId(r) === id) }),
       ensureIndexVisible: () => undefined,
-      setFocusedCell: jasmine.createSpy('setFocusedCell'),
+      setFocusedCell: vi.fn().mockName('setFocusedCell'),
     } as unknown as GridApi
     component.getDependencies(org).subscribe()
   })
@@ -182,7 +185,7 @@ describe('CrossCyclesGridComponent', () => {
     sortActive = true
     component.onFilterOrSortChanged()
 
-    expect(component.rowData.every((r) => !r._isGroup)).toBeTrue()
+    expect(component.rowData.every((r) => !r._isGroup)).toBe(true)
     expect(component.rowData.length).toBe(3)
 
     sortActive = false
@@ -203,13 +206,13 @@ describe('CrossCyclesGridComponent', () => {
     filterPresent = false
     component.onFilterOrSortChanged()
 
-    expect(component.rowData.every((r) => !r._isGroup)).toBeTrue()
+    expect(component.rowData.every((r) => !r._isGroup)).toBe(true)
 
     filterPresent = true
     sortActive = false
     component.onFilterOrSortChanged()
 
-    expect(component.rowData.every((r) => !r._isGroup)).toBeTrue()
+    expect(component.rowData.every((r) => !r._isGroup)).toBe(true)
   })
 
   it('rebuilds grouped rows when the grid was destroyed (e.g. after deselecting every cycle)', () => {
@@ -221,7 +224,7 @@ describe('CrossCyclesGridComponent', () => {
     } as unknown as GridApi
     component.setGrid().subscribe()
 
-    expect(component.error).toBeFalse()
+    expect(component.error).toBe(false)
     expect(component.rowData.map((r) => [r.id, r._isGroup])).toEqual([
       [7, true],
       [8, true],
@@ -236,10 +239,13 @@ describe('CrossCyclesGridComponent', () => {
     per_page: '1',
   })
   const agInventoryCalls = () =>
-    (getAgInventory.calls.allArgs() as [string, unknown][]).map(([params, data]) => [Object.fromEntries(new URLSearchParams(params)), data])
+    (vi.mocked(getAgInventory).mock.calls as [string, unknown][]).map(([params, data]) => [
+      Object.fromEntries(new URLSearchParams(params)),
+      data,
+    ])
 
   it('in property detail mode, fetches only the linked property, one filter call per cycle', () => {
-    filterByCycle.calls.reset()
+    filterByCycle.mockClear()
     component.mode = 'detail'
     component.linkingId = 7
     component.setGrid().subscribe()
@@ -268,27 +274,28 @@ describe('CrossCyclesGridComponent', () => {
   })
 
   it('in property detail mode, shows the error state when any cycle request fails', () => {
-    getAgInventory.and.returnValues(
-      of({ results: [{ id: 7 }] }),
-      throwError(() => new Error('filter failed')),
-    )
+    // Replace the default responses from beforeEach
+    getAgInventory
+      .mockReset()
+      .mockReturnValueOnce(of({ results: [{ id: 7 }] }))
+      .mockReturnValueOnce(throwError(() => new Error('filter failed')))
     component.mode = 'detail'
     component.linkingId = 7
     component.setGrid().subscribe()
 
-    expect(component.error).toBeTrue()
+    expect(component.error).toBe(true)
     expect(component.rowData).toEqual([])
   })
 
   it('in tax lot detail mode, uses filterByCycle and keeps only the linked record', () => {
-    filterByCycle.calls.reset()
+    filterByCycle.mockClear()
     component.type = 'taxlots'
     component.mode = 'detail'
     component.linkingId = 7
     component.setGrid().subscribe()
 
     expect(getAgInventory).not.toHaveBeenCalled()
-    expect(filterByCycle).toHaveBeenCalledOnceWith(1, undefined, [1, 2], 'taxlots')
+    expect(filterByCycle).toHaveBeenCalledExactlyOnceWith(1, undefined, [1, 2], 'taxlots')
     expect(component.rowData.map((r) => [r.id, r.cycle_name])).toEqual([
       [7, '2022'],
       [7, '2023'],
@@ -296,38 +303,38 @@ describe('CrossCyclesGridComponent', () => {
   })
 
   it('saves a new cycle selection and reloads the grid', () => {
-    filterByCycle.calls.reset()
+    filterByCycle.mockClear()
     component.selectedCycleIds = [2]
     component.onSelectCycleClosed()
 
     expect(component.currentUser.settings.crossCycles.properties).toEqual([2])
-    expect(filterByCycle).toHaveBeenCalledOnceWith(1, undefined, [2], 'properties')
+    expect(filterByCycle).toHaveBeenCalledExactlyOnceWith(1, undefined, [2], 'properties')
   })
 
   it('applies only the latest reload when cycle changes overlap', () => {
     const firstReload$ = new Subject<CrossCyclesResponse>()
     const secondReload$ = new Subject<CrossCyclesResponse>()
-    filterByCycle.and.returnValues(firstReload$, secondReload$)
+    filterByCycle.mockReturnValueOnce(firstReload$).mockReturnValueOnce(secondReload$)
     component.selectedCycleIds = [2]
     component.onSelectCycleClosed()
     component.selectedCycleIds = [1]
     component.onSelectCycleClosed()
 
-    expect(component.loading).toBeTrue()
+    expect(component.loading).toBe(true)
 
     secondReload$.next({ 1: [{ id: 8, custom_id_1_5: 'B', site_eui_56: 50 }] })
     secondReload$.complete()
     firstReload$.next({ 2: [{ id: 7, custom_id_1_5: 'A', site_eui_56: 141.8 }] })
 
     expect(component.rowData.map((r) => r.id)).toEqual([8])
-    expect(component.loading).toBeFalse()
+    expect(component.loading).toBe(false)
   })
 
   it('reloads the restored profile when the newer of two overlapping saves fails', () => {
     const firstSave$ = new Subject<OrganizationUserResponse>()
     const secondSave$ = new Subject<OrganizationUserResponse>()
-    spyOn(TestBed.inject(OrganizationService), 'updateOrganizationUser').and.returnValues(firstSave$, secondSave$)
-    filterByCycle.calls.reset()
+    vi.spyOn(TestBed.inject(OrganizationService), 'updateOrganizationUser').mockReturnValueOnce(firstSave$).mockReturnValueOnce(secondSave$)
+    filterByCycle.mockClear()
     component.profiles = [
       { id: 3, columns: [] },
       { id: 4, columns: [] },
@@ -344,14 +351,14 @@ describe('CrossCyclesGridComponent', () => {
     expect(component.selectedProfileId).toBe(3)
     expect(component.profile?.id).toBe(3)
     expect(component.currentUser.settings.profile.list.properties).toBe(3)
-    expect(filterByCycle).toHaveBeenCalledOnceWith(1, 3, [1, 2], 'properties')
+    expect(filterByCycle).toHaveBeenCalledExactlyOnceWith(1, 3, [1, 2], 'properties')
   })
 
   it('keeps the newer profile when the older of two overlapping saves fails', () => {
     const firstSave$ = new Subject<OrganizationUserResponse>()
     const secondSave$ = new Subject<OrganizationUserResponse>()
-    spyOn(TestBed.inject(OrganizationService), 'updateOrganizationUser').and.returnValues(firstSave$, secondSave$)
-    filterByCycle.calls.reset()
+    vi.spyOn(TestBed.inject(OrganizationService), 'updateOrganizationUser').mockReturnValueOnce(firstSave$).mockReturnValueOnce(secondSave$)
+    filterByCycle.mockClear()
     component.profiles = [
       { id: 3, columns: [] },
       { id: 4, columns: [] },
@@ -368,7 +375,7 @@ describe('CrossCyclesGridComponent', () => {
     expect(component.selectedProfileId).toBe(4)
     expect(component.profile?.id).toBe(4)
     expect(component.currentUser.settings.profile.list.properties).toBe(4)
-    expect(filterByCycle).toHaveBeenCalledOnceWith(1, 4, [1, 2], 'properties')
+    expect(filterByCycle).toHaveBeenCalledExactlyOnceWith(1, 4, [1, 2], 'properties')
   })
 
   it('reloads when re-picking a cycle after deselecting them all', () => {
@@ -377,16 +384,16 @@ describe('CrossCyclesGridComponent', () => {
 
     expect(component.rowData).toEqual([])
 
-    filterByCycle.calls.reset()
+    filterByCycle.mockClear()
     component.selectedCycleIds = [1]
     component.onSelectCycleClosed()
 
-    expect(filterByCycle).toHaveBeenCalledOnceWith(1, undefined, [1], 'properties')
+    expect(filterByCycle).toHaveBeenCalledExactlyOnceWith(1, undefined, [1], 'properties')
   })
 
   it('skips the save and reload when the cycle selection is unchanged', () => {
-    const save = spyOn(TestBed.inject(OrganizationService), 'updateOrganizationUser').and.callThrough()
-    filterByCycle.calls.reset()
+    const save = vi.spyOn(TestBed.inject(OrganizationService), 'updateOrganizationUser')
+    filterByCycle.mockClear()
     component.selectedCycleIds = [2, 1]
     component.onSelectCycleClosed()
 
@@ -397,8 +404,8 @@ describe('CrossCyclesGridComponent', () => {
   it('skips the save and reload when a first-time user closes the default cycle selection unchanged', () => {
     component.currentUser.settings.crossCycles = {}
     component.getDependencies(org).subscribe()
-    const save = spyOn(TestBed.inject(OrganizationService), 'updateOrganizationUser').and.callThrough()
-    filterByCycle.calls.reset()
+    const save = vi.spyOn(TestBed.inject(OrganizationService), 'updateOrganizationUser')
+    filterByCycle.mockClear()
     component.selectedCycleIds = [1]
     component.onSelectCycleClosed()
 
@@ -407,7 +414,7 @@ describe('CrossCyclesGridComponent', () => {
   })
 
   it('restores the previous cycle selection and skips the reload when the save fails', () => {
-    filterByCycle.calls.reset()
+    filterByCycle.mockClear()
     saveSucceeds = false
     component.selectedCycleIds = [2]
     component.onSelectCycleClosed()
@@ -418,7 +425,7 @@ describe('CrossCyclesGridComponent', () => {
   })
 
   it('restores the previous profile when the save fails', () => {
-    filterByCycle.calls.reset()
+    filterByCycle.mockClear()
     saveSucceeds = false
     component.profiles = [{ id: 3 }] as typeof component.profiles
     component.selectedProfileId = 3
@@ -432,7 +439,7 @@ describe('CrossCyclesGridComponent', () => {
 
   describe('while the cycle list is still loading', () => {
     beforeEach(() => {
-      filterByCycle.calls.reset()
+      filterByCycle.mockClear()
       cycleService.cycles$ = new BehaviorSubject<Cycle[]>([])
     })
 
@@ -441,18 +448,18 @@ describe('CrossCyclesGridComponent', () => {
       cycleService.cycles$.next(cycles)
       cycleService.cycles$.next([...cycles])
 
-      expect(filterByCycle).toHaveBeenCalledOnceWith(1, undefined, [1, 2], 'properties')
+      expect(filterByCycle).toHaveBeenCalledExactlyOnceWith(1, undefined, [1, 2], 'properties')
     })
 
     it('defaults to the first cycle without throwing when no cycles were saved', () => {
       userService.currentUser$ = of({ settings: { profile: { list: {} } } } as unknown as CurrentUser)
 
-      const error = jasmine.createSpy('error')
+      const error = vi.fn().mockName('error')
       component.getDependencies(org).subscribe({ error })
       cycleService.cycles$.next(cycles)
 
       expect(error).not.toHaveBeenCalled()
-      expect(filterByCycle).toHaveBeenCalledOnceWith(1, undefined, [1], 'properties')
+      expect(filterByCycle).toHaveBeenCalledExactlyOnceWith(1, undefined, [1], 'properties')
     })
 
     it("ignores another org's cycles", () => {

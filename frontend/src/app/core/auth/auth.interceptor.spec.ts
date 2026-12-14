@@ -15,7 +15,7 @@ describe('authInterceptor', () => {
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { isAuthenticated: () => of(false), signOut: jasmine.createSpy('signOut') } },
+        { provide: AuthService, useValue: { isAuthenticated: () => of(false), signOut: vi.fn().mockName('signOut') } },
         { provide: Router, useValue: {} },
       ],
     })
@@ -33,7 +33,7 @@ describe('authInterceptor', () => {
 
     http.expectOne('/api/token/').flush({ detail: 'Too many failed login attempts.' }, { status: 429, statusText: 'Too Many Requests' })
 
-    expect(error).toEqual(jasmine.any(HttpErrorResponse))
+    expect(error).toEqual(expect.any(HttpErrorResponse))
     expect((error as HttpErrorResponse).status).toBe(429)
   })
 })

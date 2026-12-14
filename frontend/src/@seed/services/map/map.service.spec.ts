@@ -20,9 +20,9 @@ describe('MapService', () => {
   })
 
   it('should cache string tract IDs before notifying the caller that status is ready', () => {
-    const statusReady = jasmine.createSpy('statusReady').and.callFake(() => {
-      expect(service.isDisadvantaged('01001020100')).toBeTrue()
-      expect(service.isDisadvantaged('01001020200')).toBeFalse()
+    const statusReady = vi.fn().mockName('statusReady').mockImplementation(() => {
+      expect(service.isDisadvantaged('01001020100')).toBe(true)
+      expect(service.isDisadvantaged('01001020200')).toBe(false)
     })
     service.checkDisadvantagedStatus(['01001020100', '01001020200']).subscribe(statusReady)
 
@@ -38,7 +38,7 @@ describe('MapService', () => {
 
   it('should immediately notify the caller when all tract statuses are cached', () => {
     service.disadvantaged = { '01001020100': true, '01001020200': false }
-    const statusReady = jasmine.createSpy('statusReady')
+    const statusReady = vi.fn().mockName('statusReady')
 
     service.checkDisadvantagedStatus(['01001020100', '01001020200']).subscribe(statusReady)
 
@@ -47,7 +47,7 @@ describe('MapService', () => {
   })
 
   it('should complete without a request when there are no census tracts', () => {
-    const complete = jasmine.createSpy('complete')
+    const complete = vi.fn().mockName('complete')
 
     service.checkDisadvantagedStatus([]).subscribe({ complete })
 
@@ -56,12 +56,12 @@ describe('MapService', () => {
   })
 
   it('should propagate lookup errors without caching a negative status', () => {
-    const error = jasmine.createSpy('error')
+    const error = vi.fn().mockName('error')
     service.checkDisadvantagedStatus(['01001020100']).subscribe({ error })
 
     http.expectOne('/api/v3/eeej/filter_disadvantaged_tracts/').flush('Lookup failed', { status: 500, statusText: 'Internal Server Error' })
 
     expect(error).toHaveBeenCalledTimes(1)
-    expect(service.disadvantaged).toEqual({})
+    expect(service.disadvantaged).toStrictEqual({})
   })
 })

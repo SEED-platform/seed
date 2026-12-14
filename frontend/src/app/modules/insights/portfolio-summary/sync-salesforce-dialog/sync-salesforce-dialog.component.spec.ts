@@ -3,6 +3,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { fakeAsync, TestBed, tick } from '@angular/core/testing'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { of, Subject, throwError } from 'rxjs'
+import type { Mock } from 'vitest'
 import type { CycleGoal, Goal, Organization, SalesforceSummaryResponse } from '@seed/api'
 import { GoalService } from '@seed/api'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -108,18 +109,18 @@ const mockSummaryResponse: SalesforceSummaryResponse = {
 describe('SyncSalesforceDialogComponent', () => {
   let component: SyncSalesforceDialogComponent
   let fixture: ComponentFixture<SyncSalesforceDialogComponent>
-  let getSalesforceSummarySpy: jasmine.Spy
-  let updateSalesforceCurrentSpy: jasmine.Spy
-  let updateSalesforceHistoricalSpy: jasmine.Spy
-  let dialogRefCloseSpy: jasmine.Spy
-  let snackBarSuccessSpy: jasmine.Spy
+  let getSalesforceSummarySpy: Mock
+  let updateSalesforceCurrentSpy: Mock
+  let updateSalesforceHistoricalSpy: Mock
+  let dialogRefCloseSpy: Mock
+  let snackBarSuccessSpy: Mock
 
   beforeEach(async () => {
-    getSalesforceSummarySpy = jasmine.createSpy('getSalesforceSummary').and.returnValue(of(mockSummaryResponse))
-    updateSalesforceCurrentSpy = jasmine.createSpy('updateSalesforceCurrent').and.returnValue(of({ status: 'success' }))
-    updateSalesforceHistoricalSpy = jasmine.createSpy('updateSalesforceHistorical').and.returnValue(of({ status: 'success' }))
-    dialogRefCloseSpy = jasmine.createSpy('close')
-    snackBarSuccessSpy = jasmine.createSpy('success')
+    getSalesforceSummarySpy = vi.fn().mockName('getSalesforceSummary').mockReturnValue(of(mockSummaryResponse))
+    updateSalesforceCurrentSpy = vi.fn().mockName('updateSalesforceCurrent').mockReturnValue(of({ status: 'success' }))
+    updateSalesforceHistoricalSpy = vi.fn().mockName('updateSalesforceHistorical').mockReturnValue(of({ status: 'success' }))
+    dialogRefCloseSpy = vi.fn().mockName('close')
+    snackBarSuccessSpy = vi.fn().mockName('success')
 
     await TestBed.configureTestingModule({
       imports: [SyncSalesforceDialogComponent],
@@ -169,29 +170,29 @@ describe('SyncSalesforceDialogComponent', () => {
   describe('loading state', () => {
     it('should not start loading before ngOnInit setTimeout fires', () => {
       fixture.detectChanges() // schedules setTimeout but does not fire it
-      expect(component.isLoading).toBeFalse()
+      expect(component.isLoading).toBe(false)
     })
 
     it('should be loading while the request is in-flight', fakeAsync(() => {
       const pending$ = new Subject<SalesforceSummaryResponse>()
-      getSalesforceSummarySpy.and.returnValue(pending$.asObservable())
+      getSalesforceSummarySpy.mockReturnValue(pending$.asObservable())
       fixture.detectChanges()
       tick(0)
-      expect(component.isLoading).toBeTrue()
+      expect(component.isLoading).toBe(true)
       pending$.complete()
     }))
 
     it('should finish loading after the summary response arrives', fakeAsync(() => {
       fixture.detectChanges()
       tick(0)
-      expect(component.isLoading).toBeFalse()
+      expect(component.isLoading).toBe(false)
     }))
 
     it('should set isLoading false when the request errors', fakeAsync(() => {
-      getSalesforceSummarySpy.and.returnValue(throwError(() => new Error('500')))
+      getSalesforceSummarySpy.mockReturnValue(throwError(() => new Error('500')))
       fixture.detectChanges()
       tick(0)
-      expect(component.isLoading).toBeFalse()
+      expect(component.isLoading).toBe(false)
     }))
   })
 
@@ -264,21 +265,21 @@ describe('SyncSalesforceDialogComponent', () => {
   describe('hasSfData', () => {
     it('should be false before any data loads', () => {
       fixture.detectChanges()
-      expect(component.hasSfData).toBeFalse()
+      expect(component.hasSfData).toBe(false)
     })
 
     it('should be true after loading when the latest entry has Salesforce data', fakeAsync(() => {
       fixture.detectChanges()
       tick(0)
-      expect(component.hasSfData).toBeTrue()
+      expect(component.hasSfData).toBe(true)
     }))
 
     it('should be false when the latest entry has an empty salesforce object', fakeAsync(() => {
       const noSfData: SalesforceSummaryResponse = { FY2024: { id: 10, seed: mockSeedSummary, salesforce: {} } }
-      getSalesforceSummarySpy.and.returnValue(of(noSfData))
+      getSalesforceSummarySpy.mockReturnValue(of(noSfData))
       fixture.detectChanges()
       tick(0)
-      expect(component.hasSfData).toBeFalse()
+      expect(component.hasSfData).toBe(false)
     }))
   })
 
@@ -291,19 +292,19 @@ describe('SyncSalesforceDialogComponent', () => {
     }))
 
     it('should return false when the values are equal', () => {
-      expect(component.isMismatch(100, 100)).toBeFalse()
+      expect(component.isMismatch(100, 100)).toBe(false)
     })
 
     it('should return true when the values differ', () => {
-      expect(component.isMismatch(100, 90)).toBeTrue()
+      expect(component.isMismatch(100, 90)).toBe(true)
     })
 
     it('should return false when hasSfData is false regardless of values', fakeAsync(() => {
       const noSfData: SalesforceSummaryResponse = { FY2024: { id: 10, seed: mockSeedSummary, salesforce: {} } }
-      getSalesforceSummarySpy.and.returnValue(of(noSfData))
+      getSalesforceSummarySpy.mockReturnValue(of(noSfData))
       const ctx1 = component as unknown as { _loadSummary: () => void }
       ctx1._loadSummary()
-      expect(component.isMismatch(100, 90)).toBeFalse()
+      expect(component.isMismatch(100, 90)).toBe(false)
     }))
   })
 
@@ -314,19 +315,19 @@ describe('SyncSalesforceDialogComponent', () => {
     }))
 
     it('should return true when the values are equal', () => {
-      expect(component.isMatch(100, 100)).toBeTrue()
+      expect(component.isMatch(100, 100)).toBe(true)
     })
 
     it('should return false when the values differ', () => {
-      expect(component.isMatch(100, 90)).toBeFalse()
+      expect(component.isMatch(100, 90)).toBe(false)
     })
 
     it('should return false when hasSfData is false regardless of values', fakeAsync(() => {
       const noSfData: SalesforceSummaryResponse = { FY2024: { id: 10, seed: mockSeedSummary, salesforce: {} } }
-      getSalesforceSummarySpy.and.returnValue(of(noSfData))
+      getSalesforceSummarySpy.mockReturnValue(of(noSfData))
       const ctx2 = component as unknown as { _loadSummary: () => void }
       ctx2._loadSummary()
-      expect(component.isMatch(100, 100)).toBeFalse()
+      expect(component.isMatch(100, 100)).toBe(false)
     }))
   })
 
@@ -360,7 +361,7 @@ describe('SyncSalesforceDialogComponent', () => {
     beforeEach(fakeAsync(() => {
       fixture.detectChanges()
       tick(0)
-      getSalesforceSummarySpy.calls.reset()
+      getSalesforceSummarySpy.mockClear()
     }))
 
     it('should call updateSalesforceCurrent with the correct arguments', () => {
@@ -388,16 +389,16 @@ describe('SyncSalesforceDialogComponent', () => {
 
     it('should set isLoading true at the start of the sync', () => {
       const pending$ = new Subject<{ status: string }>()
-      updateSalesforceCurrentSpy.and.returnValue(pending$.asObservable())
+      updateSalesforceCurrentSpy.mockReturnValue(pending$.asObservable())
       component.syncCurrent()
-      expect(component.isLoading).toBeTrue()
+      expect(component.isLoading).toBe(true)
       pending$.complete()
     })
 
     it('should set isLoading false on error', () => {
-      updateSalesforceCurrentSpy.and.returnValue(throwError(() => new Error('error')))
+      updateSalesforceCurrentSpy.mockReturnValue(throwError(() => new Error('error')))
       component.syncCurrent()
-      expect(component.isLoading).toBeFalse()
+      expect(component.isLoading).toBe(false)
     })
   })
 
@@ -407,7 +408,7 @@ describe('SyncSalesforceDialogComponent', () => {
     beforeEach(fakeAsync(() => {
       fixture.detectChanges()
       tick(0)
-      getSalesforceSummarySpy.calls.reset()
+      getSalesforceSummarySpy.mockClear()
     }))
 
     it('should call updateSalesforceHistorical with past cycle goal IDs', () => {
@@ -433,16 +434,16 @@ describe('SyncSalesforceDialogComponent', () => {
 
     it('should set isLoading true at the start of the sync', () => {
       const pending$ = new Subject<{ status: string }>()
-      updateSalesforceHistoricalSpy.and.returnValue(pending$.asObservable())
+      updateSalesforceHistoricalSpy.mockReturnValue(pending$.asObservable())
       component.syncHistorical()
-      expect(component.isLoading).toBeTrue()
+      expect(component.isLoading).toBe(true)
       pending$.complete()
     })
 
     it('should set isLoading false on error', () => {
-      updateSalesforceHistoricalSpy.and.returnValue(throwError(() => new Error('error')))
+      updateSalesforceHistoricalSpy.mockReturnValue(throwError(() => new Error('error')))
       component.syncHistorical()
-      expect(component.isLoading).toBeFalse()
+      expect(component.isLoading).toBe(false)
     })
   })
 
@@ -450,22 +451,22 @@ describe('SyncSalesforceDialogComponent', () => {
 
   describe('error handling', () => {
     it('should set hasError true when the summary request fails', fakeAsync(() => {
-      getSalesforceSummarySpy.and.returnValue(throwError(() => new Error('500')))
+      getSalesforceSummarySpy.mockReturnValue(throwError(() => new Error('500')))
       fixture.detectChanges()
       tick(0)
-      expect(component.hasError).toBeTrue()
+      expect(component.hasError).toBe(true)
     }))
 
     it('should clear hasError on a subsequent successful load', fakeAsync(() => {
-      getSalesforceSummarySpy.and.returnValue(throwError(() => new Error('500')))
+      getSalesforceSummarySpy.mockReturnValue(throwError(() => new Error('500')))
       fixture.detectChanges()
       tick(0)
-      expect(component.hasError).toBeTrue()
+      expect(component.hasError).toBe(true)
 
-      getSalesforceSummarySpy.and.returnValue(of(mockSummaryResponse))
+      getSalesforceSummarySpy.mockReturnValue(of(mockSummaryResponse))
       const ctx3 = component as unknown as { _loadSummary: () => void }
       ctx3._loadSummary()
-      expect(component.hasError).toBeFalse()
+      expect(component.hasError).toBe(false)
     }))
   })
 

@@ -40,9 +40,9 @@ describe('AnalysisComponent', () => {
       views$: of(views),
       messages$: of([failedMessage]),
       originalViews$: of(null),
-      getAnalysis: jasmine.createSpy('getAnalysis'),
-      getAnalysisViews: jasmine.createSpy('getAnalysisViews'),
-      getMessages: jasmine.createSpy('getMessages'),
+      getAnalysis: vi.fn().mockName('getAnalysis'),
+      getAnalysisViews: vi.fn().mockName('getAnalysisViews'),
+      getMessages: vi.fn().mockName('getMessages'),
       getAnalysisDescription: () => 'The BETTER analysis',
       getRunDuration: () => '',
     }
@@ -78,7 +78,7 @@ describe('AnalysisComponent', () => {
   })
 
   it('downloads a run result with the media service', async () => {
-    const download = jasmine.createSpy('download').and.returnValue(of(undefined))
+    const download = vi.fn().mockName('download').mockReturnValue(of(undefined))
     await configure({ mediaService: { download } })
       .overrideComponent(AnalysisComponent, { set: { template: '', imports: [] } })
       .compileComponents()
@@ -90,6 +90,6 @@ describe('AnalysisComponent', () => {
     const data = { id: 7, output_files: [{ id: 11, analysis_property_view: 7, content_type: 'html', file }] } as View
     component.onCellClicked({ colDef: { field: 'results' }, data, event: { target } } as unknown as CellClickedEvent)
 
-    expect(download).toHaveBeenCalledOnceWith(file)
+    expect(download).toHaveBeenCalledExactlyOnceWith(file)
   })
 })

@@ -1,4 +1,5 @@
 import type { ColDef, GridApi } from 'ag-grid-community'
+import type { MockedObject } from 'vitest'
 import type { Column } from '@seed/api'
 import type { AgFilterModel } from 'app/modules/inventory/inventory.types'
 import { buildFilterChips, buildFilterDisplayName, removeGridFilter } from './filter-chips.utils'
@@ -85,8 +86,11 @@ describe('filter-chips utils', () => {
 
   describe('removeGridFilter', () => {
     it('clears only the requested column filter', () => {
-      const gridApi = jasmine.createSpyObj<GridApi>('GridApi', ['getFilterModel', 'setFilterModel'])
-      gridApi.getFilterModel.and.returnValue({ a: { type: 'blank' }, b: { type: 'notBlank' } })
+      const gridApi = {
+        getFilterModel: vi.fn().mockName('GridApi.getFilterModel'),
+        setFilterModel: vi.fn().mockName('GridApi.setFilterModel'),
+      } as unknown as MockedObject<GridApi>
+      gridApi.getFilterModel.mockReturnValue({ a: { type: 'blank' }, b: { type: 'notBlank' } })
 
       removeGridFilter(gridApi, 'a')
 

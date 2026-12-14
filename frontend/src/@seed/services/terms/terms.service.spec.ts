@@ -12,51 +12,51 @@ describe('TermsService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{ provide: ConfirmationService, useValue: { open: jasmine.createSpy('open') } }],
+      providers: [{ provide: ConfirmationService, useValue: { open: vi.fn().mockName('open') } }],
     })
     service = TestBed.inject(TermsService)
     localStorage.removeItem(ACCEPTED_AT_KEY)
-    jasmine.clock().install()
-    jasmine.clock().mockDate(new Date('2026-01-01T00:00:00Z'))
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
   })
 
   afterEach(() => {
     localStorage.removeItem(ACCEPTED_AT_KEY)
-    jasmine.clock().uninstall()
+    vi.useRealTimers()
   })
 
   it('records acceptance in browser storage', () => {
     service.recordTermsAcceptance(TEST_EMAIL)
 
     expect(localStorage.getItem(ACCEPTED_AT_KEY)).toBe(Date.now().toString())
-    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBeTrue()
+    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBe(true)
   })
 
   it('keeps acceptance valid for less than 90 days', () => {
     localStorage.setItem(ACCEPTED_AT_KEY, (Date.now() - ACCEPTANCE_DAYS * MILLISECONDS_PER_DAY + 1).toString())
 
-    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBeTrue()
+    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBe(true)
   })
 
   it('expires acceptance after 90 days', () => {
     localStorage.setItem(ACCEPTED_AT_KEY, (Date.now() - ACCEPTANCE_DAYS * MILLISECONDS_PER_DAY).toString())
 
-    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBeFalse()
+    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBe(false)
   })
 
   it('rejects missing, malformed, and future acceptance dates', () => {
-    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBeFalse()
+    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBe(false)
 
     localStorage.setItem(ACCEPTED_AT_KEY, 'not-a-date')
-    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBeFalse()
+    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBe(false)
 
     localStorage.setItem(ACCEPTED_AT_KEY, (Date.now() + 1).toString())
-    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBeFalse()
+    expect(service.hasAcceptedTerms(TEST_EMAIL)).toBe(false)
   })
 
   it('does not share acceptance between different accounts', () => {
     service.recordTermsAcceptance(TEST_EMAIL)
 
-    expect(service.hasAcceptedTerms('other@example.com')).toBeFalse()
+    expect(service.hasAcceptedTerms('other@example.com')).toBe(false)
   })
 })

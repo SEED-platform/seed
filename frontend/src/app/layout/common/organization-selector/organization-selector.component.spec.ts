@@ -2,6 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { of, throwError } from 'rxjs'
+import type { MockedObject } from 'vitest'
 import type { BriefOrganization, CurrentUser } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
 import { ConfirmationService } from '@seed/services'
@@ -14,25 +15,34 @@ import { OrganizationSelectorComponent } from './organization-selector.component
 describe('OrganizationSelectorComponent', () => {
   let component: OrganizationSelectorComponent
   let fixture: ComponentFixture<OrganizationSelectorComponent>
-  let organizationService: jasmine.SpyObj<OrganizationService>
-  let userService: jasmine.SpyObj<UserService>
-  let confirmationService: jasmine.SpyObj<ConfirmationService>
-  let snackBar: jasmine.SpyObj<SnackBarService>
+  let organizationService: MockedObject<OrganizationService>
+  let userService: MockedObject<UserService>
+  let confirmationService: MockedObject<ConfirmationService>
+  let snackBar: MockedObject<SnackBarService>
 
   const memberOrg = { id: 1, name: 'Member Org', user_role: 'owner' } as BriefOrganization
   const otherOrg = { id: 2, name: 'Other <Org>', user_role: null } as BriefOrganization
 
   const setup = async (currentUser: Partial<CurrentUser>, dialogResult = 'confirmed') => {
-    organizationService = jasmine.createSpyObj<OrganizationService>('OrganizationService', ['addUserToOrganization', 'getBrief'], {
+    organizationService = {
+      addUserToOrganization: vi.fn().mockName('OrganizationService.addUserToOrganization'),
+      getBrief: vi.fn().mockName('OrganizationService.getBrief'),
       organizations$: of([memberOrg, otherOrg]),
-    })
-    organizationService.addUserToOrganization.and.returnValue(of({ status: 'success' }))
-    organizationService.getBrief.and.returnValue(of([memberOrg, { ...otherOrg, user_role: 'owner' }]))
-    userService = jasmine.createSpyObj<UserService>('UserService', ['setDefaultOrganization'], { currentUser$: of(currentUser as CurrentUser) })
-    userService.setDefaultOrganization.and.returnValue(of({ status: 'success' } as never))
-    confirmationService = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['open'])
-    confirmationService.open.and.returnValue({ afterClosed: () => of(dialogResult) } as never)
-    snackBar = jasmine.createSpyObj<SnackBarService>('SnackBarService', ['alert'])
+    } as unknown as MockedObject<OrganizationService>
+    organizationService.addUserToOrganization.mockReturnValue(of({ status: 'success' }))
+    organizationService.getBrief.mockReturnValue(of([memberOrg, { ...otherOrg, user_role: 'owner' }]))
+    userService = {
+      setDefaultOrganization: vi.fn().mockName('UserService.setDefaultOrganization'),
+      currentUser$: of(currentUser as CurrentUser),
+    } as unknown as MockedObject<UserService>
+    userService.setDefaultOrganization.mockReturnValue(of({ status: 'success' } as never))
+    confirmationService = {
+      open: vi.fn().mockName('ConfirmationService.open'),
+    } as unknown as MockedObject<ConfirmationService>
+    confirmationService.open.mockReturnValue({ afterClosed: () => of(dialogResult) } as never)
+    snackBar = {
+      alert: vi.fn().mockName('SnackBarService.alert'),
+    } as unknown as MockedObject<SnackBarService>
 
     await TestBed.configureTestingModule({
       imports: [OrganizationSelectorComponent, MatIconTestingModule, getTranslocoTestingModule()],
@@ -55,7 +65,7 @@ describe('OrganizationSelectorComponent', () => {
     component.selectOrganization(memberOrg)
 
     expect(confirmationService.open).not.toHaveBeenCalled()
-    expect(userService.setDefaultOrganization).toHaveBeenCalledOnceWith(1)
+    expect(userService.setDefaultOrganization).toHaveBeenCalledExactlyOnceWith(1)
   })
 
   it('offers to add a superuser to an organization they are not a member of, then switches to it', async () => {
@@ -64,11 +74,11 @@ describe('OrganizationSelectorComponent', () => {
     component.selectOrganization(otherOrg)
 
     expect(confirmationService.open).toHaveBeenCalledTimes(1)
-    const { message } = confirmationService.open.calls.mostRecent().args[0]
+    const { message } = vi.mocked(confirmationService.open).mock.lastCall[0]
     expect(message).toContain('<strong>Other &lt;Org&gt;</strong>')
-    expect(organizationService.addUserToOrganization).toHaveBeenCalledOnceWith(2, 3)
+    expect(organizationService.addUserToOrganization).toHaveBeenCalledExactlyOnceWith(2, 3)
     expect(organizationService.getBrief).toHaveBeenCalled()
-    expect(userService.setDefaultOrganization).toHaveBeenCalledOnceWith(2)
+    expect(userService.setDefaultOrganization).toHaveBeenCalledExactlyOnceWith(2)
   })
 
   it('stays on the current organization when the superuser declines', async () => {
@@ -82,7 +92,7 @@ describe('OrganizationSelectorComponent', () => {
 
   it('does not switch when adding the superuser fails', async () => {
     await setup({ id: 3, is_superuser: true, org_name: 'Member Org' })
-    organizationService.addUserToOrganization.and.returnValue(throwError(() => new Error('Forbidden')))
+    organizationService.addUserToOrganization.mockReturnValue(throwError(() => new Error('Forbidden')))
 
     component.selectOrganization(otherOrg)
 

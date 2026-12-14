@@ -2,20 +2,20 @@ import { downloadBlob } from './download-blob'
 
 describe('downloadBlob', () => {
   beforeEach(() => {
-    jasmine.clock().install()
+    vi.useFakeTimers()
   })
 
   afterEach(() => {
-    jasmine.clock().uninstall()
+    vi.useRealTimers()
   })
 
   it('saves the blob with the file name and revokes its URL after the click', () => {
     const anchor = document.createElement('a')
-    spyOn(anchor, 'click')
-    spyOn(document, 'createElement').and.returnValue(anchor)
+    vi.spyOn(anchor, 'click').mockReturnValue(undefined)
+    vi.spyOn(document, 'createElement').mockReturnValue(anchor)
     const blob = new Blob(['data'])
-    spyOn(URL, 'createObjectURL').and.returnValue('blob:test')
-    const revokeObjectURL = spyOn(URL, 'revokeObjectURL')
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
 
     downloadBlob(blob, 'data.csv')
 
@@ -25,7 +25,7 @@ describe('downloadBlob', () => {
     expect(anchor.click).toHaveBeenCalled()
     expect(revokeObjectURL).not.toHaveBeenCalled()
 
-    jasmine.clock().tick(0)
+    vi.advanceTimersByTime(0)
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:test')
   })
 })

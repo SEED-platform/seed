@@ -10,7 +10,7 @@ import { DQCStartModalComponent } from './start-modal.component'
 
 describe('DQCStartModalComponent', () => {
   it('forwards the goal ID and uses the completed run ID to load results', async () => {
-    const startCheck = jasmine.createSpy('startDataQualityCheckForOrg').and.returnValue(of({ progress_key: 'progress' }))
+    const startCheck = vi.fn().mockName('startDataQualityCheckForOrg').mockReturnValue(of({ progress_key: 'progress' }))
     const progressResponse: ProgressResponse = {
       func_name: 'check_data',
       message: null,
@@ -23,8 +23,8 @@ describe('DQCStartModalComponent', () => {
       total: 5,
       unique_id: 81203,
     }
-    const openDialog = jasmine.createSpy('open')
-    const checkProgressLoop = jasmine.createSpy('checkProgressLoop').and.callFake((params: CheckProgressLoopParams) => {
+    const openDialog = vi.fn().mockName('open')
+    const checkProgressLoop = vi.fn().mockName('checkProgressLoop').mockImplementation((params: CheckProgressLoopParams) => {
       params.successFn?.(progressResponse)
       return EMPTY
     })
@@ -33,7 +33,7 @@ describe('DQCStartModalComponent', () => {
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { orgId: 1, type: 'properties', viewIds: [], goalId: 42 } },
         { provide: MatDialog, useValue: { open: openDialog } },
-        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: MatDialogRef, useValue: { close: vi.fn().mockName('close') } },
         { provide: DataQualityService, useValue: { startDataQualityCheckForOrg: startCheck } },
         { provide: UploaderService, useValue: { defaultProgressBarObj: {}, checkProgressLoop } },
       ],

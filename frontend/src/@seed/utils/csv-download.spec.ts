@@ -1,21 +1,22 @@
+import type { Mock } from 'vitest'
 import { csvDownload } from './csv-download'
 
 describe('csvDownload', () => {
   let anchor: HTMLAnchorElement
-  let createObjectURL: jasmine.Spy
+  let createObjectURL: Mock
 
   beforeEach(() => {
     // Keeps downloadBlob's deferred revoke from running after the spies are gone
-    jasmine.clock().install()
+    vi.useFakeTimers()
     anchor = document.createElement('a')
-    spyOn(anchor, 'click')
-    spyOn(document, 'createElement').and.returnValue(anchor)
-    createObjectURL = spyOn(URL, 'createObjectURL').and.returnValue('blob:test')
-    spyOn(URL, 'revokeObjectURL')
+    vi.spyOn(anchor, 'click').mockReturnValue(undefined)
+    vi.spyOn(document, 'createElement').mockReturnValue(anchor)
+    createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
   })
 
   afterEach(() => {
-    jasmine.clock().uninstall()
+    vi.useRealTimers()
   })
 
   it('quotes every field and escapes quotes, commas, and newlines', async () => {
@@ -26,7 +27,7 @@ describe('csvDownload', () => {
 
     expect(anchor.download).toBe('meters.csv')
     expect(anchor.click).toHaveBeenCalled()
-    const [blob] = createObjectURL.calls.mostRecent().args as [Blob]
+    const [blob] = vi.mocked(createObjectURL).mock.lastCall as [Blob]
     expect(await blob.text()).toBe(
       ['"cycle","note","count","missing"', '"2024 ""Annual"", v2","line 1\nline 2","3",""', '"C:\\path","","0","{""id"":1}"'].join('\n'),
     )

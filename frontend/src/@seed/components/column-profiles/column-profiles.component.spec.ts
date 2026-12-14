@@ -69,12 +69,12 @@ describe('ColumnProfilesComponent profile settings', () => {
     ])
     component.setRowData(new Set([1, 2, 3]))
     expect(component.getSelectedProfileColumns().map((row) => row.id)).toEqual([3, 1, 2])
-    expect(component.rowData[0].pinned).toBeTrue()
+    expect(component.rowData[0].pinned).toBe(true)
 
     component.setRowData(new Set([1, 2]))
     component.setRowData(new Set([1, 2, 3]))
     expect(component.getSelectedProfileColumns().map((row) => row.id)).toEqual([1, 2, 3])
-    expect(component.rowData.find((row) => row.id === 3).pinned).toBeFalse()
+    expect(component.rowData.find((row) => row.id === 3).pinned).toBe(false)
   })
 
   it('saves drag order rather than stale order values', () => {
@@ -86,7 +86,7 @@ describe('ColumnProfilesComponent profile settings', () => {
       },
       getSelectedRows: () => [first, second, third],
     } as GridApi
-    spyOn(component, 'setSelectedRows')
+    vi.spyOn(component, 'setSelectedRows').mockReturnValue(undefined)
 
     component.onRowDragEnd()
 
@@ -107,16 +107,16 @@ describe('ColumnProfilesComponent profile settings', () => {
     component.setRowData(new Set())
     const row = component.rowData[0]
     row.derived_column = 1
-    const setSelected = jasmine.createSpy('setSelected')
+    const setSelected = vi.fn().mockName('setSelected')
     component.gridApi = {
       getSelectedRows: () => [],
     } as unknown as GridApi
-    spyOn(component, 'setRowData')
+    vi.spyOn(component, 'setRowData').mockReturnValue(undefined)
 
     component.togglePinned(row, setSelected)
 
-    expect(setSelected).toHaveBeenCalledOnceWith(true)
-    expect(row.pinned).toBeTrue()
+    expect(setSelected).toHaveBeenCalledExactlyOnceWith(true)
+    expect(row.pinned).toBe(true)
     expect(component.getSelectedProfileColumns().map((column) => column.id)).toContain(row.id)
     expect(component.setRowData).toHaveBeenCalledWith(new Set([row.id]), component.rowData)
   })
@@ -126,33 +126,33 @@ describe('ColumnProfilesComponent profile settings', () => {
     component.gridApi = {
       getSelectedRows: () => [],
     } as unknown as GridApi
-    spyOn(component, 'setRowData')
+    vi.spyOn(component, 'setRowData').mockReturnValue(undefined)
 
     for (const key of ['Enter', ' ']) {
       const row = { ...component.rowData[0] }
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key })
-      const setSelected = jasmine.createSpy('setSelected')
-      spyOn(event, 'stopPropagation')
+      const setSelected = vi.fn().mockName('setSelected')
+      vi.spyOn(event, 'stopPropagation').mockReturnValue(undefined)
 
       const suppressed = component.onPinCellKeyDown(event, row, setSelected)
 
-      expect(suppressed).toBeTrue()
-      expect(event.defaultPrevented).toBeTrue()
+      expect(suppressed).toBe(true)
+      expect(event.defaultPrevented).toBe(true)
       expect(event.stopPropagation).toHaveBeenCalled()
-      expect(setSelected).toHaveBeenCalledOnceWith(true)
-      expect(row.pinned).toBeTrue()
+      expect(setSelected).toHaveBeenCalledExactlyOnceWith(true)
+      expect(row.pinned).toBe(true)
     }
   })
 
   it('does not suppress other pin-cell keyboard events', () => {
     const event = new KeyboardEvent('keydown', { key: 'ArrowDown' })
-    const setSelected = jasmine.createSpy('setSelected')
-    spyOn(component, 'togglePinned')
+    const setSelected = vi.fn().mockName('setSelected')
+    vi.spyOn(component, 'togglePinned').mockReturnValue(undefined)
 
     const suppressed = component.onPinCellKeyDown(event, {} as ProfileColumn, setSelected)
 
-    expect(suppressed).toBeFalse()
-    expect(event.defaultPrevented).toBeFalse()
+    expect(suppressed).toBe(false)
+    expect(event.defaultPrevented).toBe(false)
     expect(setSelected).not.toHaveBeenCalled()
     expect(component.togglePinned).not.toHaveBeenCalled()
   })
@@ -162,7 +162,7 @@ describe('ColumnProfilesComponent profile settings', () => {
     const row = component.rowData[0]
     component.onRowSelected({ data: row, source: 'checkboxSelected', node: { isSelected: () => false } } as RowSelectedEvent)
     expect(component.getSelectedProfileColumns()).toEqual([])
-    expect(row.pinned).toBeFalse()
+    expect(row.pinned).toBe(false)
   })
 
   it('retains detail profile order without enabling list-only pins', () => {
