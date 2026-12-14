@@ -23,10 +23,9 @@ from datetime import date, datetime
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.measures import Measure, candidate_measures
 from seed.agent.metering import UsageMeter
-from seed.agent.property_agent import property_record_text, source_events
-from seed.agent.redact import redact
-from seed.agent.retrieval import Passage, retrieve, retrieve_reference
-from seed.models import Element, OrganizationAgent, PropertyView
+from seed.agent.property_agent import gather_sources, property_record_text, source_events, sources_block
+from seed.agent.retrieval import Passage
+from seed.models import Element, PropertyView
 from seed.models.property_measures import PropertyMeasure
 
 MAX_COMPONENTS = 40
@@ -278,17 +277,12 @@ def measures_block(profile: Profile, measures: list[Measure]) -> str:
 def build_messages(
     profile: Profile, measures: list[Measure], record: str, passages: list[Passage], *, detail: bool, assumed_note: str
 ) -> list[dict]:
-    blocks = [f"[1] Property record in SEED\n{redact(record)}"]
-    for number, passage in enumerate(passages, 2):
-        page = f", page {passage.page}" if passage.page else ""
-        label = f"Reference: {passage.title}" if passage.kind == "reference" else passage.title
-        blocks.append(f"[{number}] {label}{page}\n{redact(passage.text)}")
     components = components_block(profile)
     if profile.assumed_systems:
         components += f" {assumed_note}"
     recorded = "\n".join(f"- {item}" for item in profile.recorded_measures) or "None."
     user = (
-        "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nBuilding components recorded in SEED:\n{components}"
+        sources_block(record, passages) + f"\n\nBuilding components recorded in SEED:\n{components}"
         f"\n\nMeasures already recorded for this property:\n{recorded}"
         f"\n\nCandidate measures (ESTCP TKBL, BuildingSync EEMs):\n{measures_block(profile, measures)}"
         f"\n\nMissing building data: {', '.join(profile.missing) or 'none'}" + (DETAIL_REQUEST if detail else SUMMARY_REQUEST)
@@ -384,12 +378,7 @@ class Advisor:
 
         question, queries = search_text(profile, measures)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}
-        passages, notes = retrieve(property_view.property, llm, question, queries)
-        organization = property_view.property.organization
-        if OrganizationAgent.for_organization(organization).use_reference_library:
-            reference, reference_notes = retrieve_reference(organization, llm, question, queries)
-            passages = [*passages, *reference]
-            notes.extend(note for note in reference_notes if note not in notes)
+        passages, notes = gather_sources(property_view, llm, question, queries)
         if not any(passage.kind == "reference" for passage in passages):
             notes.append(NO_LIBRARY_NOTE)
         for note in notes:

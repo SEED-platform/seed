@@ -97,15 +97,36 @@ def property_record_text(property_view: PropertyView) -> str:
     return "\n".join(lines)
 
 
-def build_messages(question: str, record: str, passages: Sequence[Passage], history: Sequence[dict]) -> list[dict]:
+def gather_sources(
+    property_view: PropertyView, llm: LanguageModel, question: str, queries: Sequence[str]
+) -> tuple[list[Passage], list[str]]:
+    """
+    (passages, notes): the property's passages and, if its organization uses the reference library, the library's; the notes
+    explain any search that ran degraded
+    """
+    passages, notes = retrieve(property_view.property, llm, question, queries)
+    organization = property_view.property.organization
+    if OrganizationAgent.for_organization(organization).use_reference_library:
+        reference, reference_notes = retrieve_reference(organization, llm, question, queries)
+        passages = [*passages, *reference]
+        notes.extend(note for note in reference_notes if note not in notes)
+    return passages, notes
+
+
+def sources_block(record: str, passages: Sequence[Passage]) -> str:
+    """The numbered sources of a prompt: [1] the property record, then the passages, with credentials masked"""
     blocks = [f"[1] Property record in SEED\n{redact(record)}"]
     for number, passage in enumerate(passages, 2):
         page = f", page {passage.page}" if passage.page else ""
         label = f"Reference: {passage.title}" if passage.kind == "reference" else passage.title
         blocks.append(f"[{number}] {label}{page}\n{redact(passage.text)}")
+    return "Sources:\n\n" + "\n\n".join(blocks)
+
+
+def build_messages(question: str, record: str, passages: Sequence[Passage], history: Sequence[dict]) -> list[dict]:
     system = ANSWER_SYSTEM.format(today=datetime.now().astimezone().strftime("%A %Y-%m-%d"))
-    sources = "\n\n".join(blocks)
-    return [{"role": "system", "content": system}, *history, {"role": "user", "content": f"Sources:\n\n{sources}\n\nQuestion: {question}"}]
+    user = f"{sources_block(record, passages)}\n\nQuestion: {question}"
+    return [{"role": "system", "content": system}, *history, {"role": "user", "content": user}]
 
 
 def source_events(record: str, passages: Sequence[Passage]) -> list[dict]:
@@ -165,18 +186,13 @@ class PropertyAgent:
         yield {"type": "status", "text": "Understanding the question…"}
         standalone, queries = self.plan(llm, question, history)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}
-        passages, notes = retrieve(property_view.property, llm, standalone, queries)
-        if not passages:
+        passages, notes = gather_sources(property_view, llm, standalone, queries)
+        if not any(passage.kind == "document" for passage in passages):
             notes.append(
                 NO_DOCUMENTS_NOTE
                 if not property_view.property.inventory_documents.exists()
                 else "Nothing in the documents matched; answering from the record."
             )
-        organization = property_view.property.organization
-        if OrganizationAgent.for_organization(organization).use_reference_library:
-            reference, reference_notes = retrieve_reference(organization, llm, standalone, queries)
-            passages = [*passages, *reference]
-            notes.extend(note for note in reference_notes if note not in notes)
         for note in notes:
             yield {"type": "status", "text": note}
 
