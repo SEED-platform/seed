@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output
 import { Router } from '@angular/router'
 import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { CellClickedEvent, CellKeyDownEvent, ColDef, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
+import type { CellClickedEvent, CellKeyDownEvent, ColDef, ColumnState, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
 import { map } from 'rxjs'
 import type { CurrentUser, Label, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
@@ -24,6 +24,12 @@ export const SORTABLE_SHORTCUT_COLUMNS: Record<string, string> = {
   meters_exist_indicator: 'Meters',
   notes_count: 'Notes',
   groups_indicator: 'Groups',
+}
+
+// Whether the grid sorts by a shortcut column, as tax lots have no meters to sort by
+export const isSortableShortcut = (field: string, type: InventoryType): boolean => {
+  if (field === 'meters_exist_indicator') return type === 'properties'
+  return Object.hasOwn(SORTABLE_SHORTCUT_COLUMNS, field)
 }
 
 type ShortcutAction = 'detail' | 'notes' | 'meters'
@@ -314,15 +320,16 @@ export class InventoryGridComponent implements OnChanges {
       cellClass: 'overflow-hidden',
       cellRenderer: ({ value }) => this.actionRenderer({ value, icon, action, label: headerName }),
     }
-    if (!this._isSortableShortcut(field)) return column
+    if (!isSortableShortcut(field, this.type)) return column
 
     // The records that have it first, then last, and then as they were
     column.sortable = true
     column.sortingOrder = ['desc', 'asc', null]
-    // Shows the saved sort again when the page is reloaded
-    const savedSort = this._savedSort(field)
-    if (savedSort) column.sort = savedSort
-    return column
+    /*
+     * The saved sort (e.g., after a reload), or none: the grid keeps a column's sort when its new def has none, and
+     * these columns are the same for every organization's settings
+     */
+    return { ...column, ...this._savedSort(field) }
   }
 
   buildInfoCell() {
@@ -414,15 +421,17 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   /*
-   * ascending sorts formatted as 'column_id'
-   * descending sorts formatted as '-column_id'
+   * The sorts in the order they apply (e.g., as a multi-sort added them), rather than the columns' order:
+   * ascending sorts formatted as 'column_id', and descending sorts as '-column_id'
    */
   getSorts() {
-    const sorts = this.gridApi
+    // As the grid orders them, with any that have no index (e.g., restored ones) last, in the columns' order
+    const order = ({ sortIndex }: ColumnState) => sortIndex ?? Number.MAX_SAFE_INTEGER
+    return this.gridApi
       .getColumnState()
       .filter((col) => col.sort)
+      .sort((a, b) => order(a) - order(b))
       .map((col) => `${col.sort === 'desc' ? '-' : ''}${col.colId}`)
-    return sorts
   }
 
   onFilterSortChange() {
@@ -440,17 +449,12 @@ export class InventoryGridComponent implements OnChanges {
     return labelIds.map((id) => this.labelMap[id]).filter((label) => label?.show_in_list)
   }
 
-  // Tax lots have no meters to sort by
-  private _isSortableShortcut(field: string): boolean {
-    if (field === 'meters_exist_indicator') return this.type === 'properties'
-    return Object.hasOwn(SORTABLE_SHORTCUT_COLUMNS, field)
-  }
-
-  // The direction of the user's saved sort of a shortcut column, which the settings save as the field or its negative
-  private _savedSort(field: string): 'asc' | 'desc' | undefined {
+  // The user's saved sort of a shortcut column, which the settings save as the field or its negative, in their order
+  private _savedSort(field: string): Pick<ColDef, 'sort' | 'sortIndex'> {
     const sorts = this.userSettings?.sorts?.[this.type] ?? []
-    if (sorts.includes(`-${field}`)) return 'desc'
-    return sorts.includes(field) ? 'asc' : undefined
+    const sortIndex = sorts.findIndex((sort) => sort.replace(/^-/, '') === field)
+    if (sortIndex === -1) return { sort: null, sortIndex: null }
+    return { sort: sorts[sortIndex].startsWith('-') ? 'desc' : 'asc', sortIndex }
   }
 
   private _syncSelectedRows(): void {

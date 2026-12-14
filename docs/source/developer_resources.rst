@@ -423,7 +423,8 @@ Run coverage using
 
 .. code-block:: bash
 
-    uv run coverage run manage.py test --settings=config.settings.test
+    uv run coverage run manage.py test --settings=config.settings.test --parallel=auto
+    uv run coverage combine
     uv run coverage report --fail-under=83
 
 JavaScript compliance uses ESLint, SCSS compliance uses StyleLint, and HTML compliance uses Prettier.

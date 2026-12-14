@@ -1,7 +1,14 @@
+import { TestBed } from '@angular/core/testing'
 import type { GridApi } from 'ag-grid-community'
 import type { MockedObject } from 'vitest'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { FiltersSorts } from '../../../inventory/inventory.types'
 import { FilterSortChipsComponent } from './filter-sort-chips.component'
+
+const createComponent = (translations: Record<string, string> = {}) => {
+  TestBed.configureTestingModule({ imports: [getTranslocoTestingModule(translations)] })
+  return TestBed.runInInjectionContext(() => new FilterSortChipsComponent())
+}
 
 describe('FilterSortChipsComponent removing chips', () => {
   const filters = {
@@ -21,7 +28,7 @@ describe('FilterSortChipsComponent removing chips', () => {
     } as unknown as MockedObject<GridApi>
     gridApi.getFilterModel.mockReturnValue({ address_line_1_1: { ...filters.address_line_1_1 } })
     gridApi.getColumnState.mockReturnValue([{ colId: 'site_eui_3', sort: 'desc' }])
-    component = new FilterSortChipsComponent()
+    component = createComponent()
     component.gridApi = gridApi
     component.type = 'properties'
     component.userSettings = { filters: { properties: filters }, sorts: { properties: ['-site_eui_3', 'removed_column_2'] } }
@@ -53,8 +60,8 @@ describe('FilterSortChipsComponent removing chips', () => {
 })
 
 describe('FilterSortChipsComponent sort chips', () => {
-  it('names a sort of a shortcut column by its heading', () => {
-    const component = new FilterSortChipsComponent()
+  it('names a sort of a shortcut column by its translated heading', () => {
+    const component = createComponent({ Notes: 'Remarques' })
     component.type = 'properties'
     component.columns = []
     component.columnDefs = [{ field: 'site_eui_3', headerName: 'Site EUI' }]
@@ -63,7 +70,7 @@ describe('FilterSortChipsComponent sort chips', () => {
     component.getSortChips()
 
     expect(component.sortChips.map(({ original, displayName }) => [original, displayName])).toEqual([
-      ['notes_count', 'Notes desc'],
+      ['notes_count', 'Remarques desc'],
       ['meters_exist_indicator', 'Meters asc'],
       ['site_eui_3', 'Site EUI desc'],
     ])

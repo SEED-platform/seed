@@ -191,7 +191,15 @@ describe('InventoryGridComponent server-side filtering', () => {
     const headerIcon = (colId: string) => {
       return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`.ag-header-cell[col-id="${colId}"] seed-icon-header`)
     }
-    const sortOf = (colId: string) => component.gridApi.getColumnState().find((state) => state.colId === colId)?.sort ?? null
+    const stateOf = (colId: string) => component.gridApi.getColumnState().find((state) => state.colId === colId)
+    const sortOf = (colId: string) => stateOf(colId)?.sort ?? null
+    const sortIconOf = (colId: string) => headerIcon(colId).querySelector('mat-icon')?.getAttribute('data-mat-icon-name') ?? null
+    const pressEnter = async (colId: string, { shiftKey = false } = {}) => {
+      component.gridApi.setFocusedHeader(colId)
+      const header = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`.ag-header-cell[col-id="${colId}"]`)
+      header.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true }))
+      await fixture.whenStable()
+    }
     const clickHeader = async (colId: string) => {
       headerIcon(colId).click()
       fixture.detectChanges()
@@ -201,6 +209,12 @@ describe('InventoryGridComponent server-side filtering', () => {
       fixture.componentRef.setInput('rowData', rowData.map((row) => ({ ...row })))
       fixture.detectChanges()
       await fixture.whenStable()
+    }
+    // As the inventory page saves the grid's sorts before it loads the next page
+    const saveSorts = () => {
+      const userSettings = { sorts: { properties: [] as string[] } }
+      fixture.componentRef.setInput('userSettings', userSettings)
+      component.filterSortChange.subscribe(({ sorts }) => (userSettings.sorts.properties = sorts))
     }
 
     it('shows the records that have it first, then last, then as they were', async () => {
@@ -215,21 +229,30 @@ describe('InventoryGridComponent server-side filtering', () => {
       expect([sortOf('notes_count'), emitted.at(-1)]).toEqual([null, []])
     })
 
-    it('has each of the merged, meters, notes and groups columns sort', async () => {
+    it('has each of the merged, meters, notes, and groups columns sort, with the arrow of the other headings', async () => {
       for (const colId of ['merged_indicator', 'meters_exist_indicator', 'notes_count', 'groups_indicator']) {
         await clickHeader(colId)
-        expect(sortOf(colId)).withContext(colId).toBe('desc')
-        expect(headerIcon(colId).textContent).withContext(colId).toContain('arrow_downward')
+        expect(sortOf(colId), colId).toBe('desc')
+        expect(sortIconOf(colId), colId).toBe('arrow-down')
       }
+      await clickHeader('groups_indicator')
+      expect(sortIconOf('groups_indicator')).toBe('arrow-up')
     })
 
     it('sorts with Enter on the focused heading', async () => {
-      component.gridApi.setFocusedHeader('meters_exist_indicator')
-      const header = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.ag-header-cell[col-id="meters_exist_indicator"]')
-      header.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-      await fixture.whenStable()
+      await pressEnter('meters_exist_indicator')
 
       expect(sortOf('meters_exist_indicator')).toBe('desc')
+    })
+
+    it("reports a multi-sort in the order it was added, rather than the columns' order", async () => {
+      let emitted: string[]
+      component.filterSortChange.subscribe(({ sorts }) => (emitted = sorts))
+      component.gridApi.applyColumnState({ state: [{ colId: 'gross_floor_area_2', sort: 'asc' }] })
+      // Shift+Enter adds a sort, and the shortcut columns are pinned before the others
+      await pressEnter('notes_count', { shiftKey: true })
+
+      expect(emitted).toEqual(['gross_floor_area_2', '-notes_count'])
     })
 
     it("replaces another column's sort", async () => {
@@ -240,7 +263,8 @@ describe('InventoryGridComponent server-side filtering', () => {
       expect(sortOf('merged_indicator')).toBe('desc')
     })
 
-    it('keeps the sort when a new page arrives, and shows a saved one again', async () => {
+    it('keeps the saved sort when a new page arrives, and shows it again in the saved order', async () => {
+      saveSorts()
       await clickHeader('groups_indicator')
       await newRows()
       expect(sortOf('groups_indicator')).toBe('desc')
@@ -248,19 +272,28 @@ describe('InventoryGridComponent server-side filtering', () => {
       // e.g., after a reload
       TestBed.resetTestingModule()
       await createGrid(rowData)
-      fixture.componentRef.setInput('userSettings', { sorts: { properties: ['notes_count'] } })
+      fixture.componentRef.setInput('userSettings', { sorts: { properties: ['-gross_floor_area_2', 'notes_count'] } })
       await newRows()
-      expect(sortOf('notes_count')).toBe('asc')
+      expect(stateOf('notes_count')).toEqual(expect.objectContaining({ sort: 'asc', sortIndex: 1 }))
+    })
+
+    it("clears a sort that the saved settings don't have, e.g., another organization's", async () => {
+      await clickHeader('notes_count')
+      fixture.componentRef.setInput('userSettings', { sorts: { properties: [] } })
+      await newRows()
+
+      expect(sortOf('notes_count')).toBeNull()
+      expect(sortIconOf('notes_count')).toBeNull()
     })
 
     it('leaves the other columns of shortcuts unsorted, and tax lots without meters to sort by', async () => {
-      expect(component.gridApi.getColumn('property_view_id').isSortable()).toBeFalse()
-      expect(component.gridApi.getColumn('labels').isSortable()).toBeFalse()
+      expect(component.gridApi.getColumn('property_view_id').isSortable()).toBe(false)
+      expect(component.gridApi.getColumn('labels').isSortable()).toBe(false)
 
       fixture.componentRef.setInput('type', 'taxlots')
       await newRows()
-      expect(component.gridApi.getColumn('meters_exist_indicator').isSortable()).toBeFalse()
-      expect(component.gridApi.getColumn('notes_count').isSortable()).toBeTrue()
+      expect(component.gridApi.getColumn('meters_exist_indicator').isSortable()).toBe(false)
+      expect(component.gridApi.getColumn('notes_count').isSortable()).toBe(true)
     })
   })
 })

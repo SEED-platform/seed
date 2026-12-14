@@ -1,6 +1,6 @@
 ## Standard Energy Efficiency Data (SEED) Platform™
 
-[![Build Status][build-img]][build-url] [![Coverage Status][coveralls-img]][coveralls-url]
+[![Build Status][build-img]][build-url] [![Coverage Status][coveralls-img]][coveralls-url] [![Latest Release][release-img]][release-url] [![Docker Pulls][docker-img]][docker-url] [![Python Version][python-img]][python-url]
 
 The SEED Platform is a web-based application that helps organizations easily
 manage data on the energy performance of large groups of buildings. Users can
@@ -138,7 +138,13 @@ See the information in the [LICENSE.md](LICENSE.md) file.
 [production-url]: https://github.com/SEED-platform/seed/blob/develop/docs/source/deployment.rst
 [developer-resources]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst
 [developer-testing-notes]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst#testing
-[build-img]: https://github.com/SEED-platform/seed/workflows/CI/badge.svg?branch=develop
-[build-url]: https://github.com/SEED-platform/seed/actions?query=branch%3Adevelop
-[coveralls-img]: https://coveralls.io/repos/github/SEED-platform/seed/badge.svg?branch=HEAD
-[coveralls-url]: https://coveralls.io/github/SEED-platform/seed?branch=HEAD
+[build-img]: https://github.com/SEED-platform/seed/actions/workflows/ci.yml/badge.svg?branch=develop
+[build-url]: https://github.com/SEED-platform/seed/actions/workflows/ci.yml?query=branch%3Adevelop
+[coveralls-img]: https://coveralls.io/repos/github/SEED-platform/seed/badge.svg?branch=develop
+[coveralls-url]: https://coveralls.io/github/SEED-platform/seed?branch=develop
+[release-img]: https://img.shields.io/github/v/release/SEED-platform/seed
+[release-url]: https://github.com/SEED-platform/seed/releases/latest
+[docker-img]: https://img.shields.io/docker/pulls/seedplatform/seed
+[docker-url]: https://hub.docker.com/r/seedplatform/seed
+[python-img]: https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FSEED-platform%2Fseed%2Fdevelop%2Fbackend%2Fpyproject.toml
+[python-url]: https://github.com/SEED-platform/seed/blob/develop/backend/pyproject.toml

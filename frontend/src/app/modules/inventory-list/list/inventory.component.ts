@@ -25,6 +25,7 @@ import {
   FilterGroupSelectorComponent,
   FilterSortChipsComponent,
   InventoryGridComponent,
+  isSortableShortcut,
 } from './grid'
 import type { LabelSelections } from './grid/filter-group/filter-group-selector.component'
 import type { LabelChip } from './grid/filter-sort-chips.component'
@@ -491,11 +492,12 @@ export class InventoryComponent implements OnDestroy, OnInit {
   setSorts() {
     if (!this.sorts.length) return
 
-    for (const sort of this.sorts) {
+    // In the saved order, which the grid's sorts keep (see `InventoryGridComponent.getSorts`)
+    for (const [sortIndex, sort] of this.sorts.entries()) {
       const colId = sort.replace(/^-/, '')
       const direction = sort.startsWith('-') ? 'desc' : 'asc'
       const colDef = this.columnDefs.find((col) => col.field === colId)
-      if (colDef) colDef.sort = direction
+      if (colDef) Object.assign(colDef, { sort: direction, sortIndex })
     }
   }
 
@@ -622,8 +624,10 @@ export class InventoryComponent implements OnDestroy, OnInit {
   private _withHiddenSorts(gridSorts: string[]): string[] {
     if (!gridSorts.every((sort) => this.sorts.includes(sort))) return gridSorts
 
+    // The API's columns, and the grid's own shortcut columns that sort (e.g., Notes)
     const fields = new Set(this.columnDefs.map(({ field }) => field))
-    return this.sorts.filter((sort) => gridSorts.includes(sort) || !fields.has(sort.replace(/^-/, '')))
+    const isShown = (field: string) => fields.has(field) || isSortableShortcut(field, this.type)
+    return this.sorts.filter((sort) => gridSorts.includes(sort) || !isShown(sort.replace(/^-/, '')))
   }
 
   // Request body shared by the paged grid load and the ids-only "select all" so both honor the same filters

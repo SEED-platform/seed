@@ -2,6 +2,7 @@ import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core'
 import type { IHeaderAngularComp } from 'ag-grid-angular'
 import type { IHeaderParams } from 'ag-grid-community'
+import { MaterialImports } from '@seed/materials'
 
 type IconHeaderParams = IHeaderParams & {
   icon: string;
@@ -10,7 +11,8 @@ type IconHeaderParams = IHeaderParams & {
 
 type Sort = 'asc' | 'desc' | null
 
-const SORT_ICONS = { asc: 'arrow_upward', desc: 'arrow_downward' }
+// As the other columns' headings show their sorts (see `CellHeaderMenuComponent`)
+const SORT_ICONS = { asc: 'fa-solid:arrow-up', desc: 'fa-solid:arrow-down' }
 
 /*
  * A column's icon as its heading. The heading of a sortable column sorts when clicked, in the order of the column's
@@ -21,10 +23,11 @@ const SORT_ICONS = { asc: 'arrow_upward', desc: 'arrow_downward' }
   template: `
     <span class="material-icons-outlined text-base" [title]="tooltip" [attr.aria-label]="tooltip" role="img">{{ icon }}</span>
     @if (sortIcon()) {
-      <span class="material-icons-outlined text-xs" aria-hidden="true">{{ sortIcon() }}</span>
+      <mat-icon class="icon-size-3" [svgIcon]="sortIcon()"></mat-icon>
     }
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [MaterialImports],
   host: { '[class.cursor-pointer]': 'sortable', '(click)': 'sort()' },
   styles: `
     :host {

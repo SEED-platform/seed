@@ -1197,7 +1197,7 @@ class RelatedTests(AccessLevelBaseTestCase):
 
 
 class IndicatorSortTests(AccessLevelBaseTestCase):
-    """The grid's shortcut columns (merged, meters, notes and groups) sort the records that have them first or last"""
+    """The grid's shortcut columns (merged, meters, notes, and groups) sort the records that have them first or last"""
 
     def setUp(self):
         super().setUp()
@@ -1249,8 +1249,11 @@ class IndicatorSortTests(AccessLevelBaseTestCase):
         url = reverse("api:v4:tax_lot_properties-filter") + "?" + urlencode(query_string)
         response = self.client.post(url, data={"sorts": sorts}, content_type="application/json")
         self.assertEqual(response.status_code, 200)
+        results = response.json()["results"]
+        if query.get("ids_only"):
+            return results
         key = "property_view_id" if inventory_type == "property" else "taxlot_view_id"
-        return [result[key] for result in response.json()["results"]]
+        return [result[key] for result in results]
 
     def test_properties_with_an_indicator_are_first_when_descending_and_last_when_ascending(self):
         a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
@@ -1271,11 +1274,29 @@ class IndicatorSortTests(AccessLevelBaseTestCase):
         self.assertEqual(self.view_ids("taxlot", ["-notes_count"]), [y, x, z])
         self.assertEqual(self.view_ids("taxlot", ["-groups_indicator"]), [y, x, z])
         self.assertEqual(self.view_ids("taxlot", ["-merged_indicator"]), [z, x, y])
-        self.assertCountEqual(self.view_ids("taxlot", ["-meters_exist_indicator"]), [x, y, z])
+        # Ignored, like an unknown column's
+        self.assertEqual(self.view_ids("taxlot", ["-meters_exist_indicator"]), [x, y, z])
 
-    def test_records_with_equal_indicators_keep_their_order_from_page_to_page(self):
-        pages = [self.view_ids("property", ["-merged_indicator"], page=page, per_page=2) for page in (1, 2, 3)]
-        self.assertEqual(pages, [[self.d.id, self.a.id], [self.b.id, self.c.id], [self.e.id]])
+    def test_indicators_sort_with_columns_and_each_other(self):
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        pm_property_id = ColumnSerializer(
+            Column.objects.get(organization=self.org, table_name="PropertyState", column_name="pm_property_id")
+        ).data["name"]
+        self.assertEqual(self.view_ids("property", ["-groups_indicator", f"-{pm_property_id}"]), [c, e, d, b, a])
+        self.assertEqual(self.view_ids("property", ["-notes_count", "merged_indicator"]), [b, e, a, c, d])
+
+    def test_view_ids_only_have_the_same_order(self):
+        # e.g., the grid's "select all"
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        self.assertEqual(self.view_ids("property", ["-notes_count", "merged_indicator"], ids_only=True), [b, e, a, c, d])
+
+    def test_records_that_tie_keep_their_order_from_page_to_page(self):
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        # Including every record, without sorts
+        for sorts, order in ((["-merged_indicator"], [d, a, b, c, e]), ([], [a, b, c, d, e])):
+            with self.subTest(sorts=sorts):
+                pages = [self.view_ids("property", sorts, page=page, per_page=2) for page in (1, 2, 3)]
+                self.assertEqual(pages, [order[:2], order[2:4], order[4:]])
 
 
 class RoundHalfEvenTests(TestCase):
