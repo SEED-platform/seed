@@ -1,0 +1,8 @@
+# Temporary: clears the stale root uv.lock from GitHub's dependency graph after the
+# move to backend/ (see dependabot/dependabot-core#16140). Delete with uv.lock once
+# the "Graph Update: uv in /." Dependabot job has run.
+[project]
+name = "seed-dependency-graph-reset"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = []
