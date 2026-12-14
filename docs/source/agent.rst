@@ -199,14 +199,24 @@ searchable by keyword as soon as they show as indexed. A property question then 
 best passages of the library, which the model must label as references and keep apart from the
 building's own data.
 
+The page's **Reading property documents** section counts the documents of the buildings the user
+may see by status, lists those that failed (or never finished) with their property, and lets the
+owner retry each, read the unread and failed ones, or read everything again. **Read the whole
+library again** does the same for the reference library.
+
 When the SEED server has not been set up for the agent, the page says so instead, and asks the
 user to contact the administrator with the steps in the next section. It also warns when the
 agent is set up but its model server cannot be reached.
 
-Superusers also have **Organizations > Agent Admin**, which lists every organization's agent size
-(reference sources, property documents, contexts, and estimated tokens, counts only), and below it
-the **tokens the agent has spent**: a table per organization and a table per user in each
-organization, over the last 7, 30, 90 or 365 days or all time. See `Token usage`_.
+Superusers also have **Organizations > Agent Admin**:
+
+* **Server**: every ``SEED_AGENT_*`` setting, read-only (they are environment variables, and the
+  API key shows only as set or not), the model server, how many passages have vectors from another
+  embedding model, a **Test connection** button, and reading every organization's files.
+* Every organization's agent size (counts only), with actions to switch an organization's agent
+  off (its owners can't switch it back on) and to read its unread files.
+* The **tokens the agent has spent**, per organization and per user, over the last 7, 30, 90 or
+  365 days or all time. See `Token usage`_.
 
 Token usage
 -----------
