@@ -59,5 +59,7 @@ class StatusTests(AgentAdminTestCase):
             llm_class.return_value.is_local = True
             first, second = cached_llm_status(), cached_llm_status()
         self.assertEqual(first, second)
-        self.assertEqual(first[0]["location"], "local")
+        info, _ = first
+        assert info is not None
+        self.assertEqual(info["location"], "local")
         llm_class.return_value.status.assert_called_once()
