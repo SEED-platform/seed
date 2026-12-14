@@ -85,18 +85,10 @@ def knowledge_usage(organization: Organization) -> dict:
 
 def document_usage(organization: Organization, access_level_instance: AccessLevelInstance | None = None) -> dict:
     """Counts of the documents the agent has read; with an access level instance, only those of buildings it may see"""
-    chunks = InventoryDocumentChunk.objects.filter(document__property__organization=organization)
     documents = InventoryDocument.objects.filter(property__organization=organization)
     if access_level_instance is not None:
-        # nested-set bounds overlap between organizations, so the instance must also be in this organization's tree
-        scope = {
-            "access_level_instance__organization_id": organization.id,
-            "access_level_instance__lft__gte": access_level_instance.lft,
-            "access_level_instance__rgt__lte": access_level_instance.rgt,
-        }
-        chunks = chunks.filter(**{f"document__property__{key}": value for key, value in scope.items()})
-        documents = documents.filter(**{f"property__{key}": value for key, value in scope.items()})
-    totals = chunks.aggregate(
+        documents = in_access_level(documents, organization, access_level_instance)
+    totals = InventoryDocumentChunk.objects.filter(document__in=documents).aggregate(
         contexts=Count("id"), characters=Coalesce(Sum(Length("text")), 0), embedded=Count("id", filter=~Q(embedding_id=""))
     )
     return {"documents": documents.count(), **_usage(totals["contexts"], totals["characters"], totals["embedded"])}

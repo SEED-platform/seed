@@ -874,6 +874,19 @@ def post_save_property_state(sender, **kwargs):
     generate_ubidmodels_for_state(state)
 
 
+class PropertyViewQuerySet(models.QuerySet):
+    def visible_to(self, organization_id: int, access_level_instance: AccessLevelInstance, cycle=None):
+        """The organization's views (of the cycle, if given) of the properties a user at the access level instance may see"""
+        views = self.filter(
+            property__organization_id=organization_id,
+            # Nested-set bounds overlap between organizations, so the instance must be in this organization's tree too
+            property__access_level_instance__organization_id=organization_id,
+            property__access_level_instance__lft__gte=access_level_instance.lft,
+            property__access_level_instance__rgt__lte=access_level_instance.rgt,
+        )
+        return views if cycle is None else views.filter(cycle=cycle)
+
+
 class PropertyView(models.Model):
     """
     Similar to the old world of canonical building.
@@ -888,6 +901,8 @@ class PropertyView(models.Model):
     state = models.ForeignKey(PropertyState, on_delete=models.CASCADE)
 
     labels = models.ManyToManyField(StatusLabel, through="PropertyViewLabel", through_fields=("propertyview", "statuslabel"))
+
+    objects = PropertyViewQuerySet.as_manager()
 
     # notes has a relationship here -- PropertyViews have notes, not the state, and not the property.
 

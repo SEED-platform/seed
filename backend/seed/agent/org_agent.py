@@ -178,14 +178,7 @@ class Resolved:
 
 def scoped_views(organization: Organization, access_level_instance: AccessLevelInstance, cycle: Cycle):
     """The property views of the cycle that a user at the access level instance may see: the only buildings an answer can use"""
-    return PropertyView.objects.filter(
-        property__organization_id=organization.id,
-        cycle=cycle,
-        # nested-set bounds overlap between organizations, so the instance must also be in this organization's tree
-        property__access_level_instance__organization_id=organization.id,
-        property__access_level_instance__lft__gte=access_level_instance.lft,
-        property__access_level_instance__rgt__lte=access_level_instance.rgt,
-    )
+    return PropertyView.objects.visible_to(organization.id, access_level_instance, cycle)
 
 
 def build_fields(organization: Organization, question: str) -> dict[str, Field]:
