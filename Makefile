@@ -19,6 +19,9 @@ TEST ?= seed
 # Any variable can be set on the command line to use another chat model, e.g. AGENT_LLM_MODEL=... AGENT_LLM_KEY=...
 # (and AGENT_REASONING_EFFORT=none for a reasoning model that should not spend its token budget thinking; the default,
 # Granite 4.2, ignores it in LM Studio and is kept brief by SEED itself, see docs/source/agent.rst).
+# The default chat model is an MLX build, which runs on Apple silicon only. Elsewhere (Linux, Windows, Intel Macs), set
+# AGENT_LLM_MODEL and AGENT_LLM_KEY to a GGUF build that `lms ls`/LM Studio's search lists, or run any OpenAI-compatible
+# server (Ollama, llama.cpp, vLLM) and point SEED_AGENT_LLM_URL at it (docs/source/agent.rst).
 LMS ?= lms
 AGENT_LLM_MODEL ?= lmstudio-community/granite-4.2-8b-MLX-4bit
 AGENT_LLM_KEY ?= granite-4.2-8b-mlx
@@ -45,6 +48,8 @@ stop: ## Stop the running Django, Angular, and Celery dev processes (Postgres an
 
 llm-models: ## Download the SEED Agent's chat and embedding models with the LM Studio CLI (skips ones already downloaded).
 	@command -v $(LMS) >/dev/null || { echo "lms not found: open LM Studio once, then run ~/.lmstudio/bin/lms bootstrap"; exit 1; }
+	@case "$(AGENT_LLM_MODEL)" in *MLX*) [ "$$(uname -s)-$$(uname -m)" = "Darwin-arm64" ] || { \
+		echo "$(AGENT_LLM_MODEL) is an MLX build for Apple silicon: set AGENT_LLM_MODEL and AGENT_LLM_KEY to a GGUF build"; exit 1; };; esac
 	@have="$$($(LMS) ls --json)" || exit 1; \
 	for m in $(AGENT_EMBED_MODEL) $(AGENT_LLM_MODEL); do \
 		if printf '%s' "$$have" | grep -qF "$$m"; then echo "already downloaded: $$m"; \

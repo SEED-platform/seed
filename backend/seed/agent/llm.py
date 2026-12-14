@@ -5,8 +5,8 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 Client for an OpenAI-compatible model server (LM Studio, Ollama, llama.cpp, vLLM, a cloud endpoint).
 
 Prompts carry text from SEED's database, so this module is the one place that decides where that text may go: to a
-server on this computer, or to a host an administrator listed in `SEED_AGENT_ALLOWED_HOSTS` (over https). Environment
-proxy settings are ignored so a configured proxy can never carry the traffic somewhere else.
+server on this computer, a private host listed in `SEED_AGENT_ALLOW_HTTP_HOSTS`, or an https host listed in
+`SEED_AGENT_ALLOWED_HOSTS`. Environment proxy settings are ignored so a proxy can never carry the traffic somewhere else.
 """
 
 import hashlib
@@ -80,10 +80,12 @@ class LanguageModel(Protocol):
     def stream(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000) -> Generator[str]: ...
 
 
-def host_policy(url: str, allowed_hosts: Sequence[str] = ()) -> bool:
+def host_policy(url: str, allowed_hosts: Sequence[str] = (), http_hosts: Sequence[str] = ()) -> bool:
     """
-    Whether the model server at `url` is on this computer (True), or an allowed remote host (False). Raises
-    AgentLLMError for any other host, and for an allowed remote host without https.
+    Whether the model server at `url` is on this computer or a private host the administrator listed in `http_hosts`
+    (True: local), or an allowed remote host (False). Raises AgentLLMError for any other host, for an allowed remote host
+    without https, and for a listed private host that resolves to a public address. The URL itself is the administrator's
+    (an environment variable), so the address is checked when the agent starts a request, not pinned for it.
     """
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -93,7 +95,13 @@ def host_policy(url: str, allowed_hosts: Sequence[str] = ()) -> bool:
         addresses = {info[4][0] for info in socket.getaddrinfo(hostname, parsed.port or 80)}
     except socket.gaierror as exc:
         raise AgentLLMError("Cannot resolve the model server's host name.") from exc
-    if addresses and all(ipaddress.ip_address(str(address).split("%")[0]).is_loopback for address in addresses):
+    ips = [ipaddress.ip_address(str(address).split("%")[0]) for address in addresses]
+    if ips and all(ip.is_loopback for ip in ips):
+        return True
+    if hostname in {host.lower() for host in http_hosts}:
+        # e.g., a Docker service (http://ollama:11434) or host.docker.internal: plain http, on a private network only
+        if not ips or not all(ip.is_private for ip in ips):
+            raise AgentLLMError("Refusing to send SEED data over http to a model server that is not on a private network.")
         return True
     if hostname not in {host.lower() for host in allowed_hosts}:
         raise AgentLLMError(
@@ -119,6 +127,7 @@ class LLMConfig:
     embed_model: str = ""  # empty: no semantic search (keyword search only)
     api_key: str = ""
     allowed_hosts: tuple[str, ...] = ()
+    http_hosts: tuple[str, ...] = ()  # private hosts reached over plain http, treated as local
     timeout: float = 300.0
     # empty: not sent. "none" turns off the hidden thinking of reasoning models such as gemma-4-e4b. Models that read a low-effort
     # marker (LOW_EFFORT_MARKERS) get it unless this is "medium" or "high"
@@ -132,6 +141,7 @@ class LLMConfig:
             embed_model=settings.SEED_AGENT_EMBED_MODEL,
             api_key=settings.SEED_AGENT_API_KEY,
             allowed_hosts=tuple(settings.SEED_AGENT_ALLOWED_HOSTS),
+            http_hosts=tuple(settings.SEED_AGENT_ALLOW_HTTP_HOSTS),
             timeout=float(settings.SEED_AGENT_TIMEOUT_SECONDS),
             reasoning_effort=settings.SEED_AGENT_REASONING_EFFORT,
         )
@@ -142,7 +152,7 @@ class AgentLLM:
         self.config = config or LLMConfig.from_settings()
         self.meter = meter  # when given, the tokens of every call are added to it
         self.base_url = self.config.base_url.rstrip("/")
-        self.is_local = host_policy(self.base_url, self.config.allowed_hosts)
+        self.is_local = host_policy(self.base_url, self.config.allowed_hosts, self.config.http_hosts)
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirects)
         self._chat_model = self.config.chat_model
 

@@ -264,9 +264,7 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         source = self._source(request, source_id)
         if source is None:
             return error("No such source.", status.HTTP_404_NOT_FOUND)
-        if source.file:
-            source.file.delete(save=False)
-        source.delete()
+        source.delete()  # its file goes once the deletion commits (seed.models.agent.delete_source_file)
         return HttpResponse(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(

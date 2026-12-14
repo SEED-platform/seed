@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -11,6 +12,7 @@ from collections.abc import AsyncIterator, Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import connections
 from django.db.models import Count
 from django.http import JsonResponse, StreamingHttpResponse
@@ -27,8 +29,8 @@ from seed.agent.llm import AgentLLM, AgentLLMError
 from seed.agent.metering import UsageMeter
 from seed.agent.org_agent import OrgAgent
 from seed.agent.property_agent import PropertyAgent
-from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
-from seed.lib.superperms.orgs.models import AccessLevelInstance
+from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm, requires_owner
+from seed.lib.superperms.orgs.models import AccessLevelInstance, OrganizationUser
 from seed.models import AgentUsage, Cycle, OrganizationAgent, PropertyView
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
@@ -107,6 +109,45 @@ def _question_and_history(request) -> tuple[str | None, list]:
     return question, history if isinstance(history, list) else []
 
 
+NOT_AVAILABLE = "The SEED Agent is not available right now. An organization owner can see why on the Agent Documents page."
+
+
+def cached_llm_status() -> tuple[dict | None, str | None]:
+    """
+    (what the model server offers, or None if the agent can't use it; the problem, or None), asked at most every
+    SEED_AGENT_STATUS_CACHE_SECONDS
+    """
+    # the URL can hold credentials, so the key is a hash of it and the models
+    server = f"{settings.SEED_AGENT_LLM_URL}|{settings.SEED_AGENT_CHAT_MODEL}|{settings.SEED_AGENT_EMBED_MODEL}"
+    key = "seed_agent_status:" + hashlib.sha256(server.encode()).hexdigest()
+
+    def ask() -> tuple[dict | None, str | None]:
+        try:
+            llm = AgentLLM()
+        except AgentLLMError as exc:
+            return None, str(exc)
+        info = llm.status()
+        problem = info.pop("error")
+        info["location"] = "local" if llm.is_local else "remote"
+        return info, problem
+
+    seconds = settings.SEED_AGENT_STATUS_CACHE_SECONDS
+    found = cache.get(key) if seconds else None
+    if found is None:
+        found = ask()
+        if seconds:
+            cache.set(key, found, seconds)
+    return found
+
+
+def sees_setup(user, organization) -> bool:
+    """Superusers and the organization's owners, who are told what is wrong with the server's setup"""
+    if user.is_superuser:
+        return True
+    org_user = OrganizationUser.objects.filter(user=user, organization=organization).select_related("organization").first()
+    return org_user is not None and requires_owner(org_user)
+
+
 class AgentViewSet(viewsets.ViewSet, OrgMixin):
     """Questions to the SEED Agent: about one property's documents, or about the buildings of an inventory"""
 
@@ -145,16 +186,13 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                 agent = OrganizationAgent.for_organization(self.get_organization(request, return_obj=True))
                 message = "A SEED administrator switched the SEED Agent off." if agent.admin_disabled else "The SEED Agent is not enabled."
             return JsonResponse({"server_enabled": server_enabled, "enabled": False, "features": None, "llm": None, "message": message})
-        on = {"server_enabled": server_enabled, "enabled": True}
-        on["features"] = OrganizationAgent.for_organization(self.get_organization(request, return_obj=True)).features()
-        try:
-            llm = AgentLLM()
-        except AgentLLMError as exc:
-            return JsonResponse({**on, "llm": None, "message": str(exc)})
-        info = llm.status()
-        message = info.pop("error")
-        info["location"] = "local" if llm.is_local else "remote"
-        return JsonResponse({**on, "llm": info, "message": message})
+        organization = self.get_organization(request, return_obj=True)
+        on = {"server_enabled": server_enabled, "enabled": True, "features": OrganizationAgent.for_organization(organization).features()}
+        info, problem = cached_llm_status()
+        # How the server is set up (a refused host, an unreachable URL) is for those who can do something about it
+        if problem and not sees_setup(request.user, organization):
+            problem = NOT_AVAILABLE
+        return JsonResponse({**on, "llm": info, "message": problem})
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],

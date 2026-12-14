@@ -5,6 +5,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import json
 from datetime import date
+from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
@@ -116,6 +117,15 @@ class BuildingSearchTests(AccessLevelBaseTestCase):
         by_name = {match["name"]: match for match in facts["top_matches"]}
         self.assertIn("Aurora condensing boiler", by_name["Alpha Tower"]["evidence"][0])
         self.assertIn("evidence", llm.stream_calls[0][0]["content"])
+
+    def test_the_summary_says_when_the_inventory_shows_only_some_of_the_matches(self):
+        with mock.patch("seed.agent.org_agent.MAX_VIEW_IDS", 2):
+            _, by_type, llm = self.ask(BOILERS)
+
+        result = by_type["result"][0]
+        self.assertEqual((len(result["view_ids"]), result["truncated"], result["count"]), (2, True, 3))
+        facts = json.loads(llm.stream_calls[0][-1]["content"].split("Facts:\n", 1)[1])
+        self.assertIn("The inventory shows the first 2 of the 3 matching buildings.", facts["assumptions"])
 
     def test_a_search_combines_with_conditions_on_columns(self):
         plan = {"conditions": [*BOILERS["conditions"], {"field": f"site_eui_{self.eui.id}", "op": ">", "value": 100}]}

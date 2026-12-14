@@ -464,21 +464,28 @@ SEED_SALESFORCE_ENABLED = yn(os.environ.get("SEED_SALESFORCE_ENABLED", "true"))
 SEED_BETTER_ENABLED = yn(os.environ.get("SEED_BETTER_ENABLED", "true"))
 
 # In-app SEED Agent: questions about a property's uploaded documents and natural language inventory filters, answered by an
-# OpenAI-compatible model server (LM Studio by default). Disabled unless SEED_AGENT_ENABLED is set. Text from the database
-# is only sent to a server on this computer unless its host is listed in SEED_AGENT_ALLOWED_HOSTS (comma separated).
+# OpenAI-compatible model server (LM Studio by default). Disabled unless SEED_AGENT_ENABLED is set. Text from the database,
+# personal data in documents included, goes only to a server on this computer, a private host in SEED_AGENT_ALLOW_HTTP_HOSTS,
+# or an https host in SEED_AGENT_ALLOWED_HOSTS (both comma separated). These are set by the administrator only.
 SEED_AGENT_ENABLED = yn(os.environ.get("SEED_AGENT_ENABLED", "false"))
 SEED_AGENT_LLM_URL = os.environ.get("SEED_AGENT_LLM_URL", "http://127.0.0.1:1234/v1")
 SEED_AGENT_CHAT_MODEL = os.environ.get("SEED_AGENT_CHAT_MODEL", "")  # empty: the first non-embedding model the server lists
 SEED_AGENT_EMBED_MODEL = os.environ.get("SEED_AGENT_EMBED_MODEL", "text-embedding-nomic-embed-text-v1.5")  # empty: keyword search only
 SEED_AGENT_API_KEY = os.environ.get("SEED_AGENT_API_KEY", "")
 SEED_AGENT_ALLOWED_HOSTS = [host.strip().lower() for host in os.environ.get("SEED_AGENT_ALLOWED_HOSTS", "").split(",") if host.strip()]
+# Private hosts reached over plain http, e.g., "ollama,host.docker.internal" in Docker; they must resolve to private addresses
+SEED_AGENT_ALLOW_HTTP_HOSTS = [
+    host.strip().lower() for host in os.environ.get("SEED_AGENT_ALLOW_HTTP_HOSTS", "").split(",") if host.strip()
+]
 SEED_AGENT_TIMEOUT_SECONDS = int(os.environ.get("SEED_AGENT_TIMEOUT_SECONDS", "300"))
+# Seconds the status page reuses what the model server said, so each page view doesn't ask it again; 0 to always ask
+SEED_AGENT_STATUS_CACHE_SECONDS = int(os.environ.get("SEED_AGENT_STATUS_CACHE_SECONDS", "30"))
 # Answers an organization can stream at once; 0 for no limit
 SEED_AGENT_MAX_STREAMS_PER_ORG = int(os.environ.get("SEED_AGENT_MAX_STREAMS_PER_ORG", "3"))
 # Sent as `reasoning_effort` with chat requests when set; "none" stops reasoning models (gemma-4-e4b, ...) from spending the
 # token budget on hidden thinking. Leave empty for servers that reject the parameter (OpenAI's non-reasoning models).
 SEED_AGENT_REASONING_EFFORT = os.environ.get("SEED_AGENT_REASONING_EFFORT", "")
-# Extra reference files (.pdf, .txt, .md, .json, .csv) that organization owners can add to their agents as defaults, beside the
+# Extra reference files (.pdf, .docx, .txt, .md, .json, .csv) that organization owners can add to their agents as defaults, beside the
 # ones bundled in seed/agent/defaults
 SEED_AGENT_DEFAULT_KNOWLEDGE_DIR = os.environ.get("SEED_AGENT_DEFAULT_KNOWLEDGE_DIR", "")
 SEED_AGENT_MAX_UPLOAD_MB = int(os.environ.get("SEED_AGENT_MAX_UPLOAD_MB", "100"))

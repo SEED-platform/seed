@@ -635,6 +635,12 @@ class OrgAgent:
         view_ids = [view_id for view_id, _ in rows]
         sort = [{"colId": plan.sort[0].id, "sort": plan.sort[1]}] if plan.sort and plan.sort[0].column else []
         facts = self.facts(plan, resolved, rows, total, organization, cycle)
+        exact = not resolved.metrics and not resolved.searches
+        truncated = len(view_ids) > MAX_VIEW_IDS
+        if truncated and not exact:
+            # the grid is filtered by these ids, so it can show only some of them
+            shown = f"The inventory shows the first {MAX_VIEW_IDS:,} of the {len(view_ids):,} matching buildings."
+            facts["assumptions"] = [*facts["assumptions"], shown]
         by_view = dict(rows)
         yield {
             "type": "result",
@@ -642,8 +648,8 @@ class OrgAgent:
             "count": len(rows),
             "total": total,
             "view_ids": view_ids[:MAX_VIEW_IDS],
-            "truncated": len(view_ids) > MAX_VIEW_IDS,
-            "exact": not resolved.metrics and not resolved.searches,
+            "truncated": truncated,
+            "exact": exact,
             "filter_model": filter_model(resolved.grid, resolved.any_of),
             "sort": sort,
             "interpretation": resolved.interpretation,

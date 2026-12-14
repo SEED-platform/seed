@@ -15,7 +15,7 @@ from django.db.models import Count, Q
 from rest_framework.settings import api_settings
 
 from seed.agent.llm import AgentLLM, AgentLLMError
-from seed.models import AgentKnowledgeChunk, InventoryDocumentChunk
+from seed.models import AgentKnowledgeChunk, BuildingFileChunk, InventoryDocumentChunk
 
 TEST_TEXT = "SEED connection test"
 
@@ -37,7 +37,9 @@ def settings_shown() -> list[dict]:
         ("SEED_AGENT_EMBED_MODEL", settings.SEED_AGENT_EMBED_MODEL),
         ("SEED_AGENT_API_KEY", "set" if settings.SEED_AGENT_API_KEY else "not set"),
         ("SEED_AGENT_ALLOWED_HOSTS", ", ".join(settings.SEED_AGENT_ALLOWED_HOSTS)),
+        ("SEED_AGENT_ALLOW_HTTP_HOSTS", ", ".join(settings.SEED_AGENT_ALLOW_HTTP_HOSTS)),
         ("SEED_AGENT_TIMEOUT_SECONDS", settings.SEED_AGENT_TIMEOUT_SECONDS),
+        ("SEED_AGENT_STATUS_CACHE_SECONDS", settings.SEED_AGENT_STATUS_CACHE_SECONDS),
         ("SEED_AGENT_REASONING_EFFORT", settings.SEED_AGENT_REASONING_EFFORT),
         ("SEED_AGENT_THROTTLE_RATE", api_settings.DEFAULT_THROTTLE_RATES.get("agent")),
         ("SEED_AGENT_MAX_STREAMS_PER_ORG", settings.SEED_AGENT_MAX_STREAMS_PER_ORG),
@@ -53,7 +55,7 @@ def settings_shown() -> list[dict]:
 def embeddings(embedding_id: str | None) -> dict:
     """Passages with a vector from the model in use, from another (to read again), and without one"""
     counts = {"current": 0, "other_model": 0, "missing": 0}
-    for model in (InventoryDocumentChunk, AgentKnowledgeChunk):
+    for model in (InventoryDocumentChunk, BuildingFileChunk, AgentKnowledgeChunk):
         totals = model.objects.aggregate(missing=Count("id", filter=Q(embedding_id="")), total=Count("id"))
         current = model.objects.filter(embedding_id=embedding_id).count() if embedding_id else 0
         counts["current"] += current
