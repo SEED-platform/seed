@@ -6,9 +6,9 @@ Finds the buildings that mention something ("which buildings have boilers?") in 
 their recorded building elements, their recorded measures, and the text of the documents uploaded for them (audits, reports).
 
 The search is plain and deterministic: the model only chooses the words, and SEED looks for them, in the property views it is
-given and nowhere else. Every match carries the evidence for it, so the user can see why a building is listed. Words match inside
-longer words ("boiler" finds "boilers"), and a building's records are evidence of what it has or did have, not proof of what is
-installed today.
+given and nowhere else. Every match carries the evidence for it, so the user can see why a building is listed. In elements and
+measures words match inside longer words; in documents they match as words, in any form ("boiler" finds "boilers"), through the
+passages' full-text index. A building's records are evidence of what it has or did have, not proof of what is installed today.
 """
 
 import os
@@ -16,6 +16,7 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from django.contrib.postgres.search import SearchQuery
 from django.db.models import Q
 
 from seed.agent.redact import redact
@@ -54,6 +55,14 @@ def any_term(fields: Iterable[str], terms: Sequence[str]) -> Q:
     return query
 
 
+def any_phrase(terms: Sequence[str]) -> Q:
+    """Passages with any of the terms as a phrase, in any word form, by their full-text index"""
+    query = Q()
+    for term in terms:
+        query |= Q(search_vector=SearchQuery(term, search_type="phrase", config="english"))
+    return query
+
+
 def snippet(text: str, terms: Sequence[str]) -> str:
     """The words around the first mention, on one line, with credentials masked"""
     lowered = text.lower()
@@ -85,14 +94,14 @@ def mentioning(views, terms: Sequence[str]) -> set[int]:
     found.update(views.filter(state_id__in=states).values_list("property_id", flat=True))
     found.update(
         InventoryDocumentChunk.objects.filter(document__property_id__in=property_ids)
-        .filter(any_term(["text"], terms))
+        .filter(any_phrase(terms))
         .values_list("document__property_id", flat=True)
         .distinct()
     )
     # BuildingSync and HPXML files are on a view's state
     states = (
         BuildingFileChunk.objects.filter(building_file__property_state_id__in=views.values("state_id"))
-        .filter(any_term(["text"], terms))
+        .filter(any_phrase(terms))
         .values("building_file__property_state_id")
     )
     found.update(views.filter(state_id__in=states).values_list("property_id", flat=True))
@@ -135,7 +144,7 @@ def evidence(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
 
         chunks = (
             InventoryDocumentChunk.objects.filter(document__property_id=property_id)
-            .filter(any_term(["text"], terms))
+            .filter(any_phrase(terms))
             .select_related("document")
             .order_by("document_id", "seq")[:EVIDENCE_PER_BUILDING]
         )
@@ -145,7 +154,7 @@ def evidence(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
 
         file_chunks = (
             BuildingFileChunk.objects.filter(building_file__property_state_id=state_id)
-            .filter(any_term(["text"], terms))
+            .filter(any_phrase(terms))
             .select_related("building_file")
             .order_by("building_file_id", "seq")[:EVIDENCE_PER_BUILDING]
         )

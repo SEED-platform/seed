@@ -4,7 +4,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import type { AgentRole, AgentSource } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import type { AgentBlock } from './agent-message.utils'
-import { parseAgentText } from './agent-message.utils'
+import { createAgentTextParser } from './agent-message.utils'
 
 /**
  * A message in a conversation with the agent. The text is shown as text, never as HTML, since a model's output can't
@@ -18,6 +18,8 @@ import { parseAgentText } from './agent-message.utils'
 })
 export class AgentMessageComponent {
   private _host = inject<ElementRef<HTMLElement>>(ElementRef)
+  // Keeps what was parsed of a streaming answer, so each token re-parses only the block being written
+  private _parse = createAgentTextParser()
 
   role = input.required<AgentRole>()
   sources = input<AgentSource[]>([])
@@ -25,7 +27,7 @@ export class AgentMessageComponent {
 
   // What a user typed is shown as typed, while an answer's Markdown is formatted
   blocks = computed<AgentBlock[]>(() =>
-    this.role() === 'user' ? [{ type: 'paragraph', inlines: [{ type: 'text', text: this.text() }] }] : parseAgentText(this.text()),
+    this.role() === 'user' ? [{ type: 'paragraph', inlines: [{ type: 'text', text: this.text() }] }] : this._parse(this.text()),
   )
   expandedSources = signal<ReadonlySet<number>>(new Set())
   // Citations of sources that aren't listed (the model can cite any number) stay text

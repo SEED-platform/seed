@@ -5,9 +5,10 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import logging
 
-from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Upper
 from django_extensions.db.models import TimeStampedModel
 
 from seed.models import Organization, Property, Uniformat
@@ -46,6 +47,8 @@ class Element(TimeStampedModel):
     class Meta:
         indexes = [
             GinIndex(fields=["extra_data"], name="extra_data_gin_idx"),
+            # for the SEED Agent's "which buildings mention" search, a case-insensitive substring match (icontains)
+            GinIndex(OpClass(Upper("description"), name="gin_trgm_ops"), name="element_description_trgm"),
         ]
         ordering = ["-installation_date", "description"]
         unique_together = ["organization", "element_id"]

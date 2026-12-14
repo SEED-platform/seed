@@ -123,3 +123,34 @@ export const parseAgentText = (text: string): AgentBlock[] => {
 
   return blocks
 }
+
+// Joins the blocks of two pieces of text split at a blank line: a list goes on across blank lines
+const joinBlocks = (first: AgentBlock[], second: AgentBlock[]): AgentBlock[] => {
+  const last = first.at(-1)
+  const next = second[0]
+  if (last && next && (last.type === 'bullets' || last.type === 'numbers') && next.type === last.type) {
+    return [...first.slice(0, -1), { type: last.type, items: [...last.items, ...next.items] }, ...second.slice(1)]
+  }
+  return [...first, ...second]
+}
+
+/**
+ * parseAgentText for an answer that streams in: the text up to its last blank line is parsed once and kept, and only what
+ * follows (the block still being written) is parsed again as tokens arrive. Gives the same blocks as parseAgentText.
+ */
+export const createAgentTextParser = (): ((text: string) => AgentBlock[]) => {
+  let parsedText = ''
+  let parsedBlocks: AgentBlock[] = []
+  return (text: string) => {
+    if (!text.startsWith(parsedText)) {
+      parsedText = ''
+      parsedBlocks = []
+    }
+    const boundary = text.lastIndexOf('\n\n')
+    if (boundary > parsedText.length) {
+      parsedBlocks = joinBlocks(parsedBlocks, parseAgentText(text.slice(parsedText.length, boundary)))
+      parsedText = text.slice(0, boundary)
+    }
+    return joinBlocks(parsedBlocks, parseAgentText(text.slice(parsedText.length)))
+  }
+}

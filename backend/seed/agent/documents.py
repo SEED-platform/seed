@@ -21,7 +21,7 @@ from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
 from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, state
-from seed.models import AgentUsage, BuildingFile, BuildingFileChunk, InventoryDocument
+from seed.models import AgentUsage, BuildingFile, InventoryDocument
 from seed.models.agent import AgentChunk
 
 logger = logging.getLogger(__name__)
@@ -284,24 +284,25 @@ def _copy_read_twin(building_file: BuildingFile) -> bool:
     )
     if twin is None:
         return False
-    with transaction.atomic():
-        building_file.chunks.all().delete()
-        BuildingFileChunk.objects.bulk_create(
-            [
-                BuildingFileChunk(
-                    building_file=building_file,
-                    seq=chunk.seq,
-                    page=chunk.page,
-                    title=chunk.title,
-                    text=chunk.text,
-                    embedding=chunk.embedding,
-                    embedding_id=chunk.embedding_id,
-                )
-                for chunk in twin.chunks.all()
-            ]
-        )
-        _save(building_file, error="")
+    copy_chunks(building_file, twin)
     return True
+
+
+def copy_chunks(owner, twin) -> None:
+    """Replace the owner's passages with a copy of those of its twin (the same text, already read), vectors included"""
+    chunk_model, owner_field = owner.chunks.model, owner.chunks.field.name
+    titled = any(field.name == "title" for field in chunk_model._meta.get_fields())
+    copied = twin.chunks.order_by("seq").values("seq", "page", "text", "embedding", "embedding_id", *(["title"] if titled else []))
+    with transaction.atomic():
+        owner.chunks.all().delete()
+        batch = []
+        for values in copied.iterator(chunk_size=INSERT_BATCH_SIZE):
+            batch.append(chunk_model(**{owner_field: owner}, **values))
+            if len(batch) == INSERT_BATCH_SIZE:
+                chunk_model.objects.bulk_create(batch)
+                batch = []
+        chunk_model.objects.bulk_create(batch)
+        _save(owner, error="")
 
 
 def mark_failed(owner, error: str) -> None:

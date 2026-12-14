@@ -146,9 +146,10 @@ def measure(metric: Metric, properties: Collection[int] | QuerySet, period: Peri
     totals: dict[int, float] = defaultdict(float)
     covered: dict[int, list[float]] = defaultdict(lambda: [0.0] * len(slots))
     readings = MeterReading.objects.filter(meter__property_id__in=properties).energy_use()
-    for _, property_id, month, total, seconds in readings.monthly_usage(timezone.get_current_timezone(), period.start, period.end):
+    rows = readings.monthly_usage(timezone.get_current_timezone(), period.start, period.end, months=metric.months)
+    for _, property_id, month, total, seconds in rows:
         index = index_of.get(month)
-        if index is None:  # a month the metric doesn't ask about
+        if index is None:  # a month outside the slots, e.g., before the first whole one
             continue
         totals[property_id] += total or 0.0
         # the best covered meter says whether the month has data (a property may have a meter for each fuel)

@@ -8,6 +8,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import logging
 
 import semantic_version
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 
 from seed.building_sync.building_sync import BuildingSync, ParsingError
@@ -479,3 +480,4 @@ class BuildingFileChunk(AgentChunk):
     class Meta:
         ordering = ["building_file_id", "seq"]
         constraints = [models.UniqueConstraint(fields=["building_file", "seq"], name="building_file_chunk_unique_seq")]
+        indexes = [GinIndex(fields=["search_vector"], name="building_file_chunk_search")]

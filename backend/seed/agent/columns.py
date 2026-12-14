@@ -9,7 +9,7 @@ units they are shown in. Filtering itself is left to `InventoryFilter`, so the a
 import re
 from typing import Any
 
-from django.db.models import TextField
+from django.db.models import Aggregate, Count, FloatField, TextField
 from django.db.models.functions import Cast
 from quantityfield.units import ureg
 
@@ -32,6 +32,36 @@ DEFAULT_COLUMNS = (
     "total_ghg_emissions",
 )
 _WORD = re.compile(r"[a-z0-9]+")
+# Words of a question and the words of the column names they usually mean ("large" is about floor area, "old" about the year built)
+SYNONYMS = {
+    "size": {"area", "floor"},
+    **dict.fromkeys(
+        ("big", "bigger", "biggest", "large", "larger", "largest", "small", "smaller", "smallest"), frozenset({"area", "floor"})
+    ),
+    "square": {"area", "floor"},
+    "sqft": {"area", "floor"},
+    "intensity": {"eui"},
+    "efficient": {"eui", "score"},
+    "efficiency": {"eui", "score"},
+    "emission": {"ghg", "emission", "carbon"},
+    "carbon": {"ghg", "emission"},
+    "co2": {"ghg", "emission"},
+    "ghg": {"ghg", "emission"},
+    **dict.fromkeys(("old", "older", "oldest", "new", "newer", "newest", "age"), frozenset({"year", "built"})),
+    "built": {"year", "built"},
+    "constructed": {"year", "built"},
+    "where": {"address", "city", "state", "postal"},
+    "location": {"address", "city", "state", "postal"},
+    "zip": {"postal", "code"},
+    "use": {"property", "type"},
+    "usage": {"property", "type", "energy"},
+    "kind": {"property", "type"},
+    "star": {"energy", "score"},
+    "rating": {"score"},
+}
+# Words too common to tie a question to a column's description
+COMMON_WORDS = {"a", "an", "and", "are", "by", "do", "for", "from", "have", "in", "is", "me", "most", "of", "on", "or", "show"}
+COMMON_WORDS |= {"that", "the", "their", "to", "what", "which", "with", "building", "property", "highest", "lowest", "least"}
 
 
 def words(text: str) -> set[str]:
@@ -56,15 +86,22 @@ def filter_type(column: dict) -> str | None:
 
 
 def rank_columns(columns: list[dict], question: str, limit: int) -> list[dict]:
-    """The columns a question most likely refers to, by words in common with their names, then the default columns"""
+    """
+    The columns a question most likely refers to: by the question's words in their names, then by what its words usually mean
+    (SYNONYMS) in their names and its words in their descriptions, then the default columns
+    """
     question_words = words(question)
 
-    def score(column: dict) -> tuple[int, int]:
-        overlap = len(question_words & (words(column["display_name"]) | words(column["column_name"].replace("_", " "))))
-        return (overlap, int(column["column_name"] in DEFAULT_COLUMNS))
+    def score(column: dict) -> tuple[int, int, int]:
+        name = words(column["display_name"]) | words(column["column_name"].replace("_", " "))
+        described = words(column.get("column_description") or "") - name - COMMON_WORDS
+        direct = question_words & name
+        # each word of the question counts once, whether through its meaning or the description
+        meant = {word for word in question_words - direct if SYNONYMS.get(word, frozenset()) & name}
+        return (len(direct), len(meant | (question_words & described)), int(column["column_name"] in DEFAULT_COLUMNS))
 
     ranked = sorted(columns, key=score, reverse=True)
-    return [column for column in ranked if score(column) != (0, 0)][:limit]
+    return [column for column in ranked if any(score(column))][:limit]
 
 
 def display_unit_label(organization, column: dict) -> str:
@@ -87,6 +124,27 @@ def number_expression(organization, column: dict):
     value = inventory_filter.get_value(column, "state__")
     text = value if field_type in STRING_FIELD_TYPES else Cast(value, TextField())
     return inventory_filter.get_number(column, value, text, field_type)
+
+
+class PercentileCont(Aggregate):
+    """PostgreSQL's continuous percentile (linear interpolation, like numpy's default) of a fraction between 0 and 1"""
+
+    function = "PERCENTILE_CONT"
+    template = "%(function)s(%(fraction)s) WITHIN GROUP (ORDER BY %(expressions)s)"
+    output_field = FloatField()
+
+    def __init__(self, expression, fraction: float, **extra):
+        fraction = float(fraction)
+        if not 0 <= fraction <= 1:
+            raise ValueError("A percentile fraction is between 0 and 1.")
+        super().__init__(expression, fraction=repr(fraction), **extra)
+
+
+def column_percentile(views, organization, column: dict, percent: float) -> float | None:
+    """The column's value at `percent` (0-100) among the property views with a value, computed in the database, or None"""
+    expression = number_expression(organization, column)
+    result = views.annotate(_number=expression).aggregate(value=PercentileCont("_number", percent / 100), count=Count("_number"))
+    return result["value"] if result["count"] else None
 
 
 def state_value(state: PropertyState, column: dict, organization) -> Any:

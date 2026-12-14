@@ -24,6 +24,7 @@ from django.core.exceptions import ValidationError
 from django.db.utils import DataError
 
 from seed.agent.columns import (
+    column_percentile,
     display_unit_label,
     filter_type,
     filterable_columns,
@@ -415,16 +416,14 @@ class OrgAgent:
                 continue
             period = self.measure(resolved, target.metric, property_ids, cycle).period.label if target.metric else ""
             if op in PERCENT_OPS:
+                percent = 100 - value if op == "top_percent" else value
                 if target.metric:
                     population = list(resolved.metric_data[target.metric.name].values.values())
+                    threshold = float(np.percentile(population, percent)) if population else None
                 else:
-                    expression = number_expression(organization, target.column)
-                    population = [
-                        number for number in views.annotate(_number=expression).values_list("_number", flat=True) if number is not None
-                    ]
-                if not population:
+                    threshold = column_percentile(views, organization, target.column, percent)
+                if threshold is None:
                     raise PlanError(f"No building has a value for {target.label}, so I can't rank them.")
-                threshold = float(np.percentile(population, 100 - value if op == "top_percent" else value))
                 threshold = round(threshold, 2)
                 op, value = (">=", threshold) if op == "top_percent" else ("<=", threshold)
                 side = "top" if condition.op == "top_percent" else "bottom"

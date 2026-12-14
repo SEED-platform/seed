@@ -267,9 +267,10 @@ steps the page gives to users who find it not set up:
 
 The sections below on running it locally and on the settings describe each of these in detail.
 
-**Nothing is shared between organizations.** Even the default sources are copied into each
-organization that adds them, passages are only read through their own organization, and deleting a
-source deletes its passages and uploaded file. Sharing a library between a parent organization and
+**Nothing an organization adds is shared with another.** Each organization that adds a default
+source gets its own copy; since a default is the server's public text, it is read once per version
+and its passages are copied to the next organization that adds it. Passages are only read through
+their own organization, and deleting a source deletes its passages and uploaded file. Sharing a library between a parent organization and
 its sub-organizations is a possible later option, not a feature yet.
 
 How it works
@@ -279,9 +280,10 @@ Property questions
     Uploaded documents are split into overlapping passages (with page numbers for PDFs) and
     BuildingSync or HPXML files into "Element > Child: value" lines per part (Sites, Measures,
     Reports), read without resolving entities; a file merged onto another property state reuses
-    what was read. Passages are embedded when an embedding model is available. A question is rewritten into search queries by
-    the model; keyword search (PostgreSQL full text) and semantic search (cosine similarity of
-    embeddings) each rank the passages, and the rankings are fused with reciprocal rank fusion.
+    what was read. Passages are embedded when an embedding model is available. A question is
+    rewritten into search queries by the model; keyword search (PostgreSQL full text, on a stored
+    and indexed vector) and semantic search (cosine similarity of embeddings, kept in memory between
+    questions for a large library) each rank the passages, and the rankings are fused with reciprocal rank fusion.
     The best passages, with their neighbours, and the property's record go to the model as
     numbered sources that it must cite. Credentials such as passwords and tokens are masked before
     text reaches the model.
@@ -491,8 +493,9 @@ Limits
 * Advice for a property with no elements assumes a typical commercial building's systems.
 * Inventory questions cover properties (not tax lots), one cycle at a time. Conditions combine
   with AND; one text field can match any of several words (``contains_any``).
-* A search finds words, not meaning: it matches inside longer words ("boiler" finds "boilers") and
-  relies on the model to list synonyms. It reads elements, recorded measures and document text,
+* A search finds words, not meaning: in elements and measures it matches inside longer words, in
+  documents it matches words in any form ("boiler" finds "boilers"), and it relies on the model to
+  list synonyms. It reads elements, recorded measures and document text,
   not the free text of columns (use a column condition for those). What it finds is what the
   records say, not what is installed today, and "without boilers" means that none was found: a
   building with no records may have one.

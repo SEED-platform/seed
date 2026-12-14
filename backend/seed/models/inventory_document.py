@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -64,6 +65,7 @@ class InventoryDocumentChunk(AgentChunk):
     class Meta:
         ordering = ["document_id", "seq"]
         constraints = [models.UniqueConstraint(fields=["document", "seq"], name="inventory_document_chunk_unique_seq")]
+        indexes = [GinIndex(fields=["search_vector"], name="inventory_doc_chunk_search")]
 
 
 @receiver(post_save, sender=InventoryDocument)

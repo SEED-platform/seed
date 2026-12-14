@@ -11,12 +11,14 @@ Data isolation: passages are only read through the property given, never by a cl
 
 import os
 import re
-from collections import defaultdict
+import threading
+from collections import OrderedDict, defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+from django.contrib.postgres.search import SearchQuery, SearchRank
+from django.db.models import Count, F, Max
 
 from seed.agent.documents import bytes_to_vector
 from seed.agent.llm import AgentLLMError, LanguageModel
@@ -37,6 +39,11 @@ CONTEXT_CHARS = 9_000  # roughly 2-3k tokens of excerpts from the property's doc
 MIN_KEYWORD_RESULTS = 5  # fewer matches for all the words than this are topped up with matches for any of them
 MIN_EMBEDDED = 0.9  # semantic search of a body of text waits until this share of it has vectors, so it isn't skewed to the part that does
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+# Vectors of large bodies of text (a reference library) are kept in this process between questions, a few at a time
+MATRIX_CACHE_ENTRIES = 6
+MATRIX_CACHE_MIN_ROWS = 500
+_matrices: OrderedDict[tuple, tuple[list[int], np.ndarray]] = OrderedDict()
+_matrices_lock = threading.Lock()
 
 
 @dataclass
@@ -113,14 +120,14 @@ def keyword_ranking(chunks, query: str) -> tuple[list[int], str]:
     words = _WORD.findall(query)
     if not words:
         return [], "any"
-    vector = SearchVector("text", config="english")
     for mode in ("all", "any"):
         search = SearchQuery(words[0], config="english")
         for word in words[1:]:
             search = (search & SearchQuery(word, config="english")) if mode == "all" else (search | SearchQuery(word, config="english"))
+        # the match uses the GIN index on the stored vector; only the matches are ranked
         ids = list(
-            chunks.annotate(rank=SearchRank(vector, search))
-            .filter(rank__gt=0)
+            chunks.filter(search_vector=search)
+            .annotate(rank=SearchRank(F("search_vector"), search))
             .order_by("-rank", "id")
             .values_list("id", flat=True)[:CANDIDATES]
         )
@@ -129,20 +136,40 @@ def keyword_ranking(chunks, query: str) -> tuple[list[int], str]:
     return [], "any"
 
 
+def embedded_matrix(chunks, embedding_id: str) -> tuple[list[int], np.ndarray | None]:
+    """
+    (ids, one row of vector per id) of the passages embedded by the model. A large set is cached until a passage is added,
+    removed or embedded, which changes its count or newest id (ids only grow).
+    """
+    embedded = chunks.filter(embedding_id=embedding_id).exclude(embedding=None)
+    size = embedded.aggregate(count=Count("id"), newest=Max("id"))
+    if not size["count"]:
+        return [], None
+    sql, params = embedded.values("id").query.sql_with_params()
+    key = (sql, tuple(map(str, params)), size["count"], size["newest"])
+    with _matrices_lock:
+        if key in _matrices:
+            _matrices.move_to_end(key)
+            return _matrices[key]
+    rows = list(embedded.order_by("id").values_list("id", "embedding"))
+    found = ([row_id for row_id, _ in rows], np.stack([bytes_to_vector(blob) for _, blob in rows]))
+    if len(rows) >= MATRIX_CACHE_MIN_ROWS:
+        with _matrices_lock:
+            _matrices[key] = found
+            while len(_matrices) > MATRIX_CACHE_ENTRIES:
+                _matrices.popitem(last=False)
+    return found
+
+
 def vector_rankings(chunks, llm: LanguageModel, texts: Sequence[str]) -> list[list[int]]:
     """For each text, passage ids best first by similarity to it, among those embedded by the model now in use"""
-    rows = list(chunks.filter(embedding_id=llm.embedding_id).exclude(embedding=None).values_list("id", "embedding"))
-    if not rows:
+    ids, matrix = embedded_matrix(chunks, llm.embedding_id)
+    if matrix is None:
         return []
-    matrix = np.stack([bytes_to_vector(blob) for _, blob in rows])
     queries = llm.embed(list(texts), query=True)
     if matrix.shape[1] != queries.shape[1]:
         return []
-    rankings = []
-    for query in queries:
-        order = np.argsort(-(matrix @ query))[:CANDIDATES]
-        rankings.append([rows[index][0] for index in order])
-    return rankings
+    return [[ids[index] for index in np.argsort(-(matrix @ query))[:CANDIDATES]] for query in queries]
 
 
 def fused_ranking(

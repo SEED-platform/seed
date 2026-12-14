@@ -4,8 +4,10 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVectorField
 from django.db import models, transaction
-from django.db.models import Q
+from django.db.models import F, Func, Q
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
@@ -27,6 +29,12 @@ class AgentChunk(models.Model):
     # float32 vector from the model named by `embedding_id`; vectors of different models are never compared
     embedding = models.BinaryField(null=True, blank=True)
     embedding_id = models.CharField(max_length=255, blank=True, default="")
+    # Kept by the database for keyword search (GIN indexed in each table), so a search never re-parses the text
+    search_vector = models.GeneratedField(
+        expression=Func(F("text"), function="to_tsvector", template="to_tsvector('english'::regconfig, %(expressions)s)"),
+        output_field=SearchVectorField(),
+        db_persist=True,
+    )
 
     class Meta:
         abstract = True
@@ -65,8 +73,8 @@ class OrganizationAgent(models.Model):
 class AgentKnowledgeSource(models.Model):
     """
     A body of reference text (the TKBL measure catalog, or a technical reference manual (TRM)) that an organization's
-    agent can read. Always belongs to one organization: nothing here is shared between organizations, and even the default
-    sources are copied for each organization that adds them.
+    agent can read. Always belongs to one organization: each organization that adds a default source gets its own copy (whose
+    passages are copied from another organization's copy of the same version, since a default is the server's public text).
     """
 
     TKBL = 1
@@ -81,6 +89,8 @@ class AgentKnowledgeSource(models.Model):
     kind = models.IntegerField(choices=KINDS, default=OTHER)
     # Set when the source is one of the defaults (see seed.agent.knowledge.DEFAULTS), which an organization adds once
     default_key = models.CharField(max_length=100, blank=True, default="")
+    # The version of the default its passages were read from, so a copy is only reused while the server's default is unchanged
+    default_version = models.CharField(max_length=64, blank=True, default="")
     file = models.FileField(upload_to=knowledge_upload_path, max_length=500, null=True, blank=True)
     filename = models.CharField(max_length=255, blank=True, default="")
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
@@ -111,6 +121,7 @@ class AgentKnowledgeChunk(AgentChunk):
     class Meta:
         ordering = ["source_id", "seq"]
         constraints = [models.UniqueConstraint(fields=["source", "seq"], name="agent_knowledge_chunk_unique_seq")]
+        indexes = [GinIndex(fields=["search_vector"], name="agent_knowledge_chunk_search")]
 
 
 class AgentUsage(models.Model):

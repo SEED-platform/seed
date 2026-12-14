@@ -274,12 +274,12 @@ class MeterReadingQuerySet(models.QuerySet):
         """Readings of the energy a property uses: energy meters, and not what it sends away"""
         return self.filter(meter__type__in=Meter.ENERGY_USE_TYPES).exclude(meter__connection_type__in=Meter.OUTGOING_CONNECTIONS)
 
-    def monthly_usage(self, zone, start=None, end=None, *, per_reading=False) -> list[tuple]:
+    def monthly_usage(self, zone, start=None, end=None, *, per_reading=False, months=None) -> list[tuple]:
         """
         Each reading shared among the calendar months (in `zone`) that it covers, in proportion to the time in each, in one
         query. Rows of (meter id, property id, first day of the month, reading, seconds covered), summed per meter and month,
         or one per reading and month (`per_reading`) in the order of the readings. With `start` and `end`, only the months
-        that lie wholly between them.
+        that lie wholly between them, and with `months` (1-12) only those calendar months.
         """
         readings = self.filter(end_time__gt=F("start_time")).exclude(reading=None)
         if start is not None:
@@ -299,6 +299,9 @@ class MeterReadingQuerySet(models.QuerySet):
         if end is not None:
             bounds += " AND m.after <= %s"
             bound_params.append(end)
+        if months is not None:
+            bounds += " AND EXTRACT(MONTH FROM m.local_first)::int = ANY(%s::int[])"
+            bound_params.append(sorted({int(month) for month in months}))
         overlap = "EXTRACT(EPOCH FROM LEAST(r.end_time, m.after) - GREATEST(r.start_time, m.first))"
         share = f"r.reading * {overlap} / EXTRACT(EPOCH FROM r.end_time - r.start_time)"
         if per_reading:

@@ -5,7 +5,9 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import logging
 
+from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db import models
+from django.db.models.functions import Upper
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +151,12 @@ class PropertyMeasure(models.Model):
 
     class Meta:
         unique_together = ("property_measure_name", "property_state", "measure", "application_scale", "implementation_status")
-        indexes = [models.Index(fields=["property_measure_name", "property_state"])]
+        indexes = [
+            models.Index(fields=["property_measure_name", "property_state"]),
+            # for the SEED Agent's "which buildings mention" search, a case-insensitive substring match (icontains)
+            GinIndex(OpClass(Upper("property_measure_name"), name="gin_trgm_ops"), name="property_measure_name_trgm"),
+            GinIndex(OpClass(Upper("description"), name="gin_trgm_ops"), name="property_measure_desc_trgm"),
+        ]
 
     @property
     def label(self) -> str:

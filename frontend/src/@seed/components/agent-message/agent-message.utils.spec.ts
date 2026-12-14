@@ -1,4 +1,4 @@
-import { parseAgentInlines, parseAgentText } from './agent-message.utils'
+import { createAgentTextParser, parseAgentInlines, parseAgentText } from './agent-message.utils'
 
 describe('parseAgentInlines', () => {
   it('finds bold text, code, and citations, keeping the text between', () => {
@@ -107,5 +107,41 @@ describe('parseAgentText', () => {
     expect(parseAgentText('| Measure | Cost |').map((block) => block.type)).toEqual(['paragraph'])
     expect(parseAgentText('| Measure | Cost |\n| a | b |').map((block) => block.type)).toEqual(['paragraph'])
     expect(parseAgentText('| Measure | Cost |\n| --- |').map((block) => block.type)).toEqual(['table'])
+  })
+})
+
+describe('createAgentTextParser', () => {
+  const answer = [
+    '## Summary',
+    'The building has **two boilers** [1].',
+    '',
+    '- Replace the boilers',
+    '',
+    '- Add controls [2]',
+    '',
+    '| Measure | Cost |',
+    '| --- | ---: |',
+    '| Boilers | $1 |',
+    '',
+    '1. First',
+    '',
+    '2. Second',
+    'More text',
+    '',
+    '',
+    'Done.',
+  ].join('\n')
+
+  it('gives the same blocks as parsing the whole text, at every point while the answer streams', () => {
+    const parse = createAgentTextParser()
+    for (let length = 0; length <= answer.length; length++) {
+      expect(parse(answer.slice(0, length))).withContext(`after ${length} characters`).toEqual(parseAgentText(answer.slice(0, length)))
+    }
+  })
+
+  it('starts over for a text that does not continue the last one', () => {
+    const parse = createAgentTextParser()
+    parse('- One\n\n- Two\n\nText')
+    expect(parse('Other\n\n- One')).toEqual(parseAgentText('Other\n\n- One'))
   })
 })

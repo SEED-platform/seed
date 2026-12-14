@@ -7,27 +7,33 @@ as the New York State TRM (also as an export of measures), and any other text an
 those of the seed-agent project (its TKBL lookup and its TRM library).
 
 Data isolation: a source belongs to one organization and so do its passages. Defaults are copied into each organization that
-adds them, and nothing is read across organizations.
+adds them. A default is the server's public text, so it is read once per version and its passages copied to the other
+organizations that add it; nothing an organization uploads is read across organizations.
 """
 
 import csv
 import gzip
+import hashlib
 import io
 import json
+import logging
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
 from django.conf import settings
 
-from seed.agent.documents import Piece, UnreadableDocumentError, chunk_text, index_chunks, read_pdf
-from seed.agent.llm import LanguageModel
+from seed.agent.documents import Piece, UnreadableDocumentError, chunk_text, copy_chunks, embed_pending, index_chunks, read_pdf
+from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
-from seed.agent.status import state
+from seed.agent.status import STATUS_INDEXED, state
 from seed.lib.superperms.orgs.models import Organization
 from seed.models import AgentKnowledgeSource, AgentUsage
+
+logger = logging.getLogger(__name__)
 
 BUNDLED_DIR = Path(__file__).parent / "defaults"
 ALLOWED_EXTENSIONS = ("pdf", "txt", "md", "json", "csv")
@@ -43,6 +49,8 @@ class DefaultKnowledge:
     kind: int
     description: str
     read: Callable[[], list[Piece]]
+    # What the text is a version of (a package version or a file's checksum), so its passages are reused only while it holds
+    version: Callable[[], str]
 
 
 # --- the TKBL catalog ---------------------------------------------------------------------------------------------------
@@ -215,6 +223,7 @@ def default_sources() -> dict[str, DefaultKnowledge]:
             "BuildingSync energy efficiency measures, ESTCP demonstration projects, federal green procurement products and "
             "federal building performance standard measures, by UNIFORMAT system.",
             tkbl_pieces,
+            lambda: f"tkbl {metadata.version('tkbl')}",
         ),
         "nys-trm-v13": DefaultKnowledge(
             "nys-trm-v13",
@@ -222,6 +231,7 @@ def default_sources() -> dict[str, DefaultKnowledge]:
             AgentKnowledgeSource.TRM,
             "Deemed savings methods, inputs, baselines, and measure lives for efficiency measures (1,167 pages).",
             lambda: _read_bundled(BUNDLED_DIR / "nys-trm-v13.txt.gz"),
+            lambda: _checksum(BUNDLED_DIR / "nys-trm-v13.txt.gz"),
         ),
     }
     directory = Path(settings.SEED_AGENT_DEFAULT_KNOWLEDGE_DIR) if settings.SEED_AGENT_DEFAULT_KNOWLEDGE_DIR else None
@@ -236,8 +246,17 @@ def default_sources() -> dict[str, DefaultKnowledge]:
                     kind,
                     f"File {path.name} from this server's defaults directory.",
                     lambda path=path: _read_file(path),
+                    lambda path=path: _checksum(path),
                 )
     return defaults
+
+
+def _checksum(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while block := handle.read(1 << 20):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def _read_file(path: Path) -> list[Piece]:
@@ -292,4 +311,40 @@ def index_source(source: AgentKnowledgeSource, llm: LanguageModel | None = None)
     """Read a reference source into passages (see seed.agent.documents.index_chunks); returns its status"""
     # Whoever added the source is charged for reading it; a default added by no known user is the organization's alone
     meter = UsageMeter(source.organization_id, source.uploaded_by_id, AgentUsage.INDEXING)
-    return index_chunks(source, lambda: read_source(source), kind="source", limit=MAX_CHUNKS_PER_SOURCE, meter=meter, llm=llm)
+    version = default_version(source)
+    twin = read_twin(source, version) if version else None
+    if twin is None:
+        status = index_chunks(source, lambda: read_source(source), kind="source", limit=MAX_CHUNKS_PER_SOURCE, meter=meter, llm=llm)
+    else:
+        copy_chunks(source, twin)
+        status = STATUS_INDEXED
+        try:
+            # a copy read with an earlier embedding model has its vectors replaced
+            embed_pending(source, llm or AgentLLM(meter=meter))
+        except AgentLLMError as exc:
+            logger.warning("Embedding SEED Agent source %s failed: %s", source.pk, exc)
+        finally:
+            meter.record()
+    if status == STATUS_INDEXED and version != source.default_version:
+        source.default_version = version
+        source.save(update_fields=["default_version"])
+    return status
+
+
+def default_version(source: AgentKnowledgeSource) -> str:
+    """The version of the server's default the source is a copy of, or "" for an upload or a default no longer offered"""
+    defaults = default_sources() if source.default_key else {}
+    return defaults[source.default_key].version() if source.default_key in defaults else ""
+
+
+def read_twin(source: AgentKnowledgeSource, version: str) -> AgentKnowledgeSource | None:
+    """Another organization's copy of the same default and version that was read, whose passages can be copied"""
+    return (
+        AgentKnowledgeSource.objects.filter(default_key=source.default_key, default_version=version, index_error="")
+        .exclude(pk=source.pk)
+        .exclude(indexed_at=None)
+        .filter(chunks__isnull=False)
+        .distinct()
+        .order_by("-indexed_at")
+        .first()
+    )

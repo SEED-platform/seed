@@ -15,7 +15,7 @@ from collections.abc import Generator, Iterator, Sequence
 from datetime import datetime
 from typing import Any
 
-from seed.agent.columns import state_value
+from seed.agent.columns import DEFAULT_COLUMNS, state_value
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
@@ -85,7 +85,10 @@ def property_record_text(property_view: PropertyView) -> str:
     state = property_view.state
     organization = property_view.property.organization
     lines = [f"Cycle: {property_view.cycle.name}"]
-    for column in Column.retrieve_all(organization.id, "property", include_related=False):
+    columns = Column.retrieve_all(organization.id, "property", include_related=False)
+    # the values most questions are about first, so the cap on values never leaves them out
+    columns.sort(key=lambda column: column["column_name"] not in DEFAULT_COLUMNS)
+    for column in columns:
         if column["column_name"] in SKIPPED_COLUMNS:
             continue
         value = state_value(state, column, organization)
