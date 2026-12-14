@@ -24,7 +24,7 @@ def _without_credentials(url: str) -> str:
     parsed = urlparse(url)
     if not (parsed.username or parsed.password):
         return url
-    host = parsed.hostname + (f":{parsed.port}" if parsed.port else "")
+    host = (parsed.hostname or "") + (f":{parsed.port}" if parsed.port else "")
     return urlunparse(parsed._replace(netloc=host))
 
 
@@ -83,31 +83,35 @@ def _step(name: str, action: Callable[[], str]) -> dict:
     return {"step": name, "ok": ok, "seconds": round(time.monotonic() - started, 2), "detail": detail}
 
 
+def _models(llm: AgentLLM) -> str:
+    names = llm.list_models(timeout=10)
+    return f"{len(names)} models listed; chat model {llm.chat_model()}"
+
+
+def _embedding(llm: AgentLLM) -> str:
+    if not llm.has_semantic_search:
+        return "no embedding model set: keyword search only"
+    return f"{llm.embed([TEST_TEXT]).shape[1]} dimensions"
+
+
+def _chat(llm: AgentLLM) -> str:
+    reply = llm.chat([{"role": "user", "content": "Reply with the word OK."}], max_tokens=20)
+    return "replied" if reply.strip() else "replied with no text"
+
+
 def test_connection() -> list[dict]:
     """Try each thing the agent asks of the model server, in order, stopping at the first that fails. Spends a few tokens."""
-    steps: list[dict] = []
-    llm: AgentLLM | None = None
-
-    def configure() -> str:
-        nonlocal llm
-        llm = AgentLLM()
-        return "local model server" if llm.is_local else "allowed remote model server"
-
-    def models() -> str:
-        names = llm.list_models(timeout=10)
-        return f"{len(names)} models listed; chat model {llm.chat_model()}"
-
-    def embed() -> str:
-        if not llm.has_semantic_search:
-            return "no embedding model set: keyword search only"
-        return f"{llm.embed([TEST_TEXT]).shape[1]} dimensions"
-
-    def chat() -> str:
-        reply = llm.chat([{"role": "user", "content": "Reply with the word OK."}], max_tokens=20)
-        return "replied" if reply.strip() else "replied with no text"
-
-    for name, action in (("configuration", configure), ("models", models), ("embedding", embed), ("chat", chat)):
-        steps.append(_step(name, action))
-        if not steps[-1]["ok"]:
-            break
+    configured: list[AgentLLM] = []
+    steps = [_step("configuration", lambda: _configure(configured))]
+    if configured:
+        llm = configured[0]
+        for name, action in (("models", _models), ("embedding", _embedding), ("chat", _chat)):
+            steps.append(_step(name, lambda action=action: action(llm)))
+            if not steps[-1]["ok"]:
+                break
     return steps
+
+
+def _configure(configured: list[AgentLLM]) -> str:
+    configured.append(AgentLLM())
+    return "local model server" if configured[0].is_local else "allowed remote model server"
