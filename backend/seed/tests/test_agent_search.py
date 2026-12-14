@@ -106,7 +106,7 @@ class BuildingSearchTests(AccessLevelBaseTestCase):
         self.assertEqual([item["kind"] for item in evidence["Gamma Hall"]], ["document"])
         self.assertTrue(evidence["Gamma Hall"][0]["text"].startswith("gamma-audit.idf: "))
         self.assertIn("two cast iron boilers", evidence["Gamma Hall"][0]["text"])
-        self.assertEqual(evidence["Delta Center"], [{"kind": "measure", "text": "Replace boiler (proposed)"}])
+        self.assertEqual(evidence["Delta Center"], [{"kind": "measure", "text": "Replace boiler (Proposed)"}])
 
     def test_the_model_is_told_the_evidence_and_what_it_means(self):
         _, _, llm = self.ask(BOILERS)

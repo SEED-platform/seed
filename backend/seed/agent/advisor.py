@@ -34,7 +34,6 @@ MAX_RECORDED_MEASURES = 15
 PROMPT_MEASURES = 25  # candidates shown to the model, and listed after its text
 SUMMARY_TOKENS = 1_500
 DETAIL_TOKENS = 3_500
-INFINITE = float("inf")
 
 # Systems of a typical commercial building, assumed when a property has no elements of its own
 DEFAULT_SYSTEMS: tuple[tuple[str, str], ...] = (
@@ -168,12 +167,6 @@ class Component:
     condition_index: float | None = None
     replacement_cost: float | None = None
 
-    @property
-    def urgency(self) -> tuple[float, float]:
-        """Sorts the elements that need attention first: the least remaining service life, then the oldest installation"""
-        installed = self.installed.toordinal() if self.installed else INFINITE
-        return (self.remaining_life if self.remaining_life is not None else INFINITE, installed)
-
     def line(self) -> str:
         details = []
         if self.installed:
@@ -206,33 +199,26 @@ def is_blank(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def sentence_case(category: str) -> str:
-    """Uniformat names its categories in capitals; "COOLING GENERATING SYSTEMS" reads better as "Cooling generating systems" """
-    return category.capitalize() if category.isupper() else category
-
-
 def build_profile(property_view: PropertyView) -> Profile:
     """The property's systems, missing data and recorded measures, read from SEED for the property's own organization"""
     property_ = property_view.property
     state = property_view.state
     profile = Profile(property_type=str(state.property_type or ""))
 
-    elements = Element.objects.filter(organization_id=property_.organization_id, property=property_).select_related("code")
-    profile.components = sorted(
-        (
-            Component(
-                code=element.code.code,
-                label=sentence_case(element.code.category),
-                description=(element.description or "")[:120],
-                installed=element.installation_date,
-                remaining_life=element.remaining_service_life,
-                condition_index=element.condition_index,
-                replacement_cost=element.replacement_cost,
-            )
-            for element in elements[:MAX_COMPONENTS]
-        ),
-        key=lambda component: component.urgency,
-    )
+    # The systems that need attention first
+    elements = Element.objects.filter(organization_id=property_.organization_id, property=property_).select_related("code").most_urgent()
+    profile.components = [
+        Component(
+            code=element.code.code,
+            label=element.code.display_category,
+            description=(element.description or "")[:120],
+            installed=element.installation_date,
+            remaining_life=element.remaining_service_life,
+            condition_index=element.condition_index,
+            replacement_cost=element.replacement_cost,
+        )
+        for element in elements[:MAX_COMPONENTS]
+    ]
     if profile.components:
         for component in profile.components:
             profile.labels.setdefault(component.code, component.label)
@@ -250,9 +236,7 @@ def build_profile(property_view: PropertyView) -> Profile:
         profile.missing.append("Documents such as an energy audit")
 
     recorded = PropertyMeasure.objects.filter(property_state=state).select_related("measure")[:MAX_RECORDED_MEASURES]
-    profile.recorded_measures = [
-        f"{item.property_measure_name or item.measure.display_name} ({item.get_implementation_status_display()})" for item in recorded
-    ]
+    profile.recorded_measures = [item.label for item in recorded]
     return profile
 
 

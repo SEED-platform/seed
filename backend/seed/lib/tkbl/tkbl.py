@@ -3,6 +3,10 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from collections.abc import Iterable
+
+from tkbl import bsync_by_uniformat_code
+
 EISA432_CODES = {
     "A101090",
     "B101090",
@@ -74,3 +78,19 @@ FOSSIL_FUEL_CODES = {
     "D309002",
     "D309090",
 }
+
+
+def bsync_measures(codes: Iterable[str]) -> list[dict]:
+    """
+    The BuildingSync EEMs the TKBL lists for the Uniformat codes (of any level, "D50" to "D502002"), in the order of the codes,
+    each name of a category once: {"name", "category", "uniformat_code"}, the code being the one asked about
+    """
+    seen: set[tuple[str, str]] = set()
+    measures = []
+    for code in dict.fromkeys(code.strip() for code in codes if code and code.strip()):
+        for row in bsync_by_uniformat_code(code):
+            name, category = str(row.get("eem_name") or "").strip(), str(row.get("cat_lev1") or "").strip()
+            if name and (category, name.lower()) not in seen:
+                seen.add((category, name.lower()))
+                measures.append({"name": name, "category": category, "uniformat_code": code})
+    return measures

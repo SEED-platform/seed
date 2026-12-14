@@ -111,7 +111,7 @@ def evidence(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
             .order_by("id")[:EVIDENCE_PER_BUILDING]
         )
         for element in elements:
-            label = element.code.category.capitalize() if element.code.category.isupper() else element.code.category
+            label = element.code.display_category
             installed = f", installed {element.installation_date.isoformat()}" if element.installation_date else ""
             what = f"{element.description} ({label})" if element.description else label
             add(property_id, ELEMENT, f"{what}{installed}")
@@ -123,8 +123,7 @@ def evidence(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
             .order_by("id")[:EVIDENCE_PER_BUILDING]
         )
         for item in measures:
-            status = item.get_implementation_status_display().lower()
-            add(property_id, MEASURE, f"{item.property_measure_name or item.measure.display_name} ({status})")
+            add(property_id, MEASURE, item.label)
 
         chunks = (
             InventoryDocumentChunk.objects.filter(document__property_id=property_id)

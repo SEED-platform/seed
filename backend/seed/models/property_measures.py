@@ -151,6 +151,11 @@ class PropertyMeasure(models.Model):
         unique_together = ("property_measure_name", "property_state", "measure", "application_scale", "implementation_status")
         indexes = [models.Index(fields=["property_measure_name", "property_state"])]
 
+    @property
+    def label(self) -> str:
+        """Its name (or its measure's) and implementation status, e.g. "Install LED (Completed)" """
+        return f"{self.property_measure_name or self.measure.display_name} ({self.get_implementation_status_display()})"
+
     @classmethod
     def str_to_impl_status(cls, impl_status):
         default = cls._meta.get_field("implementation_status").default
