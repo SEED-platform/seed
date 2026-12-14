@@ -3,16 +3,15 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
-from calendar import monthrange
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import datetime
 
 from django.utils import timezone as django_timezone
 from django.utils.timezone import make_aware
 
 from seed.data_importer.utils import kbtu_thermal_conversion_factors, kgal_water_conversion_factors, usage_point_id
 from seed.lib.superperms.orgs.models import Organization
-from seed.models import Meter, Service
+from seed.models import Meter, MeterReading, Service
 
 
 class PropertyMeterReadingsExporter:
@@ -106,15 +105,11 @@ class PropertyMeterReadingsExporter:
     def _usages_by_month(self):
         """
         Returns readings and column definitions formatted and aggregated to display all
-        records in monthly intervals.
-
-        At a high-level, following algorithm is used to accomplish this:
-            - Identify the first start time and last end time
-            - Define a range of dates between start and end time that fall within a month
-            - For each month in the date range, aggregate the readings found in that month using a linear relationship down to the second.
+        records in monthly intervals: each reading is shared among the calendar months it
+        covers, in proportion to the time in each (see MeterReadingQuerySet.monthly_usage).
         """
         # Used to consolidate different readings (types) within the same month
-        monthly_readings = defaultdict(dict)
+        monthly_readings = {}
 
         # Construct column_defs using this dictionary's values for frontend to use
         column_defs = {
@@ -123,51 +118,18 @@ class PropertyMeterReadingsExporter:
                 "_filter_type": "datetime",
             },
         }
+        fields = {meter.id: self._build_column_def(meter, column_defs) for meter in self.meters}
 
-        for meter in self.meters:
-            field_name, conversion_factor = self._build_column_def(meter, column_defs)
-
-            # iterate through each usage and assign to accumulator
-            for usage in meter.meter_readings.values():
-                st, et = usage["start_time"], usage["end_time"]
-                total_seconds = round((et - st).total_seconds())
-                ranges = self._get_month_ranges(st, et)
-
-                # partial usages of the full usage are calculated from a linear relationship between the range_seconds to the total_seconds
-                for range in ranges:
-                    range_seconds = round((range[1] - range[0]).total_seconds())
-                    if range_seconds == 0:
-                        continue
-                    month_key = range[1].strftime("%B %Y")
-                    reading = usage["reading"] / total_seconds * range_seconds / conversion_factor
-                    if reading is not None:
-                        monthly_readings[month_key] = monthly_readings.get(month_key, {"month": month_key})
-                        monthly_readings[month_key][field_name] = round(monthly_readings[month_key].get(field_name, 0) + reading, 2)
+        pieces = MeterReading.objects.filter(meter_id__in=fields).monthly_usage(self.tz, per_reading=True)
+        for meter_id, _property_id, month, reading, _seconds in pieces:
+            field_name, conversion_factor = fields[meter_id]
+            month_key = month.strftime("%B %Y")
+            row = monthly_readings.setdefault(month_key, {"month": month_key})
+            row[field_name] = round(row.get(field_name, 0) + reading / conversion_factor, 2)
 
         sorted_readings = sorted(monthly_readings.values(), key=lambda reading: datetime.strptime(reading["month"], "%B %Y"))
 
         return {"readings": sorted_readings, "column_defs": list(column_defs.values())}
-
-    def _get_month_ranges(self, st, et):
-        """
-        Given two dates start time (st) and end date time (et)
-        return a list of date ranges that are within a single month
-        ex:
-            st = may 15th 2020
-            et = july 10th 2020
-            ranges = [[may 15, may 31], [june 1, june 30], [july 1, july 10]]
-        """
-        month_count = (et.year - st.year) * 12 + et.month - st.month + 1
-        start = st
-        ranges = []
-        for _idx in range(month_count):
-            end_of_month = make_aware(
-                datetime.combine(start.replace(day=monthrange(start.year, start.month)[1]), time.max), timezone=self.tz
-            )
-            end_of_month = min(et, end_of_month)
-            ranges.append([start, end_of_month])
-            start = end_of_month + timedelta(microseconds=1)
-        return ranges
 
     def _usages_by_year(self):
         """

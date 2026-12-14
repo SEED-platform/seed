@@ -2404,11 +2404,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         ).select_related("state")
         model_views = model_views.annotate(
             has_electric_meters=Exists(Meter.objects.filter(type=Meter.ELECTRICITY, property=OuterRef("property"))),
-            has_water_meters=Exists(
-                Meter.objects.filter(
-                    type__in=[Meter.POTABLE_INDOOR, Meter.POTABLE_OUTDOOR, Meter.POTABLE_MIXED], property=OuterRef("property")
-                )
-            ),
+            has_water_meters=Exists(Meter.objects.filter(type__in=Meter.WATER_TYPES, property=OuterRef("property"))),
             installation=F("property__access_level_instance__path__Installation"),
         )
 

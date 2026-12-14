@@ -23,26 +23,11 @@ from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
-from django.db.models import DateTimeField, F, FloatField, QuerySet, Sum, Value
-from django.db.models.functions import Cast, Extract, ExtractMonth, ExtractYear, Greatest, Least
+from django.db.models import QuerySet
+from django.db.models.functions import ExtractMonth, ExtractYear
 from django.utils import timezone
 
-from seed.models import Cycle, Meter, MeterReading
-
-# Meters that do not measure energy: cost, water, weather
-NON_ENERGY_METER_TYPES = {
-    Meter.COST,
-    Meter.POTABLE_INDOOR,
-    Meter.POTABLE_OUTDOOR,
-    Meter.POTABLE_MIXED,
-    Meter.HEATING_DEGREE_DAYS,
-    Meter.COOLING_DEGREE_DAYS,
-    Meter.AVERAGE_TEMPERATURE,
-    Meter.CUSTOM_METER,
-}
-ENERGY_METER_TYPES = [meter_type for meter_type, _ in Meter.ENERGY_TYPES if meter_type not in NON_ENERGY_METER_TYPES]
-# Energy that leaves a property is not use
-EXPORTING_CONNECTIONS = (Meter.EXPORTED, Meter.RETURNING_TO_SERVICE)
+from seed.models import Cycle, MeterReading
 
 # How much of a month a meter's readings must cover for the month to count as having data
 MIN_MONTH_COVERAGE = 0.5
@@ -177,39 +162,21 @@ def month_slots(metric: Metric, start: datetime, end: datetime) -> list[tuple[da
         year, month = after.year, after.month
 
 
-def month_usage(properties: Collection[int] | QuerySet, first: datetime, after: datetime) -> list[tuple[int, int, float, float]]:
-    """(property id, meter id, kBtu, seconds covered) for the month, with each reading counted for the share of it in the month"""
-    shared = Least(F("end_time"), Value(after, output_field=DateTimeField())) - Greatest(
-        F("start_time"), Value(first, output_field=DateTimeField())
-    )
-    seconds = Cast(Extract(shared, "epoch"), FloatField())
-    length = Cast(Extract(F("end_time") - F("start_time"), "epoch"), FloatField())
-    return list(
-        MeterReading.objects.filter(
-            meter__property_id__in=properties,
-            meter__type__in=ENERGY_METER_TYPES,
-            start_time__lt=after,
-            end_time__gt=first,
-        )
-        .filter(end_time__gt=F("start_time"))
-        .exclude(meter__connection_type__in=EXPORTING_CONNECTIONS)
-        .values("meter__property_id", "meter_id")
-        .annotate(total=Sum(F("reading") * seconds / length), covered=Sum(seconds))
-        .values_list("meter__property_id", "meter_id", "total", "covered")
-    )
-
-
 def measure(metric: Metric, properties: Collection[int] | QuerySet, period: Period) -> MetricData:
     """kBtu per property over the metric's months within the period, for those with readings across each month"""
     slots = month_slots(metric, period.start, period.end)
+    index_of = {first.date(): index for index, (first, _) in enumerate(slots)}
+    seconds_in = [(after - first).total_seconds() for first, after in slots]
     totals: dict[int, float] = defaultdict(float)
     covered: dict[int, list[float]] = defaultdict(lambda: [0.0] * len(slots))
-    for index, (first, after) in enumerate(slots):
-        month_seconds = (after - first).total_seconds()
-        for property_id, _, total, seconds in month_usage(properties, first, after):
-            totals[property_id] += total or 0.0
-            # the best covered meter says whether the month has data (a property may have a meter for each fuel)
-            covered[property_id][index] = max(covered[property_id][index], (seconds or 0.0) / month_seconds)
+    readings = MeterReading.objects.filter(meter__property_id__in=properties).energy_use()
+    for _, property_id, month, total, seconds in readings.monthly_usage(timezone.get_current_timezone(), period.start, period.end):
+        index = index_of.get(month)
+        if index is None:  # a month the metric doesn't ask about
+            continue
+        totals[property_id] += total or 0.0
+        # the best covered meter says whether the month has data (a property may have a meter for each fuel)
+        covered[property_id][index] = max(covered[property_id][index], (seconds or 0.0) / seconds_in[index])
     complete = {property_id for property_id, shares in covered.items() if min(shares) >= MIN_MONTH_COVERAGE}
     return MetricData(period, {property_id: totals[property_id] for property_id in complete}, len(totals) - len(complete))
 
@@ -217,7 +184,8 @@ def measure(metric: Metric, properties: Collection[int] | QuerySet, period: Peri
 def other_periods(metric: Metric, properties: Collection[int] | QuerySet, start: datetime, end: datetime) -> Iterator[Period]:
     """The years with readings in the metric's months, closest to the cycle first (the earlier of two equally close)"""
     years = set(
-        MeterReading.objects.filter(meter__property_id__in=properties, meter__type__in=ENERGY_METER_TYPES)
+        MeterReading.objects.filter(meter__property_id__in=properties)
+        .energy_use()
         .annotate(month=ExtractMonth("start_time"), year=ExtractYear("start_time"))
         .filter(month__in=metric.months)
         .values_list("year", flat=True)
