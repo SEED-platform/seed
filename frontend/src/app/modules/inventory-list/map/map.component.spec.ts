@@ -26,6 +26,15 @@ describe('MapComponent', () => {
   let http: HttpTestingController
 
   beforeEach(async () => {
+    // jsdom has no ResizeObserver which OpenLayers maps use to track their size
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn()
+        unobserve = vi.fn()
+        disconnect = vi.fn()
+      },
+    )
     await TestBed.configureTestingModule({
       imports: [MapComponent, MatIconTestingModule],
       providers: [
@@ -65,7 +74,7 @@ describe('MapComponent', () => {
       const layer = component.censusTractLayer
       const source = layer.getSource()
       const revision = layer.getRevision()
-      const onChange = jasmine.createSpy('onChange').and.callFake(() => {
+      const onChange = vi.fn().mockName('onChange').mockImplementation(() => {
         expect(component.highlightDACs).toBe(!initiallyHighlighted)
       })
       layer.on('change', onChange)
@@ -89,7 +98,7 @@ describe('MapComponent', () => {
         interactions: [],
       })
       component.map.setSize([256, 256])
-      spyOn(window, 'fetch').and.resolveTo(
+      vi.spyOn(window, 'fetch').mockResolvedValue(
         new Response(
           JSON.stringify({
             type: 'FeatureCollection',
@@ -104,12 +113,12 @@ describe('MapComponent', () => {
 
     for (const highlightEnabled of [true, false]) {
       it(`should load tract styles with highlights ${highlightEnabled ? 'enabled by default' : 'disabled while loading'}`, async () => {
-        expect(component.highlightDACs).toBeTrue()
-        const layersReady = jasmine.createSpy('layersReady')
+        expect(component.highlightDACs).toBe(true)
+        const layersReady = vi.fn().mockName('layersReady')
         const service = TestBed.inject(MapService)
         const checkStatus = service.checkDisadvantagedStatus.bind(service) as MapService['checkDisadvantagedStatus']
         const statusRequested = new Promise<void>((resolve) => {
-          spyOn(service, 'checkDisadvantagedStatus').and.callFake((tractIds) => {
+          vi.spyOn(service, 'checkDisadvantagedStatus').mockImplementation((tractIds) => {
             resolve()
             return checkStatus(tractIds)
           })
@@ -170,22 +179,22 @@ describe('MapComponent', () => {
     const checkbox = highlightControl.injector.get(MatCheckbox)
     const element = highlightControl.nativeElement as HTMLElement
 
-    expect(checkbox.disabled).toBeFalse()
-    expect(element.classList.contains('opacity-40')).toBeFalse()
+    expect(checkbox.disabled).toBe(false)
+    expect(element.classList.contains('opacity-40')).toBe(false)
 
     component.toggleLayer('censusTractLayer', false)
     fixture.detectChanges()
 
-    expect(checkbox.disabled).toBeTrue()
-    expect(checkbox.checked).toBeTrue()
-    expect(element.querySelector('input')?.disabled).toBeTrue()
-    expect(element.classList.contains('opacity-40')).toBeTrue()
+    expect(checkbox.disabled).toBe(true)
+    expect(checkbox.checked).toBe(true)
+    expect(element.querySelector('input')?.disabled).toBe(true)
+    expect(element.classList.contains('opacity-40')).toBe(true)
 
     component.toggleLayer('censusTractLayer', true)
     fixture.detectChanges()
 
-    expect(checkbox.disabled).toBeFalse()
-    expect(checkbox.checked).toBeTrue()
-    expect(element.classList.contains('opacity-40')).toBeFalse()
+    expect(checkbox.disabled).toBe(false)
+    expect(checkbox.checked).toBe(true)
+    expect(element.classList.contains('opacity-40')).toBe(false)
   })
 })

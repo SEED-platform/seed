@@ -9,10 +9,11 @@ import type { ListDatasetsResponse } from './dataset.types'
 
 describe('DatasetService', () => {
   it('clears the list error after a later request succeeds', () => {
-    const get = jasmine.createSpy('get').and.returnValues(
-      throwError(() => new Error('500')),
-      of({ datasets: [] } as ListDatasetsResponse),
-    )
+    const get = vi
+      .fn()
+      .mockName('get')
+      .mockReturnValueOnce(throwError(() => new Error('500')))
+      .mockReturnValueOnce(of({ datasets: [] } as ListDatasetsResponse))
     TestBed.configureTestingModule({
       providers: [
         { provide: HttpClient, useValue: { get } },
@@ -26,9 +27,9 @@ describe('DatasetService', () => {
     service.datasetsLoadError$.subscribe((value) => (loadError = value))
 
     service.list(1).subscribe()
-    expect(loadError).toBeTrue()
+    expect(loadError).toBe(true)
 
     service.list(1).subscribe()
-    expect(loadError).toBeFalse()
+    expect(loadError).toBe(false)
   })
 })

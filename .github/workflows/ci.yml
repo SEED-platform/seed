@@ -323,6 +323,6 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Test
-        run: pnpm test --watch=false --browsers=ChromeHeadless
+        run: pnpm test --watch=false
       - name: Build
         run: pnpm build

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing'
 import { Router } from '@angular/router'
 import { firstValueFrom, of, throwError } from 'rxjs'
+import type { MockedObject, MockInstance } from 'vitest'
 import { ErrorService } from '@seed/services'
 import { authInterceptor } from 'app/core/auth/auth.interceptor'
 import { AuthService } from 'app/core/auth/auth.service'
@@ -12,13 +13,17 @@ import { MediaService } from './media.service'
 describe('MediaService', () => {
   let service: MediaService
   let http: HttpTestingController
-  let errorService: jasmine.SpyObj<ErrorService>
-  let snackBar: jasmine.SpyObj<SnackBarService>
+  let errorService: MockedObject<ErrorService>
+  let snackBar: MockedObject<SnackBarService>
 
   beforeEach(() => {
-    errorService = jasmine.createSpyObj<ErrorService>('ErrorService', ['handleError'])
-    errorService.handleError.and.callFake((_error: HttpErrorResponse, message: string) => throwError(() => new Error(message)))
-    snackBar = jasmine.createSpyObj<SnackBarService>('SnackBarService', ['alert'])
+    errorService = {
+      handleError: vi.fn().mockName('ErrorService.handleError'),
+    } as unknown as MockedObject<ErrorService>
+    errorService.handleError.mockImplementation((_error: HttpErrorResponse, message: string) => throwError(() => new Error(message)))
+    snackBar = {
+      alert: vi.fn().mockName('SnackBarService.alert'),
+    } as unknown as MockedObject<SnackBarService>
 
     TestBed.configureTestingModule({
       providers: [
@@ -105,7 +110,7 @@ describe('MediaService', () => {
 
     http.expectOne('/api/v3/media/uploads/data.csv').flush(new Blob(), { status: 404, statusText: 'Not Found' })
 
-    expect(errorService.handleError).toHaveBeenCalledWith(jasmine.any(HttpErrorResponse), 'Error fetching file')
+    expect(errorService.handleError).toHaveBeenCalledWith(expect.any(HttpErrorResponse), 'Error fetching file')
     expect(error?.message).toBe('Error fetching file')
   })
 
@@ -136,14 +141,14 @@ describe('MediaService', () => {
 
   describe('download', () => {
     let anchor: HTMLAnchorElement
-    let createObjectURL: jasmine.Spy<(blob: Blob) => string>
+    let createObjectURL: MockInstance<(blob: Blob) => string>
 
     beforeEach(() => {
       anchor = document.createElement('a')
-      spyOn(anchor, 'click')
-      spyOn(document, 'createElement').and.returnValue(anchor)
-      createObjectURL = spyOn(URL, 'createObjectURL').and.returnValue('blob:test')
-      spyOn(URL, 'revokeObjectURL')
+      vi.spyOn(anchor, 'click').mockReturnValue(undefined)
+      vi.spyOn(document, 'createElement').mockReturnValue(anchor)
+      createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+      vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
     })
 
     it('saves the file as an octet stream so it cannot render', () => {
@@ -151,7 +156,7 @@ describe('MediaService', () => {
 
       http.expectOne('/api/v3/media/inventory_documents/page.html').flush(new Blob(['<script></script>'], { type: 'text/html' }))
 
-      const [blob] = createObjectURL.calls.mostRecent().args
+      const [blob] = createObjectURL.mock.lastCall
       expect(blob.type).toBe('application/octet-stream')
       expect(anchor.href).toBe('blob:test')
       expect(anchor.download).toBe('page.html')

@@ -39,30 +39,30 @@ describe('ActionsComponent Salesforce update', () => {
   it("shows when the org's property-level Salesforce integration is enabled", () => {
     organization$.next(org({ salesforce_enabled: true }))
     create()
-    expect(component.showSalesforceUpdate).toBeTrue()
+    expect(component.showSalesforceUpdate).toBe(true)
   })
 
   // bb_salesforce_enabled is for the portfolio summary's Salesforce features
   it('hides when only Building Benchmarking Salesforce is enabled', () => {
     organization$.next(org({ bb_salesforce_enabled: true }))
     create()
-    expect(component.showSalesforceUpdate).toBeFalse()
+    expect(component.showSalesforceUpdate).toBe(false)
   })
 
   it('hides when Salesforce is disabled on the deployment', () => {
     deploymentSalesforce = false
     organization$.next(org({ salesforce_enabled: true }))
     create()
-    expect(component.showSalesforceUpdate).toBeFalse()
+    expect(component.showSalesforceUpdate).toBe(false)
   })
 
   it('hides for tax lots and in group mode', () => {
     organization$.next(org({ salesforce_enabled: true }))
     create()
     component.type = 'taxlots'
-    expect(component.showSalesforceUpdate).toBeFalse()
+    expect(component.showSalesforceUpdate).toBe(false)
     component.type = 'properties'
     component.groupMode = true
-    expect(component.showSalesforceUpdate).toBeFalse()
+    expect(component.showSalesforceUpdate).toBe(false)
   })
 })

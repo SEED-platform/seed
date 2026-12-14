@@ -110,10 +110,10 @@ describe('InventoryGridComponent server-side filtering', () => {
   })
 
   it('only offers the filters the server supports', () => {
-    expect(component.columnDefs.some(({ filter }) => filter === true)).toBeFalse()
+    expect(component.columnDefs.some(({ filter }) => filter === true)).toBe(false)
 
     const columns = component.gridApi.getColumns()
-    expect(columns.some((column) => column.getColDef().filter === true)).toBeFalse()
+    expect(columns.some((column) => column.getColDef().filter === true)).toBe(false)
     expect(columns.filter((column) => column.isFilterAllowed()).map((column) => column.getColId())).toEqual([
       'Building',
       'address_line_1_1',
@@ -127,7 +127,7 @@ describe('InventoryGridComponent server-side filtering', () => {
     component.gridApi.setFilterModel(excludingFilters)
     await fixture.whenStable()
 
-    expect(component.gridApi.isColumnFilterPresent()).toBeTrue()
+    expect(component.gridApi.isColumnFilterPresent()).toBe(true)
     expect(component.gridApi.getFilterModel()).toEqual(excludingFilters)
     expect(component.gridApi.getDisplayedRowCount()).toBe(rowData.length)
 

@@ -10,7 +10,7 @@ import { MainLayoutComponent } from './main.component'
 describe('MainLayoutComponent', () => {
   it('clears nav hover when collapsing and expands on the next click', () => {
     let hovered = true
-    const handleMouseLeave = jasmine.createSpy('handleMouseLeave').and.callFake(() => {
+    const handleMouseLeave = vi.fn().mockName('handleMouseLeave').mockImplementation(() => {
       hovered = false
     })
 
@@ -30,7 +30,7 @@ describe('MainLayoutComponent', () => {
     component.navigationAppearance = 'default'
     component.toggleNavigationAppearance()
     expect(component.navigationAppearance).toBe('dense')
-    expect(hovered).toBeFalse()
+    expect(hovered).toBe(false)
     expect(handleMouseLeave).toHaveBeenCalledTimes(1)
 
     component.toggleNavigationAppearance()

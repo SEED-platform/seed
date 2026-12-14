@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router'
 import { BehaviorSubject, of, ReplaySubject } from 'rxjs'
+import type { Mock } from 'vitest'
 import type { Dataset } from '@seed/api'
 import { CycleService, DatasetService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
@@ -11,13 +12,13 @@ describe('DatasetsComponent', () => {
   let datasets$: ReplaySubject<Dataset[]>
   let listResponse$: ReplaySubject<Dataset[]>
   let datasetsLoadError$: BehaviorSubject<boolean>
-  let list: jasmine.Spy
+  let list: Mock
 
   const setup = async () => {
     datasets$ = new ReplaySubject<Dataset[]>(1)
     listResponse$ = new ReplaySubject<Dataset[]>(1)
     datasetsLoadError$ = new BehaviorSubject(false)
-    list = jasmine.createSpy('list').and.returnValue(listResponse$)
+    list = vi.fn().mockName('list').mockReturnValue(listResponse$)
     await TestBed.configureTestingModule({
       imports: [DatasetsComponent],
       providers: [
@@ -41,13 +42,13 @@ describe('DatasetsComponent', () => {
     const fixture = await setup()
     const component = fixture.componentInstance
 
-    expect(list).toHaveBeenCalledOnceWith(1)
-    expect(component.loading).toBeTrue()
+    expect(list).toHaveBeenCalledExactlyOnceWith(1)
+    expect(component.loading).toBe(true)
 
     listResponse$.next([])
 
-    expect(component.loading).toBeFalse()
-    expect(component.loadError).toBeFalse()
+    expect(component.loading).toBe(false)
+    expect(component.loadError).toBe(false)
     expect(component.datasets).toEqual([])
     fixture.destroy()
   })
@@ -58,14 +59,14 @@ describe('DatasetsComponent', () => {
 
     datasetsLoadError$.next(true)
 
-    expect(component.loadError).toBeTrue()
-    expect(component.loading).toBeFalse()
+    expect(component.loadError).toBe(true)
+    expect(component.loading).toBe(false)
 
     component.loadDatasets()
 
     expect(list).toHaveBeenCalledTimes(2)
-    expect(component.loadError).toBeFalse()
-    expect(component.loading).toBeTrue()
+    expect(component.loadError).toBe(false)
+    expect(component.loading).toBe(true)
     fixture.destroy()
   })
 
@@ -74,12 +75,12 @@ describe('DatasetsComponent', () => {
     const component = fixture.componentInstance
 
     datasets$.next([{ id: 1, name: 'Previous organization', importfiles: [] } as Dataset])
-    expect(component.loading).toBeTrue()
+    expect(component.loading).toBe(true)
     expect(component.datasets[0].name).toBe('Previous organization')
 
     listResponse$.next([{ id: 2, name: 'Current organization', importfiles: [] } as Dataset])
 
-    expect(component.loading).toBeFalse()
+    expect(component.loading).toBe(false)
     expect(component.datasets.map(({ name }) => name)).toEqual(['Current organization'])
     fixture.destroy()
   })

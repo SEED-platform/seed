@@ -24,11 +24,11 @@ describe('SalesforceLoginComponent', () => {
       ],
       providers: [
         { provide: ActivatedRoute, useValue: { queryParams: of({ code: 'test-code' }) } },
-        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true)) } },
+        { provide: Router, useValue: { navigate: vi.fn().mockName('navigate').mockResolvedValue(true) } },
         { provide: OrganizationService, useValue: { currentOrganization$: of({ id: 1, org_id: 1 }) } },
         {
           provide: SalesforcePortfolioService,
-          useValue: { getToken: jasmine.createSpy('getToken').and.returnValue(of({ status: 'success', response: '' })) },
+          useValue: { getToken: vi.fn().mockName('getToken').mockReturnValue(of({ status: 'success', response: '' })) },
         },
       ],
     }).compileComponents()
