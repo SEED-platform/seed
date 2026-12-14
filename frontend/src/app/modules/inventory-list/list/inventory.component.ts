@@ -5,10 +5,12 @@ import type { ColDef, GridApi } from 'ag-grid-community'
 import { isEqual } from 'lodash-es'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, combineLatest, defer, filter, finalize, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
-import type { AgentResult, Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
+import type { AgentResult, Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings, StoredAgentResult } from '@seed/api'
 import {
   AgentService,
   ColumnService,
+  recallAgentResult,
+  rememberAgentResult,
   CycleService,
   GroupsService,
   InventoryService,
@@ -30,8 +32,6 @@ import type {
   State,
 } from 'app/modules/inventory'
 import { AgentPanelComponent } from './agent'
-import type { AgentResultScope } from './agent/agent-result-store'
-import { recallAgentViewIds, rememberAgentViewIds } from './agent/agent-result-store'
 import {
   ActionsComponent,
   ConfigSelectorComponent,
@@ -147,8 +147,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
   @ViewChild('agentButton') agentButton: ElementRef<HTMLButtonElement>
   private _groupPropertyIds: number[] | null = null
   private _selectAllRequestId = 0
-  // The filters and sorts from before an agent result applied
-  private _beforeAgent: FiltersSorts | null = null
+  // The agent result on the grid, kept for the browser tab and never saved with the user's settings
+  private _agentResult: StoredAgentResult | null = null
   accessLevelNames: string[] = []
   agentEnabled = false
   agentPanelOpen = false
@@ -207,7 +207,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
           this._invalidateSelectAllRequest()
           // An agent result is for an organization's records
           this.agentViewIds = null
-          this._beforeAgent = null
+          this._agentResult = null
           return this.getDependencies(orgId)
         }),
         map((results) => this.setDependencies(results)),
@@ -329,7 +329,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycles = cycles
     this.cycle = this.cycles.find((c) => c.id === this.userSettings?.cycleId) ?? this.cycles[0]
     this.cycleId = this.cycle?.id
-    this.restoreAgentViewIds()
+    this.restoreAgentResult()
 
     this.propertyProfiles = profiles.filter((p) => p.inventory_type === 0)
     this.taxlotProfiles = profiles.filter((p) => p.inventory_type === 1)
@@ -495,7 +495,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycle = this.cycles.find((cycle) => cycle.id === id)
     this.page = 1
     this.userSettings.cycleId = id
-    // An agent result is for one cycle's records
+    // An agent result's records are one cycle's
     this._setAgentViewIds(null)
     this._fetchAppliedLabels()
     this.cycleId$.next(id)
@@ -620,32 +620,40 @@ export class InventoryComponent implements OnDestroy, OnInit {
    * inventory limited to them
    */
   onAgentApplied(result: AgentResult): void {
-    // What "Clear" restores, kept from before the first result applied
-    this._beforeAgent ??= structuredClone({ filters: this.filters, sorts: this.sorts })
     const sorts = (result.sort ?? []).map(({ colId, sort }) => (sort === 'desc' ? `-${colId}` : colId))
-    this._applyFilterSorts({
-      filters: result.filter_model ?? {},
-      sorts: sorts.length ? sorts : this.sorts,
-      agentViewIds: result.exact ? null : result.view_ids,
-    })
+    const shown = { filters: structuredClone(result.filter_model ?? {}), sorts: sorts.length ? sorts : [...this.sorts] }
+    // What "Clear" restores, and what is saved meanwhile: the user's own, from before the first result
+    const before = this._agentResult?.before ?? structuredClone({ filters: this.filters, sorts: this.sorts })
+    this._agentResult = { cycleId: this.cycleId, viewIds: null, shown, before }
+    this._applyFilterSorts({ ...shown, agentViewIds: result.exact ? null : result.view_ids })
   }
 
   /*
-   * Limits the inventory to the records of the agent result the user left the list with, if it was for this cycle (only
-   * properties have agent results)
+   * Shows the agent result the user left the list with (only properties have them): its filters and sorts, and its
+   * records if it was for this cycle
    */
-  restoreAgentViewIds(): void {
-    const scope = this._agentResultScope()
-    this.agentViewIds = this.type === 'properties' && scope ? recallAgentViewIds(scope) : null
+  restoreAgentResult(): void {
+    this._agentResult = this.type === 'properties' && this.orgUserId ? recallAgentResult(this.orgUserId) : null
+    if (!this._agentResult) {
+      this.agentViewIds = null
+      return
+    }
+    const { shown, viewIds, cycleId } = this._agentResult
+    this.userSettings = {
+      ...this.userSettings,
+      filters: { ...this.userSettings?.filters, properties: structuredClone(shown.filters) },
+      sorts: { ...this.userSettings?.sorts, properties: [...shown.sorts] },
+    }
+    this.agentViewIds = cycleId === this.cycleId ? viewIds : null
   }
 
   // Returns the grid to what it showed before the agent's result, which may not have been applied
   onAgentCleared(): void {
-    if (!this._beforeAgent) return
+    if (!this._agentResult) return
 
-    const { filters, sorts } = this._beforeAgent
-    this._beforeAgent = null
-    this._applyFilterSorts({ filters, sorts, agentViewIds: null })
+    const { before } = this._agentResult
+    this._agentResult = null
+    this._applyFilterSorts({ ...before, agentViewIds: null })
   }
 
   onAgentViewIdsRemoved(): void {
@@ -674,6 +682,11 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.page = 1
     this.userSettings.filters[this.type] = filters
     this.userSettings.sorts[this.type] = sorts
+    // Changes to an agent result stay with it, for the tab, until "Clear"
+    if (this._agentResult) {
+      this._agentResult.shown = structuredClone({ filters, sorts })
+      this._rememberAgentResult()
+    }
     this.refreshInventory$.next(null)
   }
 
@@ -729,17 +742,15 @@ export class InventoryComponent implements OnDestroy, OnInit {
     })
   }
 
-  // Shows the records of an agent result (or none), and keeps them for when the user comes back to the list
+  // Shows the records of an agent result (or none), and keeps the result for when the user comes back to the list
   private _setAgentViewIds(viewIds: number[] | null): void {
     this.agentViewIds = viewIds
-    const scope = this._agentResultScope()
-    if (this.type === 'properties' && scope) rememberAgentViewIds(scope, viewIds)
+    if (this._agentResult) Object.assign(this._agentResult, { cycleId: this.cycleId, viewIds })
+    this._rememberAgentResult()
   }
 
-  // Null until the user, organization and cycle are known
-  private _agentResultScope(): AgentResultScope | null {
-    const userId = this.currentUser?.id
-    return userId && this.orgId && this.cycleId ? { userId, orgId: this.orgId, cycleId: this.cycleId } : null
+  private _rememberAgentResult(): void {
+    if (this.type === 'properties' && this.orgUserId) rememberAgentResult(this.orgUserId, this._agentResult)
   }
 
   private _invalidateSelectAllRequest(): void {

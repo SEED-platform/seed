@@ -379,6 +379,7 @@ describe('InventoryComponent agent result', () => {
       chunk: 100,
       columnDefs: [{ field: 'site_eui_1' }, { field: 'city_2' }],
       currentUser: { id: 7 },
+      orgUserId: 3,
       cycle: { organization: 1 },
       cycleId: 2,
       gridApi,
@@ -398,17 +399,17 @@ describe('InventoryComponent agent result', () => {
     sessionStorage.clear()
   })
 
-  // The list as it is when the user comes back to it, after leaving it
+  // The list as it is when the user comes back to it, after leaving it, with the user's saved settings
   const comeBack = (fields: Record<string, unknown> = {}) => {
     const returned = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
       type: 'properties',
-      currentUser: { id: 7 },
-      orgId: 1,
+      orgUserId: 3,
       cycleId: 2,
+      userSettings: { filters: { properties: structuredClone(previousFilters) }, sorts: { properties: ['city_2'] } },
       ...fields,
     })
-    returned.restoreAgentViewIds()
-    return returned.agentViewIds
+    returned.restoreAgentResult()
+    return returned
   }
 
   // The body of the latest inventory request
@@ -419,38 +420,46 @@ describe('InventoryComponent agent result', () => {
   }
 
   describe('coming back to the list', () => {
-    it("limits the inventory again to the records of a result that its filters alone don't find", () => {
+    it("shows the result again, limited to its records when its filters alone don't find them", () => {
       component.onAgentApplied(agentResult({ exact: false }))
 
-      expect(comeBack()).toEqual([4, 5, 6])
+      const returned = comeBack()
+      expect(returned.agentViewIds).toEqual([4, 5, 6])
+      expect(returned.filters).toEqual(filterModel)
+      expect(returned.sorts).toEqual(['-site_eui_1'])
     })
 
-    it('has no records to limit the inventory to for a result that its filters find, which are saved with the filters', () => {
+    it('shows the filters of a result that its filters find, without records to limit the inventory to', () => {
       component.onAgentApplied(agentResult({ exact: true }))
 
-      expect(comeBack()).toBeNull()
+      expect(comeBack().agentViewIds).toBeNull()
+      expect(comeBack().filters).toEqual(filterModel)
     })
 
     it('forgets the records when a result that its filters find replaces them', () => {
       component.onAgentApplied(agentResult({ exact: false }))
       component.onAgentApplied(agentResult({ exact: true }))
 
-      expect(comeBack()).toBeNull()
+      expect(comeBack().agentViewIds).toBeNull()
     })
 
-    it('forgets the records when the result is cleared', () => {
+    it("shows the user's own filters once the result is cleared", () => {
       component.onAgentApplied(agentResult({ exact: false }))
       component.onAgentCleared()
 
-      expect(comeBack()).toBeNull()
+      const returned = comeBack()
+      expect(returned.agentViewIds).toBeNull()
+      expect(returned.filters).toEqual(previousFilters)
+      expect(returned.sorts).toEqual(['city_2'])
     })
 
-    it('forgets the records when the chip is removed', () => {
+    it("forgets the records, but not the result's filters, when the chip is removed", () => {
       component.onAgentApplied(agentResult({ exact: false }))
       component.onAgentViewIdsRemoved()
       TestBed.tick()
 
-      expect(comeBack()).toBeNull()
+      expect(comeBack().agentViewIds).toBeNull()
+      expect(comeBack().filters).toEqual(filterModel)
     })
 
     it('forgets the records when the cycle changes', () => {
@@ -458,34 +467,37 @@ describe('InventoryComponent agent result', () => {
       Object.assign(component, { cycles: [{ id: 3 }], cycleId$: new Subject<number>(), _fetchAppliedLabels: () => undefined })
       component.onCycleChange(3)
 
-      expect(comeBack()).toBeNull()
-      expect(comeBack({ cycleId: 3 })).toBeNull()
+      expect(comeBack().agentViewIds).toBeNull()
+      expect(comeBack({ cycleId: 3 }).agentViewIds).toBeNull()
     })
 
-    it('is for the cycle, organization and user of the result, and not for tax lots', () => {
+    it('limits the inventory only in the cycle of the records', () => {
       component.onAgentApplied(agentResult({ exact: false }))
 
-      expect(comeBack({ cycleId: 3 })).toBeNull()
-      expect(comeBack({ orgId: 2 })).toBeNull()
-      expect(comeBack({ currentUser: { id: 8 } })).toBeNull()
-      expect(comeBack({ type: 'taxlots' })).toBeNull()
-      expect(comeBack()).toEqual([4, 5, 6])
+      expect(comeBack({ cycleId: 3 }).agentViewIds).toBeNull()
+      expect(comeBack({ cycleId: 3 }).filters).toEqual(filterModel)
     })
 
-    it('shows the result, not the filters from before it, when the user comes back', () => {
-      const user = { id: 7, org_user_id: 3, settings: { ...component.userSettings, profile: { list: {} } } }
-      Object.assign(component, { currentUser: user, userSettings: user.settings })
-      component.onAgentApplied(agentResult({ exact: true }))
+    it('is for the user in this organization, and not for tax lots', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
 
-      const returned = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
-        type: 'properties',
-        orgId: 1,
-        labelMap: {},
-      })
-      returned.setDependencies([[], user, [{ id: 2 }], [], []] as never)
+      expect(comeBack({ orgUserId: 4 }).filters).toEqual(previousFilters)
+      expect(comeBack({ orgUserId: 4 }).agentViewIds).toBeNull()
+      const taxlots = comeBack({ type: 'taxlots', userSettings: { filters: { taxlots: {} } } })
+      expect(taxlots.agentViewIds).toBeNull()
+      expect(taxlots.userSettings as unknown).toEqual({ filters: { taxlots: {} } })
+    })
 
-      expect(returned.filters).toEqual(filterModel)
-      expect(returned.sorts).toEqual(['-site_eui_1'])
+    it('keeps changes made to the filters while the result is shown, until it is cleared', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      const changed = { ...filterModel, city_2: { filterType: 'text', type: 'contains', filter: 'Boulder' } }
+      component.onFilterSortChange({ filters: changed, sorts: ['-site_eui_1'] })
+
+      expect(comeBack().filters).toEqual(changed)
+      expect(comeBack().agentViewIds).toEqual([4, 5, 6])
+
+      component.onAgentCleared()
+      expect(comeBack().filters).toEqual(previousFilters)
     })
 
     describe('when the list loads', () => {
@@ -495,30 +507,34 @@ describe('InventoryComponent agent result', () => {
           orgId: 1,
           labelMap: {},
         })
-        const user = { id: 7, org_user_id: 3, settings: { cycleId, profile: { list: {} } } }
+        // The saved settings, which never have the result's filters
+        const user = { id: 7, org_user_id: 3, settings: { cycleId, filters: { properties: previousFilters }, profile: { list: {} } } }
         returned.setDependencies([[], user, [{ id: 2 }, { id: 3 }], [], []] as never)
-        return returned.agentViewIds
+        return returned
       }
 
-      it("limits the inventory to the result's records for the cycle it shows", () => {
+      it("shows the result, limited to its records, in the cycle it shows", () => {
         component.onAgentApplied(agentResult({ exact: false }))
 
-        expect(load(2)).toEqual([4, 5, 6])
+        expect(load(2).agentViewIds).toEqual([4, 5, 6])
+        expect(load(2).filters).toEqual(filterModel)
       })
 
-      it('does not for another cycle', () => {
+      it('shows its filters, without its records, in another cycle', () => {
         component.onAgentApplied(agentResult({ exact: false }))
 
-        expect(load(3)).toBeNull()
+        expect(load(3).agentViewIds).toBeNull()
+        expect(load(3).filters).toEqual(filterModel)
       })
     })
 
-    it('keeps nothing before the user, organization and cycle are known', () => {
-      Object.assign(component, { currentUser: undefined })
+    it('keeps nothing before the user in the organization is known', () => {
+      Object.assign(component, { orgUserId: undefined })
       component.onAgentApplied(agentResult({ exact: false }))
 
       expect(component.agentViewIds).toEqual([4, 5, 6])
-      expect(comeBack()).toBeNull()
+      expect(comeBack().agentViewIds).toBeNull()
+      expect(comeBack().filters).toEqual(previousFilters)
     })
   })
 

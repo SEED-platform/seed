@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing'
 import { NEVER } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { rememberAgentResult } from '../agent/agent-result-store'
 import { InventoryService } from '../inventory'
 import { UserService } from '../user'
 import { OrganizationService } from './organization.service'
@@ -61,5 +62,55 @@ describe('OrganizationService uploads', () => {
     if (lastEvent?.type === HttpEventType.Response) {
       expect(lastEvent.body).toEqual(response)
     }
+  })
+})
+
+describe('OrganizationService user settings', () => {
+  let service: OrganizationService
+  let http: HttpTestingController
+  const own = { filters: { city_2: { filterType: 'text', type: 'contains', filter: 'Denver' } }, sorts: ['city_2'] }
+  const agent = { filters: { site_eui_1: { filterType: 'number', type: 'greaterThan', filter: 100 } }, sorts: ['-site_eui_1'] }
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: UserService, useValue: { currentOrganizationId$: NEVER } },
+        { provide: InventoryService, useValue: {} },
+        { provide: ErrorService, useValue: {} },
+        { provide: SnackBarService, useValue: {} },
+      ],
+    })
+    service = TestBed.inject(OrganizationService)
+    http = TestBed.inject(HttpTestingController)
+  })
+
+  afterEach(() => {
+    http.verify()
+    sessionStorage.clear()
+  })
+
+  it("never saves an inventory agent result's filters, from any page, and keeps showing them", () => {
+    rememberAgentResult(3, { cycleId: 2, viewIds: null, shown: agent, before: own })
+    const shared: unknown[] = []
+    service.orgUserSettings$.subscribe((settings) => shared.push(settings))
+
+    service.updateOrganizationUser(3, 1, { filters: { properties: agent.filters }, sorts: { properties: agent.sorts }, pins: {} }).subscribe()
+
+    const request = http.expectOne('/api/v4/organization_users/3/?organization_id=1')
+    const sent = (request.request.body as { settings: Record<string, unknown> }).settings
+    expect(sent).toEqual({ filters: { properties: own.filters }, sorts: { properties: own.sorts }, pins: {} })
+    request.flush({ data: { settings: sent } })
+    expect(shared).toEqual([{ filters: { properties: agent.filters }, sorts: { properties: agent.sorts }, pins: {} }])
+  })
+
+  it('saves the settings as they are without a result', () => {
+    service.updateOrganizationUser(3, 1, { filters: { properties: agent.filters } }).subscribe()
+
+    const request = http.expectOne('/api/v4/organization_users/3/?organization_id=1')
+    expect(request.request.body).toEqual({ settings: { filters: { properties: agent.filters } } })
+    request.flush({ data: { settings: {} } })
   })
 })
