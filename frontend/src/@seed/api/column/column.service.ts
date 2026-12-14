@@ -16,6 +16,7 @@ export class ColumnService {
 
   private _propertyColumns = new ReplaySubject<Column[]>(1)
   private _taxLotColumns = new ReplaySubject<Column[]>(1)
+  private _organizationId: number
 
   propertyColumns$ = this._propertyColumns.asObservable()
   taxLotColumns$ = this._taxLotColumns.asObservable()
@@ -23,6 +24,7 @@ export class ColumnService {
   constructor() {
     // Fetch current org data whenever user org id changes
     this._userService.currentOrganizationId$.subscribe((organizationId) => {
+      this._organizationId = organizationId
       this.getPropertyColumns(organizationId).subscribe()
       this.getTaxLotColumns(organizationId).subscribe()
     })
@@ -39,7 +41,7 @@ export class ColumnService {
       // }),
       map((cr) => {
         const cols = cr.columns
-        this._propertyColumns.next(cols)
+        if (organizationId === this._organizationId) this._propertyColumns.next(cols)
         return cols
       }),
       catchError((error: HttpErrorResponse) => {
@@ -54,7 +56,7 @@ export class ColumnService {
     return this._httpClient.get<ColumnsResponse>(url).pipe(
       map((cr) => {
         const cols = cr.columns
-        this._taxLotColumns.next(cols)
+        if (organizationId === this._organizationId) this._taxLotColumns.next(cols)
         return cols
       }),
       // map((cr) => {

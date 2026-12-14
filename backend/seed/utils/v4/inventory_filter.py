@@ -799,9 +799,19 @@ class InventoryFilter:
             other_columns = ColumnSerializer(other_columns, many=True).data
 
         def filter_props(column):
-            """The grid filters on the server, which tells it each column's filter type, or not to filter one it can't"""
-            filter_type = self.get_filter_type(self.columns_by_name.get(column["name"]))
-            return {"context": {"filterType": filter_type}} if filter_type else {"filter": False}
+            """
+            The grid filters on the server, which tells it each column's filter type, or not to filter one it can't. It
+            also marks derived columns, whose headers show an icon
+            """
+            full_column = self.columns_by_name.get(column["name"])
+            filter_type = self.get_filter_type(full_column)
+            context: dict[str, str | bool] = {"filterType": filter_type} if filter_type else {}
+            if full_column and full_column.get("derived_column"):
+                context["derived"] = True
+            props: dict[str, object] = {} if filter_type else {"filter": False}
+            if context:
+                props["context"] = context
+            return props
 
         column_defs = [{"field": c["name"], "headerName": c["display_name"], **filter_props(c)} for c in columns]
 
