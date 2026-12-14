@@ -16,15 +16,7 @@ angular.module('SEED.controller.data_logger_upload_or_update_modal', []).control
     $scope.view_id = view_id;
     $scope.selectedCycle = filler_cycle;
     $scope.organization_id = organization_id;
-    $scope.data_logger = { ...data_logger } ?? {
-      display_name: null,
-      location_description: '',
-      id: null,
-      manufacturer_name: null,
-      model_name: null,
-      serial_number: null,
-      identifier: null
-    };
+    $scope.data_logger = { ...data_logger };
 
     $scope.create_data_logger = () => {
       // error out if display name is empty

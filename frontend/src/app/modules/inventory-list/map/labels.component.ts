@@ -59,7 +59,6 @@ export class LabelsComponent implements OnChanges {
     if (this.selectedLabels.includes(label)) return
 
     this.selectedLabels.push(label)
-    label = null
     this.onLabelChange()
   }
 

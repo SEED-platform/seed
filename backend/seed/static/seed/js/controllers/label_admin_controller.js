@@ -15,8 +15,9 @@ angular.module('SEED.controller.label_admin', []).controller('label_admin_contro
   'Notification',
   '$translate',
   '$sce',
+  '$filter',
   // eslint-disable-next-line func-names
-  function ($scope, $state, $log, urls, organization_payload, labels_payload, auth_payload, label_service, simple_modal_service, notification, $translate, $sce) {
+  function ($scope, $state, $log, urls, organization_payload, labels_payload, auth_payload, label_service, simple_modal_service, notification, $translate, $sce, $filter) {
     $scope.org = organization_payload.organization;
     $scope.auth = auth_payload.auth;
 
