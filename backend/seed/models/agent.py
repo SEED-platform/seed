@@ -71,7 +71,7 @@ class AgentKnowledgeSource(models.Model):
 
     TKBL = 1
     TRM = 2
-    OTHER = 4  # numbers are kept as stored: the removed kind 3 was a separate "eTRM" kind, which is a TRM
+    OTHER = 3
     KINDS = ((TKBL, "TKBL"), (TRM, "TRM"), (OTHER, "Other"))
     # What the upload endpoint calls each kind
     KIND_NAMES = {"trm": TRM, "other": OTHER}
