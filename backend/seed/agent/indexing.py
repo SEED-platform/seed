@@ -8,12 +8,13 @@ organization's. Used on upload, by the reindex buttons, and by `manage.py agent_
 
 from collections.abc import Callable, Iterable
 
+from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
 from seed.agent import tasks
 from seed.agent.status import stuck_after
-from seed.models import AgentKnowledgeSource, InventoryDocument
+from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 
 PENDING = "pending"  # never read, failed, or stuck
 ALL = "all"
@@ -64,6 +65,47 @@ def documents_to_read(mode: str = PENDING, *, organization=None, properties=None
     return documents.filter(_unread()) if mode == PENDING else documents
 
 
+def building_files_in_access_level(building_files, organization, access_level_instance):
+    """The building files on the current states of the buildings a user at the access level instance may see"""
+    return building_files.filter(
+        property_state__propertyview__property__organization=organization,
+        property_state__propertyview__property__access_level_instance__organization_id=organization.id,
+        property_state__propertyview__property__access_level_instance__lft__gte=access_level_instance.lft,
+        property_state__propertyview__property__access_level_instance__rgt__lte=access_level_instance.rgt,
+    ).distinct()
+
+
+def building_files_to_read(mode: str = PENDING, *, organization=None, states=None, access_level_instance=None):
+    """
+    The BuildingSync and HPXML files on the current states of the organization's (or every) property views, not already being
+    read; with PENDING, only the unread
+    """
+    files = BuildingFile.objects.filter(
+        _agent_on("property_state__organization__"), file_type__in=(BuildingFile.BUILDINGSYNC, BuildingFile.HPXML)
+    ).filter(property_state__propertyview__isnull=False)
+    if organization is not None:
+        files = files.filter(property_state__organization=organization)
+    if states is not None:
+        files = files.filter(property_state__in=states)
+    if access_level_instance is not None:
+        files = building_files_in_access_level(files, organization, access_level_instance)
+    files = files.exclude(_in_flight()).distinct()
+    return files.filter(_unread()) if mode == PENDING else files
+
+
+def read_new_building_files(organization, *, states=None) -> None:
+    """
+    Once the transaction commits, have the agent read the organization's BuildingSync and HPXML files that are on a property view
+    and were never read nor tried: after a file is imported, or merged and so copied to the new state
+    """
+    if not OrganizationAgent.is_available(organization):
+        return
+    files = building_files_to_read(PENDING, organization=organization, states=states).filter(
+        indexed_at=None, index_requested_at=None, index_error=""
+    )
+    transaction.on_commit(lambda: queue_building_files(list(files.values_list("pk", flat=True))))
+
+
 def sources_to_read(mode: str = PENDING, *, organization=None):
     """Reference files of the organization (or every one), not already being read; with PENDING, only the unread"""
     sources = AgentKnowledgeSource.objects.filter(_agent_on("organization__"))
@@ -82,6 +124,15 @@ def queue_documents(document_ids: Iterable[int], run: Callable | None = None) ->
     return len(ids)
 
 
+def queue_building_files(building_file_ids: Iterable[int], run: Callable | None = None) -> int:
+    """Have the agent read the BuildingSync and HPXML files; returns how many"""
+    ids = list(building_file_ids)
+    BuildingFile.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
+    for building_file_id in ids:
+        (run or tasks.run_in_background)(tasks.index_agent_building_file, building_file_id)
+    return len(ids)
+
+
 def queue_sources(source_ids: Iterable[int], run: Callable | None = None) -> int:
     """Have the agent read the reference files (with `run(task, id)`, by default in the background); returns how many"""
     ids = list(source_ids)
@@ -94,5 +145,6 @@ def queue_sources(source_ids: Iterable[int], run: Callable | None = None) -> int
 def queue_pending(organization) -> int:
     """Read what was skipped while the organization's agent was off, or never finished"""
     documents = documents_to_read(PENDING, organization=organization).values_list("pk", flat=True)
+    building_files = building_files_to_read(PENDING, organization=organization).values_list("pk", flat=True)
     sources = sources_to_read(PENDING, organization=organization).values_list("pk", flat=True)
-    return queue_documents(documents) + queue_sources(sources)
+    return queue_documents(documents) + queue_building_files(building_files) + queue_sources(sources)

@@ -171,7 +171,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    @for (document of reading.failed; track document.id) {
+                    @for (document of reading.failed; track documentKey(document)) {
                       <tr class="border-b align-top">
                         <td class="py-2 pr-3 wrap-break-word">{{ document.filename }}</td>
                         <td class="py-2 pr-3">
@@ -185,7 +185,7 @@
                         <td class="py-2 text-right">
                           <button
                             [attr.aria-label]="t('Read {{name}} again', { name: document.filename })"
-                            [disabled]="!isOwner() || busyDocumentIds().has(document.id)"
+                            [disabled]="!isOwner() || busyDocuments().has(documentKey(document))"
                             [matTooltip]="t('Read again')"
                             (click)="readDocument(document)"
                             mat-icon-button

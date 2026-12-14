@@ -1764,6 +1764,10 @@ def finish_matching(result, import_file_id, progress_key):
     import_file.matching_results_data = result
     import_file.save()
 
+    from seed.agent.indexing import read_new_building_files
+
+    # the BuildingSync files of the import are on property views now
+    read_new_building_files(import_file.import_record.super_organization)
     return progress_data.finish_with_success()
 
 

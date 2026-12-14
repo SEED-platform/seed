@@ -22,6 +22,7 @@ replace-imports-with-any = [
 include = [
     "seed/data_importer/models.py",
     "seed/models/agent.py",
+    "seed/models/building_file.py",
     "seed/models/elements.py",
     "seed/models/inventory_document.py",
     "seed/models/models.py",

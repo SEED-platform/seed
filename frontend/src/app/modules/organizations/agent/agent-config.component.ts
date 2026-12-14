@@ -75,7 +75,8 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
   saving = signal(false)
   // The sources and documents with a request under way
   busySourceIds = signal<ReadonlySet<number>>(new Set())
-  busyDocumentIds = signal<ReadonlySet<number>>(new Set())
+  // Keyed by source and id, since a document and a BuildingSync file can have the same id
+  busyDocuments = signal<ReadonlySet<string>>(new Set())
   readingBusy = signal(false)
   isOwner = toSignal(this._userService.auth$.pipe(map((auth) => auth?.requires_owner ?? false)), { initialValue: false })
 
@@ -179,16 +180,17 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
   readDocument(document: AgentFailedDocument) {
     if (!this.isOwner()) return
 
-    this.busyDocumentIds.update((ids) => new Set(ids).add(document.id))
+    const key = this.documentKey(document)
+    this.busyDocuments.update((keys) => new Set(keys).add(key))
     this._agentService
-      .readDocument({ orgId: this.orgId, documentId: document.id })
+      .readDocument({ orgId: this.orgId, documentId: document.id, source: document.source })
       .pipe(
         take(1),
         takeUntil(this._unsubscribeAll$),
         finalize(() => {
-          this.busyDocumentIds.update((ids) => {
-            const next = new Set(ids)
-            next.delete(document.id)
+          this.busyDocuments.update((keys) => {
+            const next = new Set(keys)
+            next.delete(key)
             return next
           })
         }),
@@ -197,6 +199,10 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
       .subscribe(() => {
         this._reload$.next()
       })
+  }
+
+  documentKey({ source, id }: AgentFailedDocument): string {
+    return `${source}-${id}`
   }
 
   reindex(source: AgentKnowledgeSource) {

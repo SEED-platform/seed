@@ -5,8 +5,8 @@ The SEED Agent answers questions in plain language with a language model. It has
 new Angular UI:
 
 * **Query Agent** on a property's detail page (left navigation) answers questions about that
-  property from its record and from the documents uploaded for it (PDF, OSM, and IDF files),
-  citing the document and page it relied on.
+  property from its record, the documents uploaded for it (PDF, OSM, and IDF files) and its
+  BuildingSync or HPXML files, citing the document and page it relied on.
 * **Ask the agent** on the properties inventory page answers questions about the buildings in a
   cycle, such as "which buildings have an EUI over 100?" or "which buildings have large summer
   energy use?". It replies with a short summary and applies the matching filter to the inventory
@@ -43,7 +43,8 @@ Run it locally with LM Studio
        uv run python manage.py runserver
 
 3. Open a property in the new UI (``/ng-app/``), upload a PDF on its detail page, and open
-   **Query Agent**. Documents are read in the background after upload. The page lists each
+   **Query Agent**. Documents, and BuildingSync or HPXML files once imported onto the property, are
+   read in the background. The page lists each
    document's status and has a button to read them again, for example after changing the
    embedding model.
 
@@ -276,7 +277,9 @@ How it works
 
 Property questions
     Uploaded documents are split into overlapping passages (with page numbers for PDFs) and
-    embedded when an embedding model is available. A question is rewritten into search queries by
+    BuildingSync or HPXML files into "Element > Child: value" lines per part (Sites, Measures,
+    Reports), read without resolving entities; a file merged onto another property state reuses
+    what was read. Passages are embedded when an embedding model is available. A question is rewritten into search queries by
     the model; keyword search (PostgreSQL full text) and semantic search (cosine similarity of
     embeddings) each rank the passages, and the rankings are fused with reciprocal rank fusion.
     The best passages, with their neighbours, and the property's record go to the model as
@@ -304,7 +307,7 @@ Inventory questions
     Open questions about what buildings *have* ("which buildings have boilers?") use the plan's
     ``search`` field. The model only chooses the words (with plurals and synonyms); SEED looks for
     them in the buildings' recorded elements, recorded measures and the text of their uploaded
-    documents, among the buildings the user may see. Searches combine with conditions on columns.
+    documents and BuildingSync files, among the buildings the user may see. Searches combine with conditions on columns.
     Each match carries its evidence (the element, the measure, or the document with the passage),
     which is shown with the result and given to the model, and a filter by building ids is
     applied to the grid, as for meter based questions.

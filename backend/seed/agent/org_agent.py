@@ -58,7 +58,9 @@ METRIC_OPS = {">", ">=", "<", "<=", "between", "top_percent", "bottom_percent"}
 SEARCH_OPS = {"mentions", "not_mentions"}
 ALLOWED_OPS = {"number": NUMBER_OPS, "text": TEXT_OPS, "date": DATE_OPS, "boolean": BOOLEAN_OPS, "metric": METRIC_OPS, "search": SEARCH_OPS}
 SEARCH_FIELD = "search"
-SEARCH_LABEL = "Mentions in building elements, recorded measures and uploaded documents (equipment, systems, technologies)"
+SEARCH_LABEL = (
+    "Mentions in building elements, recorded measures, uploaded documents and BuildingSync files (equipment, systems, technologies)"
+)
 ENERGY_USE_LABEL = 'Energy use in the months given in "months" (from meter readings)'
 ENERGY_NOTE = "Energy use adds up every energy meter of a building (all fuels, in kBtu), not per square foot."
 NO_MENTION_NOTE = (
@@ -110,7 +112,7 @@ for example {{"field": "energy_use", "months": [7], "op": "top_percent", "value"
 June to September. Use "months" only with energy_use, and never use these fields for EUI, which is a column.
 - Use the field "search" for what a building HAS or what its documents SAY: equipment, systems and technologies such as boilers, \
 chillers, rooftop units, LED lighting or solar panels. SEED looks for the words in the building's recorded elements, recorded \
-measures and uploaded documents. Use op "mentions" with a list of the words, including plurals and common synonyms, for example \
+measures, uploaded documents and BuildingSync files. Use op "mentions" with a list of the words, including plurals and common synonyms, for example \
 {{"field": "search", "op": "mentions", "value": ["boiler", "boilers"]}}, and "not_mentions" for buildings that do not have it. Use a \
 listed column instead when it holds the answer, and never use "search" for size, energy use, location or type, which are columns.
 - Numbers are plain numbers without units or thousands separators. Dates are YYYY-MM-DD. Do not convert units.

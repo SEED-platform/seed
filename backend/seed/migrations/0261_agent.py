@@ -30,6 +30,41 @@ class Migration(migrations.Migration):
             name="index_requested_at",
             field=models.DateTimeField(blank=True, null=True),
         ),
+        migrations.AddField(
+            model_name="buildingfile",
+            name="index_error",
+            field=models.CharField(blank=True, default="", max_length=500),
+        ),
+        migrations.AddField(
+            model_name="buildingfile",
+            name="indexed_at",
+            field=models.DateTimeField(blank=True, null=True),
+        ),
+        migrations.AddField(
+            model_name="buildingfile",
+            name="index_requested_at",
+            field=models.DateTimeField(blank=True, null=True),
+        ),
+        migrations.CreateModel(
+            name="BuildingFileChunk",
+            fields=[
+                ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("seq", models.PositiveIntegerField()),
+                ("page", models.PositiveIntegerField(blank=True, null=True)),
+                ("text", models.TextField()),
+                ("embedding", models.BinaryField(blank=True, null=True)),
+                ("embedding_id", models.CharField(blank=True, default="", max_length=255)),
+                ("title", models.CharField(blank=True, default="", max_length=255)),
+                (
+                    "building_file",
+                    models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="chunks", to="seed.buildingfile"),
+                ),
+            ],
+            options={
+                "ordering": ["building_file_id", "seq"],
+                "constraints": [models.UniqueConstraint(fields=("building_file", "seq"), name="building_file_chunk_unique_seq")],
+            },
+        ),
         migrations.CreateModel(
             name="AgentKnowledgeSource",
             fields=[

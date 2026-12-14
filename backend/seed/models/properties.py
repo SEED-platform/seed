@@ -781,6 +781,9 @@ class PropertyState(models.Model):
             orig_created = new_bf.created
             orig_modified = new_bf.modified
             new_bf.pk = None
+            # the copy is read by the SEED Agent anew, which reuses what was read of the original
+            new_bf.indexed_at = new_bf.index_requested_at = None
+            new_bf.index_error = ""
             new_bf.save()
             new_bf.created = orig_created
             new_bf.modified = orig_modified

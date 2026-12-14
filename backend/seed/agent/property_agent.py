@@ -44,7 +44,7 @@ You answer questions about one building in the SEED Platform using ONLY the numb
 - Source [1] is the building's record in SEED. Sources whose name starts with "Reference:" are general guidance from the \
 organization's reference library (a measure catalog such as the TKBL, or a technical reference manual): they describe \
 measures and how savings are estimated, not this building. The others are excerpts from documents uploaded for this \
-building, each with its file name and page.
+building, each with its file name and page, or from its BuildingSync or HPXML files, as lines of "Parent > Element: value".
 - Cite every fact you take from a source with its bracketed number, right after the claim: for example, "The chiller is rated at \
 175 tons [2]." An answer that states facts without source numbers is wrong. Use [1] or [2][3] when several sources agree.
 - If the sources do not contain the answer, say so plainly and say which document or data would help. Do not guess, and \
@@ -104,7 +104,7 @@ def gather_sources(
     (passages, notes): the property's passages and, if its organization uses the reference library, the library's; the notes
     explain any search that ran degraded
     """
-    passages, notes = retrieve(property_view.property, llm, question, queries)
+    passages, notes = retrieve(property_view.property, llm, question, queries, property_view.state)
     organization = property_view.property.organization
     if OrganizationAgent.for_organization(organization).use_reference_library:
         reference, reference_notes = retrieve_reference(organization, llm, question, queries)
@@ -187,10 +187,10 @@ class PropertyAgent:
         standalone, queries = self.plan(llm, question, history)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}
         passages, notes = gather_sources(property_view, llm, standalone, queries)
-        if not any(passage.kind == "document" for passage in passages):
+        if not any(passage.kind in ("document", "building_file") for passage in passages):
             notes.append(
                 NO_DOCUMENTS_NOTE
-                if not property_view.property.inventory_documents.exists()
+                if not (property_view.property.inventory_documents.exists() or property_view.state.building_files.exists())
                 else "Nothing in the documents matched; answering from the record."
             )
         for note in notes:

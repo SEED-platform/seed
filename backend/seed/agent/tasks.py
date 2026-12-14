@@ -11,10 +11,10 @@ from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.db import connections
 
-from seed.agent.documents import index_document, mark_failed
+from seed.agent.documents import index_building_file, index_document, mark_failed
 from seed.agent.knowledge import index_source
 from seed.agent.llm import AgentLLMError
-from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent
+from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 
 logger = logging.getLogger(__name__)
 
@@ -88,4 +88,25 @@ def index_knowledge_source(source_id: int) -> str | None:
         logger.warning("SEED Agent could not index knowledge source %s: %s", source_id, exc)
     except Exception:
         logger.exception("SEED Agent could not index knowledge source %s", source_id)
+    return None
+
+
+@shared_task(**LIMITS)
+def index_agent_building_file(building_file_id: int) -> str | None:
+    """Read a BuildingSync or HPXML file for the SEED Agent. Never raises, like the tasks above."""
+    if not settings.SEED_AGENT_ENABLED:
+        return None
+    building_file = BuildingFile.objects.select_related("property_state__organization").filter(pk=building_file_id).first()
+    if building_file is None or building_file.property_state is None:
+        return None
+    if not OrganizationAgent.is_available(building_file.property_state.organization):
+        return None
+    try:
+        return index_building_file(building_file)
+    except SoftTimeLimitExceeded:
+        mark_failed(building_file, _too_long())
+    except AgentLLMError as exc:
+        logger.warning("SEED Agent could not index building file %s: %s", building_file_id, exc)
+    except Exception:
+        logger.exception("SEED Agent could not index building file %s", building_file_id)
     return None

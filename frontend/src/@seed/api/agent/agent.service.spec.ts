@@ -134,12 +134,20 @@ describe('AgentService', () => {
         await posted(firstValueFrom(service.readDocuments({ orgId: 1, mode: 'pending' })), '/api/v4/agent/documents/reindex/?organization_id=1', { mode: 'pending' }, queued),
       ).toEqual(queued)
       expect(
-        await posted(firstValueFrom(service.readDocument({ orgId: 1, documentId: 41 })), '/api/v4/agent/documents/41/reindex/?organization_id=1', {}, queued),
+        await posted(firstValueFrom(service.readDocument({ orgId: 1, documentId: 41 })), '/api/v4/agent/documents/41/reindex/?organization_id=1', { source: 'document' }, queued),
+      ).toEqual(queued)
+      expect(
+        await posted(
+          firstValueFrom(service.readDocument({ orgId: 1, documentId: 41, source: 'building_file' })),
+          '/api/v4/agent/documents/41/reindex/?organization_id=1',
+          { source: 'building_file' },
+          queued,
+        ),
       ).toEqual(queued)
       expect(
         await posted(firstValueFrom(service.readLibrary({ orgId: 1, mode: 'all' })), '/api/v4/agent/knowledge/reindex/?organization_id=1', { mode: 'all' }, queued),
       ).toEqual(queued)
-      expect(snackBar.success).toHaveBeenCalledTimes(3)
+      expect(snackBar.success).toHaveBeenCalledTimes(4)
     })
 
     it('reads every organization, or one, and switches one off, for superusers', async () => {

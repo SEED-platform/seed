@@ -7,15 +7,16 @@ properties. Sizes are "contexts" (the searchable passages), characters, and esti
 has spent for each organization and user (see seed.agent.metering). Only counts leave this module, never text.
 """
 
+import os
 from datetime import timedelta
 
 from django.conf import settings
-from django.db.models import Count, Max, OuterRef, Q, Subquery, Sum
+from django.db.models import Count, F, Max, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce, Length
 from django.utils import timezone
 
-from seed.agent.documents import document_state
-from seed.agent.indexing import in_access_level
+from seed.agent.documents import building_file_state, document_state
+from seed.agent.indexing import building_files_in_access_level, in_access_level
 from seed.agent.knowledge import default_sources
 from seed.agent.metering import estimate_tokens
 from seed.agent.status import STATUS_FAILED, STATUS_PENDING, state
@@ -25,6 +26,8 @@ from seed.models import (
     AgentKnowledgeChunk,
     AgentKnowledgeSource,
     AgentUsage,
+    BuildingFile,
+    BuildingFileChunk,
     InventoryDocument,
     InventoryDocumentChunk,
     OrganizationAgent,
@@ -86,52 +89,66 @@ def knowledge_usage(organization: Organization) -> dict:
 def document_usage(organization: Organization, access_level_instance: AccessLevelInstance | None = None) -> dict:
     """Counts of the documents the agent has read; with an access level instance, only those of buildings it may see"""
     documents = InventoryDocument.objects.filter(property__organization=organization)
+    files = BuildingFile.objects.filter(property_state__organization=organization, property_state__propertyview__isnull=False).distinct()
     if access_level_instance is not None:
         documents = in_access_level(documents, organization, access_level_instance)
-    totals = InventoryDocumentChunk.objects.filter(document__in=documents).aggregate(
-        contexts=Count("id"), characters=Coalesce(Sum(Length("text")), 0), embedded=Count("id", filter=~Q(embedding_id=""))
-    )
-    return {"documents": documents.count(), **_usage(totals["contexts"], totals["characters"], totals["embedded"])}
+        files = building_files_in_access_level(files, organization, access_level_instance)
+    sizes = {"contexts": Count("id"), "characters": Coalesce(Sum(Length("text")), 0), "embedded": Count("id", filter=~Q(embedding_id=""))}
+    totals = InventoryDocumentChunk.objects.filter(document__in=documents).aggregate(**sizes)
+    file_totals = BuildingFileChunk.objects.filter(building_file__in=files).aggregate(**sizes)
+    return {
+        # BuildingSync and HPXML files count as documents
+        "documents": documents.count() + files.count(),
+        **_usage(*(totals[key] + file_totals[key] for key in ("contexts", "characters", "embedded"))),
+    }
 
 
 def reading_status(organization: Organization, access_level_instance: AccessLevelInstance) -> dict:
     """
-    How many documents of the buildings the user may see are read, being read, failed (or stuck) or not readable, and the
-    latest failed ones, each with a property view to open
+    How many documents and BuildingSync or HPXML files of the buildings the user may see are read, being read, failed (or
+    stuck) or not readable, and the latest failed ones, each with a property view to open (`source`: document or building_file)
     """
-    documents = in_access_level(InventoryDocument.objects.all(), organization, access_level_instance)
     counts = dict.fromkeys(("indexed", "pending", "failed", "unsupported"), 0)
     in_progress = 0  # pending ones that were asked for, as opposed to never read
-    failed_ids = []
-    fields = ("id", "file_type", "indexed_at", "index_requested_at", "index_error")
-    for document in documents.only(*fields).order_by("-created", "-id"):
-        status, _ = document_state(document)
-        counts[status] += 1
-        in_progress += status == STATUS_PENDING and document.index_requested_at is not None
-        if status == STATUS_FAILED:
-            failed_ids.append(document.id)
+    fields = ("id", "file_type", "indexed_at", "index_requested_at", "index_error", "created")
+    failed: list[tuple[str, InventoryDocument | BuildingFile]] = []
+    documents = in_access_level(InventoryDocument.objects.all(), organization, access_level_instance)
+    building_files = building_files_in_access_level(BuildingFile.objects.all(), organization, access_level_instance)
+    for source, items, state_of in (("document", documents, document_state), ("building_file", building_files, building_file_state)):
+        for item in items.only(*fields):
+            status, _ = state_of(item)
+            counts[status] += 1
+            in_progress += status == STATUS_PENDING and item.index_requested_at is not None
+            if status == STATUS_FAILED:
+                failed.append((source, item))
+    failed.sort(key=lambda entry: (entry[1].created, entry[1].id), reverse=True)
+    failed = failed[:MAX_FAILED_LISTED]
 
     latest_view = PropertyView.objects.filter(property=OuterRef("property")).order_by("-cycle__end", "-id")
-    failed = (
-        documents.filter(id__in=failed_ids[:MAX_FAILED_LISTED])
-        .annotate(view_id=Subquery(latest_view.values("id")[:1]), view_name=Subquery(latest_view.values("state__property_name")[:1]))
-        .order_by("-created", "-id")
+    state_view = PropertyView.objects.filter(state=OuterRef("property_state"))
+    listed_documents = documents.filter(id__in=[item.id for source, item in failed if source == "document"]).annotate(
+        view_id=Subquery(latest_view.values("id")[:1]), view_name=Subquery(latest_view.values("state__property_name")[:1])
     )
-    return {
-        "counts": counts,
-        "in_progress": in_progress,
-        "failed": [
+    listed_files = BuildingFile.objects.filter(id__in=[item.id for source, item in failed if source == "building_file"]).annotate(
+        view_id=Subquery(state_view.values("id")[:1]), view_name=F("property_state__property_name")
+    )
+    details = {("document", item.id): item for item in listed_documents} | {("building_file", item.id): item for item in listed_files}
+    entries = []
+    for source, item in failed:
+        detail = details[(source, item.id)]
+        state_of = document_state if source == "document" else building_file_state
+        entries.append(
             {
-                "id": document.id,
-                "filename": document.filename,
-                "property_view_id": document.view_id,
-                "property_name": document.view_name,
-                "error": document_state(document)[1],
-                "created": document.created,
+                "id": item.id,
+                "source": source,
+                "filename": os.path.basename(detail.filename),
+                "property_view_id": detail.view_id,
+                "property_name": detail.view_name,
+                "error": state_of(detail)[1],
+                "created": detail.created,
             }
-            for document in failed
-        ],
-    }
+        )
+    return {"counts": counts, "in_progress": in_progress, "failed": entries}
 
 
 def config_summary(organization: Organization, access_level_instance: AccessLevelInstance | None = None) -> dict:

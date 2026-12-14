@@ -11,6 +11,7 @@ longer words ("boiler" finds "boilers"), and a building's records are evidence o
 installed today.
 """
 
+import os
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from django.db.models import Q
 
 from seed.agent.redact import redact
-from seed.models import Element, InventoryDocumentChunk
+from seed.models import BuildingFileChunk, Element, InventoryDocumentChunk
 from seed.models.property_measures import PropertyMeasure
 
 MIN_TERM_CHARS = 3  # shorter words match nearly everything
@@ -88,6 +89,13 @@ def mentioning(views, terms: Sequence[str]) -> set[int]:
         .values_list("document__property_id", flat=True)
         .distinct()
     )
+    # BuildingSync and HPXML files are on a view's state
+    states = (
+        BuildingFileChunk.objects.filter(building_file__property_state_id__in=views.values("state_id"))
+        .filter(any_term(["text"], terms))
+        .values("building_file__property_state_id")
+    )
+    found.update(views.filter(state_id__in=states).values_list("property_id", flat=True))
     return found
 
 
@@ -134,5 +142,15 @@ def evidence(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
         for chunk in chunks:
             page = f", page {chunk.page}" if chunk.page else ""
             add(property_id, DOCUMENT, f"{chunk.document.filename}{page}: {snippet(chunk.text, terms)}")
+
+        file_chunks = (
+            BuildingFileChunk.objects.filter(building_file__property_state_id=state_id)
+            .filter(any_term(["text"], terms))
+            .select_related("building_file")
+            .order_by("building_file_id", "seq")[:EVIDENCE_PER_BUILDING]
+        )
+        for chunk in file_chunks:
+            name = f"{chunk.building_file.get_file_type_display()} {os.path.basename(chunk.building_file.filename)}"
+            add(property_id, DOCUMENT, f"{name}: {snippet(chunk.text, terms)}")
 
     return {property_id: items for property_id, items in found.items() if items}

@@ -227,5 +227,5 @@ class BuildingSearchTests(AccessLevelBaseTestCase):
         self.assertEqual(next(iter(fields)), "search")
         _, _, llm = self.ask(BOILERS)
         system = llm.chat_calls[0][0]["content"]
-        self.assertIn("- search | Mentions in building elements, recorded measures and uploaded documents", system)
+        self.assertIn("- search | Mentions in building elements, recorded measures, uploaded documents and BuildingSync files", system)
         self.assertIn('"op": "mentions", "value": ["boiler", "boilers"]', system)

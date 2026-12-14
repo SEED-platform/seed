@@ -9,6 +9,7 @@ the best passages come back with their neighbours, merged into runs per document
 Data isolation: passages are only read through the property given, never by a client-supplied document or passage id.
 """
 
+import os
 import re
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
@@ -20,7 +21,7 @@ from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from seed.agent.documents import bytes_to_vector
 from seed.agent.llm import AgentLLMError, LanguageModel
 from seed.lib.superperms.orgs.models import Organization
-from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, InventoryDocumentChunk, Property
+from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, BuildingFileChunk, InventoryDocumentChunk, Property, PropertyState
 
 RRF_K = 60  # damping constant from the original reciprocal-rank-fusion paper
 ANY_WEIGHT = 0.4  # a keyword list that matched only some of the words is noisier than one matching all of them
@@ -44,7 +45,7 @@ class Passage:
     title: str
     page: int | None
     text: str
-    kind: str = "document"  # or "reference"
+    kind: str = "document"  # or "building_file", "reference"
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,15 @@ class ChunkScope:
 
 
 PROPERTY_DOCUMENTS = ChunkScope("document", "document", lambda chunk: chunk.document.filename, lambda _chunk: True)
+BUILDING_FILES = ChunkScope(
+    "building_file",
+    "building_file",
+    lambda chunk: (
+        f"{chunk.building_file.get_file_type_display()} file {os.path.basename(chunk.building_file.filename)}"
+        + (f" ({chunk.title})" if chunk.title else "")
+    ),
+    lambda _chunk: True,
+)
 # A catalog's neighbouring entries are unrelated, while a manual's continue each other
 REFERENCE = ChunkScope(
     "source",
@@ -72,6 +82,13 @@ def property_chunks(property: Property):  # noqa: A002 (the model's name)
     return InventoryDocumentChunk.objects.filter(document__property=property, document__index_error="").exclude(document__indexed_at=None)
 
 
+def building_file_chunks(state: PropertyState):
+    """The readable passages of the BuildingSync and HPXML files on a property view's state: the only way retrieval reaches them"""
+    return BuildingFileChunk.objects.filter(building_file__property_state=state, building_file__index_error="").exclude(
+        building_file__indexed_at=None
+    )
+
+
 def knowledge_chunks(organization: Organization):
     """The readable passages of an organization's knowledge sources: the only way retrieval reaches them, never another's"""
     return AgentKnowledgeChunk.objects.filter(source__organization=organization, source__index_error="").exclude(source__indexed_at=None)
@@ -81,9 +98,9 @@ def query_weight(position: int) -> float:
     return 1.0 / (1.0 + QUERY_DECAY * position)
 
 
-def fuse(rankings: Sequence[Sequence[int]], weights: Sequence[float] | None = None) -> list[int]:
-    """Reciprocal rank fusion of ranked id lists, best first"""
-    scores: dict[int, float] = defaultdict(float)
+def fuse[T](rankings: Sequence[Sequence[T]], weights: Sequence[float] | None = None) -> list[T]:
+    """Reciprocal rank fusion of ranked id lists, best first (ids are ints, or (kind, int) across kinds of passage)"""
+    scores: dict[T, float] = defaultdict(float)
     for index, ranking in enumerate(rankings):
         weight = weights[index] if weights else 1.0
         for rank, item in enumerate(ranking):
@@ -175,12 +192,18 @@ def build_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, budget: 
     The passages with their neighbours, merged per document or source, in order of their best passage, within the character
     budget. Passages that don't continue their neighbours (a catalog's entries) stand alone.
     """
+    return within_budget(ranked_passages(chunks, chunk_ids, scope), budget)
+
+
+def ranked_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, ranks: dict[int, int] | None = None) -> list[tuple[int, Passage]]:
+    """(rank, passage) of the passages with their neighbours; `ranks` gives each id's rank among other kinds' too"""
     owner = f"{scope.relation}_id"
     best = {chunk.id: chunk for chunk in chunks.filter(id__in=chunk_ids).select_related(scope.relation)}
     wanted: dict[int, set[int]] = {}  # owner id -> passage numbers
     order: dict[int, int] = {}  # owner id -> rank of its best passage
     ranked: list[tuple[int, Passage]] = []
-    for rank, chunk_id in enumerate(chunk_ids):
+    for position, chunk_id in enumerate(chunk_ids):
+        rank = ranks[chunk_id] if ranks else position
         if chunk_id not in best:
             continue
         chunk = best[chunk_id]
@@ -203,6 +226,11 @@ def build_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, budget: 
                 (order[owner_id], Passage(owner_id, scope.title(first), first.page, "\n".join(rows[seq].text for seq in run), scope.kind))
             )
 
+    return ranked
+
+
+def within_budget(ranked: Sequence[tuple[int, Passage]], budget: int) -> list[Passage]:
+    """The best passages first, cut to the character budget"""
     kept, used = [], 0
     for _, passage in sorted(ranked, key=lambda item: item[0]):
         room = budget - used
@@ -214,14 +242,35 @@ def build_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, budget: 
     return kept
 
 
-def retrieve(property: Property, llm: LanguageModel, question: str, queries: Sequence[str]) -> tuple[list[Passage], list[str]]:  # noqa: A002
-    """(passages, notes) for a question about a property's documents; notes explain any degraded mode"""
+def retrieve(
+    property: Property,  # noqa: A002
+    llm: LanguageModel,
+    question: str,
+    queries: Sequence[str],
+    state: PropertyState | None = None,
+) -> tuple[list[Passage], list[str]]:
+    """
+    (passages, notes) for a question about a property's documents and, with the state of a property view, its BuildingSync and
+    HPXML files, ranked together; notes explain any degraded mode
+    """
     notes: list[str] = []
-    chunks = property_chunks(property)
-    ranking = fused_ranking(chunks, llm, question, queries, notes)
-    if not ranking:
+    kinds = [(property_chunks(property), PROPERTY_DOCUMENTS)]
+    if state is not None:
+        kinds.append((building_file_chunks(state), BUILDING_FILES))
+    rankings = []
+    for chunks, scope in kinds:
+        kind_notes: list[str] = []
+        rankings.append([(scope.kind, chunk_id) for chunk_id in fused_ranking(chunks, llm, question, queries, kind_notes)])
+        notes.extend(note for note in kind_notes if note not in notes)
+    best = fuse(rankings)[:TOP_CHUNKS]
+    if not best:
         return [], notes
-    return build_passages(chunks, ranking[:TOP_CHUNKS], PROPERTY_DOCUMENTS, CONTEXT_CHARS), notes
+    ranks = {item: rank for rank, item in enumerate(best)}
+    ranked = []
+    for chunks, scope in kinds:
+        ids = [chunk_id for kind, chunk_id in best if kind == scope.kind]
+        ranked.extend(ranked_passages(chunks, ids, scope, {chunk_id: ranks[(scope.kind, chunk_id)] for chunk_id in ids}))
+    return within_budget(ranked, CONTEXT_CHARS), notes
 
 
 def retrieve_reference(

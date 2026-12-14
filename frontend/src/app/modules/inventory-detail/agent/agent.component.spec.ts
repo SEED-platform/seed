@@ -13,6 +13,7 @@ import { AgentComponent } from './agent.component'
 
 const document = (id: number, status: AgentDocument['status']): AgentDocument => ({
   id,
+  source: 'document',
   filename: `file-${id}.pdf`,
   file_type: 'pdf',
   created: '2026-01-01T00:00:00Z',

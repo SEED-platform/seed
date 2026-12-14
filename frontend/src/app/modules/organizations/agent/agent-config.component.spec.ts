@@ -60,11 +60,22 @@ const reading: AgentReading = {
   failed: [
     {
       id: 41,
+      source: 'document',
       filename: 'audit.pdf',
       property_view_id: 9,
       property_name: '100 Main St',
       error: 'The PDF is password protected.',
       created: '2026-01-15T00:00:00Z',
+    },
+    {
+      // The same id as the document's, which a BuildingSync file can have
+      id: 41,
+      source: 'building_file',
+      filename: 'audit.xml',
+      property_view_id: 9,
+      property_name: '100 Main St',
+      error: 'The XML could not be read.',
+      created: '2026-01-14T00:00:00Z',
     },
   ],
 }
@@ -623,7 +634,12 @@ describe('AgentConfigComponent', () => {
       labelled('Read audit.pdf again').click()
       settle()
 
-      expect(agentService.readDocument).toHaveBeenCalledOnceWith({ orgId: 1, documentId: 41 })
+      expect(agentService.readDocument).toHaveBeenCalledOnceWith({ orgId: 1, documentId: 41, source: 'document' })
+      // The BuildingSync file with the same id is a separate request
+      expect(labelled('Read audit.xml again').disabled).toBeFalse()
+      labelled('Read audit.xml again').click()
+      settle()
+      expect(agentService.readDocument).toHaveBeenCalledWith({ orgId: 1, documentId: 41, source: 'building_file' })
       expect(agentService.getConfig).toHaveBeenCalled()
     }))
 

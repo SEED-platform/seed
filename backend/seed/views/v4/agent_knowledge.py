@@ -15,13 +15,16 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 
 from seed.agent.admin import server_config, test_connection
-from seed.agent.documents import is_supported
+from seed.agent.documents import XML_FILE_TYPES, is_supported
 from seed.agent.indexing import (
     ALL,
     MODES,
     PENDING,
+    building_files_in_access_level,
+    building_files_to_read,
     documents_to_read,
     in_access_level,
+    queue_building_files,
     queue_documents,
     queue_pending,
     queue_sources,
@@ -31,7 +34,7 @@ from seed.agent.knowledge import ALLOWED_EXTENSIONS, UnknownDefaultError, add_de
 from seed.agent.usage import admin_usage, config_summary, source_summary, token_usage
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
-from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent
+from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.views.v4.agent_helpers import body_of, error, requires_agent
@@ -311,27 +314,42 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     @action(detail=False, methods=["POST"], url_path=r"documents/reindex")
     @requires_agent()
     def reindex_documents(self, request):
-        """Read the documents of the buildings the owner may see: the unread, failed or stuck ones, or all of them"""
+        """
+        Read the documents and BuildingSync or HPXML files of the buildings the owner may see: the unread, failed or stuck ones,
+        or all of them
+        """
         if (mode := _mode(request)) is None:
             return error(f"mode must be {PENDING} or {ALL}.")
         organization = self.get_organization(request, return_obj=True)
-        documents = documents_to_read(mode, organization=organization, access_level_instance=self._access_level_instance(request))
-        return JsonResponse({"queued": queue_documents(documents.values_list("pk", flat=True))}, status=status.HTTP_202_ACCEPTED)
+        scope = {"organization": organization, "access_level_instance": self._access_level_instance(request)}
+        queued = queue_documents(documents_to_read(mode, **scope).values_list("pk", flat=True))
+        queued += queue_building_files(building_files_to_read(mode, **scope).values_list("pk", flat=True))
+        return JsonResponse({"queued": queued}, status=status.HTTP_202_ACCEPTED)
 
     @extend_schema(
         operation_id="v4_agent_document_reindex",
         parameters=[AutoSchemaHelper.query_org_id_field(), DOCUMENT_ID],
-        request=None,
+        request=AutoSchemaHelper.json_body(
+            {"source": "string"}, description="- source: `document` (the default) or `building_file` (a BuildingSync or HPXML file)"
+        ),
         responses=QUEUED,
     )
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @action(detail=False, methods=["POST"], url_path=r"documents/(?P<document_id>\d+)/reindex")
     @requires_agent()
     def reindex_document(self, request, document_id):
-        """Read one document again, e.g., one that failed"""
+        """Read one document, or BuildingSync or HPXML file, again, e.g., one that failed"""
         organization = self.get_organization(request, return_obj=True)
-        scope = in_access_level(InventoryDocument.objects.all(), organization, self._access_level_instance(request))
-        document = scope.filter(pk=document_id).first()
+        access_level_instance = self._access_level_instance(request)
+        if body_of(request).get("source", "document") == "building_file":
+            scope = building_files_in_access_level(BuildingFile.objects.all(), organization, access_level_instance)
+            building_file = scope.filter(pk=document_id).first()
+            if building_file is None:
+                return error("No such document.", status.HTTP_404_NOT_FOUND)
+            if building_file.file_type not in XML_FILE_TYPES:
+                return error("The agent does not read this type of document.")
+            return JsonResponse({"queued": queue_building_files([building_file.pk])}, status=status.HTTP_202_ACCEPTED)
+        document = in_access_level(InventoryDocument.objects.all(), organization, access_level_instance).filter(pk=document_id).first()
         if document is None:
             return error("No such document.", status.HTTP_404_NOT_FOUND)
         if not is_supported(document):
@@ -460,6 +478,9 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         queued = {"documents": 0, "knowledge": 0}
         if body.get("documents", True) is not False:
             queued["documents"] = queue_documents(documents_to_read(mode, organization=organization).values_list("pk", flat=True))
+            queued["documents"] += queue_building_files(
+                building_files_to_read(mode, organization=organization).values_list("pk", flat=True)
+            )
         if body.get("knowledge", True) is not False:
             queued["knowledge"] = queue_sources(sources_to_read(mode, organization=organization).values_list("pk", flat=True))
         return JsonResponse(queued, status=status.HTTP_202_ACCEPTED)

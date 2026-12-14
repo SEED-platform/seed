@@ -20,8 +20,12 @@ export type AgentStatus = {
 
 export type AgentDocumentStatus = 'indexed' | 'pending' | 'failed' | 'unsupported'
 
+// An uploaded document of the property, or a BuildingSync or HPXML file of the view, whose ids are apart
+export type AgentDocumentSource = 'document' | 'building_file'
+
 export type AgentDocument = {
   id: number;
+  source: AgentDocumentSource;
   filename: string;
   file_type: string;
   created: string;
@@ -50,8 +54,8 @@ export type AgentMessage = {
 export type AgentSource = {
   // Matches the [n] citation markers in the answer
   n: number;
-  // A document or the property record, or general guidance from the organization's reference library
-  kind: 'document' | 'property' | 'reference';
+  // A document, a BuildingSync or HPXML file, or the property record, or general guidance from the reference library
+  kind: 'document' | 'building_file' | 'property' | 'reference';
   title: string;
   document_id: number | null;
   page: number | null;
@@ -252,6 +256,7 @@ export type AgentReading = {
 
 export type AgentFailedDocument = {
   id: number;
+  source: AgentDocumentSource;
   filename: string;
   property_view_id: number | null;
   property_name: string | null;

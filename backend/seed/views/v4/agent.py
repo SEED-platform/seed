@@ -6,6 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import asyncio
 import json
 import logging
+import os
 from collections.abc import AsyncIterator, Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 
@@ -19,8 +20,8 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 
 from seed.agent.advisor import Advisor
-from seed.agent.documents import document_state
-from seed.agent.indexing import ALL, documents_to_read, queue_documents
+from seed.agent.documents import building_file_state, document_state
+from seed.agent.indexing import ALL, building_files_to_read, documents_to_read, queue_building_files, queue_documents
 from seed.agent.limits import AgentRateThrottle, acquire_stream, release_stream
 from seed.agent.llm import AgentLLM, AgentLLMError
 from seed.agent.metering import UsageMeter
@@ -167,6 +168,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                             "chunk_count": "integer",
                             "indexed_at": "string",
                             "error": "string",
+                            "source": "string",
                         }
                     ]
                 }
@@ -177,7 +179,10 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     @action(detail=False, methods=["GET"], url_path=r"property_views/(?P<property_view_id>\d+)/documents")
     @requires_agent(organization=True)
     def documents(self, request, property_view_id):
-        """The documents uploaded for a property, and whether the agent has read them"""
+        """
+        The documents uploaded for a property and the BuildingSync or HPXML files of the view (`source`: document or
+        building_file), and whether the agent has read them
+        """
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
             return error("No such property.", status.HTTP_404_NOT_FOUND)
@@ -195,6 +200,23 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                     "chunk_count": document.chunk_count,
                     "indexed_at": document.indexed_at,
                     "error": problem or None,
+                    "source": "document",
+                }
+            )
+        files = property_view.state.building_files.annotate(chunk_count=Count("chunks")).order_by("-created", "-id")
+        for building_file in files:
+            reading, problem = building_file_state(building_file)
+            listed.append(
+                {
+                    "id": building_file.id,
+                    "filename": os.path.basename(building_file.filename),
+                    "file_type": building_file.get_file_type_display(),
+                    "created": building_file.created,
+                    "status": reading,
+                    "chunk_count": building_file.chunk_count,
+                    "indexed_at": building_file.indexed_at,
+                    "error": problem or None,
+                    "source": "building_file",
                 }
             )
         return JsonResponse({"documents": listed})
@@ -208,12 +230,13 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/documents/reindex")
     @requires_agent(organization=True)
     def reindex(self, request, property_view_id):
-        """Have the agent read a property's documents again (for example after the embedding model changed)"""
+        """Have the agent read a property's documents, and the view's BuildingSync and HPXML files, again"""
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
             return error("No such property.", status.HTTP_404_NOT_FOUND)
         # Documents being read already are left to finish
         queued = queue_documents(documents_to_read(ALL, properties=[property_view.property]).values_list("pk", flat=True))
+        queued += queue_building_files(building_files_to_read(ALL, states=[property_view.state]).values_list("pk", flat=True))
         return JsonResponse({"queued": queued}, status=status.HTTP_202_ACCEPTED)
 
     @extend_schema(

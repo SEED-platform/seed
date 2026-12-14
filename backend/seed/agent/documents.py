@@ -15,12 +15,13 @@ from datetime import UTC, datetime
 import numpy as np
 from django.conf import settings
 from django.db import transaction
+from lxml import etree
 
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
 from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, state
-from seed.models import AgentUsage, InventoryDocument
+from seed.models import AgentUsage, BuildingFile, BuildingFileChunk, InventoryDocument
 from seed.models.agent import AgentChunk
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,12 @@ MAX_CHUNKS_PER_DOCUMENT = 1500
 EMBED_BATCH_SIZE = 32
 INSERT_BATCH_SIZE = 1000
 TEXT_FILE_TYPES = {InventoryDocument.OSM, InventoryDocument.IDF}
+XML_FILE_TYPES = (BuildingFile.BUILDINGSYNC, BuildingFile.HPXML)
+XML_PATH_NAMES = 4  # the names of the element and its parents that a line of an XML file shows
+# Uploaded XML is untrusted: no entities (XXE), DTDs, network access or huge trees
+_XML_PARSER = etree.XMLParser(
+    resolve_entities=False, load_dtd=False, no_network=True, huge_tree=False, remove_comments=True, remove_pis=True
+)
 
 STATUS_UNSUPPORTED = "unsupported"
 
@@ -55,6 +62,11 @@ def is_supported(document: InventoryDocument) -> bool:
 def document_state(document: InventoryDocument) -> tuple[str, str]:
     """(status, error), as `seed.agent.status.state`, or unsupported"""
     return (STATUS_UNSUPPORTED, "") if not is_supported(document) else state(document)
+
+
+def building_file_state(building_file: BuildingFile) -> tuple[str, str]:
+    """(status, error) of a BuildingSync or HPXML file, or unsupported for other building files"""
+    return state(building_file) if building_file.file_type in XML_FILE_TYPES else (STATUS_UNSUPPORTED, "")
 
 
 def document_status(document: InventoryDocument) -> str:
@@ -92,6 +104,34 @@ def read_pages(document: InventoryDocument) -> list[tuple[str, int | None]]:
         with document.file.open("rb") as handle:
             return [(handle.read().decode("utf-8", errors="replace"), None)]
     raise UnreadableDocumentError("This type of document is not read by the agent.")
+
+
+def xml_pieces(handle) -> list[Piece]:
+    """
+    The text of an XML file (BuildingSync, HPXML) as lines of "Parent > Element: value", in windows per part of the file (the
+    children of BuildingSync's Facility: Sites, Systems, Measures, Reports)
+    """
+    try:
+        root = etree.parse(handle, _XML_PARSER).getroot()
+    except etree.XMLSyntaxError as exc:
+        raise UnreadableDocumentError(f"The XML could not be read: {exc}"[:500]) from exc
+    parts: dict[str, list[str]] = {}
+    for element in root.iter():
+        text = " ".join((element.text or "").split()) if isinstance(element.tag, str) else ""
+        if not text:
+            continue
+        names = [etree.QName(ancestor).localname for ancestor in reversed(list(element.iterancestors()))][1:]
+        names.append(etree.QName(element).localname)
+        part = names[2] if len(names) > 2 else names[0]
+        parts.setdefault(part, []).append(f"{' > '.join(names[-XML_PATH_NAMES:])}: {text}")
+    return [Piece(None, part, window) for part, lines in parts.items() for window in chunk_text("; ".join(lines))]
+
+
+def read_building_file(building_file: BuildingFile) -> list[Piece]:
+    if not building_file.file:
+        raise UnreadableDocumentError("The file is missing.")
+    with building_file.file.open("rb") as handle:
+        return xml_pieces(handle)
 
 
 def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
@@ -148,7 +188,9 @@ def embed_pending(owner, llm: LanguageModel) -> int:
     return embedded
 
 
-def index_chunks(owner, read: Callable[[], list[Piece]], *, kind: str, limit: int, meter: UsageMeter, llm: LanguageModel | None) -> str:
+def index_chunks(
+    owner, read: Callable[[], list[Piece]], *, kind: str, limit: int, meter: UsageMeter, llm: LanguageModel | None, empty: str = ""
+) -> str:
     """
     Read a property document or a reference source (the owner) into passages, replacing any it had, then embed them. It
     counts as indexed once its passages are stored, which keyword search can use; a model server that is down leaves them
@@ -157,7 +199,7 @@ def index_chunks(owner, read: Callable[[], list[Piece]], *, kind: str, limit: in
     try:
         pieces = read()[:limit]
         if not pieces:
-            raise UnreadableDocumentError(f"The {kind} has no text to read (a scanned PDF needs OCR first).")
+            raise UnreadableDocumentError(empty or f"The {kind} has no text to read (a scanned PDF needs OCR first).")
     except UnreadableDocumentError as exc:
         mark_failed(owner, str(exc))
         return STATUS_FAILED
@@ -198,6 +240,68 @@ def index_document(document: InventoryDocument, llm: LanguageModel | None = None
     return index_chunks(
         document, lambda: chunk_pages(read_pages(document)), kind="document", limit=MAX_CHUNKS_PER_DOCUMENT, meter=meter, llm=llm
     )
+
+
+def index_building_file(building_file: BuildingFile, llm: LanguageModel | None = None) -> str:
+    """Read a BuildingSync or HPXML file into passages (see index_chunks), or reuse what was read of its copy; returns its status"""
+    if building_file.file_type not in XML_FILE_TYPES or building_file.property_state is None:
+        return STATUS_UNSUPPORTED
+    meter = UsageMeter(building_file.property_state.organization_id, None, AgentUsage.INDEXING)
+    if not _copy_read_twin(building_file):
+        return index_chunks(
+            building_file,
+            lambda: read_building_file(building_file),
+            kind="file",
+            limit=MAX_CHUNKS_PER_DOCUMENT,
+            meter=meter,
+            llm=llm,
+            empty="The file has no values to read.",
+        )
+    try:
+        # A twin read with an earlier embedding model has its vectors replaced
+        embed_pending(building_file, llm or AgentLLM(meter=meter))
+    except AgentLLMError as exc:
+        logger.warning("Embedding SEED Agent file %s failed: %s", building_file.pk, exc)
+    finally:
+        meter.record()
+    return STATUS_INDEXED
+
+
+def _copy_read_twin(building_file: BuildingFile) -> bool:
+    """
+    Copy the passages of the same file on another of the organization's states, if it was read: SEED copies a building file to
+    each state it merges into, so one upload is read once
+    """
+    twin = (
+        BuildingFile.objects.filter(
+            file=building_file.file.name, property_state__organization_id=building_file.property_state.organization_id, index_error=""
+        )
+        .exclude(pk=building_file.pk)
+        .exclude(indexed_at=None)
+        .filter(chunks__isnull=False)
+        .order_by("-indexed_at")
+        .first()
+    )
+    if twin is None:
+        return False
+    with transaction.atomic():
+        building_file.chunks.all().delete()
+        BuildingFileChunk.objects.bulk_create(
+            [
+                BuildingFileChunk(
+                    building_file=building_file,
+                    seq=chunk.seq,
+                    page=chunk.page,
+                    title=chunk.title,
+                    text=chunk.text,
+                    embedding=chunk.embedding,
+                    embedding_id=chunk.embedding_id,
+                )
+                for chunk in twin.chunks.all()
+            ]
+        )
+        _save(building_file, error="")
+    return True
 
 
 def mark_failed(owner, error: str) -> None:

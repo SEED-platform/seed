@@ -6,7 +6,16 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from seed.agent.indexing import ALL, PENDING, documents_to_read, queue_documents, queue_sources, sources_to_read
+from seed.agent.indexing import (
+    ALL,
+    PENDING,
+    building_files_to_read,
+    documents_to_read,
+    queue_building_files,
+    queue_documents,
+    queue_sources,
+    sources_to_read,
+)
 from seed.lib.superperms.orgs.models import Organization
 
 
@@ -19,7 +28,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--org", type=int, action="append", dest="organizations", help="Organization id (repeatable); all if omitted")
         parser.add_argument("--all", action="store_const", const=ALL, default=PENDING, dest="mode", help="Read everything again")
-        parser.add_argument("--documents", action="store_true", help="Only property documents")
+        parser.add_argument("--documents", action="store_true", help="Only property documents and BuildingSync/HPXML files")
         parser.add_argument("--knowledge", action="store_true", help="Only reference files")
         parser.add_argument("--sync", action="store_true", help="Read here, one at a time, instead of queueing to Celery")
 
@@ -39,6 +48,7 @@ class Command(BaseCommand):
         for org in orgs:
             if documents or both:
                 queued_documents += queue_documents(documents_to_read(mode, organization=org).values_list("pk", flat=True), run)
+                queued_documents += queue_building_files(building_files_to_read(mode, organization=org).values_list("pk", flat=True), run)
             if knowledge or both:
                 queued_sources += queue_sources(sources_to_read(mode, organization=org).values_list("pk", flat=True), run)
         verb = "Read" if sync else "Queued"

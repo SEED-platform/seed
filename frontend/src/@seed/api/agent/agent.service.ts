@@ -19,6 +19,7 @@ import type {
   AgentDefaultKnowledgeRequest,
   AgentDefaultKnowledgeResponse,
   AgentDocument,
+  AgentDocumentSource,
   AgentDocumentsRequest,
   AgentDocumentsResponse,
   AgentErrorEvent,
@@ -187,8 +188,8 @@ export class AgentService {
   }
 
   // Reads one document again, e.g., one that failed
-  readDocument({ orgId, documentId }: { orgId: number; documentId: number }): Observable<AgentQueuedResponse> {
-    return this._queue(`${BASE_URL}/documents/${documentId}/reindex/?organization_id=${orgId}`, {})
+  readDocument({ orgId, documentId, source = 'document' }: { orgId: number; documentId: number; source?: AgentDocumentSource }): Observable<AgentQueuedResponse> {
+    return this._queue(`${BASE_URL}/documents/${documentId}/reindex/?organization_id=${orgId}`, { source })
   }
 
   readLibrary({ orgId, mode }: { orgId: number; mode: AgentReadMode }): Observable<AgentQueuedResponse> {

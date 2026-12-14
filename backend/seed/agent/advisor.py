@@ -83,7 +83,8 @@ plain language, no jargon and no formulas.
 Use ONLY what you are given: the numbered sources, the building's components, the measures already recorded for it, and the \
 candidate measures. Source [1] is the building's record in SEED. Sources whose name starts with "Reference:" are general guidance \
 from the organization's reference library (a technical reference manual such as a TRM, or a measure catalog): they describe \
-measures and how savings are estimated, not this building. The others are excerpts from documents uploaded for this building.
+measures and how savings are estimated, not this building. The others are excerpts from documents uploaded for this building, \
+or from its BuildingSync or HPXML files, as lines of "Parent > Element: value".
 Recommend and rank the most promising measures for THIS building. Begin with a one-line summary, then give the top 3 to 5 \
 measures. For EACH measure:
 - Name it exactly as listed in the candidate measures, with its category and Uniformat code.
@@ -231,7 +232,7 @@ def build_profile(property_view: PropertyView) -> Profile:
         profile.missing.append("Building elements (Uniformat-coded systems and equipment)")
     if not property_.meters.exists():
         profile.missing.append("Energy meter data")
-    if not property_.inventory_documents.exists():
+    if not (property_.inventory_documents.exists() or state.building_files.exists()):
         profile.missing.append("Documents such as an energy audit")
 
     recorded = PropertyMeasure.objects.filter(property_state=state).select_related("measure")[:MAX_RECORDED_MEASURES]
