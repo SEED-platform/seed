@@ -12,8 +12,8 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db.models import Case, Exists, F, FloatField, Func, OuterRef, Q, TextField, Value, When
-from django.db.models.functions import Abs, Cast, Floor, Left, Replace, Round, Sign, TruncDate
+from django.db.models import Case, Count, Exists, F, FloatField, Func, IntegerField, OuterRef, Q, Subquery, TextField, Value, When
+from django.db.models.functions import Abs, Cast, Coalesce, Floor, Left, Replace, Round, Sign, TruncDate
 from django.db.models.lookups import (
     Exact,
     GreaterThan,
@@ -42,7 +42,12 @@ from seed.models import (
     ColumnListProfile,
     ColumnListProfileColumn,
     Cycle,
+    InventoryGroupMapping,
+    Meter,
+    Note,
+    PropertyAuditLog,
     PropertyView,
+    TaxLotAuditLog,
     TaxLotProperty,
     TaxLotView,
 )
@@ -343,9 +348,10 @@ class InventoryFilter:
             )
         except FilterError as e:
             raise InventoryFilterError(JsonResponse({"status": "error", "message": str(e)}, status=status.HTTP_400_BAD_REQUEST)) from e
-        sorts = self.generate_sorts(self.request.data.get("sorts"))
+        sorts, sort_aliases = self.generate_sorts(self.request.data.get("sorts"))
         try:
-            return views_qs.annotate(**annotations).filter(filters).order_by(*sorts).distinct()
+            # Aliases, which only the ordering selects, so that counting the pages doesn't compute them
+            return views_qs.annotate(**annotations).alias(**sort_aliases).filter(filters).order_by(*sorts).distinct()
         except (ValueError, ValidationError) as e:
             # e.g., text filter values on number or date columns
             raise InventoryFilterError(
@@ -612,20 +618,50 @@ class InventoryFilter:
             lookup += "derived_data__"
         return lookup + column["column_name"]
 
+    def indicator_expressions(self):
+        """
+        What each shortcut column of the grid (merged, meters, notes, and groups) shows for a view, as the values to sort by.
+        These are not columns, and match what `TaxLotProperty.serialize` sends; only properties have meters.
+        """
+        owner = self.inventory_type
+        audit_log = PropertyAuditLog if owner == "property" else TaxLotAuditLog
+        notes = Note.objects.filter(**{f"{owner}_view": OuterRef("pk")}).order_by().values(f"{owner}_view").annotate(count=Count("pk"))
+        expressions = {
+            "merged_indicator": Exists(
+                audit_log.objects.filter(name__in=TaxLotProperty.MERGE_AUDIT_LOG_NAMES, state_id=OuterRef("state_id"))
+            ),
+            "notes_count": Coalesce(Subquery(notes.values("count")), 0, output_field=IntegerField()),
+            "groups_indicator": Exists(InventoryGroupMapping.objects.filter(**{f"{owner}_id": OuterRef(f"{owner}_id")})),
+        }
+        if owner == "property":
+            expressions["meters_exist_indicator"] = Exists(Meter.objects.filter(property_id=OuterRef("property_id")))
+        return expressions
+
     def generate_sorts(self, ag_sorts):
         """
-        Generates an array of sort strings for the django orm
-        sorts = ['state__field', '-state__field', 'state__extra_data__field', '-state__derived_data__field']
+        Generates an array of sort strings for the django orm, and the aliases that some of them order by
+        sorts = ['state__field', '-state__field', 'state__extra_data__field', '-state__derived_data__field', 'id']
+
+        The shortcut columns' indicators (see `indicator_expressions`) sort with the buildings that have one last when
+        ascending, and first when descending.
         """
         sorts = []
+        aliases = {}
+        indicators = self.indicator_expressions()
         for sort in ag_sorts or []:
             direction = "-" if sort.startswith("-") else ""
-            column = self.columns_by_name.get(sort.removeprefix("-"))
+            name = sort.removeprefix("-")
+            column = self.columns_by_name.get(name)
             # Ignore unknown columns and related columns, which aren't sortable (see `get_column_defs`)
             if column is not None and not column["related"]:
                 sorts.append(f"{direction}{self.get_lookup(column)}")
+            elif column is None and name in indicators:
+                aliases[f"_sort_{name}"] = indicators[name]
+                sorts.append(f"{direction}_sort_{name}")
 
-        return sorts
+        # Buildings with equal values (or every building, without sorts) keep their order from one page to the next
+        sorts.append("id")
+        return sorts, aliases
 
     def include_exclude_views_list(self, views_qs):
         """applies include and exclude ids to the views list"""

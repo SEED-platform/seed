@@ -1,13 +1,14 @@
 import { CommonModule } from '@angular/common'
 import type { OnChanges, SimpleChanges } from '@angular/core'
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import type { Column, Label, OrganizationUserSettings } from '@seed/api'
 import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/components/filter-chips'
 import { MaterialImports } from '@seed/materials'
 import type { FilterSortChip, FiltersSorts, InventoryType } from '../../../inventory/inventory.types'
 import type { LabelOperator, LabelSelections } from './filter-group/filter-group-selector.component'
+import { SORTABLE_SHORTCUT_COLUMNS } from './grid.component'
 
 export type LabelChip = {
   id: number;
@@ -35,6 +36,7 @@ export class FilterSortChipsComponent implements OnChanges {
   @Output() labelRemoved = new EventEmitter<LabelChip>()
   // The saved filters and sorts without one the grid doesn't have (e.g., on a column outside the profile)
   @Output() savedFilterSortRemoved = new EventEmitter<FiltersSorts>()
+  private _transloco = inject(TranslocoService)
   filterChips: FilterSortChip[] = []
   labelChips: LabelChip[] = []
   sortChips: FilterSortChip[] = []
@@ -89,6 +91,13 @@ export class FilterSortChipsComponent implements OnChanges {
         this.sortChips.push({
           field: colDef.field,
           displayName: `${colDef.headerName} ${direction}`,
+          original: sort,
+        })
+      } else if (Object.hasOwn(SORTABLE_SHORTCUT_COLUMNS, sort)) {
+        // The heading is the app's, unlike columns' display names
+        this.sortChips.push({
+          field: sort,
+          displayName: `${this._transloco.translate(SORTABLE_SHORTCUT_COLUMNS[sort])} ${direction}`,
           original: sort,
         })
       } else {

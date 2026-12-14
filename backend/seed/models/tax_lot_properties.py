@@ -47,6 +47,8 @@ class TaxLotProperty(models.Model):
 
     # Date times serialized as naive times in the current time zone; others (`created` and `updated`) are in UTC
     NAIVE_DATE_TIME_FIELDS = frozenset({"recent_sale_date", "release_date", "generation_date"})
+    # Audit log names of a state made by merging others, which the grid's "merged" indicator shows
+    MERGE_AUDIT_LOG_NAMES = ("Manual Match", "System Match", "Merge current state in migration")
 
     def __str__(self):
         return f"M2M Property View {self.property_view_id} / TaxLot View {self.taxlot_view_id}"
@@ -237,7 +239,7 @@ class TaxLotProperty(models.Model):
         merged_state_ids = (
             lookups["audit_log_class"]
             .objects.filter(
-                name__in=["Manual Match", "System Match", "Merge current state in migration"],
+                name__in=cls.MERGE_AUDIT_LOG_NAMES,
                 state_id__in=models.Subquery(states_qs.values("state_id")),
             )
             .values_list("state_id", flat=True)
@@ -457,7 +459,7 @@ class TaxLotProperty(models.Model):
         join_merged_state_ids = (
             lookups["related_audit_log_class"]
             .objects.filter(
-                name__in=["Manual Match", "System Match", "Merge current state in migration"],
+                name__in=cls.MERGE_AUDIT_LOG_NAMES,
                 state_id__in=models.Subquery(join_states_qs.values("state_id")),
             )
             .values_list("state_id", flat=True)

@@ -5,6 +5,7 @@ import type { Observable } from 'rxjs'
 import { of, Subject } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
 import type { FilterGroup } from '@seed/api'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { Profile } from 'app/modules/inventory'
 import { FilterGroupSelectorComponent, FilterSortChipsComponent, InventoryGridControlsComponent } from './grid'
 import { applyColumnProfile, InventoryComponent, savedFilterModel, updatePageSelection, withLoadingOverlay } from './inventory.component'
@@ -93,7 +94,7 @@ describe('InventoryComponent saved filters', () => {
 })
 
 describe('InventoryComponent saved sorts', () => {
-  it('sorts the next column defs without reporting a sort change', () => {
+  it('sorts the next column defs in the saved order without reporting a sort change', () => {
     const columnDefs: ColDef[] = [{ field: 'address_line_1_1' }, { field: 'site_eui_2' }, { field: 'gross_floor_area_3' }]
     const gridApi = {
       applyColumnState: vi.fn().mockName('GridApi.applyColumnState'),
@@ -108,7 +109,11 @@ describe('InventoryComponent saved sorts', () => {
 
     component.setSorts()
 
-    expect(columnDefs.map(({ sort }) => sort)).toEqual([undefined, 'desc', 'asc'])
+    expect(columnDefs.map(({ sort, sortIndex }) => [sort, sortIndex])).toEqual([
+      [undefined, undefined],
+      ['desc', 0],
+      ['asc', 1],
+    ])
     expect(gridApi.applyColumnState).not.toHaveBeenCalled()
     expect(gridApi.onSortChanged).not.toHaveBeenCalled()
   })
@@ -176,6 +181,26 @@ describe('InventoryComponent filter and sort changes', () => {
     expect(refresh).toHaveBeenCalledTimes(2)
   })
 
+  // The grid's own columns, unlike the API's, e.g., with the third click of the Notes heading, or removing its chip
+  it('clears a saved sort of a shortcut column when the grid has none', () => {
+    component.onGridFilterSortChange({ filters, sorts: ['notes_count'] })
+    component.onGridFilterSortChange({ filters, sorts: [] })
+
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(component.sorts).toEqual([])
+  })
+
+  it("keeps a tax lot's saved sort of meters, which its grid can't show", () => {
+    Object.assign(component, {
+      type: 'taxlots',
+      userSettings: { filters: { taxlots: {} }, sorts: { taxlots: ['-meters_exist_indicator', 'notes_count'] } },
+      requestedFilterSorts: { filters: {}, sorts: ['-meters_exist_indicator', 'notes_count'] },
+    })
+    component.onGridFilterSortChange({ filters: {}, sorts: [] })
+
+    expect(component.sorts).toEqual(['-meters_exist_indicator'])
+  })
+
   describe("with saved filters and sorts the grid can't show", () => {
     // On a column outside the profile, and a legacy UI filter (e.g., in its filter groups), which only the server applies
     const hiddenFilters = {
@@ -226,7 +251,12 @@ describe('InventoryComponent filter and sort changes', () => {
       }
       gridApi.getFilterModel.mockImplementation(() => structuredClone(filters))
       gridApi.getColumnState.mockReturnValue([{ colId: 'site_eui_2', sort: 'asc' }])
-      const chips = Object.assign(new FilterSortChipsComponent(), { gridApi, type: 'properties', userSettings: component.userSettings })
+      TestBed.configureTestingModule({ imports: [getTranslocoTestingModule()] })
+      const chips = Object.assign(TestBed.runInInjectionContext(() => new FilterSortChipsComponent()), {
+        gridApi,
+        type: 'properties',
+        userSettings: component.userSettings,
+      })
       // As the template routes them, apart from the grid's events
       chips.savedFilterSortRemoved.subscribe((filtersSorts) => {
         component.onFilterSortChange(filtersSorts)
