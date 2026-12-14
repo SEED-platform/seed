@@ -150,14 +150,11 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         """
         server_enabled = settings.SEED_AGENT_ENABLED
         if not self._available(request):
-            return JsonResponse(
-                {
-                    "server_enabled": server_enabled,
-                    "enabled": False,
-                    "llm": None,
-                    "message": "The SEED Agent is not enabled." if server_enabled else "The SEED Agent is not set up on this server.",
-                }
-            )
+            message = "The SEED Agent is not set up on this server."
+            if server_enabled:
+                agent = OrganizationAgent.for_organization(self.get_organization(request, return_obj=True))
+                message = "A SEED administrator switched the SEED Agent off." if agent.admin_disabled else "The SEED Agent is not enabled."
+            return JsonResponse({"server_enabled": server_enabled, "enabled": False, "llm": None, "message": message})
         try:
             llm = AgentLLM()
         except AgentLLMError as exc:

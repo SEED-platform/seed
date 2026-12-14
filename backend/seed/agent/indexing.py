@@ -35,17 +35,29 @@ def _unread() -> Q:
 
 
 def _agent_on(prefix: str) -> Q:
-    """Organizations whose owner has not switched the agent off (one with no agent row yet is on)"""
-    return ~Q(**{f"{prefix}agent__enabled": False})
+    """Organizations whose agent no one switched off (one with no agent row yet is on)"""
+    return ~Q(**{f"{prefix}agent__enabled": False}) & ~Q(**{f"{prefix}agent__admin_disabled": True})
 
 
-def documents_to_read(mode: str = PENDING, *, organization=None, properties=None):
+def in_access_level(documents, organization, access_level_instance):
+    """The documents of the buildings a user at the access level instance may see"""
+    return documents.filter(
+        property__organization=organization,
+        property__access_level_instance__organization_id=organization.id,
+        property__access_level_instance__lft__gte=access_level_instance.lft,
+        property__access_level_instance__rgt__lte=access_level_instance.rgt,
+    )
+
+
+def documents_to_read(mode: str = PENDING, *, organization=None, properties=None, access_level_instance=None):
     """Readable documents of the organization (or every one), not already being read; with PENDING, only the unread"""
     documents = InventoryDocument.objects.filter(_agent_on("property__organization__"), file_type__in=SUPPORTED_FILE_TYPES).exclude(
         property=None
     )
     if organization is not None:
         documents = documents.filter(property__organization=organization)
+    if access_level_instance is not None:
+        documents = in_access_level(documents, organization, access_level_instance)
     if properties is not None:
         documents = documents.filter(property__in=properties)
     documents = documents.exclude(_in_flight())

@@ -372,7 +372,7 @@ class AgentKnowledgeViewTests(AccessLevelBaseTestCase):
 
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data["agent"], {"enabled": True, "use_reference_library": True})
+        self.assertEqual(data["agent"], {"enabled": True, "admin_disabled": False, "use_reference_library": True})
         self.assertEqual([item["id"] for item in data["knowledge"]["sources"]], [source.id])
         self.assertEqual(data["knowledge"]["sources"][0]["kind"], "TRM")
         self.assertEqual(data["knowledge"]["sources"][0]["status"], "indexed")
@@ -382,8 +382,10 @@ class AgentKnowledgeViewTests(AccessLevelBaseTestCase):
 
     def test_owners_change_the_switches(self):
         response = self.put({"use_reference_library": False})
-        self.assertEqual(response.json()["agent"], {"enabled": True, "use_reference_library": False})
-        self.assertEqual(self.put({"enabled": False}).json()["agent"], {"enabled": False, "use_reference_library": False})
+        self.assertEqual(response.json()["agent"], {"enabled": True, "admin_disabled": False, "use_reference_library": False})
+        self.assertEqual(
+            self.put({"enabled": False}).json()["agent"], {"enabled": False, "admin_disabled": False, "use_reference_library": False}
+        )
         self.assertFalse(OrganizationAgent.objects.get(organization=self.org).enabled)
         self.assertFalse(OrganizationAgent.objects.get(organization=self.other_org).enabled is False)
         for body in ({"enabled": "yes"}, {"use_reference_library": 1}):

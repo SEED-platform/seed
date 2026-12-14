@@ -23,6 +23,8 @@ class OrganizationAgent(models.Model):
 
     organization = models.OneToOneField(Organization, on_delete=models.CASCADE, related_name="agent")
     enabled = models.BooleanField(default=True)
+    # Set by a superuser; the owner can't switch the agent back on
+    admin_disabled = models.BooleanField(default=False)
     use_reference_library = models.BooleanField(default=True)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
@@ -38,8 +40,12 @@ class OrganizationAgent(models.Model):
 
     @classmethod
     def is_available(cls, organization) -> bool:
-        """Whether the organization's agent can be used: the server has agents on, and its owner hasn't switched it off"""
-        return settings.SEED_AGENT_ENABLED and cls.for_organization(organization).enabled
+        """Whether the organization's agent can be used: on for the server, and switched off by neither owner nor superuser"""
+        return settings.SEED_AGENT_ENABLED and cls.for_organization(organization).is_on
+
+    @property
+    def is_on(self) -> bool:
+        return self.enabled and not self.admin_disabled
 
 
 class AgentKnowledgeSource(models.Model):

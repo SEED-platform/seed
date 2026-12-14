@@ -142,6 +142,7 @@ class Migration(migrations.Migration):
             fields=[
                 ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("enabled", models.BooleanField(default=True)),
+                ("admin_disabled", models.BooleanField(default=False)),
                 ("use_reference_library", models.BooleanField(default=True)),
                 ("created", models.DateTimeField(auto_now_add=True)),
                 ("updated", models.DateTimeField(auto_now=True)),

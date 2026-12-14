@@ -14,12 +14,24 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 
-from seed.agent.indexing import queue_pending, queue_sources
+from seed.agent.admin import server_config, test_connection
+from seed.agent.documents import is_supported
+from seed.agent.indexing import (
+    ALL,
+    MODES,
+    PENDING,
+    documents_to_read,
+    in_access_level,
+    queue_documents,
+    queue_pending,
+    queue_sources,
+    sources_to_read,
+)
 from seed.agent.knowledge import ALLOWED_EXTENSIONS, UnknownDefaultError, add_defaults
 from seed.agent.usage import admin_usage, config_summary, source_summary, token_usage
 from seed.lib.superperms.orgs.decorators import has_perm
-from seed.lib.superperms.orgs.models import AccessLevelInstance
-from seed.models import AgentKnowledgeSource, OrganizationAgent
+from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
+from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.views.v4.agent import body_of
@@ -99,6 +111,18 @@ TOKEN_USAGE_SCHEMA = {
     "features": [{"feature": "string", "label": "string", **SPENT_FIELDS}],
 }
 MAX_TOKEN_USAGE_DAYS = 3650
+DOCUMENT_ID = AutoSchemaHelper.path_id_field("Inventory document ID", name="document_id")
+ORGANIZATION_ID = AutoSchemaHelper.path_id_field("Organization ID", name="organization_id")
+MODE_BODY = AutoSchemaHelper.json_body(
+    {"mode": "string"}, description=f"- mode: `{PENDING}` (never read, failed or stuck; the default) or `{ALL}`"
+)
+QUEUED = {202: AutoSchemaHelper.schema_factory({"queued": "integer"})}
+
+
+def _mode(request) -> str | None:
+    """The request's mode (pending by default), or None for one that isn't"""
+    mode = body_of(request).get("mode", PENDING)
+    return mode if mode in MODES else None
 
 
 def _error(message: str, code: int = status.HTTP_400_BAD_REQUEST) -> JsonResponse:
@@ -279,6 +303,166 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
             if not 1 <= days <= MAX_TOKEN_USAGE_DAYS:
                 return _error(f"days must be a whole number from 1 to {MAX_TOKEN_USAGE_DAYS}.")
         return JsonResponse(token_usage(days))
+
+    @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field()], request=MODE_BODY, responses=QUEUED)
+    @method_decorator([api_endpoint, has_perm("requires_owner")])
+    @action(detail=False, methods=["POST"], url_path=r"documents/reindex")
+    def reindex_documents(self, request):
+        """Read the documents of the buildings the owner may see: the unread, failed or stuck ones, or all of them"""
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        if (mode := _mode(request)) is None:
+            return _error(f"mode must be {PENDING} or {ALL}.")
+        organization = self.get_organization(request, return_obj=True)
+        documents = documents_to_read(mode, organization=organization, access_level_instance=self._access_level_instance(request))
+        return JsonResponse({"queued": queue_documents(documents.values_list("pk", flat=True))}, status=status.HTTP_202_ACCEPTED)
+
+    @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field(), DOCUMENT_ID], request=None, responses=QUEUED)
+    @method_decorator([api_endpoint, has_perm("requires_owner")])
+    @action(detail=False, methods=["POST"], url_path=r"documents/(?P<document_id>\d+)/reindex")
+    def reindex_document(self, request, document_id):
+        """Read one document again, e.g., one that failed"""
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        organization = self.get_organization(request, return_obj=True)
+        scope = in_access_level(InventoryDocument.objects.all(), organization, self._access_level_instance(request))
+        document = scope.filter(pk=document_id).first()
+        if document is None:
+            return _error("No such document.", status.HTTP_404_NOT_FOUND)
+        if not is_supported(document):
+            return _error("The agent does not read this type of document.")
+        return JsonResponse({"queued": queue_documents([document.pk])}, status=status.HTTP_202_ACCEPTED)
+
+    @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field()], request=MODE_BODY, responses=QUEUED)
+    @method_decorator([api_endpoint, has_perm("requires_owner")])
+    @action(detail=False, methods=["POST"], url_path=r"knowledge/reindex")
+    def reindex_library(self, request):
+        """Read the reference library: the unread, failed or stuck sources, or all of them"""
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        if (mode := _mode(request)) is None:
+            return _error(f"mode must be {PENDING} or {ALL}.")
+        sources = sources_to_read(mode, organization=self.get_organization(request, return_obj=True))
+        return JsonResponse({"queued": queue_sources(sources.values_list("pk", flat=True))}, status=status.HTTP_202_ACCEPTED)
+
+    @extend_schema(
+        responses={
+            200: AutoSchemaHelper.schema_factory(
+                {
+                    "settings": [{"name": "string", "value": "string"}],
+                    "llm": {
+                        "reachable": "boolean",
+                        "chat_model": "string",
+                        "embedding_model": "string",
+                        "semantic_search": "boolean",
+                        "location": "string",
+                        "embedding_id": "string",
+                        "error": "string",
+                    },
+                    "embeddings": {"current": "integer", "other_model": "integer", "missing": "integer"},
+                }
+            )
+        }
+    )
+    @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
+    @action(detail=False, methods=["GET"], url_path=r"admin/config")
+    def admin_config(self, request):
+        """The server's agent settings (the API key only as set or not), its model server, and its embedded passages"""
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        return JsonResponse(server_config())
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: AutoSchemaHelper.schema_factory({"steps": [{"step": "string", "ok": "boolean", "seconds": "number", "detail": "string"}]})
+        },
+    )
+    @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
+    @action(detail=False, methods=["POST"], url_path=r"admin/test")
+    def admin_test(self, request):
+        """Try the model server: list its models, embed a short text, and ask for a short reply (spends a few tokens)"""
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        return JsonResponse({"steps": test_connection()})
+
+    @extend_schema(
+        request=AutoSchemaHelper.json_body(
+            {"mode": "string", "documents": "boolean", "knowledge": "boolean"},
+            description=f"- mode: `{PENDING}` (default) or `{ALL}`\n- documents, knowledge: what to read (both by default)",
+        ),
+        responses={202: AutoSchemaHelper.schema_factory({"documents": "integer", "knowledge": "integer"})},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
+    @action(detail=False, methods=["POST"], url_path=r"admin/reindex")
+    def admin_reindex(self, request):
+        """Read every organization's documents and reference files (the unread ones, or all after changing the embedding model)"""
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        if (mode := _mode(request)) is None:
+            return _error(f"mode must be {PENDING} or {ALL}.")
+        return self._queue_all(request, mode, organization=None)
+
+    @extend_schema(
+        parameters=[ORGANIZATION_ID],
+        request=AutoSchemaHelper.json_body(
+            {"admin_disabled": "boolean"}, description="- admin_disabled: Switch the organization's agent off, whatever its owner sets"
+        ),
+        responses={200: AutoSchemaHelper.schema_factory({"enabled": "boolean", "admin_disabled": "boolean"})},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
+    @action(detail=False, methods=["POST"], url_path=r"admin/organizations/(?P<organization_id>\d+)")
+    def admin_organization(self, request, organization_id):
+        """Switch an organization's agent off for its owner too, or allow it again"""
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        organization = Organization.objects.filter(pk=organization_id).first()
+        if organization is None:
+            return _error("No such organization.", status.HTTP_404_NOT_FOUND)
+        admin_disabled = body_of(request).get("admin_disabled")
+        if not isinstance(admin_disabled, bool):
+            return _error("admin_disabled must be true or false.")
+        agent = OrganizationAgent.for_organization(organization)
+        was_on = agent.is_on
+        agent.admin_disabled = admin_disabled
+        agent.save(update_fields=["admin_disabled", "updated"])
+        if agent.is_on and not was_on:
+            transaction.on_commit(lambda: queue_pending(organization))
+        return JsonResponse({"enabled": agent.enabled, "admin_disabled": agent.admin_disabled})
+
+    @extend_schema(
+        parameters=[ORGANIZATION_ID],
+        request=AutoSchemaHelper.json_body(
+            {"mode": "string", "documents": "boolean", "knowledge": "boolean"},
+            description=f"- mode: `{PENDING}` (default) or `{ALL}`\n- documents, knowledge: what to read (both by default)",
+        ),
+        responses={202: AutoSchemaHelper.schema_factory({"documents": "integer", "knowledge": "integer"})},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
+    @action(detail=False, methods=["POST"], url_path=r"admin/organizations/(?P<organization_id>\d+)/reindex")
+    def admin_organization_reindex(self, request, organization_id):
+        """Read one organization's documents and reference files"""
+        if not settings.SEED_AGENT_ENABLED:
+            return self._disabled()
+        organization = Organization.objects.filter(pk=organization_id).first()
+        if organization is None:
+            return _error("No such organization.", status.HTTP_404_NOT_FOUND)
+        if (mode := _mode(request)) is None:
+            return _error(f"mode must be {PENDING} or {ALL}.")
+        return self._queue_all(request, mode, organization=organization)
+
+    def _queue_all(self, request, mode: str, organization) -> JsonResponse:
+        body = body_of(request)
+        queued = {"documents": 0, "knowledge": 0}
+        if body.get("documents", True) is not False:
+            queued["documents"] = queue_documents(documents_to_read(mode, organization=organization).values_list("pk", flat=True))
+        if body.get("knowledge", True) is not False:
+            queued["knowledge"] = queue_sources(sources_to_read(mode, organization=organization).values_list("pk", flat=True))
+        return JsonResponse(queued, status=status.HTTP_202_ACCEPTED)
+
+    def _access_level_instance(self, request) -> AccessLevelInstance:
+        organization = self.get_organization(request, return_obj=True)
+        return AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
 
     @staticmethod
     def _disabled() -> JsonResponse:

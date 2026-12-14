@@ -10,13 +10,15 @@ has spent for each organization and user (see seed.agent.metering). Only counts 
 from datetime import timedelta
 
 from django.conf import settings
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Count, Max, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce, Length
 from django.utils import timezone
 
+from seed.agent.documents import document_state
+from seed.agent.indexing import in_access_level
 from seed.agent.knowledge import default_sources
 from seed.agent.metering import estimate_tokens
-from seed.agent.status import state
+from seed.agent.status import STATUS_FAILED, STATUS_PENDING, state
 from seed.landing.models import SEEDUser
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
 from seed.models import (
@@ -26,7 +28,10 @@ from seed.models import (
     InventoryDocument,
     InventoryDocumentChunk,
     OrganizationAgent,
+    PropertyView,
 )
+
+MAX_FAILED_LISTED = 50
 
 
 def _usage(contexts: int, characters: int, embedded: int) -> dict:
@@ -97,6 +102,46 @@ def document_usage(organization: Organization, access_level_instance: AccessLeve
     return {"documents": documents.count(), **_usage(totals["contexts"], totals["characters"], totals["embedded"])}
 
 
+def reading_status(organization: Organization, access_level_instance: AccessLevelInstance) -> dict:
+    """
+    How many documents of the buildings the user may see are read, being read, failed (or stuck) or not readable, and the
+    latest failed ones, each with a property view to open
+    """
+    documents = in_access_level(InventoryDocument.objects.all(), organization, access_level_instance)
+    counts = dict.fromkeys(("indexed", "pending", "failed", "unsupported"), 0)
+    in_progress = 0  # pending ones that were asked for, as opposed to never read
+    failed_ids = []
+    fields = ("id", "file_type", "indexed_at", "index_requested_at", "index_error")
+    for document in documents.only(*fields).order_by("-created", "-id"):
+        status, _ = document_state(document)
+        counts[status] += 1
+        in_progress += status == STATUS_PENDING and document.index_requested_at is not None
+        if status == STATUS_FAILED:
+            failed_ids.append(document.id)
+
+    latest_view = PropertyView.objects.filter(property=OuterRef("property")).order_by("-cycle__end", "-id")
+    failed = (
+        documents.filter(id__in=failed_ids[:MAX_FAILED_LISTED])
+        .annotate(view_id=Subquery(latest_view.values("id")[:1]), view_name=Subquery(latest_view.values("state__property_name")[:1]))
+        .order_by("-created", "-id")
+    )
+    return {
+        "counts": counts,
+        "in_progress": in_progress,
+        "failed": [
+            {
+                "id": document.id,
+                "filename": document.filename,
+                "property_view_id": document.view_id,
+                "property_name": document.view_name,
+                "error": document_state(document)[1],
+                "created": document.created,
+            }
+            for document in failed
+        ],
+    }
+
+
 def config_summary(organization: Organization, access_level_instance: AccessLevelInstance | None = None) -> dict:
     """
     What the agent settings page shows: the agent's switches, its sources and their sizes, the defaults on offer, and the size of
@@ -106,7 +151,7 @@ def config_summary(organization: Organization, access_level_instance: AccessLeve
     sources = source_summaries(organization)
     added = {source["default_key"] for source in sources if source["default_key"]}
     return {
-        "agent": {"enabled": agent.enabled, "use_reference_library": agent.use_reference_library},
+        "agent": {"enabled": agent.enabled, "admin_disabled": agent.admin_disabled, "use_reference_library": agent.use_reference_library},
         "knowledge": {"sources": sources, "totals": knowledge_usage(organization)},
         "defaults": [
             {
@@ -119,12 +164,15 @@ def config_summary(organization: Organization, access_level_instance: AccessLeve
             for default in default_sources().values()
         ],
         "documents": document_usage(organization, access_level_instance),
+        "reading": reading_status(organization, access_level_instance) if access_level_instance is not None else None,
     }
 
 
 def admin_usage() -> dict:
     """Every organization's agent size, for superusers: counts only"""
-    enabled = dict(OrganizationAgent.objects.values_list("organization_id", "enabled"))
+    enabled = {
+        agent.organization_id: agent.is_on for agent in OrganizationAgent.objects.only("organization_id", "enabled", "admin_disabled")
+    }
 
     def grouped(model, organization_field: str):
         rows = model.objects.values(organization_field).annotate(
@@ -132,6 +180,7 @@ def admin_usage() -> dict:
         )
         return {row[organization_field]: row for row in rows}
 
+    admin_disabled = dict(OrganizationAgent.objects.values_list("organization_id", "admin_disabled"))
     knowledge = grouped(AgentKnowledgeChunk, "source__organization_id")
     documents = grouped(InventoryDocumentChunk, "document__property__organization_id")
     source_counts = dict(AgentKnowledgeSource.objects.values_list("organization_id").annotate(n=Count("id")))
@@ -161,6 +210,7 @@ def admin_usage() -> dict:
                 "name": organization["name"],
                 "parent_org_id": organization["parent_org_id"],
                 "agent_enabled": enabled.get(organization_id, True),
+                "agent_admin_disabled": admin_disabled.get(organization_id, False),
                 "knowledge": reference_usage,
                 "documents": uploaded_usage,
                 "contexts": contexts,
@@ -212,7 +262,9 @@ def token_usage(days: int | None = None) -> dict:
     for row in by_user:
         if row["user_id"] is not None:
             users_per_organization[row["organization_id"]] = users_per_organization.get(row["organization_id"], 0) + 1
-    enabled = dict(OrganizationAgent.objects.values_list("organization_id", "enabled"))
+    enabled = {
+        agent.organization_id: agent.is_on for agent in OrganizationAgent.objects.only("organization_id", "enabled", "admin_disabled")
+    }
     empty = dict.fromkeys(("requests", "prompt_tokens", "completion_tokens", "embedding_tokens", "estimated_requests"), 0)
     organizations = []
     for organization in Organization.objects.values("id", "name", "parent_org_id"):
