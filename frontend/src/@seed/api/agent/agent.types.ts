@@ -8,9 +8,15 @@ export type AgentLlmStatus = {
   location: AgentLocation;
 }
 
+// The parts of the agent an owner can switch on or off for the organization's members
+export type AgentFeature = 'property_questions' | 'inventory_questions' | 'efficiency_advice'
+export type AgentFeatures = Record<AgentFeature, boolean>
+
 export type AgentStatus = {
   // Whether the agent is on for the organization, which needs it on for the server too
   enabled: boolean;
+  // Which parts are on, when the agent is; missing from an older server, where all are
+  features?: AgentFeatures | null;
   // Whether the SEED server has the agent on at all. Without it, there is nothing to configure, and the agent's other
   // endpoints are not found. Missing when the status could not be fetched, which says nothing about the server.
   server_enabled?: boolean;
@@ -237,7 +243,7 @@ export type AgentConfig = {
     // Switched off by a superuser, which the owner can't undo
     admin_disabled: boolean;
     use_reference_library: boolean;
-  };
+  } & AgentFeatures;
   knowledge: {
     sources: AgentKnowledgeSource[];
     totals: AgentUsage & { sources: number };
@@ -275,6 +281,7 @@ export type AgentConfigUpdate = {
   orgId: number;
   enabled?: boolean;
   useReferenceLibrary?: boolean;
+  features?: Partial<AgentFeatures>;
 }
 
 export type AgentDefaultKnowledgeRequest = {

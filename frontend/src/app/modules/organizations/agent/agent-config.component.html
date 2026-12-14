@@ -85,11 +85,48 @@
                 {{ t('The agent can then cite measure catalogs and technical reference manuals as well as the property.') }}
               </p>
             </div>
+            <fieldset class="flex flex-col gap-4" [attr.aria-label]="t('What members can use')">
+              <legend class="mb-2 text-sm font-medium text-secondary">{{ t('What members can use') }}</legend>
+              @for (item of features; track item.feature) {
+                <div class="flex flex-col gap-1">
+                  <mat-slide-toggle
+                    [checked]="agentConfig.agent[item.feature]"
+                    [disabled]="!isOwner() || saving() || !agentConfig.agent.enabled || agentConfig.agent.admin_disabled"
+                    [aria-describedby]="describedBy('agent-' + item.feature + '-hint')"
+                    (change)="setFeature(item.feature, $event.checked)"
+                  >
+                    {{ t(item.label) }}
+                  </mat-slide-toggle>
+                  <p class="text-sm text-secondary" [id]="'agent-' + item.feature + '-hint'">{{ t(item.hint) }}</p>
+                </div>
+              }
+            </fieldset>
             @if (!isOwner()) {
               <p class="text-sm text-secondary" id="agent-owner-note">{{ t('Only organization owners can change these settings.') }}</p>
             }
           </div>
         </section>
+
+        <!-- MODEL: set for the whole SEED server, shown so owners know what answers come from -->
+        @if (status()?.llm; as llm) {
+          <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-model-heading">
+            <h2 class="mb-1 text-lg font-semibold" id="agent-model-heading">{{ t('Model') }}</h2>
+            <p class="mb-3 text-sm text-secondary">{{ t('Set by the SEED server administrator for every organization.') }}</p>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt class="text-secondary">{{ t('Chat model') }}</dt>
+              <dd>{{ llm.chat_model || t('Unknown') }}</dd>
+              <dt class="text-secondary">{{ t('Embedding model') }}</dt>
+              <dd>{{ llm.embedding_model || t('None') }}</dd>
+              <dt class="text-secondary">{{ t('Location') }}</dt>
+              <dd>{{ llm.location === 'remote' ? t('Remote') : t('Local') }}</dd>
+              <dt class="text-secondary">{{ t('Semantic search') }}</dt>
+              <dd>{{ llm.semantic_search ? t('On') : t('Off (keyword search only)') }}</dd>
+            </dl>
+            @if (llm.location === 'remote') {
+              <p class="mt-3 text-sm text-secondary">{{ t('Questions and excerpts from the documents are sent to a remote model.') }}</p>
+            }
+          </section>
+        }
 
         <!-- USAGE -->
         <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-usage-heading">

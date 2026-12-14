@@ -192,6 +192,9 @@ class Migration(migrations.Migration):
                 ("enabled", models.BooleanField(default=True)),
                 ("admin_disabled", models.BooleanField(default=False)),
                 ("use_reference_library", models.BooleanField(default=True)),
+                ("property_questions", models.BooleanField(default=True)),
+                ("inventory_questions", models.BooleanField(default=True)),
+                ("efficiency_advice", models.BooleanField(default=True)),
                 ("created", models.DateTimeField(auto_now_add=True)),
                 ("updated", models.DateTimeField(auto_now=True)),
                 (

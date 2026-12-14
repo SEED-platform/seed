@@ -7,6 +7,7 @@ import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, combineLatest, defer, filter, finalize, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { AgentResult, Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings, StoredAgentResult } from '@seed/api'
 import {
+  agentFeatureOn,
   AgentService,
   ColumnService,
   CycleService,
@@ -195,7 +196,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
    */
   ngOnInit(): void {
     this._agentService.status$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((status) => {
-      this.agentEnabled = status.enabled
+      this.agentEnabled = agentFeatureOn(status, 'inventory_questions')
     })
     this.initPage()
   }

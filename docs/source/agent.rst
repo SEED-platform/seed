@@ -181,6 +181,10 @@ opens **Organizations > Agent Documents** to:
 
 * turn the agent on or off for the organization, and choose whether answers about properties draw
   on the reference library;
+* choose what members can use: questions about a property, questions about the inventory, and
+  efficiency measure advice (a part that is off is hidden, and its endpoint answers 404);
+* see the model the server uses (chat and embedding models, local or remote, and whether semantic
+  search is on), which only the server's administrator can change;
 * see the documents already added, with their status, passages ("contexts"), estimated tokens, and
   how many are embedded, and reread or delete any of them;
 * **Add documents**, under that table. A window explains what adding does (the documents become

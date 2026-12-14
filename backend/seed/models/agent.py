@@ -48,11 +48,20 @@ class OrganizationAgent(models.Model):
     # Set by a superuser; the owner can't switch the agent back on
     admin_disabled = models.BooleanField(default=False)
     use_reference_library = models.BooleanField(default=True)
+    # What members can use, each switched by the owner (see FEATURES)
+    property_questions = models.BooleanField(default=True)
+    inventory_questions = models.BooleanField(default=True)
+    efficiency_advice = models.BooleanField(default=True)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
 
+    FEATURES = ("property_questions", "inventory_questions", "efficiency_advice")
+
     def __str__(self):
         return f"Agent of {self.organization_id}"
+
+    def features(self) -> dict[str, bool]:
+        return {feature: getattr(self, feature) for feature in self.FEATURES}
 
     @classmethod
     def for_organization(cls, organization) -> "OrganizationAgent":

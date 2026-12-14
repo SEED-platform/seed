@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http'
-import type { AgentConfig, AgentEvent, AgentTurn } from './agent.types'
+import type { AgentConfig, AgentEvent, AgentFeature, AgentStatus, AgentTurn } from './agent.types'
 
 const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'advisor', 'done', 'error'])
 
@@ -149,3 +149,7 @@ export const agentErrorMessage = (error: unknown): string | null => {
   if (typeof message === 'string' && message) return message
   return typeof detail === 'string' && detail ? detail : null
 }
+
+// Whether members can use a part of the agent: it is on for the organization, and its owner left that part on
+export const agentFeatureOn = (status: AgentStatus | null | undefined, feature: AgentFeature): boolean =>
+  !!status?.enabled && status.features?.[feature] !== false

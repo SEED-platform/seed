@@ -7,7 +7,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import type { Observable, Subscription } from 'rxjs'
 import { catchError, combineLatest, EMPTY, finalize, startWith, Subject, switchMap, take, takeUntil, takeWhile, tap, timer } from 'rxjs'
 import type { AgentDocument, AgentEvent } from '@seed/api'
-import { AgentService, OrganizationService, UserService } from '@seed/api'
+import { agentFeatureOn, AgentService, OrganizationService, UserService } from '@seed/api'
 import type { AgentChatAction, AgentChatRequest } from '@seed/components'
 import { AgentChatComponent, AlertComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
@@ -54,6 +54,9 @@ export class AgentComponent implements OnDestroy, OnInit {
   reindexing = signal(false)
   // Unknown until the first response
   status = toSignal(this._agentService.status$)
+  // What the owner left on: questions typed about the property, and the advice actions
+  canAsk = computed(() => agentFeatureOn(this.status(), 'property_questions'))
+  chatActions = computed(() => (agentFeatureOn(this.status(), 'efficiency_advice') ? this.actions : []))
   hasIndexedDocuments = computed(() => this.documents().some((document) => document.status === 'indexed'))
   orgId: number
   type: InventoryType

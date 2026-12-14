@@ -160,7 +160,12 @@ def config_summary(organization: Organization, access_level_instance: AccessLeve
     sources = source_summaries(organization)
     added = {source["default_key"] for source in sources if source["default_key"]}
     return {
-        "agent": {"enabled": agent.enabled, "admin_disabled": agent.admin_disabled, "use_reference_library": agent.use_reference_library},
+        "agent": {
+            "enabled": agent.enabled,
+            "admin_disabled": agent.admin_disabled,
+            "use_reference_library": agent.use_reference_library,
+            **agent.features(),
+        },
         "knowledge": {"sources": sources, "totals": knowledge_usage(organization)},
         "defaults": [
             {

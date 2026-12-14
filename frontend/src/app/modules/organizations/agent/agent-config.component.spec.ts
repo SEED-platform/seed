@@ -50,7 +50,14 @@ const makeConfig = ({
   adminDisabled?: boolean;
   reading?: AgentReading | null;
 } = {}): AgentConfig => ({
-  agent: { enabled, admin_disabled: adminDisabled, use_reference_library: true },
+  agent: {
+    enabled,
+    admin_disabled: adminDisabled,
+    use_reference_library: true,
+    property_questions: true,
+    inventory_questions: true,
+    efficiency_advice: true,
+  },
   knowledge: {
     sources,
     totals: { sources: sources.length, contexts: 1234, tokens: 56_789, embedded_contexts: 600 },
@@ -232,6 +239,31 @@ describe('AgentConfigComponent', () => {
       component.setUseReferenceLibrary(false)
 
       expect(agentService.updateConfig).toHaveBeenCalledOnceWith({ orgId: 1, useReferenceLibrary: false })
+    }))
+
+    it('switches one feature for the members, which needs the agent on', fakeAsync(() => {
+      open()
+      agentService.updateConfig.and.returnValue(of(makeConfig()))
+
+      toggle('Questions about the inventory').click()
+      fixture.detectChanges()
+
+      expect(agentService.updateConfig).toHaveBeenCalledOnceWith({ orgId: 1, features: { inventory_questions: false } })
+      expect(component.config().agent.inventory_questions).toBeFalse()
+      expect(component.config().agent.property_questions).toBeTrue()
+
+      open({ config: makeConfig({ enabled: false }) })
+      expect(toggle('Efficiency measure advice').disabled).toBeTrue()
+    }))
+
+    it('shows the model the server uses, which only its administrator can change', fakeAsync(() => {
+      open({ status: { ...healthy, llm: { ...healthy.llm, location: 'remote', semantic_search: false } } })
+
+      expect(text()).toContain('Chat model chat-model')
+      expect(text()).toContain('Embedding model embedding-model')
+      expect(text()).toContain('Off (keyword search only)')
+      expect(text()).toContain('Questions and excerpts from the documents are sent to a remote model.')
+      expect(text()).toContain('Set by the SEED server administrator for every organization.')
     }))
 
     it('restores the setting when it cannot be saved', fakeAsync(() => {

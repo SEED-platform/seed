@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, EMPTY, filter, finalize, map, of, startWith, Subject, switchMap, take, takeUntil, takeWhile, tap, timer } from 'rxjs'
-import type { AgentConfig, AgentConfigUpdate, AgentFailedDocument, AgentKnowledgeSource, AgentKnowledgeStatus, AgentReadMode } from '@seed/api'
+import type { AgentConfig, AgentConfigUpdate, AgentFailedDocument, AgentFeature, AgentKnowledgeSource, AgentKnowledgeStatus, AgentReadMode } from '@seed/api'
 import { agentEmbeddedFraction, agentIsIndexing, AgentService, UserService } from '@seed/api'
 import { PageComponent } from '@seed/components'
 import type { Config } from '@seed/components/page/page.types'
@@ -66,6 +66,24 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   readonly columns = ['name', 'kind', 'origin', 'status', 'contexts', 'tokens', 'embedded', 'created', 'actions']
+  // What members can use, each with what it is (keys, which the template translates)
+  readonly features: { feature: AgentFeature; label: string; hint: string }[] = [
+    {
+      feature: 'property_questions',
+      label: 'Questions about a property',
+      hint: "Members can ask about a property's record and documents on its Query Agent page.",
+    },
+    {
+      feature: 'inventory_questions',
+      label: 'Questions about the inventory',
+      hint: 'Members can ask which buildings match on the properties inventory page.',
+    },
+    {
+      feature: 'efficiency_advice',
+      label: 'Efficiency measure advice',
+      hint: 'Members can ask the agent to recommend energy efficiency measures for a property.',
+    },
+  ]
   readonly embeddedFraction = agentEmbeddedFraction
   readonly kindClass = agentKindClass
   readonly pageConfig = PAGE_CONFIG
@@ -156,6 +174,10 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
 
   setUseReferenceLibrary(useReferenceLibrary: boolean) {
     this._save({ useReferenceLibrary })
+  }
+
+  setFeature(feature: AgentFeature, on: boolean) {
+    this._save({ features: { [feature]: on } })
   }
 
   // Everything again asks first: it spends embedding tokens on every document
@@ -327,6 +349,7 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
     const agent = { ...previous.agent }
     if (changes.enabled !== undefined) agent.enabled = changes.enabled
     if (changes.useReferenceLibrary !== undefined) agent.use_reference_library = changes.useReferenceLibrary
+    Object.assign(agent, changes.features)
     this.config.set({ ...previous, agent })
 
     this.saving.set(true)

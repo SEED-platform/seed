@@ -77,6 +77,8 @@ export class AgentChatComponent implements OnDestroy {
   disabled = input(false)
   examples = input<string[]>([])
   label = input('Ask a question')
+  // Whether a question can be typed; without it, the chat only runs its actions
+  typing = input(true)
   messageTemplate = contentChild<TemplateRef<AgentChatMessageContext>>('agentMessage')
 
   question = new FormControl('', { nonNullable: true })

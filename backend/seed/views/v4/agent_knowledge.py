@@ -59,7 +59,14 @@ SOURCE_SCHEMA = {
     **USAGE_FIELDS,
 }
 CONFIG_SCHEMA = {
-    "agent": {"enabled": "boolean", "use_reference_library": "boolean"},
+    "agent": {
+        "enabled": "boolean",
+        "admin_disabled": "boolean",
+        "use_reference_library": "boolean",
+        "property_questions": "boolean",
+        "inventory_questions": "boolean",
+        "efficiency_advice": "boolean",
+    },
     "knowledge": {"sources": [SOURCE_SCHEMA], "totals": {"sources": "integer", **USAGE_FIELDS}},
     "defaults": [{"key": "string", "name": "string", "kind": "string", "description": "string", "added": "boolean"}],
     "documents": {"documents": "integer", **USAGE_FIELDS},
@@ -146,9 +153,17 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
         request=AutoSchemaHelper.json_body(
-            {"enabled": "boolean", "use_reference_library": "boolean"},
-            description="Both are optional.\n- enabled: Turns the organization's agent on or off\n"
-            "- use_reference_library: Whether answers about properties draw on the reference library",
+            {
+                "enabled": "boolean",
+                "use_reference_library": "boolean",
+                "property_questions": "boolean",
+                "inventory_questions": "boolean",
+                "efficiency_advice": "boolean",
+            },
+            description="All are optional.\n- enabled: Turns the organization's agent on or off\n"
+            "- use_reference_library: Whether answers about properties draw on the reference library\n"
+            "- property_questions, inventory_questions, efficiency_advice: Whether members can ask about a property, about "
+            "the inventory, and for recommended efficiency measures",
         ),
         responses={200: AutoSchemaHelper.schema_factory(CONFIG_SCHEMA)},
     )
@@ -156,11 +171,11 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     @method_decorator([api_endpoint, has_perm("requires_owner")])
     @requires_agent()
     def update_config(self, request):
-        """Turn the organization's agent, or its use of the reference library, on or off (owners)"""
+        """Turn the organization's agent, its use of the reference library, or one of its features on or off (owners)"""
         organization = self.get_organization(request, return_obj=True)
         body = body_of(request)
         changes = {}
-        for field in ("enabled", "use_reference_library"):
+        for field in ("enabled", "use_reference_library", *OrganizationAgent.FEATURES):
             if field in body:
                 if not isinstance(body[field], bool):
                     return error(f"{field} must be true or false.")

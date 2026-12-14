@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import type { MatDrawer } from '@angular/material/sidenav'
 import { ActivatedRoute, RouterOutlet } from '@angular/router'
 import { filter, forkJoin, switchMap, tap } from 'rxjs'
-import { AgentService, InventoryService, UbidService, UserService } from '@seed/api'
+import { agentFeatureOn, AgentService, InventoryService, UbidService, UserService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
 import { DrawerService, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
@@ -109,7 +109,8 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
     })
 
     this._agentService.status$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((status) => {
-      this.agentEnabled = status.enabled
+      // The Query Agent page has property questions and efficiency advice
+      this.agentEnabled = agentFeatureOn(status, 'property_questions') || agentFeatureOn(status, 'efficiency_advice')
       this.detailNavigationMenu = this.buildNavigationMenu()
     })
 

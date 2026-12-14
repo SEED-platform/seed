@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http'
 import type { AgentConfig, AgentEvent, AgentKnowledgeSource, AgentResultEvent } from './agent.types'
 import {
   agentEmbeddedFraction,
+  agentFeatureOn,
   agentErrorMessage,
   agentHasPendingSources,
   agentIsIndexing,
@@ -242,5 +243,17 @@ describe('agentErrorMessage', () => {
     expect(agentErrorMessage(failure(['a']))).toBeNull()
     expect(agentErrorMessage(failure(null))).toBeNull()
     expect(agentErrorMessage(new Error('Bad file'))).toBeNull()
+  })
+})
+
+describe('agentFeatureOn', () => {
+  it('is on when the agent is, unless the owner switched that part off', () => {
+    const features = { property_questions: true, inventory_questions: false, efficiency_advice: true }
+    expect(agentFeatureOn({ enabled: true, features }, 'property_questions')).toBeTrue()
+    expect(agentFeatureOn({ enabled: true, features }, 'inventory_questions')).toBeFalse()
+    // An older server says nothing of features, so all are on
+    expect(agentFeatureOn({ enabled: true }, 'inventory_questions')).toBeTrue()
+    expect(agentFeatureOn({ enabled: false, features }, 'property_questions')).toBeFalse()
+    expect(agentFeatureOn(undefined, 'property_questions')).toBeFalse()
   })
 })

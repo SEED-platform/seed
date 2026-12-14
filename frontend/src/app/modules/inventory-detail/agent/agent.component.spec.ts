@@ -62,6 +62,25 @@ describe('AgentComponent documents', () => {
     component.ngOnDestroy()
   }))
 
+  it('offers what the owner left on: the advice without typed questions, or the reverse', fakeAsync(() => {
+    const features = { property_questions: false, inventory_questions: true, efficiency_advice: true }
+    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['listDocuments', 'reindexDocuments', 'askProperty'], {
+      status$: of({ enabled: true, features }),
+    })
+    agentService.listDocuments.and.returnValue(of([]))
+    let component = create()
+    expect(component.canAsk()).toBeFalse()
+    expect(component.chatActions().length).toBe(2)
+
+    TestBed.resetTestingModule()
+    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['listDocuments', 'reindexDocuments', 'askProperty'], {
+      status$: of({ enabled: true, features: { ...features, property_questions: true, efficiency_advice: false } }),
+    })
+    component = create()
+    expect(component.canAsk()).toBeTrue()
+    expect(component.chatActions()).toEqual([])
+  }))
+
   it('lists them again until none are pending', fakeAsync(() => {
     agentService.listDocuments.and.returnValues(of([document(1, 'pending')]), of([document(1, 'pending')]), of([document(1, 'indexed')]))
     const component = create()

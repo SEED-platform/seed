@@ -20,6 +20,7 @@ import type {
   AgentDefaultKnowledgeResponse,
   AgentDocument,
   AgentDocumentSource,
+  AgentFeatures,
   AgentDocumentsRequest,
   AgentDocumentsResponse,
   AgentErrorEvent,
@@ -107,17 +108,17 @@ export class AgentService {
   }
 
   /**
-   * Turns the organization's agent, or its use of the reference library, on or off. Only owners can.
+   * Turns the organization's agent, its use of the reference library, or its features on or off. Only owners can.
    */
-  updateConfig({ orgId, enabled, useReferenceLibrary }: AgentConfigUpdate): Observable<AgentConfig> {
+  updateConfig({ orgId, enabled, useReferenceLibrary, features }: AgentConfigUpdate): Observable<AgentConfig> {
     const url = `${BASE_URL}/config/?organization_id=${orgId}`
-    const body: { enabled?: boolean; use_reference_library?: boolean } = {}
+    const body: Partial<AgentFeatures> & { enabled?: boolean; use_reference_library?: boolean } = { ...features }
     if (enabled !== undefined) body.enabled = enabled
     if (useReferenceLibrary !== undefined) body.use_reference_library = useReferenceLibrary
 
     return this._httpClient.put<AgentConfig>(url, body).pipe(
       tap(() => {
-        // Whether the agent is on decides where the pages link to it
+        // Whether the agent and its features are on decides where the pages link to it
         this.getStatus(orgId).subscribe()
       }),
       catchError((error: HttpErrorResponse) => {

@@ -117,6 +117,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                 {
                     "server_enabled": "boolean",
                     "enabled": "boolean",
+                    "features": {"property_questions": "boolean", "inventory_questions": "boolean", "efficiency_advice": "boolean"},
                     "llm": {
                         "reachable": "boolean",
                         "chat_model": "string",
@@ -135,7 +136,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         """
         Whether the agent is on for the organization, and what the model server offers. `server_enabled` is false when the
         SEED server itself has not been set up for the agent (nothing else works then); `enabled` is false too when the
-        organization's owner switched it off.
+        organization's owner switched it off. `features` says which parts the owner left on.
         """
         server_enabled = settings.SEED_AGENT_ENABLED
         if not self._available(request):
@@ -143,15 +144,17 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
             if server_enabled:
                 agent = OrganizationAgent.for_organization(self.get_organization(request, return_obj=True))
                 message = "A SEED administrator switched the SEED Agent off." if agent.admin_disabled else "The SEED Agent is not enabled."
-            return JsonResponse({"server_enabled": server_enabled, "enabled": False, "llm": None, "message": message})
+            return JsonResponse({"server_enabled": server_enabled, "enabled": False, "features": None, "llm": None, "message": message})
+        on = {"server_enabled": server_enabled, "enabled": True}
+        on["features"] = OrganizationAgent.for_organization(self.get_organization(request, return_obj=True)).features()
         try:
             llm = AgentLLM()
         except AgentLLMError as exc:
-            return JsonResponse({"server_enabled": server_enabled, "enabled": True, "llm": None, "message": str(exc)})
+            return JsonResponse({**on, "llm": None, "message": str(exc)})
         info = llm.status()
         message = info.pop("error")
         info["location"] = "local" if llm.is_local else "remote"
-        return JsonResponse({"server_enabled": server_enabled, "enabled": True, "llm": info, "message": message})
+        return JsonResponse({**on, "llm": info, "message": message})
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
@@ -252,7 +255,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_viewer"), has_hierarchy_access(property_view_id_kwarg="property_view_id")])
     @action(detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/ask", throttle_classes=[AgentRateThrottle])
-    @requires_agent(organization=True)
+    @requires_agent(organization=True, feature="property_questions")
     def ask_property(self, request, property_view_id):
         """Ask a question about a property; answers come from its record and uploaded documents, with citations"""
         property_view = self._property_view(request, property_view_id)
@@ -278,7 +281,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     @action(
         detail=False, methods=["POST"], url_path=r"property_views/(?P<property_view_id>\d+)/advise", throttle_classes=[AgentRateThrottle]
     )
-    @requires_agent(organization=True)
+    @requires_agent(organization=True, feature="efficiency_advice")
     def advise_property(self, request, property_view_id):
         """Recommend energy efficiency measures for a property, from its systems, the ESTCP TKBL and the reference library"""
         property_view = self._property_view(request, property_view_id)
@@ -301,7 +304,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     )
     @method_decorator([api_endpoint, has_perm("requires_viewer")])
     @action(detail=False, methods=["POST"], url_path=r"inventory/ask", throttle_classes=[AgentRateThrottle])
-    @requires_agent(organization=True)
+    @requires_agent(organization=True, feature="inventory_questions")
     def ask_inventory(self, request):
         """Ask which buildings match a description; the answer is a summary and a filter of the inventory grid"""
         body = body_of(request)

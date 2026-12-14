@@ -83,19 +83,21 @@
     </div>
   }
 
-  <div class="flex items-start gap-2 p-3" [class.border-t]="!actions().length">
-    <mat-form-field class="min-w-0 flex-auto" subscriptSizing="dynamic">
-      <mat-label>{{ t(label()) }}</mat-label>
-      <textarea #input [formControl]="question" (keydown.enter)="onEnter($event)" matInput rows="2"></textarea>
-      <mat-hint>{{ t('Press Enter to send, Shift+Enter for a new line') }}</mat-hint>
-    </mat-form-field>
+  <div class="flex items-start gap-2 p-3" [class.border-t]="!actions().length" [class.justify-end]="!typing()">
+    @if (typing()) {
+      <mat-form-field class="min-w-0 flex-auto" subscriptSizing="dynamic">
+        <mat-label>{{ t(label()) }}</mat-label>
+        <textarea #input [formControl]="question" (keydown.enter)="onEnter($event)" matInput rows="2"></textarea>
+        <mat-hint>{{ t('Press Enter to send, Shift+Enter for a new line') }}</mat-hint>
+      </mat-form-field>
+    }
     <div class="flex items-center gap-1 pt-2">
       @if (streaming()) {
         <button #stopButton (click)="stop()" mat-stroked-button type="button">
           <mat-icon svgIcon="fa-solid:stop"></mat-icon>
           {{ t('Stop') }}
         </button>
-      } @else {
+      } @else if (typing()) {
         <button [disabled]="!canSend()" (click)="send()" color="primary" mat-flat-button type="button">
           <mat-icon svgIcon="fa-solid:paper-plane"></mat-icon>
           {{ t('Send') }}

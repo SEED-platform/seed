@@ -28,10 +28,11 @@ def body_of(request) -> Mapping:
     return request.data if isinstance(request.data, Mapping) else {}
 
 
-def requires_agent(*, organization: bool = False):
+def requires_agent(*, organization: bool = False, feature: str = ""):
     """
-    Answers 404 when the server has no agent, or with `organization` when the request's organization has it switched off.
-    Goes under the permission decorators, so that a user without permission hears that first.
+    Answers 404 when the server has no agent, or with `organization` when the request's organization has it switched off,
+    or with `feature` (one of OrganizationAgent.FEATURES) when its owner switched that part off. Goes under the permission
+    decorators, so that a user without permission hears that first.
     """
 
     def decorator(view):
@@ -39,8 +40,12 @@ def requires_agent(*, organization: bool = False):
         def wrapped(self, request, *args, **kwargs):
             if not settings.SEED_AGENT_ENABLED:
                 return disabled()
-            if organization and not OrganizationAgent.is_available(self.get_organization(request, return_obj=True)):
-                return disabled()
+            if organization or feature:
+                agent_of = self.get_organization(request, return_obj=True)
+                if not OrganizationAgent.is_available(agent_of):
+                    return disabled()
+                if feature and not getattr(OrganizationAgent.for_organization(agent_of), feature):
+                    return error("This part of the SEED Agent is switched off for the organization.", status.HTTP_404_NOT_FOUND)
             return view(self, request, *args, **kwargs)
 
         return wrapped

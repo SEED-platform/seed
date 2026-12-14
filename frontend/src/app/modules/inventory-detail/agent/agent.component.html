@@ -43,10 +43,20 @@
           <section class="flex min-h-96 min-w-0 flex-auto flex-col rounded-lg border bg-card" [attr.aria-label]="t('Query Agent')">
             <!-- A new chat for each property (and organization), so that nothing of one is in another's conversation -->
             @for (key of [chatKey()]; track key) {
-              <seed-agent-chat [actions]="actions" [ask]="ask" [examples]="examples" label="Ask about this property">
+              <seed-agent-chat
+                [actions]="chatActions()"
+                [ask]="ask"
+                [examples]="canAsk() ? examples : []"
+                [typing]="canAsk()"
+                label="Ask about this property"
+              >
                 <div class="flex flex-col gap-3" seedAgentChatEmpty>
                   <p class="text-sm">
-                    {{ t('Ask about the uploaded documents and the record of this property. Answers cite their sources.') }}
+                    @if (canAsk()) {
+                      {{ t('Ask about the uploaded documents and the record of this property. Answers cite their sources.') }}
+                    } @else {
+                      {{ t('Ask the agent to recommend energy efficiency measures for this property. Answers cite their sources.') }}
+                    }
                   </p>
                   @if (documentsLoaded() && !hasIndexedDocuments()) {
                     <seed-alert type="info">
