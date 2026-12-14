@@ -55,16 +55,18 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
     this.columnDefs = [
       { field: 'id', hide: true },
       { field: 'file', hide: true },
+      { field: 'category', headerName: 'Type' },
       { field: 'file_type', headerName: 'File Type' },
       { field: 'filename', headerName: 'File Name' },
       { field: 'created', headerName: 'Created' },
       { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer },
     ]
 
-    this.rowData = this.view.property.inventory_documents.map(({ id, file, created, file_type, filename }) => ({
+    this.rowData = this.view.property.inventory_documents.map(({ id, file, created, category, file_type, filename }) => ({
       id,
       file,
       created,
+      category: category ?? 'Other',
       file_type,
       filename,
     }))

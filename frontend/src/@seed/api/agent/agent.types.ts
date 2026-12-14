@@ -26,6 +26,8 @@ export type AgentDocumentSource = 'document' | 'building_file'
 export type AgentDocument = {
   id: number;
   source: AgentDocumentSource;
+  // Uploaded documents only: 'Feasibility report' or 'Other'
+  category?: string;
   filename: string;
   file_type: string;
   created: string;

@@ -29,6 +29,9 @@
           </div>
           <p class="text-xs text-secondary">
             <span class="uppercase">{{ document.file_type }}</span>
+            @if (document.category === 'Feasibility report') {
+              · {{ t('Feasibility report') }}
+            }
             @if (document.status === 'indexed') {
               · {{ t('Chunks: {{count}}', { count: document.chunk_count }) }}
               @if (document.indexed_at) {

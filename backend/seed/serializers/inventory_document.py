@@ -13,6 +13,7 @@ from seed.serializers.base import ChoiceField
 
 class InventoryDocumentSerializer(serializers.ModelSerializer):
     file_type = ChoiceField(choices=InventoryDocument.FILE_TYPES)
+    category = ChoiceField(choices=InventoryDocument.CATEGORIES, required=False)
 
     class Meta:
         model = InventoryDocument

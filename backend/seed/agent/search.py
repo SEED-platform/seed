@@ -150,7 +150,7 @@ def evidence(views, terms: Sequence[str]) -> dict[int, list[Evidence]]:
         )
         for chunk in chunks:
             page = f", page {chunk.page}" if chunk.page else ""
-            add(property_id, DOCUMENT, f"{chunk.document.filename}{page}: {snippet(chunk.text, terms)}")
+            add(property_id, DOCUMENT, f"{chunk.document.label()}{page}: {snippet(chunk.text, terms)}")
 
         file_chunks = (
             BuildingFileChunk.objects.filter(building_file__property_state_id=state_id)

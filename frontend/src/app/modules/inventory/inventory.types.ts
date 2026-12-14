@@ -211,6 +211,7 @@ export type GroupMapping = {
 }
 
 export type InventoryDocument = {
+  category?: PropertyDocumentCategory;
   created: string;
   file: string;
   file_type: string;
@@ -275,8 +276,8 @@ export type FormCreateResponse = {
   view_id: number | null;
 }
 
-export type PropertyDocumentType = 'application/pdf' | 'application/dxf' | 'text/plain' | 'application/octet-stream'
-export type PropertyDocumentExtension = 'PDF' | 'DXF' | 'IDF' | 'OSM'
+export type PropertyDocumentExtension = 'PDF' | 'DOCX' | 'DXF' | 'IDF' | 'OSM'
+export type PropertyDocumentCategory = 'Other' | 'Feasibility report'
 
 export type CrossCyclesResponse = Record<string, Record<string, unknown>[]>
 

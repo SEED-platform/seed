@@ -2,12 +2,13 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Reads a property's uploaded documents into searchable passages for the SEED Agent: text is extracted (per page for PDFs, so
-answers can cite pages), split into overlapping windows, and embedded when an embedding model is configured. Chunking
+Reads a property's uploaded documents into searchable passages for the SEED Agent: text is extracted (per page for PDFs and
+Word documents, so answers can cite pages), split into overlapping windows, and embedded when an embedding model is configured. Chunking
 follows the seed-agent project.
 """
 
 import logging
+import zipfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -39,6 +40,10 @@ _XML_PARSER = etree.XMLParser(
     resolve_entities=False, load_dtd=False, no_network=True, huge_tree=False, remove_comments=True, remove_pis=True
 )
 
+# A .docx is a zip archive: its body is read only if it unpacks to at most this much XML (a zip bomb would not)
+MAX_DOCX_XML_BYTES = 50 * 1024 * 1024
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
 STATUS_UNSUPPORTED = "unsupported"
 
 
@@ -56,7 +61,7 @@ class UnreadableDocumentError(Exception):
 
 
 def is_supported(document: InventoryDocument) -> bool:
-    return document.file_type == InventoryDocument.PDF or document.file_type in TEXT_FILE_TYPES
+    return document.file_type in (InventoryDocument.PDF, InventoryDocument.DOCX) or document.file_type in TEXT_FILE_TYPES
 
 
 def document_state(document: InventoryDocument) -> tuple[str, str]:
@@ -93,6 +98,61 @@ def read_pdf(handle) -> list[tuple[str, int]]:
         raise UnreadableDocumentError(f"The PDF could not be read: {exc}"[:500]) from exc
 
 
+def read_docx(handle) -> list[tuple[str, int | None]]:
+    """
+    (text, page number) of a Word document's body: its paragraphs, and its tables a row per line ("cell | cell"). Pages are
+    where Word marked them when it last laid the file out; a file with no marks is one page without a number. Raises
+    UnreadableDocumentError.
+    """
+    try:
+        with zipfile.ZipFile(handle) as archive:
+            body_file = archive.getinfo("word/document.xml")
+            if body_file.file_size > MAX_DOCX_XML_BYTES:
+                raise UnreadableDocumentError("The Word document is too large to read.")
+            with archive.open(body_file) as xml:
+                root = etree.parse(xml, _XML_PARSER).getroot()
+    except (zipfile.BadZipFile, KeyError) as exc:
+        raise UnreadableDocumentError("The file is not a Word (.docx) document.") from exc
+    except etree.XMLSyntaxError as exc:
+        raise UnreadableDocumentError(f"The Word document could not be read: {exc}"[:500]) from exc
+
+    pages: list[list[str]] = [[]]
+    body = root.find(f"{_W}body")
+    for block in body if body is not None else []:
+        if block.tag == f"{_W}p":
+            if _breaks_page(block) and pages[-1]:
+                pages.append([])
+            pages[-1].append(_docx_text(block))
+        elif block.tag == f"{_W}tbl":
+            for row in block.iter(f"{_W}tr"):
+                cells = [" ".join(_docx_text(paragraph) for paragraph in cell.iter(f"{_W}p")) for cell in row.iter(f"{_W}tc")]
+                pages[-1].append(" | ".join(cell.strip() for cell in cells))
+    texts = ["\n".join(line for line in lines if line.strip()) for lines in pages]
+    if len(texts) == 1:
+        return [(texts[0], None)]
+    numbered: list[tuple[str, int | None]] = [(text, number) for number, text in enumerate(texts, 1)]
+    return numbered[: settings.SEED_AGENT_MAX_PDF_PAGES]
+
+
+def _breaks_page(paragraph) -> bool:
+    """Whether a paragraph begins a new page: Word's mark of where it last broke the page, or a hard page break"""
+    return paragraph.find(f".//{_W}lastRenderedPageBreak") is not None or any(
+        brk.get(f"{_W}type") == "page" for brk in paragraph.iter(f"{_W}br")
+    )
+
+
+def _docx_text(paragraph) -> str:
+    parts = []
+    for node in paragraph.iter(f"{_W}t", f"{_W}tab", f"{_W}br"):
+        if node.tag == f"{_W}t":
+            parts.append(node.text or "")
+        elif node.tag == f"{_W}tab":
+            parts.append("\t")
+        elif node.get(f"{_W}type") != "page":
+            parts.append("\n")
+    return "".join(parts)
+
+
 def read_pages(document: InventoryDocument) -> list[tuple[str, int | None]]:
     """(text, page number) pairs of a document; text files are a single page without a number"""
     if not document.file:
@@ -100,6 +160,9 @@ def read_pages(document: InventoryDocument) -> list[tuple[str, int | None]]:
     if document.file_type == InventoryDocument.PDF:
         with document.file.open("rb") as handle:
             return list(read_pdf(handle))
+    if document.file_type == InventoryDocument.DOCX:
+        with document.file.open("rb") as handle:
+            return read_docx(handle)
     if document.file_type in TEXT_FILE_TYPES:
         with document.file.open("rb") as handle:
             return [(handle.read().decode("utf-8", errors="replace"), None)]

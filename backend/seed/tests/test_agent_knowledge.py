@@ -138,7 +138,7 @@ class ReadingFilesTests(SimpleTestCase):
                 self.read(name, content)
 
     def test_the_allowed_types(self):
-        self.assertEqual(set(ALLOWED_EXTENSIONS), {"pdf", "txt", "md", "json", "csv"})
+        self.assertEqual(set(ALLOWED_EXTENSIONS), {"pdf", "docx", "txt", "md", "json", "csv"})
 
 
 @override_settings(SEED_AGENT_ENABLED=True)

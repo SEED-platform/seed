@@ -37,6 +37,7 @@ from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
 from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
+from seed.utils.upload_checks import extension_of, upload_problem
 from seed.views.v4.agent_helpers import body_of, error, requires_agent
 
 logger = logging.getLogger(__name__)
@@ -220,11 +221,13 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         the_file = request.FILES.get("file")
         if the_file is None:
             return error("Send the file as a multipart form post.")
-        extension = the_file.name.rsplit(".", 1)[-1].lower() if "." in the_file.name else ""
+        extension = extension_of(the_file.name)
         if extension not in ALLOWED_EXTENSIONS:
             return error(f"Upload a {', '.join(ALLOWED_EXTENSIONS)} file.")
         if the_file.size > settings.SEED_AGENT_MAX_UPLOAD_MB * 1024 * 1024:
             return error(f"The file is larger than {settings.SEED_AGENT_MAX_UPLOAD_MB} MB.", status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+        if problem := upload_problem(the_file, extension):
+            return error(problem)
         kind = AgentKnowledgeSource.KIND_NAMES.get(str(request.data.get("kind", "other")).lower())
         if kind is None:
             return error(f"kind must be one of {', '.join(AgentKnowledgeSource.KIND_NAMES)}.")

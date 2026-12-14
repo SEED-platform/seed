@@ -20,7 +20,7 @@ PENDING = "pending"  # never read, failed, or stuck
 ALL = "all"
 MODES = (PENDING, ALL)
 
-SUPPORTED_FILE_TYPES = (InventoryDocument.PDF, InventoryDocument.OSM, InventoryDocument.IDF)
+SUPPORTED_FILE_TYPES = (InventoryDocument.PDF, InventoryDocument.DOCX, InventoryDocument.OSM, InventoryDocument.IDF)
 
 
 def _waiting() -> Q:

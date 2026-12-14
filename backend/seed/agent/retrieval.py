@@ -65,7 +65,7 @@ class ChunkScope:
     continues: Callable
 
 
-PROPERTY_DOCUMENTS = ChunkScope("document", "document", lambda chunk: chunk.document.filename, lambda _chunk: True)
+PROPERTY_DOCUMENTS = ChunkScope("document", "document", lambda chunk: chunk.document.label(), lambda _chunk: True)
 BUILDING_FILES = ChunkScope(
     "building_file",
     "building_file",

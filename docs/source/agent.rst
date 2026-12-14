@@ -5,7 +5,8 @@ The SEED Agent answers questions in plain language with a language model. It has
 new Angular UI:
 
 * **Query Agent** on a property's detail page (left navigation) answers questions about that
-  property from its record, the documents uploaded for it (PDF, OSM, and IDF files) and its
+  property from its record, the documents uploaded for it (PDF, Word, OSM, and IDF files, such as
+  feasibility reports, which are marked as such when uploaded) and its
   BuildingSync or HPXML files, citing the document and page it relied on.
 * **Ask the agent** on the properties inventory page answers questions about the buildings in a
   cycle, such as "which buildings have an EUI over 100?" or "which buildings have large summer
@@ -192,7 +193,7 @@ opens **Organizations > Agent Documents** to:
   * the **default TRM data**, the New York State Technical Resource Manual v13 bundled with SEED
     (``backend/seed/agent/defaults``; see the README there for where it came from), plus any files
     in ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``;
-  * **your own file** (``.pdf``, ``.txt``, ``.md``, ``.json``, ``.csv``), as a TRM or as other
+  * **your own file** (``.pdf``, ``.docx``, ``.txt``, ``.md``, ``.json``, ``.csv``), as a TRM or as other
     reference material. JSON exports and CSV files become one passage per measure or row.
 
 Sources are read in the background (a thousand-page manual takes a few minutes to embed) and are

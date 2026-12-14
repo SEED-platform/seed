@@ -84,7 +84,9 @@ Use ONLY what you are given: the numbered sources, the building's components, th
 candidate measures. Source [1] is the building's record in SEED. Sources whose name starts with "Reference:" are general guidance \
 from the organization's reference library (a technical reference manual such as a TRM, or a measure catalog): they describe \
 measures and how savings are estimated, not this building. The others are excerpts from documents uploaded for this building, \
-or from its BuildingSync or HPXML files, as lines of "Parent > Element: value".
+or from its BuildingSync or HPXML files, as lines of "Parent > Element: value". A document named "Feasibility report: ..." \
+studied measures for this building: prefer its findings (costs, savings, paybacks) over general estimates, cite them, and say \
+where you differ from it.
 Recommend and rank the most promising measures for THIS building. Begin with a one-line summary, then give the top 3 to 5 \
 measures. For EACH measure:
 - Name it exactly as listed in the candidate measures, with its category and Uniformat code.

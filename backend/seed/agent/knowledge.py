@@ -26,7 +26,7 @@ from typing import Any
 
 from django.conf import settings
 
-from seed.agent.documents import Piece, UnreadableDocumentError, chunk_text, copy_chunks, embed_pending, index_chunks, read_pdf
+from seed.agent.documents import Piece, UnreadableDocumentError, chunk_text, copy_chunks, embed_pending, index_chunks, read_docx, read_pdf
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.status import STATUS_INDEXED, state
@@ -36,7 +36,7 @@ from seed.models import AgentKnowledgeSource, AgentUsage
 logger = logging.getLogger(__name__)
 
 BUNDLED_DIR = Path(__file__).parent / "defaults"
-ALLOWED_EXTENSIONS = ("pdf", "txt", "md", "json", "csv")
+ALLOWED_EXTENSIONS = ("pdf", "docx", "txt", "md", "json", "csv")
 MAX_CHUNKS_PER_SOURCE = 20_000
 _PAGE_MARKER = re.compile(r"\f\[page (\d+)\]\n")
 _TITLE_FIELDS = ("name", "title", "measure_name", "measure", "id")
@@ -190,6 +190,8 @@ def read_file_pieces(filename: str, handle) -> list[Piece]:
     try:
         if extension == "pdf":
             return [piece for text, number in read_pdf(handle) for piece in _windows(number, text)]
+        if extension == "docx":
+            return [piece for text, number in read_docx(handle) for piece in _windows(number, text)]
         text = handle.read().decode("utf-8-sig", errors="replace")
         if extension == "json":
             try:

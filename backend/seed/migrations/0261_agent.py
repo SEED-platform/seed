@@ -19,6 +19,16 @@ class Migration(migrations.Migration):
     operations = [
         migrations.AddField(
             model_name="inventorydocument",
+            name="category",
+            field=models.IntegerField(choices=[(0, "Other"), (1, "Feasibility report")], default=0),
+        ),
+        migrations.AlterField(
+            model_name="inventorydocument",
+            name="file_type",
+            field=models.IntegerField(choices=[(0, "Unknown"), (1, "PDF"), (2, "OSM"), (3, "IDF"), (4, "DXF"), (5, "DOCX")], default=0),
+        ),
+        migrations.AddField(
+            model_name="inventorydocument",
             name="index_error",
             field=models.CharField(blank=True, default="", max_length=500),
         ),

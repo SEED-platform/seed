@@ -19,9 +19,16 @@ class InventoryDocument(models.Model):
     OSM = 2
     IDF = 3
     DXF = 4
+    DOCX = 5
 
-    FILE_TYPES = ((UNKNOWN, "Unknown"), (PDF, "PDF"), (OSM, "OSM"), (IDF, "IDF"), (DXF, "DXF"))
-    ALLOWED_EXTENSIONS = ["pdf", "osm", "idf", "dxf"]
+    FILE_TYPES = ((UNKNOWN, "Unknown"), (PDF, "PDF"), (OSM, "OSM"), (IDF, "IDF"), (DXF, "DXF"), (DOCX, "DOCX"))
+    ALLOWED_EXTENSIONS = ["pdf", "osm", "idf", "dxf", "docx"]
+
+    OTHER = 0
+    FEASIBILITY_REPORT = 1
+    CATEGORIES = ((OTHER, "Other"), (FEASIBILITY_REPORT, "Feasibility report"))
+    # A feasibility report is a report to read, so a PDF or a Word document
+    FEASIBILITY_REPORT_TYPES = (PDF, DOCX)
 
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="inventory_documents", null=True, blank=True)
 
@@ -29,6 +36,7 @@ class InventoryDocument(models.Model):
     file = models.FileField(upload_to="inventory_documents", max_length=500, blank=True, null=True)
     file_type = models.IntegerField(choices=FILE_TYPES, default=UNKNOWN)
     filename = models.CharField(blank=True, max_length=255)
+    category = models.IntegerField(choices=CATEGORIES, default=OTHER)
 
     # Set when the SEED Agent has read the document (see seed.agent.documents); the error explains an unreadable one
     indexed_at = models.DateTimeField(null=True, blank=True)
@@ -37,6 +45,29 @@ class InventoryDocument(models.Model):
 
     def __str__(self):
         return f"Inventory Document - {self.pk}"
+
+    # a method, since the class's `property` field hides the builtin decorator
+    def label(self) -> str:
+        """Its file name, after what it is when that is known ("Feasibility report: study.docx"), as the SEED Agent cites it"""
+        return f"Feasibility report: {self.filename}" if self.category == self.FEASIBILITY_REPORT else self.filename
+
+    @classmethod
+    def file_type_of(cls, filename: str) -> int:
+        """The file type its extension names, or UNKNOWN"""
+        extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        return next((value for value, name in cls.FILE_TYPES if value != cls.UNKNOWN and name.lower() == extension), cls.UNKNOWN)
+
+    @classmethod
+    def str_to_category(cls, category):
+        """An integer or name ("Feasibility report" or "feasibility_report") of a category, or None if it isn't one"""
+        if category is None or category == "":
+            return cls.OTHER
+        names = {name.lower().replace(" ", "_"): value for value, name in cls.CATEGORIES}
+        try:
+            value = int(category)
+        except (TypeError, ValueError):
+            return names.get(str(category).strip().lower().replace(" ", "_"))
+        return value if value in dict(cls.CATEGORIES) else None
 
     @classmethod
     def str_to_file_type(cls, file_type):

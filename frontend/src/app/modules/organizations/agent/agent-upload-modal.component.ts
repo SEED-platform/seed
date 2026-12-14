@@ -21,7 +21,7 @@ export type AgentUploadModalData = {
 }
 
 // The files the agent can read
-export const AGENT_UPLOAD_EXTENSIONS = ['.pdf', '.txt', '.md', '.json', '.csv']
+export const AGENT_UPLOAD_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md', '.json', '.csv']
 
 export const isAgentUploadFile = (filename: string): boolean => {
   const name = filename.toLowerCase()
@@ -101,7 +101,7 @@ export class AgentUploadModalComponent implements OnDestroy {
     this.error.set(null)
     if (!isAgentUploadFile(file.name)) {
       this.file.set(null)
-      this.fileError.set(this._transloco.translate('Choose a PDF, TXT, MD, JSON, or CSV file'))
+      this.fileError.set(this._transloco.translate('Choose a PDF, DOCX, TXT, MD, JSON, or CSV file'))
       return
     }
 

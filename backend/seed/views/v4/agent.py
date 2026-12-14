@@ -169,6 +169,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                             "indexed_at": "string",
                             "error": "string",
                             "source": "string",
+                            "category": "string",
                         }
                     ]
                 }
@@ -195,6 +196,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                     "id": document.id,
                     "filename": document.filename,
                     "file_type": document.get_file_type_display(),
+                    "category": document.get_category_display(),
                     "created": document.created,
                     "status": reading,
                     "chunk_count": document.chunk_count,
