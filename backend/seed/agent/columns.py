@@ -39,11 +39,15 @@ def words(text: str) -> set[str]:
     return {word[:-1] if len(word) > 3 and word.endswith("s") else word for word in _WORD.findall(text.lower())}
 
 
-def filterable_columns(organization_id: int) -> list[dict]:
-    """The organization's property columns the grid can filter, as `Column.retrieve_all` returns them (unrelated ones only)"""
+def property_columns(organization_id: int) -> list[dict]:
+    """The organization's property columns and the related tax lot ones, as `Column.retrieve_all` returns them"""
+    return Column.retrieve_all(organization_id, "property", only_used=False, include_related=True)
+
+
+def filterable_columns(columns: list[dict]) -> list[dict]:
+    """The property columns (not the related ones) the grid can filter"""
     inventory_filter = InventoryFilter(request=None)
-    columns = Column.retrieve_all(organization_id, "property", only_used=False, include_related=False)
-    return [column for column in columns if inventory_filter.get_filter_type(column)]
+    return [column for column in columns if not column["related"] and inventory_filter.get_filter_type(column)]
 
 
 def filter_type(column: dict) -> str | None:

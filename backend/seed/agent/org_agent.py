@@ -23,14 +23,22 @@ import numpy as np
 from django.core.exceptions import ValidationError
 from django.db.utils import DataError
 
-from seed.agent.columns import display_unit_label, filter_type, filterable_columns, number_expression, rank_columns, state_value
+from seed.agent.columns import (
+    display_unit_label,
+    filter_type,
+    filterable_columns,
+    number_expression,
+    property_columns,
+    rank_columns,
+    state_value,
+)
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.metrics import ENERGY_USE, METRICS, MONTH_NUMBERS, SEASONS, Metric, MetricData, metric_data, months_metric
 from seed.agent.property_agent import clean_history
 from seed.agent.search import MIN_TERM_CHARS, Evidence, clean_terms, evidence, mentioning
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
-from seed.models import Column, Cycle, PropertyView
+from seed.models import Cycle, PropertyView
 from seed.utils.search import FilterError
 from seed.utils.v4.inventory_filter import InventoryFilter
 
@@ -181,10 +189,11 @@ def scoped_views(organization: Organization, access_level_instance: AccessLevelI
     return PropertyView.objects.visible_to(organization.id, access_level_instance, cycle)
 
 
-def build_fields(organization: Organization, question: str) -> dict[str, Field]:
+def build_fields(organization: Organization, question: str, columns: list[dict] | None = None) -> dict[str, Field]:
     """The fields the model may use: columns the question most likely refers to (and the usual ones), and the meter metrics"""
     fields = {SEARCH_FIELD: Field(SEARCH_FIELD, SEARCH_LABEL, "search")}
-    for column in rank_columns(filterable_columns(organization.id), question, MAX_CATALOG_COLUMNS):
+    columns = property_columns(organization.id) if columns is None else columns
+    for column in rank_columns(filterable_columns(columns), question, MAX_CATALOG_COLUMNS):
         kind = filter_type(column) or "text"
         unit = display_unit_label(organization, column) if kind == "number" else ""
         fields[column["name"]] = Field(column["name"], column["display_name"], kind, column=column, unit=unit)
@@ -469,9 +478,8 @@ class OrgAgent:
 
     # --- running -----------------------------------------------------------------------------
 
-    def match(self, views, resolved: Resolved, organization: Organization, cycle: Cycle) -> list[tuple[int, int]]:
+    def match(self, views, resolved: Resolved, organization: Organization, columns: list[dict]) -> list[tuple[int, int]]:
         """(view id, property id) of the views matching the grid conditions and every metric range"""
-        columns = Column.retrieve_all(organization.id, "property", only_used=False, include_related=True)
         try:
             filters, annotations = InventoryFilter.filters_to_q(
                 filter_model(resolved.grid, resolved.any_of), columns, "property", organization.access_level_names, organization
@@ -614,13 +622,14 @@ class OrgAgent:
         if not total:
             raise PlanError(f"{cycle.name} has no buildings that you can see. Choose another cycle.")
         yield {"type": "status", "text": "Understanding the question…"}
-        plan = self.plan(llm, question, history, build_fields(organization, question))
+        columns = property_columns(organization.id)  # once per question
+        plan = self.plan(llm, question, history, build_fields(organization, question, columns))
         if not plan.conditions:
             raise PlanError(plan.unsupported or "I couldn't find anything in that question to filter the buildings by.")
 
         resolved = self.resolve(plan, views, organization, cycle)
         yield {"type": "status", "text": "Finding buildings: " + "; ".join(item["text"] for item in resolved.interpretation)}
-        rows = self.match(views, resolved, organization, cycle)
+        rows = self.match(views, resolved, organization, columns)
 
         view_ids = [view_id for view_id, _ in rows]
         sort = [{"colId": plan.sort[0].id, "sort": plan.sort[1]}] if plan.sort and plan.sort[0].column else []
