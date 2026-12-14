@@ -2372,6 +2372,7 @@
   "WATER_TYPE_DISPLAY_CHOICE_PLACEHOLDER": "----Choisissez le type d'eau----",
   "What members can use": "Ce que les membres peuvent utiliser",
   "WHEN_YOU_CLICK_MAP_YOUR_DATA": "Lorsque vous cliquez sur le bouton <span class=\"label label-primary\">Mapper vos données<\/span> , le programme affiche une grille avec les nouveaux noms de champs comme en-têtes de colonne et vos données dans les lignes. Dans cette vue, vous pouvez toujours revenir à l'écran de mappage initial et modifier le mappage de champ.",
+  "Which buildings are labeled Compliant and larger than 100,000 sqft?": "Quels bâtiments ont l’étiquette Compliant et plus de 100 000 pi²?",
   "WUI": "WUI",
   "Warning": "Mise en garde",
   "Water Unit Display": "Affichage de l'unité d'eau",

@@ -2372,6 +2372,7 @@
   "WATER_TYPE_DISPLAY_CHOICE_PLACEHOLDER": "----Choose water type----",
   "What members can use": "What members can use",
   "WHEN_YOU_CLICK_MAP_YOUR_DATA": "When you click the <span class=\"label label-primary\">Map Your Data<\/span> button, the program will show a grid with the new field names as the column headings and your data in the rows. In that view, you can still come back to the initial mapping screen and change the field mapping.",
+  "Which buildings are labeled Compliant and larger than 100,000 sqft?": "Which buildings are labeled Compliant and larger than 100,000 sqft?",
   "WUI": "WUI",
   "Warning": "Warning",
   "Water Unit Display": "Water Unit Display",

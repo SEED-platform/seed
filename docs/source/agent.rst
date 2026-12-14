@@ -8,8 +8,8 @@ The SEED Agent answers questions in plain language with a language model, in the
   its BuildingSync or HPXML files, citing the document and page. Its **Recommend measures**
   action ranks energy efficiency measures for the building.
 * **Ask the agent** on the properties inventory page answers questions about a cycle's buildings
-  ("which buildings have an EUI over 100?", "...large summer energy use?", "...have boilers?"),
-  and applies the matching filter to the grid.
+  ("which buildings have an EUI over 100?", "...large summer energy use?", "...have boilers?",
+  "...complied and have over 100,000 ft²?"), and applies the matching filter to the grid.
 
 The agent is off by default. It needs a model server that speaks the OpenAI API (LM Studio,
 Ollama, vLLM, llama.cpp or a hosted endpoint), and SEED's Celery workers read the documents.
@@ -143,7 +143,10 @@ Inventory questions
     metrics such as ``summer_energy``) and operators from a fixed list. SEED validates the plan,
     turns words like "large" into numbers (the top 10%), filters through the inventory grid's own
     code, and returns the grid's filter. Searches ("have boilers") look in elements, measures,
-    documents and BuildingSync files, with the evidence for each match.
+    documents and BuildingSync files, with the evidence for each match. Label conditions use the
+    organization's own labels (the model picks the closest, "complied" for "Compliant"): any of
+    several labels, none of them, or several that must all apply. Searches, labels and meter
+    metrics are shown in the grid as the buildings found, with the column conditions as its filter.
 
 Efficiency advice
     The building's Uniformat elements give its systems, ordered by remaining life; the TKBL gives

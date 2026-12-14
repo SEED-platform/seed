@@ -71,7 +71,7 @@ export type AgentSource = {
 }
 
 // A search is for words in the elements, recorded measures, and documents of the properties
-export type AgentInterpretationKind = 'filter' | 'metric' | 'percentile' | 'search'
+export type AgentInterpretationKind = 'filter' | 'label' | 'metric' | 'percentile' | 'search'
 
 export type AgentInterpretation = {
   kind: AgentInterpretationKind;

@@ -2372,6 +2372,7 @@
   "WATER_TYPE_DISPLAY_CHOICE_PLACEHOLDER": "----Elija el tipo de agua----",
   "What members can use": "Lo que pueden usar los miembros",
   "WHEN_YOU_CLICK_MAP_YOUR_DATA": "Cuando haga clic en el botón <span class=\"label label-primary\">Asignar sus datos<\/span> el programa mostrará una cuadrícula con los nuevos nombres de campo como encabezados de columna y sus datos en las filas. En esa vista, puede volver a la pantalla inicial de asignación y cambiar la asignación de campos.",
+  "Which buildings are labeled Compliant and larger than 100,000 sqft?": "¿Qué edificios tienen la etiqueta Compliant y más de 100,000 pies²?",
   "WUI": "WUI",
   "Warning": "Advertencia",
   "Water Unit Display": "Visualización de la unidad de agua",

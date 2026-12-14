@@ -43,6 +43,7 @@ export class AgentPanelComponent {
     'Which buildings are larger than 1,000,000 sqft?',
     'Which buildings have large summer energy use?',
     'Which buildings have boilers?',
+    'Which buildings are labeled Compliant and larger than 100,000 sqft?',
   ]
 
   private readonly _chat = viewChild(AgentChatComponent)
