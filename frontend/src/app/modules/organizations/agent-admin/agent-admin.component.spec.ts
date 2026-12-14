@@ -1,5 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
+import type { MatDialogRef } from '@angular/material/dialog'
+import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { provideRouter } from '@angular/router'
 import { NEVER, of, Subject, throwError } from 'rxjs'
@@ -14,6 +16,8 @@ const organization = (id: number, name: string, tokens: number): AgentAdminOrgan
   parent_org_id: null,
   agent_enabled: id !== 2,
   agent_admin_disabled: false,
+  monthly_token_budget: id === 3 ? 100_000 : null,
+  spent_this_month: id === 3 ? 85_000 : 0,
   knowledge: { sources: 1, contexts: 40, tokens: tokens - 1000, embedded_contexts: 40 },
   documents: { documents: 2, contexts: 10, tokens: 1000, embedded_contexts: 0 },
   contexts: 50,
@@ -119,7 +123,7 @@ describe('AgentAdminComponent', () => {
   }
 
   beforeEach(async () => {
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminUsage', 'getTokenUsage', 'getAdminConfig'])
+    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminUsage', 'getTokenUsage', 'getAdminConfig', 'setBudget'])
     // The server panel's specs are its own
     agentService.getAdminConfig.and.returnValue(NEVER)
     agentService.getAdminUsage.and.returnValue(of(usage))
@@ -131,6 +135,7 @@ describe('AgentAdminComponent', () => {
         MatIconTestingModule,
         getTranslocoTestingModule({
           'Total ({{count}} organizations)': 'Total ({{count}} organizations)',
+          '{{spent}} of {{budget}}': '{{spent}} of {{budget}}',
           'Showing {{shown}} of {{total}} users': 'Showing {{shown}} of {{total}} users',
           '{{estimated}} of {{requests}} requests were estimated from text length because the model server did not report tokens':
             '{{estimated}} of {{requests}} requests were estimated from text length because the model server did not report tokens',
@@ -146,6 +151,27 @@ describe('AgentAdminComponent', () => {
     expect(rowNames()).toEqual(['Large', 'Medium', 'Small'])
     expect(element().textContent).toContain('1,234,567')
     expect(element().textContent).toContain('embedding-model')
+  })
+
+  it("shows each organization's tokens this month against its budget, and sets a budget", () => {
+    create()
+    expect(element().textContent).toContain('85,000 of 100,000')
+    expect(element().textContent).toContain('no limit')
+
+    agentService.setBudget.and.returnValue(of({}))
+    agentService.getAdminUsage.calls.reset()
+    const open = spyOn(MatDialog.prototype, 'open').and.returnValue({ afterClosed: () => of(250_000) } as MatDialogRef<unknown>)
+    component.editBudget(component.rows()[1])
+
+    expect(open).toHaveBeenCalled()
+    expect(agentService.setBudget).toHaveBeenCalledOnceWith({ organizationId: 3, budget: 250_000 })
+  })
+
+  it('leaves the budget when the dialog is cancelled', () => {
+    create()
+    spyOn(MatDialog.prototype, 'open').and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>)
+    component.editBudget(component.rows()[0])
+    expect(agentService.setBudget).not.toHaveBeenCalled()
   })
 
   it('shows the totals, with the library and the documents separately', () => {

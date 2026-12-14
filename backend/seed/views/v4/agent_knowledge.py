@@ -31,6 +31,7 @@ from seed.agent.indexing import (
     sources_to_read,
 )
 from seed.agent.knowledge import ALLOWED_EXTENSIONS, UnknownDefaultError, add_defaults
+from seed.agent.metering import budget_status
 from seed.agent.usage import admin_usage, config_summary, source_summary, token_usage
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
@@ -68,6 +69,7 @@ CONFIG_SCHEMA = {
         "efficiency_advice": "boolean",
     },
     "knowledge": {"sources": [SOURCE_SCHEMA], "totals": {"sources": "integer", **USAGE_FIELDS}},
+    "budget": {"budget": "integer", "spent": "integer", "share": "number", "warning": "boolean", "exhausted": "boolean"},
     "defaults": [{"key": "string", "name": "string", "kind": "string", "description": "string", "added": "boolean"}],
     "documents": {"documents": "integer", **USAGE_FIELDS},
 }
@@ -78,6 +80,9 @@ ADMIN_USAGE_SCHEMA = {
             "name": "string",
             "parent_org_id": "integer",
             "agent_enabled": "boolean",
+            "agent_admin_disabled": "boolean",
+            "monthly_token_budget": "integer",
+            "spent_this_month": "integer",
             "knowledge": {"sources": "integer", **USAGE_FIELDS},
             "documents": {"documents": "integer", **USAGE_FIELDS},
             "contexts": "integer",
@@ -446,28 +451,49 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     @extend_schema(
         parameters=[ORGANIZATION_ID],
         request=AutoSchemaHelper.json_body(
-            {"admin_disabled": "boolean"}, description="- admin_disabled: Switch the organization's agent off, whatever its owner sets"
+            {"admin_disabled": "boolean", "monthly_token_budget": "integer"},
+            description="Both are optional.\n- admin_disabled: Switch the organization's agent off, whatever its owner sets\n"
+            "- monthly_token_budget: Tokens it may spend each calendar month, or null for no limit",
         ),
-        responses={200: AutoSchemaHelper.schema_factory({"enabled": "boolean", "admin_disabled": "boolean"})},
+        responses={
+            200: AutoSchemaHelper.schema_factory(
+                {
+                    "enabled": "boolean",
+                    "admin_disabled": "boolean",
+                    "budget": {"budget": "integer", "spent": "integer", "share": "number", "warning": "boolean", "exhausted": "boolean"},
+                }
+            )
+        },
     )
     @method_decorator([api_endpoint, has_perm("requires_superuser", requires_org=False)])
     @action(detail=False, methods=["POST"], url_path=r"admin/organizations/(?P<organization_id>\d+)")
     @requires_agent()
     def admin_organization(self, request, organization_id):
-        """Switch an organization's agent off for its owner too, or allow it again"""
+        """Switch an organization's agent off for its owner too, or allow it again, or set its monthly token budget"""
         organization = Organization.objects.filter(pk=organization_id).first()
         if organization is None:
             return error("No such organization.", status.HTTP_404_NOT_FOUND)
-        admin_disabled = body_of(request).get("admin_disabled")
-        if not isinstance(admin_disabled, bool):
-            return error("admin_disabled must be true or false.")
+        body = body_of(request)
+        changes = {}
+        if "admin_disabled" in body:
+            if not isinstance(body["admin_disabled"], bool):
+                return error("admin_disabled must be true or false.")
+            changes["admin_disabled"] = body["admin_disabled"]
+        if "monthly_token_budget" in body:
+            budget = body["monthly_token_budget"]
+            if budget is not None and (isinstance(budget, bool) or not isinstance(budget, int) or budget < 0):
+                return error("monthly_token_budget must be a whole number of tokens, or null for no limit.")
+            changes["monthly_token_budget"] = budget
+        if not changes:
+            return error("Send admin_disabled or monthly_token_budget.")
         agent = OrganizationAgent.for_organization(organization)
         was_on = agent.is_on
-        agent.admin_disabled = admin_disabled
-        agent.save(update_fields=["admin_disabled", "updated"])
+        for field, value in changes.items():
+            setattr(agent, field, value)
+        agent.save(update_fields=[*changes, "updated"])
         if agent.is_on and not was_on:
             transaction.on_commit(lambda: queue_pending(organization))
-        return JsonResponse({"enabled": agent.enabled, "admin_disabled": agent.admin_disabled})
+        return JsonResponse({"enabled": agent.enabled, "admin_disabled": agent.admin_disabled, "budget": budget_status(agent)})
 
     @extend_schema(
         parameters=[ORGANIZATION_ID],

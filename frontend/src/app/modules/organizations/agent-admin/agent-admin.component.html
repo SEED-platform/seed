@@ -128,6 +128,26 @@
               </td>
             </ng-container>
 
+            <ng-container matColumnDef="budgetShare">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('This month') }}
+              </th>
+              <td class="text-right whitespace-nowrap" *matCellDef="let row" mat-cell>
+                @if (row.budget !== null) {
+                  <span
+                    [class.font-semibold]="row.budgetShare >= 0.8"
+                    [class.text-red-700]="row.budgetShare >= 1"
+                    [class.text-amber-700]="row.budgetShare >= 0.8 && row.budgetShare < 1"
+                  >
+                    {{ t('{{spent}} of {{budget}}', { spent: row.spentThisMonth | number, budget: row.budget | number }) }}
+                  </span>
+                } @else {
+                  {{ row.spentThisMonth | number }} <span class="text-secondary">({{ t('no limit') }})</span>
+                }
+              </td>
+              <td *matFooterCellDef mat-footer-cell></td>
+            </ng-container>
+
             <ng-container matColumnDef="actions">
               <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
               <td class="text-right whitespace-nowrap" *matCellDef="let row" mat-cell>
@@ -148,6 +168,16 @@
                     [class]="row.adminDisabled ? 'fill-green-700 dark:fill-green-400' : 'fill-red-700 dark:fill-red-400'"
                     [svgIcon]="row.adminDisabled ? 'fa-solid:circle-check' : 'fa-solid:ban'"
                   ></mat-icon>
+                </button>
+                <button
+                  [attr.aria-label]="t('Set the monthly token budget of {{name}}', { name: row.name })"
+                  [disabled]="busyIds().has(row.id)"
+                  [matTooltip]="t('Set the monthly token budget')"
+                  (click)="editBudget(row)"
+                  mat-icon-button
+                  type="button"
+                >
+                  <mat-icon class="scale-75 fill-amber-600 dark:fill-amber-400" svgIcon="fa-solid:gauge"></mat-icon>
                 </button>
                 <button
                   [attr.aria-label]="t('Read the unread files of {{name}}', { name: row.name })"

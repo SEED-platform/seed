@@ -195,6 +195,7 @@ class Migration(migrations.Migration):
                 ("property_questions", models.BooleanField(default=True)),
                 ("inventory_questions", models.BooleanField(default=True)),
                 ("efficiency_advice", models.BooleanField(default=True)),
+                ("monthly_token_budget", models.PositiveBigIntegerField(blank=True, null=True)),
                 ("created", models.DateTimeField(auto_now_add=True)),
                 ("updated", models.DateTimeField(auto_now=True)),
                 (

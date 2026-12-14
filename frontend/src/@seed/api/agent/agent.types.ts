@@ -248,6 +248,8 @@ export type AgentConfig = {
     sources: AgentKnowledgeSource[];
     totals: AgentUsage & { sources: number };
   };
+  // The month's tokens against the budget a superuser set; null (or missing from an older server) for no limit
+  budget?: AgentBudget | null;
   defaults: AgentDefaultKnowledge[];
   documents: AgentUsage & { documents: number };
   reading: AgentReading | null;
@@ -311,12 +313,26 @@ export type AgentKnowledgeSourceRequest = {
 
 // Every organization's agent, for superusers
 
+export type AgentBudget = {
+  budget: number;
+  spent: number;
+  // spent / budget
+  share: number;
+  // 80% or more spent
+  warning: boolean;
+  // All spent: the agent refuses until next month
+  exhausted: boolean;
+}
+
 export type AgentAdminOrganization = {
   id: number;
   name: string;
   parent_org_id: number | null;
   agent_enabled: boolean;
   agent_admin_disabled: boolean;
+  // Set by superusers; null for no limit
+  monthly_token_budget: number | null;
+  spent_this_month: number;
   knowledge: AgentUsage & { sources: number };
   documents: AgentUsage & { documents: number };
   contexts: number;

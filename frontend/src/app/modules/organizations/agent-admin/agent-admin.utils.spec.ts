@@ -15,6 +15,8 @@ const organization = (overrides: Partial<AgentAdminOrganization> & Pick<AgentAdm
   parent_org_id: null,
   agent_enabled: true,
   agent_admin_disabled: false,
+  monthly_token_budget: null,
+  spent_this_month: 0,
   knowledge: { sources: 2, contexts: 80, tokens: 4000, embedded_contexts: 60 },
   documents: { documents: 3, contexts: 20, tokens: 1000, embedded_contexts: 20 },
   contexts: 100,
@@ -36,7 +38,15 @@ describe('toAgentAdminRow', () => {
       documentTokens: 1000,
       tokens: 5000,
       embeddedFraction: 0.8,
+      budget: null,
+      spentThisMonth: 0,
+      budgetShare: null,
     })
+  })
+
+  it('has the share of its monthly budget spent, all of a budget of nothing', () => {
+    expect(toAgentAdminRow(organization({ id: 1, name: 'Acme', monthly_token_budget: 1000, spent_this_month: 800 })).budgetShare).toBe(0.8)
+    expect(toAgentAdminRow(organization({ id: 1, name: 'Acme', monthly_token_budget: 0 })).budgetShare).toBe(1)
   })
 
   it('has no embedded share without contexts', () => {
@@ -91,6 +101,9 @@ describe('sortAgentAdminRows', () => {
     documentTokens: 0,
     tokens: 0,
     embeddedFraction: null,
+    budget: null,
+    spentThisMonth: 0,
+    budgetShare: null,
     ...overrides,
   })
   const rows = [

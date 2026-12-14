@@ -131,6 +131,28 @@
         <!-- USAGE -->
         <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-usage-heading">
           <h2 class="mb-1 text-lg font-semibold" id="agent-usage-heading">{{ t('Usage') }}</h2>
+          @if (agentConfig.budget; as budget) {
+            <p
+              class="mb-2 text-sm"
+              [class.text-red-700]="budget.exhausted"
+              [class.text-amber-700]="budget.warning && !budget.exhausted"
+              [attr.role]="budget.warning ? 'status' : null"
+              id="agent-budget"
+            >
+              {{
+                t('Tokens this month: {{spent}} of {{budget}} ({{share}})', {
+                  spent: budget.spent | number,
+                  budget: budget.budget | number,
+                  share: budget.share | percent: '1.0-0',
+                })
+              }}
+              @if (budget.exhausted) {
+                {{ t('The budget is spent: the agent will not answer until next month, unless a SEED administrator raises it.') }}
+              } @else if (budget.warning) {
+                {{ t('Most of the budget is spent.') }}
+              }
+            </p>
+          }
           <p class="mb-3 text-sm text-secondary">
             {{ t('Contexts are the searchable passages of the sources and documents. Tokens are estimated from their length.') }}
           </p>

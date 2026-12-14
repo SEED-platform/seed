@@ -133,6 +133,8 @@ class ModelClientMeteringTests(SimpleTestCase):
     def setUp(self):
         self.meter = UsageMeter(1, None, AgentUsage.PROPERTY_QUESTION)
         self.messages = [{"role": "user", "content": "x" * 400}]  # 100 tokens, when estimated
+        # no database here, so no budget to look up (test_agent_budget has those)
+        self.enterContext(mock.patch.object(UsageMeter, "budget_spent", return_value=False))
 
     def test_a_chat_call_counts_the_tokens_the_server_reports(self):
         reply = ScriptedModelServer(self).llm(self.meter).chat(self.messages)
@@ -212,6 +214,8 @@ class ThinkingModelTests(SimpleTestCase):
     def setUp(self):
         self.meter = UsageMeter(1, None, AgentUsage.INDEXING)
         self.messages = [{"role": "user", "content": "x" * 400}]
+        # no database here, so no budget to look up (test_agent_budget has those)
+        self.enterContext(mock.patch.object(UsageMeter, "budget_spent", return_value=False))
 
     def budgets(self, server):
         return [body["max_tokens"] for path, body in server.requests if path.endswith("/chat/completions")]

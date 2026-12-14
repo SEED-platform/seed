@@ -18,7 +18,7 @@ from django.utils import timezone
 from seed.agent.documents import building_file_state, document_state
 from seed.agent.indexing import building_files_in_access_level, in_access_level
 from seed.agent.knowledge import default_sources
-from seed.agent.metering import estimate_tokens
+from seed.agent.metering import budget_status, estimate_tokens, month_start
 from seed.agent.status import STATUS_FAILED, STATUS_PENDING, state
 from seed.landing.models import SEEDUser
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
@@ -166,6 +166,8 @@ def config_summary(organization: Organization, access_level_instance: AccessLeve
             "use_reference_library": agent.use_reference_library,
             **agent.features(),
         },
+        # the month's tokens against the budget a superuser set, or None for no limit
+        "budget": budget_status(agent),
         "knowledge": {"sources": sources, "totals": knowledge_usage(organization)},
         "defaults": [
             {
@@ -195,8 +197,19 @@ def admin_usage() -> dict:
         return {row[organization_field]: row for row in rows}
 
     admin_disabled = dict(OrganizationAgent.objects.values_list("organization_id", "admin_disabled"))
+    budgets = dict(OrganizationAgent.objects.exclude(monthly_token_budget=None).values_list("organization_id", "monthly_token_budget"))
+    spent = dict(
+        AgentUsage.objects.filter(created__gte=month_start())
+        .values_list("organization_id")
+        .annotate(tokens=Sum(F("prompt_tokens") + F("completion_tokens") + F("embedding_tokens")))
+    )
     knowledge = grouped(AgentKnowledgeChunk, "source__organization_id")
     documents = grouped(InventoryDocumentChunk, "document__property__organization_id")
+    # BuildingSync and HPXML files count as documents
+    for organization_id, row in grouped(BuildingFileChunk, "building_file__property_state__organization_id").items():
+        merged = documents.setdefault(organization_id, {"contexts": 0, "characters": 0, "embedded": 0})
+        for key in ("contexts", "characters", "embedded"):
+            merged[key] = merged.get(key, 0) + row[key]
     source_counts = dict(AgentKnowledgeSource.objects.values_list("organization_id").annotate(n=Count("id")))
     document_counts = dict(
         InventoryDocument.objects.exclude(property=None).values_list("property__organization_id").annotate(n=Count("id"))
@@ -225,6 +238,8 @@ def admin_usage() -> dict:
                 "parent_org_id": organization["parent_org_id"],
                 "agent_enabled": enabled.get(organization_id, True),
                 "agent_admin_disabled": admin_disabled.get(organization_id, False),
+                "monthly_token_budget": budgets.get(organization_id),
+                "spent_this_month": spent.get(organization_id, 0),
                 "knowledge": reference_usage,
                 "documents": uploaded_usage,
                 "contexts": contexts,

@@ -16,11 +16,17 @@ export type AgentAdminRow = {
   documentTokens: number;
   tokens: number;
   embeddedFraction: number | null;
+  // The monthly token budget (null for no limit), the tokens spent this month, and their share
+  budget: number | null;
+  spentThisMonth: number;
+  budgetShare: number | null;
 }
 
-export type AgentAdminTotals = Omit<AgentAdminRow, 'id' | 'name' | 'enabled' | 'adminDisabled'> & { organizations: number }
+export type AgentAdminTotals = Omit<AgentAdminRow, 'id' | 'name' | 'enabled' | 'adminDisabled' | 'budget' | 'spentThisMonth' | 'budgetShare'> & {
+  organizations: number;
+}
 
-export type AgentAdminSortColumn = keyof Omit<AgentAdminRow, 'id' | 'adminDisabled'>
+export type AgentAdminSortColumn = keyof Omit<AgentAdminRow, 'id' | 'adminDisabled' | 'budget' | 'spentThisMonth'>
 
 export type AgentAdminSort = {
   active: AgentAdminSortColumn;
@@ -47,7 +53,16 @@ export const toAgentAdminRow = (organization: AgentAdminOrganization): AgentAdmi
       contexts: organization.contexts,
       embedded_contexts: knowledge.embedded_contexts + documents.embedded_contexts,
     }),
+    budget: organization.monthly_token_budget ?? null,
+    spentThisMonth: organization.spent_this_month ?? 0,
+    budgetShare: agentBudgetShare(organization.spent_this_month ?? 0, organization.monthly_token_budget ?? null),
   }
+}
+
+// The share of a budget spent; a budget of 0 is all spent
+export const agentBudgetShare = (spent: number, budget: number | null): number | null => {
+  if (budget === null) return null
+  return budget ? spent / budget : 1
 }
 
 /**

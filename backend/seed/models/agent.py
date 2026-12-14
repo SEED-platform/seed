@@ -52,6 +52,8 @@ class OrganizationAgent(models.Model):
     property_questions = models.BooleanField(default=True)
     inventory_questions = models.BooleanField(default=True)
     efficiency_advice = models.BooleanField(default=True)
+    # Tokens the organization may spend each calendar month, set by superusers only; empty for no limit
+    monthly_token_budget = models.PositiveBigIntegerField(null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
 

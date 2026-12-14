@@ -62,6 +62,10 @@ class AgentLLMUnavailableError(AgentLLMError):
     """The model server could not be reached at all."""
 
 
+class AgentBudgetExceededError(AgentLLMError):
+    """The organization has spent its monthly token budget."""
+
+
 class LanguageModel(Protocol):
     """What the agent needs of a model server (AgentLLM, or a stand-in in tests)"""
 
@@ -226,6 +230,7 @@ class AgentLLM:
         """Unit-length float32 vectors for the texts, one row each"""
         if not self.config.embed_model:
             return hashed_embeddings(texts)
+        self._check_budget()
         prefix = self._prefix(query)
         inputs = [prefix + text for text in texts]
         reply = self._json("/embeddings", {"model": self.config.embed_model, "input": inputs})
@@ -240,6 +245,13 @@ class AgentLLM:
         norms = np.linalg.norm(vectors, axis=1, keepdims=True)
         norms[norms == 0] = 1.0
         return vectors / norms
+
+    def _check_budget(self) -> None:
+        """Raises AgentBudgetExceededError before a call the organization's monthly budget has no room for"""
+        if self.meter is not None and self.meter.budget_spent():
+            raise AgentBudgetExceededError(
+                "The organization has used its SEED Agent token budget for this month. A SEED administrator can raise it."
+            )
 
     # --- chat --------------------------------------------------------------------------------
 
@@ -278,6 +290,7 @@ class AgentLLM:
 
     def _chat_once(self, messages: list[dict], temperature: float, max_tokens: int) -> tuple[str, str]:
         """The reply's text and why the server stopped"""
+        self._check_budget()
         reply = self._json("/chat/completions", self._chat_payload(messages, temperature, max_tokens, False))
         try:
             choice = reply["choices"][0]
@@ -303,6 +316,7 @@ class AgentLLM:
 
     def _stream_once(self, messages: list[dict], temperature: float, max_tokens: int) -> Generator[str, None, tuple[str, int]]:
         """Yield the reply text piece by piece, then return why the server stopped and how many characters it sent"""
+        self._check_budget()
         payload = self._chat_payload(messages, temperature, max_tokens, True)
         if self.meter is not None:
             payload["stream_options"] = {"include_usage": True}  # the final chunk then reports the tokens used

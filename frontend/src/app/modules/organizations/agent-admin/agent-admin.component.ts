@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core'
+import { MatDialog } from '@angular/material/dialog'
 import type { Sort } from '@angular/material/sort'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Observable, Subscription } from 'rxjs'
@@ -25,6 +26,8 @@ import {
   toAgentAdminRow,
   toAgentAdminTotals,
 } from './agent-admin.utils'
+import type { AgentBudgetDialogData } from './agent-budget-dialog.component'
+import { AgentBudgetDialogComponent } from './agent-budget-dialog.component'
 import { AgentServerComponent } from './agent-server.component'
 
 /**
@@ -40,6 +43,7 @@ import { AgentServerComponent } from './agent-server.component'
 export class AgentAdminComponent implements OnDestroy, OnInit {
   private _agentService = inject(AgentService)
   private _confirmationService = inject(ConfirmationService)
+  private _dialog = inject(MatDialog)
   private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _tokenSubscription: Subscription | null = null
@@ -54,6 +58,7 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
     'documentTokens',
     'tokens',
     'embeddedFraction',
+    'budgetShare',
     'actions',
   ]
   readonly periods = AGENT_TOKEN_PERIODS
@@ -159,6 +164,18 @@ export class AgentAdminComponent implements OnDestroy, OnInit {
           )
       : of(true)
     this._withBusy(row, confirmed$.pipe(switchMap(() => this._agentService.setAdminDisabled({ organizationId: row.id, adminDisabled }))))
+  }
+
+  // Sets the tokens the organization may spend each month
+  editBudget(row: AgentAdminRow) {
+    const dialog = this._dialog.open<AgentBudgetDialogComponent, AgentBudgetDialogData, number | null>(AgentBudgetDialogComponent, {
+      data: { name: row.name, budget: row.budget },
+    })
+    const budget$ = dialog.afterClosed().pipe(
+      take(1),
+      filter((budget): budget is number | null => budget !== undefined),
+    )
+    this._withBusy(row, budget$.pipe(switchMap((budget) => this._agentService.setBudget({ organizationId: row.id, budget }))))
   }
 
   // Reads what the organization never read, or failed to

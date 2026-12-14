@@ -211,7 +211,7 @@ class SuperuserTests(AgentAdminTestCase):
 
     def test_a_superuser_switches_an_organization_off_for_its_owner_too(self):
         response = self.post("admin-organization", {"admin_disabled": True}, organization_id=self.org.pk)
-        self.assertEqual(response.json(), {"enabled": True, "admin_disabled": True})
+        self.assertEqual(response.json(), {"enabled": True, "admin_disabled": True, "budget": None})
         self.assertFalse(OrganizationAgent.is_available(self.org))
 
         self.login_as_root_owner()

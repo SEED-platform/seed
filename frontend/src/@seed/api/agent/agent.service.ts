@@ -233,6 +233,15 @@ export class AgentService {
     )
   }
 
+  // Sets the tokens an organization may spend each calendar month (null for no limit)
+  setBudget({ organizationId, budget }: { organizationId: number; budget: number | null }): Observable<unknown> {
+    return this._httpClient.post(`${BASE_URL}/admin/organizations/${organizationId}/`, { monthly_token_budget: budget }).pipe(
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error saving agent settings'))
+      }),
+    )
+  }
+
   // Switches an organization's agent off in a way its owner can't undo, or allows it again
   setAdminDisabled({ organizationId, adminDisabled }: { organizationId: number; adminDisabled: boolean }): Observable<unknown> {
     return this._httpClient.post(`${BASE_URL}/admin/organizations/${organizationId}/`, { admin_disabled: adminDisabled }).pipe(

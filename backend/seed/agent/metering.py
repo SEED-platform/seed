@@ -8,13 +8,20 @@ for the organization and the user. Only counts are kept, never prompts or answer
 """
 
 import logging
+import time
+from datetime import datetime
 from typing import Any
 
-from seed.models import AgentUsage
+from django.db.models import F, Sum
+from django.utils import timezone
+
+from seed.models import AgentUsage, OrganizationAgent
 
 logger = logging.getLogger(__name__)
 
 CHARACTERS_PER_TOKEN = 4  # the usual rough estimate; the agent has no tokenizer of its own
+BUDGET_WARNING_SHARE = 0.8  # owners and superusers are warned once this much of a monthly budget is spent
+BUDGET_CHECK_SECONDS = 30  # how long a meter reuses the month's total (reading a long manual makes many calls)
 
 
 def estimate_tokens(characters: int) -> int:
@@ -37,6 +44,29 @@ def reported_tokens(usage: Any) -> tuple[int, int] | None:
     return (counts[0], counts[1]) if sum(counts) > 0 else None
 
 
+def month_start(now: datetime | None = None) -> datetime:
+    """The first instant of the current month, in the server's time zone"""
+    return timezone.localtime(now).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def spent_this_month(organization_id: int) -> int:
+    """The tokens the organization's agent has spent since the month began (chat and embeddings)"""
+    total = AgentUsage.objects.filter(organization_id=organization_id, created__gte=month_start()).aggregate(
+        tokens=Sum(F("prompt_tokens") + F("completion_tokens") + F("embedding_tokens"))
+    )["tokens"]
+    return total or 0
+
+
+def budget_status(agent: OrganizationAgent) -> dict | None:
+    """The month's spending against the organization's token budget, or None when it has no budget"""
+    budget = agent.monthly_token_budget
+    if budget is None:
+        return None
+    spent = spent_this_month(agent.organization_id)
+    share = spent / budget if budget else 1.0
+    return {"budget": budget, "spent": spent, "share": round(share, 3), "warning": share >= BUDGET_WARNING_SHARE, "exhausted": share >= 1}
+
+
 class UsageMeter:
     """The tokens of the calls made for one question or one document, recorded for an organization and a user (if any)"""
 
@@ -44,6 +74,7 @@ class UsageMeter:
         self.organization_id = organization_id
         self.user_id = user_id
         self.feature = feature
+        self._month: tuple[float, int | None, int] | None = None  # (when read, budget, spent before this meter)
         self._reset()
 
     def _reset(self) -> None:
@@ -69,6 +100,23 @@ class UsageMeter:
         self.embedding_tokens += tokens
         self.estimated_calls += int(estimated)
 
+    def tokens(self) -> int:
+        """What this meter counted and has not recorded yet"""
+        return self.prompt_tokens + self.completion_tokens + self.embedding_tokens
+
+    def budget_spent(self) -> bool:
+        """Whether the organization's monthly token budget is spent, with what this meter counted so far"""
+        if self._month is None or time.monotonic() - self._month[0] > BUDGET_CHECK_SECONDS:
+            budget = (
+                OrganizationAgent.objects.filter(organization_id=self.organization_id)
+                .values_list("monthly_token_budget", flat=True)
+                .first()
+            )
+            spent = spent_this_month(self.organization_id) if budget is not None else 0
+            self._month = (time.monotonic(), budget, spent)
+        _, budget, spent = self._month
+        return budget is not None and spent + self.tokens() >= budget
+
     def record(self) -> None:
         """Save what was counted since the last record, if any call was made. Never raises: usage must not break an answer."""
         if not (self.chat_calls or self.embedding_calls):
@@ -89,4 +137,8 @@ class UsageMeter:
             )
         except Exception:
             logger.exception("SEED Agent could not record its token usage")
+        if self._month is not None:
+            # what was just recorded is part of the month's total the meter already read
+            read_at, budget, spent = self._month
+            self._month = (read_at, budget, spent + self.tokens())
         self._reset()
