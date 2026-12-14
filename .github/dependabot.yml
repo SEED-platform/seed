@@ -1,7 +1,12 @@
 version: 2
 updates:
   - package-ecosystem: "uv"
-    directory: "/backend"
+    # Temporary: "/" makes Dependabot submit an empty graph snapshot that clears the
+    # stale root uv.lock left over from the move to backend/. Revert to
+    # `directory: "/backend"` once the dependency graph no longer lists uv.lock.
+    directories:
+      - "/"
+      - "/backend"
     schedule:
       interval: "weekly"
     allow:
