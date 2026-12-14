@@ -102,11 +102,8 @@ export const agentHasPendingSources = (config: AgentConfig): boolean => {
 }
 
 /**
- * Whether the reference library is still changing, so the page checks it again. A source is indexed (and searchable by
- * keyword) once its text is stored, but its contexts are embedded in the background after that, which can take
- * minutes. So that is still going on if a source is pending, just finished, or has embedded more contexts than at the
- * previous check. Without a previous check, it is if a source has contexts it hasn't embedded, which the next check
- * answers; a server without an embedding model never embeds any, so it stops there.
+ * Whether the library is still changing, so the page checks again: a source is pending, just finished, or embedded more
+ * contexts since the last check (embedding goes on after indexing; without an embedding model it never starts).
  */
 export const agentIsIndexing = ({ previous, current }: { previous: AgentConfig | null; current: AgentConfig }): boolean => {
   if (agentHasPendingSources(current) || (current.reading?.in_progress ?? 0) > 0) return true

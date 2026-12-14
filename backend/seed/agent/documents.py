@@ -2,9 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Reads a property's uploaded documents into searchable passages for the SEED Agent: text is extracted (per page for PDFs and
-Word documents, so answers can cite pages), split into overlapping windows, and embedded when an embedding model is configured. Chunking
-follows the seed-agent project.
+Reads property documents and BuildingSync/HPXML files into overlapping passages (by page for PDFs and Word documents),
+embedded when an embedding model is set.
 """
 
 import logging

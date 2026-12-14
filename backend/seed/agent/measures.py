@@ -2,11 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Candidate energy efficiency measures from the ESTCP TKBL, found by Uniformat code.
-
-The lookup is deterministic and involves no model: it is the catalog the advisor reasons over, and what it lists for the user.
-Only BuildingSync EEMs are used, so recommendations come from one consistent source. The catalog is public reference data
-shipped with the `tkbl` package, not organization data.
+Candidate energy efficiency measures (BuildingSync EEMs of the ESTCP TKBL) by Uniformat code: public reference data,
+looked up without a model.
 """
 
 from collections.abc import Iterable

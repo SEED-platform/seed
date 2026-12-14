@@ -2,13 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Finds the buildings that mention something ("which buildings have boilers?") in what SEED knows about them besides their columns:
-their recorded building elements, their recorded measures, and the text of the documents uploaded for them (audits, reports).
-
-The search is plain and deterministic: the model only chooses the words, and SEED looks for them, in the property views it is
-given and nowhere else. Every match carries the evidence for it, so the user can see why a building is listed. In elements and
-measures words match inside longer words; in documents they match as words, in any form ("boiler" finds "boilers"), through the
-passages' full-text index. A building's records are evidence of what it has or did have, not proof of what is installed today.
+Finds the buildings that mention something ("which buildings have boilers?") in their elements, measures, documents and
+BuildingSync files, only among the property views given, with the evidence for each. The model only chooses the words.
 """
 
 import os

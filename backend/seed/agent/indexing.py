@@ -2,8 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Queues the reading of property documents and reference files for the SEED Agent: one file, an organization's, or every
-organization's. Used on upload, by the reindex buttons, and by `manage.py agent_index`.
+Queues the reading of documents, BuildingSync files and reference files (one, an organization's or all), on upload, from
+the reindex buttons and from `manage.py agent_index`.
 """
 
 from collections.abc import Callable, Iterable

@@ -2,17 +2,9 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Recommends energy efficiency measures for one property: the "options advisor" workflow of the seed-agent project, working from
-SEED's own data instead of its REST API.
-
-1. The building's Uniformat-coded elements say which systems it has (or, with none recorded, a typical commercial building's
-   systems are assumed and said so); the systems with the least remaining service life come first.
-2. The ESTCP TKBL lists the candidate measures of those systems. This step is deterministic and involves no model.
-3. The property's uploaded documents and the organization's reference library (TRMs and the like) supply the evidence.
-4. The model ranks the candidates from the numbered sources only, and the catalog and the missing data are listed after its
-   text by SEED itself, so they do not depend on the model remembering them.
-
-Events (`status`, `advisor`, `sources`, `token`, `done`, `error`) are yielded as the work progresses, as for `PropertyAgent`.
+Recommends energy efficiency measures for one property: its Uniformat elements give its systems, the TKBL their candidate
+measures (no model), its documents and the reference library the evidence, and the model ranks the candidates from those
+numbered sources only.
 """
 
 import time

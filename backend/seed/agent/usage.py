@@ -2,9 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-How much an organization's agent can read: its reference library (knowledge sources) and the documents uploaded for its
-properties. Sizes are "contexts" (the searchable passages), characters, and estimated tokens. And how many tokens the agent
-has spent for each organization and user (see seed.agent.metering). Only counts leave this module, never text.
+What an organization's agent has to read (passages, characters, estimated tokens), how reading went, and the tokens it
+spent. Only counts leave this module, never text.
 """
 
 import os

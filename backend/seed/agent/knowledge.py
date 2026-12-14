@@ -2,13 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Reference knowledge for an organization's SEED Agent: the ESTCP TKBL measure catalog, technical reference manuals (TRMs) such
-as the New York State TRM (also as an export of measures), and any other text an organization's owner uploads. The defaults are
-those of the seed-agent project (its TKBL lookup and its TRM library).
-
-Data isolation: a source belongs to one organization and so do its passages. Defaults are copied into each organization that
-adds them. A default is the server's public text, so it is read once per version and its passages copied to the other
-organizations that add it; nothing an organization uploads is read across organizations.
+An organization's reference library (the TKBL catalog, TRMs, owners' uploads), read into passages. A source and its
+passages belong to one organization; a server default is read once per version and copied to the others that add it.
 """
 
 import csv
@@ -51,9 +46,6 @@ class DefaultKnowledge:
     read: Callable[[], list[Piece]]
     # What the text is a version of (a package version or a file's checksum), so its passages are reused only while it holds
     version: Callable[[], str]
-
-
-# --- the TKBL catalog ---------------------------------------------------------------------------------------------------
 
 
 def _clean(value: Any) -> str:
@@ -121,9 +113,6 @@ def tkbl_pieces() -> list[Piece]:
                 text += f" Considerations: {row['Considerations']}"
             pieces.append(Piece(None, f"Federal BPS: replace {existing}"[:255], text))
     return pieces
-
-
-# --- manuals and uploads --------------------------------------------------------------------------------------------------
 
 
 def _windows(page: int | None, text: str, title: str = "") -> list[Piece]:
@@ -207,9 +196,6 @@ def read_file_pieces(filename: str, handle) -> list[Piece]:
         raise UnreadableDocumentError("The file could not be read.") from exc
 
 
-# --- the defaults ---------------------------------------------------------------------------------------------------------
-
-
 def _read_bundled(path: Path) -> list[Piece]:
     with path.open("rb") as handle:
         return read_file_pieces(path.name.removesuffix(".gz"), io.BytesIO(gzip.decompress(handle.read())))
@@ -288,9 +274,6 @@ def add_defaults(organization: Organization, keys: Iterable[str], user=None) -> 
         else:
             skipped.append(key)
     return created, skipped
-
-
-# --- reading a source into passages ---------------------------------------------------------------------------------------
 
 
 def source_status(source: AgentKnowledgeSource) -> str:

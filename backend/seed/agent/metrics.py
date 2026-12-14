@@ -2,20 +2,9 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Energy use per property computed from meter readings, for the questions an inventory column can't answer ("which buildings
-use a lot of energy in the summer?", "...in July?"). Readings are always kBtu in SEED (see `MeterReading`).
-
-What the numbers mean, since a question never says:
-
-* Every energy meter of a property is added up (all fuels). Cost, water and weather meters are left out, and so is energy a
-  meter sends away (exported, or returned to a service).
-* A reading is shared among the calendar months it covers, in proportion to the time in each. Billing periods rarely match
-  the calendar, and some readings cover a year.
-* A building counts only if its readings cover at least half of each month asked about, so a building missing a month isn't
-  mistaken for a low user.
-* The months are those within the selected cycle (its first year if it is longer than a year, and the calendar year it
-  begins in if it is shorter). When no building has readings for them, the closest other year with readings is used
-  instead, and the answer says so.
+Energy use per property from meter readings (kBtu), for questions a column can't answer ("which buildings use a lot in
+summer?"). What the numbers mean (all fuels, readings shared by month, half of each month covered, which year) is in
+docs/source/agent.rst.
 """
 
 from collections import defaultdict

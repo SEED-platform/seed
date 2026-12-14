@@ -2,9 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Best-effort removal of credentials from text before it goes into a language model prompt (adapted from the
-confluence-search project). Uploaded documents can hold passwords, keys and tokens, and answers get displayed and copied,
-so obvious secrets are masked first. This catches common shapes only; it is not a guarantee that no secret survives.
+Best-effort masking of credentials (passwords, keys, tokens) in text before it reaches a model or an answer: common
+shapes only, not a guarantee.
 """
 
 import re

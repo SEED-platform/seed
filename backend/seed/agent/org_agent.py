@@ -2,12 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Answers portfolio questions ("which buildings have an EUI over 100?") by turning them into a filter of the inventory grid.
-
-The model never writes queries. It picks fields from the organization's own list and operators from a fixed set, and replies
-with JSON. That plan is validated, relative words ("large" -> the top 10%) are resolved to numbers over the buildings the user
-may see, and the filter runs through `InventoryFilter`, as the grid's does. The model then summarizes computed facts. The
-answer carries the filter model (the format of `FilterGroup.query_dict`) so the grid can show the same buildings.
+Answers portfolio questions by filtering the inventory: the model picks fields and operators from fixed lists (it never
+writes queries), and SEED validates the plan, turns relative words into numbers and filters through `InventoryFilter`.
 """
 
 import json
@@ -387,8 +383,6 @@ class OrgAgent:
         self.llm = llm
         self.meter = meter
 
-    # --- planning ----------------------------------------------------------------------------
-
     def plan(self, llm: LanguageModel, question: str, history: Sequence[dict], fields: dict[str, Field]) -> Plan:
         system = PLAN_SYSTEM.format(fields=fields_text(fields), percent=DEFAULT_PERCENT)
         messages = [{"role": "system", "content": system}, *history[-4:], {"role": "user", "content": question}]
@@ -399,8 +393,6 @@ class OrgAgent:
                 raise
             reminder = {"role": "user", "content": f"{exc} Reply again with the JSON only, using only the listed field ids."}
             return parse_plan(llm.chat([*messages, reminder], max_tokens=500), fields)
-
-    # --- resolving relative terms --------------------------------------------------------------
 
     def resolve(self, plan: Plan, views, organization: Organization, cycle: Cycle) -> Resolved:
         """Turn the plan's conditions into grid conditions and metric ranges, with percentages made into numbers"""
@@ -476,8 +468,6 @@ class OrgAgent:
             )
         resolved.assumptions.extend(note for note in notes if note not in resolved.assumptions)
         return data
-
-    # --- running -----------------------------------------------------------------------------
 
     def match(self, views, resolved: Resolved, organization: Organization, columns: list[dict]) -> list[tuple[int, int]]:
         """(view id, property id) of the views matching the grid conditions and every metric range"""

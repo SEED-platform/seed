@@ -2,9 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Counts the tokens the SEED Agent spends, so administrators can see which organizations and users use it. A meter adds up the
-calls to the model server made for one question (or for reading one document) and records them once, as a row of AgentUsage
-for the organization and the user. Only counts are kept, never prompts or answers.
+Counts the tokens the agent spends for each question or document, records them once per organization and user (counts
+only), and checks the organization's monthly budget.
 """
 
 import logging

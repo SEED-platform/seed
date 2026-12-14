@@ -2,11 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Client for an OpenAI-compatible model server (LM Studio, Ollama, llama.cpp, vLLM, a cloud endpoint).
-
-Prompts carry text from SEED's database, so this module is the one place that decides where that text may go: to a
-server on this computer, a private host listed in `SEED_AGENT_ALLOW_HTTP_HOSTS`, or an https host listed in
-`SEED_AGENT_ALLOWED_HOSTS`. Environment proxy settings are ignored so a proxy can never carry the traffic somewhere else.
+Client for an OpenAI-compatible model server, and the one place that decides where SEED text may go (`host_policy`): this
+computer, a listed private http host, or a listed https host. Proxy settings are ignored.
 """
 
 import hashlib
@@ -31,11 +28,9 @@ logger = logging.getLogger(__name__)
 
 # Models trained with task prefixes need them for good retrieval; others get the text unchanged
 EMBEDDING_PREFIXES = {"nomic": ("search_document: ", "search_query: ")}
-# Chat models that think before they answer, and the marker their chat template reads at the end of the question to keep that
-# thinking short. LM Studio ignores `reasoning_effort` and chat-template options for them, so the marker is the only switch.
+# Markers some thinking models read to keep their thinking short (LM Studio ignores `reasoning_effort` for them)
 LOW_EFFORT_MARKERS = {"granite-4.2": "{reasoning effort: low}"}
-# Causes of an HTTP error that a model server names in its reply, found by their wording: (label, wordings, what to tell the user).
-# The server's own text is never kept, since it can echo the prompt: only these fixed sentences are shown
+# HTTP errors recognized by their wording, shown as these fixed sentences (the server's own text can echo the prompt)
 KNOWN_SERVER_ERRORS = (
     (
         "context",
@@ -48,7 +43,7 @@ KNOWN_SERVER_ERRORS = (
         "The model is not loaded or could not be loaded. Load it in the model server, and free memory if it is short.",
     ),
 )
-# Thinking counts against the token budget. A reply that used it all before answering is asked for again with this many times it
+# A reply that spent its whole token budget thinking is asked for again with this many times the budget
 THINKING_RETRY_FACTOR = 4
 HASHED_EMBEDDING_DIMENSIONS = 512
 _TOKEN = re.compile(r"[a-z0-9]+")
@@ -160,8 +155,6 @@ class AgentLLM:
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirects)
         self._chat_model = self.config.chat_model
 
-    # --- transport ---------------------------------------------------------------------------
-
     def _open(self, path: str, payload: dict | None = None, *, timeout: float | None = None):
         data = json.dumps(payload).encode() if payload is not None else None
         headers = {"Content-Type": "application/json"}
@@ -195,8 +188,6 @@ class AgentLLM:
         with self._open(path, payload, timeout=timeout) as response:
             return json.loads(response.read())
 
-    # --- models ------------------------------------------------------------------------------
-
     def list_models(self, *, timeout: float | None = None) -> list[str]:
         return [model["id"] for model in self._json("/models", timeout=timeout).get("data", [])]
 
@@ -208,8 +199,6 @@ class AgentLLM:
             raise AgentLLMError("The model server lists no chat model. Load one, or set SEED_AGENT_CHAT_MODEL.")
         self._chat_model = candidates[0]
         return self._chat_model
-
-    # --- embeddings --------------------------------------------------------------------------
 
     @property
     def embedding_id(self) -> str:
@@ -252,8 +241,6 @@ class AgentLLM:
             raise AgentBudgetExceededError(
                 "The organization has used its SEED Agent token budget for this month. A SEED administrator can raise it."
             )
-
-    # --- chat --------------------------------------------------------------------------------
 
     def _with_low_effort(self, messages: list[dict]) -> list[dict]:
         """The messages, with the marker that keeps a thinking model's hidden reasoning short on the last question, for models that read one"""
@@ -345,8 +332,6 @@ class AgentLLM:
             finally:
                 # Also when the reader stops early: the server has spent tokens on what it generated
                 self._meter_chat(messages, reply_characters, usage)
-
-    # --- status ------------------------------------------------------------------------------
 
     def status(self) -> dict:
         """What the model server offers, without raising when it is down"""

@@ -2,11 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Answers questions about one property from its record and the documents uploaded for it, citing what it relies on.
-
-The workflow follows confluence-search: the model rewrites the question into search queries, the property's passages are
-found with `retrieve`, and the model answers only from numbered sources. Events (`status`, `sources`, `token`, `done`,
-`error`) are yielded as the work progresses so the UI can show them.
+Answers questions about one property from its record, documents and BuildingSync files, citing numbered sources, and
+yields status, sources, token, done and error events as it works.
 """
 
 import json

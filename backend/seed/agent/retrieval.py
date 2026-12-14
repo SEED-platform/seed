@@ -2,11 +2,8 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-Finds the passages of one property's documents that bear on a question. Keyword search (PostgreSQL full text) and semantic
-search (cosine similarity of embeddings) each rank the passages, the rankings are fused with reciprocal rank fusion, and
-the best passages come back with their neighbours, merged into runs per document (the confluence-search pipeline).
-
-Data isolation: passages are only read through the property given, never by a client-supplied document or passage id.
+Finds a property's passages for a question: keyword and semantic rankings fused (reciprocal rank fusion), with
+neighbours merged into runs. Passages are read only through the property and view given, never by a client's id.
 """
 
 import os
