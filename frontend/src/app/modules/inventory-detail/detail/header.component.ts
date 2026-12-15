@@ -174,7 +174,7 @@ export class HeaderComponent implements OnInit, OnChanges {
       },
     )
 
-    if (this.salesforceEnabled && this.org?.bb_salesforce_enabled && isProperties) {
+    if (this.salesforceEnabled && this.org?.salesforce_enabled && isProperties) {
       sections.push({
         id: 'salesforce',
         heading: 'Salesforce',

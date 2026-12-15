@@ -122,20 +122,27 @@ describe('HeaderComponent', () => {
     })
 
     it('lists Salesforce, before UBID, only for properties of an organization with the Salesforce integration', async () => {
-      await setup({ org: { bb_salesforce_enabled: true } })
+      await setup({ org: { salesforce_enabled: true } })
       expect(sectionIds().slice(-3)).toEqual(['merge', 'salesforce', 'ubid'])
       expect(itemNames('salesforce')).toEqual(['Update'])
 
       TestBed.resetTestingModule()
-      await setup({ org: { bb_salesforce_enabled: false } })
+      await setup({ org: { salesforce_enabled: false } })
       expect(sectionIds()).not.toContain('salesforce')
 
       TestBed.resetTestingModule()
-      await setup({ org: { bb_salesforce_enabled: true }, salesforce: false })
+      await setup({ org: { salesforce_enabled: true }, salesforce: false })
       expect(sectionIds()).not.toContain('salesforce')
 
       TestBed.resetTestingModule()
-      await setup({ type: 'taxlots', org: { bb_salesforce_enabled: true } })
+      await setup({ type: 'taxlots', org: { salesforce_enabled: true } })
+      expect(sectionIds()).not.toContain('salesforce')
+    })
+
+    // bb_salesforce_enabled is for the portfolio summary's Salesforce features
+    it('leaves out Salesforce when only Building Benchmarking Salesforce is enabled', async () => {
+      await setup({ org: { salesforce_enabled: false, bb_salesforce_enabled: true } })
+
       expect(sectionIds()).not.toContain('salesforce')
     })
 
@@ -195,8 +202,9 @@ describe('HeaderComponent', () => {
 
     it('runs the action of the item that is clicked', async () => {
       await setup()
-      const openLabelsModal = spyOn(component, 'openLabelsModal')
-      const openUbidModal = spyOn(component, 'openUbidModal')
+      // vi.spyOn calls through by default, which would open a dialog
+      const openLabelsModal = vi.spyOn(component, 'openLabelsModal').mockReturnValue(undefined)
+      const openUbidModal = vi.spyOn(component, 'openUbidModal').mockReturnValue(undefined)
       const panel = await openMenu()
 
       const labelsGroup = panel.querySelector('[role="group"]')

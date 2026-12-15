@@ -323,5 +323,17 @@ describe('InventoryGridComponent server-side filtering', () => {
 
       expect(width('labels')).toBe(collapsed)
     })
+
+    it('is left out of auto-sizing', async () => {
+      const collapsed = width('labels')
+      // jsdom has no layout, so give the form that ag-grid measures cloned cells in a width
+      vi.spyOn(HTMLFormElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect)
+
+      component.gridApi.autoSizeAllColumns()
+      await fixture.whenStable()
+
+      expect(width('address_line_1_1')).toBeGreaterThan(300)
+      expect(width('labels')).toBe(collapsed)
+    })
   })
 })
