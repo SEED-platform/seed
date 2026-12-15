@@ -23,6 +23,8 @@
 
     @if (loading) {
       <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    } @else if (error) {
+      <seed-not-found [message]="t('There was a problem loading timeline events')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     } @else if (!timeline.length) {
       <seed-not-found [message]="t('No Timeline Events Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     } @else {

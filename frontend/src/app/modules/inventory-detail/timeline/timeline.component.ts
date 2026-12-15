@@ -1,14 +1,17 @@
 import { CommonModule } from '@angular/common'
+import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
-import type { OnInit } from '@angular/core'
+import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
-import { forkJoin, take } from 'rxjs'
-import type { Cycle, OrganizationUser, Scenario } from '@seed/api'
-import { CycleService, InventoryService, OrganizationService } from '@seed/api'
+import type { Observable } from 'rxjs'
+import { catchError, EMPTY, finalize, forkJoin, map, of, Subject, switchMap, takeUntil, tap } from 'rxjs'
+import type { OrganizationUser, Scenario } from '@seed/api'
+import { CycleService, InventoryService, OrganizationService, UserService } from '@seed/api'
 import { NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
+import { ErrorService } from '@seed/services'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './timeline.types'
 
@@ -18,20 +21,21 @@ import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './tim
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
-export class TimelineComponent implements OnInit {
+export class TimelineComponent implements OnDestroy, OnInit {
   private _cycleService = inject(CycleService)
+  private _errorService = inject(ErrorService)
   private _httpClient = inject(HttpClient)
   private _inventoryService = inject(InventoryService)
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
   private _transloco = inject(TranslocoService)
+  private _userService = inject(UserService)
+  private readonly _unsubscribeAll$ = new Subject<void>()
 
-  cycles: Cycle[] = []
   cycleNameById: Record<number, string> = {}
+  error = false
   loading = true
-  orgId: number
   orgUsers: OrganizationUser[] = []
-  propertyId: number
   sortDesc = false
   timeline: TimelineCycle[] = []
   type: InventoryType
@@ -54,34 +58,56 @@ export class TimelineComponent implements OnInit {
     this.viewId = parseInt(params?.get('id') ?? '0')
     this.type = (params?.get('type') as InventoryType) ?? 'properties'
 
-    this._organizationService.currentOrganization$.pipe().subscribe((org) => {
-      this.orgId = org.org_id
-      this.loadData()
+    // On a direct page load the cycles can arrive after the events, so keep listening for them
+    this._cycleService.cycles$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((cycles) => {
+      this.cycleNameById = cycles.reduce<Record<number, string>>((acc, c) => ({ ...acc, [c.id]: c.name }), {})
     })
+
+    this._userService.currentOrganizationId$
+      .pipe(
+        switchMap((orgId) => this.loadTimeline(orgId)),
+        takeUntil(this._unsubscribeAll$),
+      )
+      .subscribe()
   }
 
-  loadData(): void {
+  loadTimeline(orgId: number): Observable<TimelineEvent[]> {
     this.loading = true
-    forkJoin({
-      view: this._inventoryService.getView(this.orgId, this.viewId, this.type),
-      cycles: this._cycleService.cycles$.pipe(take(1)),
-      users: this._organizationService.getOrganizationUsers(this.orgId),
-    }).subscribe(({ view, cycles, users }) => {
-      const inventoryObj = this.type === 'taxlots' ? view.taxlot : view.property
-      this.propertyId = inventoryObj?.id
-      this.cycles = cycles
-      this.cycleNameById = cycles.reduce<Record<number, string>>((acc, c) => ({ ...acc, [c.id]: c.name }), {})
-      this.orgUsers = users
+    this.error = false
+    this.timeline = []
 
-      this._httpClient
-        .get<TimelineEventsResponse>(`/api/v3/${this.type}/${this.propertyId}/events/`, {
-          params: { organization_id: this.orgId },
-        })
-        .subscribe((response) => {
-          this.buildTimeline(response.data ?? [])
-          this.loading = false
-        })
-    })
+    return forkJoin({
+      view: this._inventoryService.getView(orgId, this.viewId, this.type),
+      // Users only add names to the events, so show the timeline without them if they fail
+      users: this._organizationService.getOrganizationUsers(orgId).pipe(catchError(() => of<OrganizationUser[]>([]))),
+    }).pipe(
+      switchMap(({ view, users }) => {
+        this.orgUsers = users
+        const inventoryId = this.type === 'taxlots' ? view.taxlot?.id : view.property?.id
+        return this.getEvents(orgId, inventoryId)
+      }),
+      tap((events) => {
+        this.buildTimeline(events)
+      }),
+      // The services already reported the error
+      catchError(() => {
+        this.error = true
+        return EMPTY
+      }),
+      finalize(() => {
+        this.loading = false
+      }),
+    )
+  }
+
+  getEvents(orgId: number, inventoryId: number): Observable<TimelineEvent[]> {
+    const url = `/api/v3/${this.type}/${inventoryId}/events/`
+    return this._httpClient.get<TimelineEventsResponse>(url, { params: { organization_id: orgId } }).pipe(
+      map(({ data }) => data ?? []),
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching timeline events'))
+      }),
+    )
   }
 
   buildTimeline(events: TimelineEvent[]): void {
@@ -133,5 +159,10 @@ export class TimelineComponent implements OnInit {
 
   hasMeasures(scenarios: Scenario[]): boolean {
     return scenarios?.some((s) => s.measures?.length > 0)
+  }
+
+  ngOnDestroy(): void {
+    this._unsubscribeAll$.next()
+    this._unsubscribeAll$.complete()
   }
 }
