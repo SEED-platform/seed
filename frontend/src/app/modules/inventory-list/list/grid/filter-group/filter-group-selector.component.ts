@@ -85,6 +85,14 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
     }
   }
 
+  // Without applying it, e.g., for another organization, whose filter groups and labels are its own
+  reset(): void {
+    this.selectedFilterGroupId = null
+    this.selectedFilterGroup = null
+    this.modified = false
+    this._clearLabels()
+  }
+
   markModified(): void {
     if (this.selectedFilterGroup) {
       this.modified = true
@@ -267,10 +275,14 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
     this._emitLabelSelections()
   }
 
-  private _clearFilters(): void {
+  private _clearLabels(): void {
     this.andLabels = []
     this.orLabels = []
     this.excludeLabels = []
+  }
+
+  private _clearFilters(): void {
+    this._clearLabels()
     this.filterGroupApplied.emit(null)
     this._emitLabelSelections()
   }

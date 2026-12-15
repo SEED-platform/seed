@@ -107,7 +107,6 @@ export class InventoryGridComponent implements OnChanges {
   @Output() gridReady = new EventEmitter<GridApi>()
   @Output() selectionChanged = new EventEmitter<null>()
   @Output() selectAllMatching = new EventEmitter<void>()
-  @Output() gridReset = new EventEmitter<null>()
   private _configService = inject(ConfigService)
   private _organizationService = inject(OrganizationService)
   private _router = inject(Router)
@@ -118,7 +117,6 @@ export class InventoryGridComponent implements OnChanges {
   darkMode: boolean
   // rowHeight trims ~3px off the top and bottom of the default 42px row so more records fit on screen
   gridTheme$ = this._configService.gridTheme$.pipe(map((theme) => theme.withParams({ cellHorizontalPadding: 8, rowHeight: 36 })))
-  showAccessLevelInstances = true
   labelsExpanded = false
 
   readonly gridContext = {
@@ -251,12 +249,13 @@ export class InventoryGridComponent implements OnChanges {
     }))
   }
 
-  toggleAccessLevelInstances() {
-    this.showAccessLevelInstances = !this.showAccessLevelInstances
-    if (this.gridApi) {
-      const names = (this.accessLevelNames ?? []).slice(1)
-      this.gridApi.setColumnsVisible(names, this.showAccessLevelInstances)
-    }
+  // The user's setting, which the page changes
+  get showAccessLevelInstances(): boolean {
+    return !this.userSettings?.hideAccessLevels
+  }
+
+  showAccessLevelColumns(show: boolean) {
+    this.gridApi?.setColumnsVisible((this.accessLevelNames ?? []).slice(1), show)
   }
 
   toggleLabels(): void {
@@ -295,7 +294,7 @@ export class InventoryGridComponent implements OnChanges {
       headerComponent: CellHeaderMenuComponent,
       headerComponentParams: {
         currentUser: this.currentUser,
-        // The page's settings which each save replaces
+        // The page's settings, which it can replace
         getUserSettings: () => this.userSettings,
         type: this.type,
       },

@@ -1,10 +1,15 @@
+import { HttpClient } from '@angular/common/http'
 import { Injector } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { ActivatedRoute } from '@angular/router'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
-import { of, Subject } from 'rxjs'
+import { BehaviorSubject, map, NEVER, of, Subject, throwError } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
-import type { FilterGroup } from '@seed/api'
+import type { CurrentUser, Cycle, FilterGroup, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
+import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, UserService } from '@seed/api'
+import { ErrorService } from '@seed/services'
+import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { Profile } from 'app/modules/inventory'
 import { FilterGroupSelectorComponent, FilterSortChipsComponent, InventoryGridControlsComponent } from './grid'
@@ -119,6 +124,409 @@ describe('InventoryComponent saved sorts', () => {
   })
 })
 
+describe('InventoryComponent saved pins', () => {
+  it("shows them on the load's columns, and keeps the profile's pins for resetting the grid", () => {
+    const applyColumnState = vi.fn().mockName('GridApi.applyColumnState')
+    const component: InventoryComponent = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      _injector: TestBed.inject(Injector),
+      type: 'properties',
+      columnDefs: [
+        { field: 'address_line_1_1', pinned: 'left' },
+        { field: 'site_eui_2', pinned: null },
+        { field: 'city_4', pinned: 'left' },
+      ],
+      gridApi: { applyColumnState },
+      userSettings: { pins: { properties: { left: ['site_eui_2'], right: ['city_4'] } } },
+    })
+
+    component.setPins()
+    expect(component.columnDefs).toStrictEqual([
+      { field: 'address_line_1_1', pinned: 'left' },
+      { field: 'site_eui_2', initialPinned: null },
+      { field: 'city_4', initialPinned: 'left' },
+    ])
+    // The grid doesn't have this load's columns yet
+    expect(applyColumnState).not.toHaveBeenCalled()
+
+    TestBed.tick()
+    expect(applyColumnState).toHaveBeenCalledExactlyOnceWith({
+      state: [
+        { colId: 'site_eui_2', pinned: 'left' },
+        { colId: 'city_4', pinned: 'right' },
+      ],
+    })
+  })
+})
+
+describe('InventoryComponent access levels', () => {
+  let component: InventoryComponent
+  let showAccessLevelColumns: Mock
+  // Each save's organization user, organization, and choice, and its response
+  let saves: { ids: number[]; hide: boolean; response$: Subject<OrganizationUserResponse> }[]
+
+  const respond = (save: number) => {
+    saves[save].response$.next({} as OrganizationUserResponse)
+    saves[save].response$.complete()
+  }
+
+  beforeEach(() => {
+    showAccessLevelColumns = vi.fn().mockName('InventoryGridComponent.showAccessLevelColumns')
+    saves = []
+    const settings: OrganizationUserSettings = {}
+    // Without Angular, which these handlers don't use
+    component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      accessLevelNames: ['Root', 'Campus', 'Building'],
+      currentUser: { org_id: 1, org_user_id: 9, settings },
+      gridComponent: { showAccessLevelColumns },
+      orgId: 1,
+      userSettings: settings,
+      _accessLevelsToggled$: new Subject<CurrentUser>(),
+      _organizationService: {
+        updateOrganizationUser: (orgUserId: number, orgId: number, { hideAccessLevels: hide }: OrganizationUserSettings) => {
+          const response$ = new Subject<OrganizationUserResponse>()
+          saves.push({ ids: [orgUserId, orgId], hide, response$ })
+          return response$
+        },
+      },
+      _unsubscribeAll$: new Subject<void>(),
+    })
+    component.saveToggledAccessLevels()
+  })
+
+  it('shows the levels below the root as columns, until the user hides them', () => {
+    expect(component.accessLevelColumnNames).toEqual(['Campus', 'Building'])
+    expect(component.accessLevelsShown).toBe(true)
+  })
+
+  it('hides them, and saves that', () => {
+    component.onToggleAccessLevelInstances()
+
+    expect(component.accessLevelsShown).toBe(false)
+    expect(showAccessLevelColumns).toHaveBeenCalledExactlyOnceWith(false)
+    expect(saves.map(({ ids, hide }) => ({ ids, hide }))).toEqual([{ ids: [9, 1], hide: true }])
+  })
+
+  it('shows them again', () => {
+    component.userSettings.hideAccessLevels = true
+
+    component.onToggleAccessLevelInstances()
+
+    expect(component.accessLevelsShown).toBe(true)
+    expect(showAccessLevelColumns).toHaveBeenCalledExactlyOnceWith(true)
+    expect(saves.map(({ hide }) => hide)).toEqual([false])
+  })
+
+  it('saves quick choices one at a time, so that the last one is saved last, even after leaving the page', () => {
+    component.onToggleAccessLevelInstances()
+    component.onToggleAccessLevelInstances()
+    component.ngOnDestroy()
+    expect(saves.map(({ hide }) => hide)).toEqual([true])
+
+    respond(0)
+    expect(saves.map(({ hide }) => hide)).toEqual([true, false])
+  })
+
+  it("waits for the organization's settings", () => {
+    // After switching, until the new organization's load
+    component.orgId = 2
+    component.onToggleAccessLevelInstances()
+    component.currentUser = undefined
+    component.onToggleAccessLevelInstances()
+
+    expect(showAccessLevelColumns).not.toHaveBeenCalled()
+    expect(saves).toEqual([])
+  })
+
+  it('still saves the next choice after a failed save', () => {
+    component.onToggleAccessLevelInstances()
+    saves[0].response$.error(new Error('Bad Gateway'))
+    component.onToggleAccessLevelInstances()
+
+    expect(saves.map(({ hide }) => hide)).toEqual([true, false])
+  })
+
+  it('has no access level columns for an organization with only a root level', () => {
+    component.accessLevelNames = ['Root']
+    expect(component.accessLevelColumnNames).toEqual([])
+  })
+})
+
+describe('InventoryComponent saved settings', () => {
+  let component: InventoryComponent
+  let currentUser$: BehaviorSubject<CurrentUser>
+  let currentOrganizationId$: BehaviorSubject<number>
+  // The inventory requests, which wait for each test to load them
+  let loads: { params: URLSearchParams; data: Record<string, unknown>; load: () => void }[]
+  let loadedFilters: unknown
+  let applyColumnState: Mock
+  // The saves' bodies, and responses as the server sends them once told to
+  let saves: { url: string; settings: OrganizationUserSettings; respond: () => void; fail: () => void }[]
+
+  const cyclesOf = (orgId: number) => [orgId * 10, orgId * 10 + 1].map((id) => ({ id, organization: orgId }) as Cycle)
+  const profilesOf = (orgId: number) =>
+    ['Alpha', 'Zeta'].map((name, i) => ({ id: orgId * 1000 + i, name, inventory_type: 0, columns: [] }) as unknown as Profile)
+  const userOf = (orgId: number, settings: OrganizationUserSettings) =>
+    ({
+      id: 1,
+      org_id: orgId,
+      org_user_id: orgId * 100,
+      settings: {
+        cycleId: orgId * 10,
+        filters: { properties: {}, taxlots: {} },
+        profile: { list: { properties: orgId * 1000 + 1, taxlots: null } },
+        sorts: { properties: [], taxlots: [] },
+        ...settings,
+      },
+    }) as CurrentUser
+  // As the organization selector does
+  const startSwitchTo = (user: CurrentUser) => {
+    currentUser$.next(user)
+    currentOrganizationId$.next(user.org_id)
+  }
+  const switchTo = (user: CurrentUser) => {
+    startSwitchTo(user)
+    loads.at(-1).load()
+    TestBed.tick()
+  }
+
+  beforeEach(() => {
+    saves = []
+    loads = []
+    loadedFilters = undefined
+    applyColumnState = vi.fn().mockName('GridApi.applyColumnState')
+    currentUser$ = new BehaviorSubject(userOf(1, {}))
+    currentOrganizationId$ = new BehaviorSubject(1)
+    const put = (url: string, { settings }: { settings: OrganizationUserSettings }) => {
+      const response$ = new Subject<OrganizationUserResponse>()
+      const body = structuredClone(settings)
+      const respond = () => {
+        response$.next({ data: { settings: structuredClone(body) } } as OrganizationUserResponse)
+        response$.complete()
+      }
+      const fail = () => {
+        response$.error(new Error('Bad Gateway'))
+      }
+      saves.push({ url, settings: body, respond, fail })
+      return response$
+    }
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([['type', 'properties']]) } } },
+        { provide: ColumnService, useValue: { propertyColumns$: of([]) } },
+        {
+          provide: CycleService,
+          useValue: { cycles$: currentOrganizationId$.pipe(map((orgId) => cyclesOf(orgId))), getCycles: () => undefined },
+        },
+        { provide: ErrorService, useValue: { handleError: (error: Error) => throwError(() => error) } },
+        { provide: GroupsService, useValue: {} },
+        { provide: HttpClient, useValue: { get: () => NEVER, put } },
+        {
+          provide: InventoryService,
+          useValue: {
+            getAgInventory: (query: string, data: Record<string, unknown>) => {
+              const response$ = new Subject<unknown>()
+              const params = new URLSearchParams(query)
+              // Columns are the organization's own, unlike its access levels
+              const column_defs = [{ field: `city_${params.get('organization_id')}` }]
+              loads.push({
+                params,
+                data,
+                load: () => {
+                  response$.next({ results: [{ cycle: params.get('cycle') }], column_defs })
+                  response$.complete()
+                },
+              })
+              return response$
+            },
+            // The previous organization's, until the service has the new organization
+            getColumnListProfile: (id: number) => of(profilesOf(Math.floor(id / 1000)).find((profile) => profile.id === id)),
+            getColumnListProfiles: () => of(profilesOf(currentOrganizationId$.value)),
+          },
+        },
+        { provide: LabelService, useValue: { labels$: of([]), getInventoryLabels: () => of([]) } },
+        { provide: SnackBarService, useValue: {} },
+        { provide: UserService, useValue: { currentUser$, currentOrganizationId$ } },
+      ],
+    })
+    component = TestBed.runInInjectionContext(() => new InventoryComponent())
+    component.gridApi = {
+      applyColumnState,
+      isDestroyed: () => false,
+      setFilterModel: (model: unknown) => (loadedFilters = model),
+      setGridOption: () => undefined,
+    } as unknown as GridApi
+    component.ngOnInit()
+  })
+
+  it("uses and saves each organization's own settings after switching organizations", () => {
+    loads[0].load()
+    component.onToggleAccessLevelInstances()
+    component.onCycleChange(11)
+    component.onProfileChange(1000)
+    for (const { respond } of saves) respond()
+    switchTo(userOf(2, { hideAccessLevels: false }))
+
+    expect(component.accessLevelsShown).toBe(true)
+    expect([component.cycleId, component.profileId]).toEqual([20, 2001])
+    expect(loads.at(-1).params.get('cycle')).toBe('20')
+
+    saves = []
+    component.onFilterSortChange({ filters: { city_2: { filter: 'Denver' } }, sorts: [] })
+    expect(saves).toHaveLength(1)
+    const [{ url, settings }] = saves
+    expect(url).toContain('/200/?organization_id=2')
+    expect([settings.cycleId, settings.hideAccessLevels, settings.profile.list.properties]).toEqual([20, false, 2001])
+  })
+
+  it('saves a waiting choice for the organization it was made in, even after switching', () => {
+    loads[0].load()
+    component.onToggleAccessLevelInstances()
+    component.onToggleAccessLevelInstances()
+    switchTo(userOf(2, { hideAccessLevels: true }))
+    saves[0].respond()
+
+    expect(saves.map(({ url, settings }) => [url, settings.hideAccessLevels])).toEqual([
+      ['/api/v4/organization_users/100/?organization_id=1', true],
+      ['/api/v4/organization_users/100/?organization_id=1', false],
+    ])
+  })
+
+  it("clears the previous organization's filters from the grid, which keeps one on an access level of the same name", () => {
+    component.accessLevelNames = ['Root', 'Building']
+    loads[0].load()
+    component.onFilterSortChange({ filters: { Building: { filter: 'North' } }, sorts: [] })
+    switchTo(userOf(2, {}))
+
+    expect(loadedFilters).toEqual({})
+  })
+
+  it("starts the new organization's list without the previous one's page, labels, filter group, or selected rows", () => {
+    const reset = vi.fn().mockName('FilterGroupSelectorComponent.reset')
+    component.filterGroupSelector = { reset } as unknown as FilterGroupSelectorComponent
+    loads[0].load()
+    reset.mockClear()
+    component.onLabelSelectionsChanged({ andLabels: [5], orLabels: [], excludeLabels: [] })
+    component.page = 3
+    component.selectedViewIds = [7]
+    component.selectedStateIds = [8]
+    startSwitchTo(userOf(2, {}))
+    // Nor its rows until the new ones load, which could otherwise be selected
+    expect([component.rowData, component.inventory, component.pagination]).toEqual([[], [], undefined])
+
+    const { params, data } = loads.at(-1)
+    expect([params.get('page'), data.include_view_ids]).toEqual(['1', undefined])
+    expect([component.selectedViewIds, component.selectedStateIds]).toEqual([[], []])
+    expect(reset).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads once for each change, including after switching organizations', () => {
+    loads[0].load()
+    switchTo(userOf(2, {}))
+    loads = []
+    saves = []
+
+    component.onPageChange(2)
+    expect(saves).toHaveLength(1)
+    saves[0].respond()
+    expect(loads).toHaveLength(1)
+  })
+
+  it('keeps the rows of the latest load when an older one ends after it', () => {
+    loads[0].load()
+    startSwitchTo(userOf(2, {}))
+    component.onCycleChange(21)
+    saves[0].respond()
+    const [, saved, chosen] = loads
+    chosen.load()
+    saved.load()
+
+    expect(component.rowData).toEqual([{ cycle: '21' }])
+  })
+
+  it('still loads later changes when a label chosen during the first load replaces that load', () => {
+    component.onLabelSelectionsChanged({ andLabels: [], orLabels: [5], excludeLabels: [] })
+    for (const { load } of loads) load()
+
+    component.onPageChange(2)
+    expect(saves).toHaveLength(1)
+  })
+
+  it("keeps a profile chosen just before another change, whose refresh doesn't wait for its details", () => {
+    loads[0].load()
+    const getColumnListProfile = vi.spyOn(TestBed.inject(InventoryService), 'getColumnListProfile').mockReturnValue(NEVER)
+    component.onProfileChange(1000)
+    component.onPageChange(2)
+
+    expect(getColumnListProfile.mock.calls).toEqual([[1000], [1000]])
+    expect(component.userSettings.profile.list.properties).toBe(1000)
+  })
+
+  it('still loads the next change after a failed save', () => {
+    loads[0].load()
+    component.onPageChange(2)
+    saves[0].fail()
+    component.onPageChange(3)
+    saves[1].respond()
+
+    expect(loads.at(-1).params.get('page')).toBe('3')
+  })
+
+  it('shows the saved pins after every load, since its column defs clear them', () => {
+    component.userSettings.pins = { properties: { left: ['city_1'], right: [] } }
+    loads[0].load()
+    TestBed.tick()
+    expect(applyColumnState).toHaveBeenCalledTimes(1)
+
+    component.onPageChange(2)
+    saves[0].respond()
+    loads[1].load()
+    TestBed.tick()
+    expect(applyColumnState).toHaveBeenCalledTimes(2)
+    expect(applyColumnState).toHaveBeenLastCalledWith({ state: [{ colId: 'city_1', pinned: 'left' }] })
+  })
+
+  it("doesn't load a cycle or profile chosen before switching organizations during the first load", () => {
+    component.onCycleChange(11)
+    component.onProfileChange(1000)
+    switchTo(userOf(2, {}))
+
+    expect([component.cycleId, component.profileId]).toEqual([20, 2001])
+    expect(saves).toEqual([])
+  })
+
+  it('loads the cycle and profile chosen during the first load', () => {
+    component.onCycleChange(11)
+    component.onProfileChange(1000)
+    loads[0].load()
+    for (const { respond } of saves) respond()
+
+    expect(loads.at(-1).params.get('cycle')).toBe('11')
+    expect(component.profileId).toBe(1000)
+  })
+
+  it('keeps changes in the copy that the next page uses, including those after a save', () => {
+    loads[0].load()
+    component.onToggleAccessLevelInstances()
+    saves[0].respond()
+    component.onFilterSortChange({ filters: { city_1: { filter: 'Denver' } }, sorts: ['city_1'] })
+    component.userSettings.cycleId = 11
+
+    const { settings } = currentUser$.value
+    expect([settings.hideAccessLevels, settings.cycleId]).toEqual([true, 11])
+    expect([settings.filters.properties, settings.sorts.properties]).toEqual([{ city_1: { filter: 'Denver' } }, ['city_1']])
+  })
+
+  it("keeps a change made during a save, rather than the save's older settings", () => {
+    loads[0].load()
+    component.onToggleAccessLevelInstances()
+    component.onFilterSortChange({ filters: { city_1: { filter: 'Denver' } }, sorts: [] })
+    saves[0].respond()
+
+    expect(component.filters).toEqual({ city_1: { filter: 'Denver' } })
+  })
+})
+
 describe('InventoryComponent filter and sort changes', () => {
   const filters = {
     address_line_1_1: { filterType: 'text', type: 'contains', filter: 'Main' },
@@ -131,6 +539,7 @@ describe('InventoryComponent filter and sort changes', () => {
     // Without Angular, which these handlers don't use
     component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
       type: 'properties',
+      currentUser: {},
       page: 3,
       accessLevelNames: ['Root', 'Building'],
       columnDefs: [{ field: 'address_line_1_1' }, { field: 'site_eui_2' }],
@@ -263,9 +672,10 @@ describe('InventoryComponent filter and sort changes', () => {
           userSettings: component.userSettings,
         },
       )
-      // As the template routes them, apart from the grid's events
+      // As the template routes them, apart from the grid's events, and binds the page's settings
       chips.savedFilterSortRemoved.subscribe((filtersSorts) => {
         component.onFilterSortChange(filtersSorts)
+        chips.userSettings = component.userSettings
       })
 
       chips.removeFilter('removed_column_3')
@@ -366,6 +776,7 @@ describe('InventoryComponent filter and sort changes', () => {
       Object.assign(component, {
         _injector: TestBed.inject(Injector),
         _inventoryService: inventoryService,
+        _loadId: 0,
         _withLoadingOverlay: withLoadingOverlay(() => undefined),
         appliedLabels: [],
         chunk: 100,
