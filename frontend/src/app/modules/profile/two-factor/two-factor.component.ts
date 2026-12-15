@@ -34,6 +34,8 @@ export class ProfileTwoFactorComponent implements OnInit, OnDestroy {
   user: CurrentUser
   requiresOrg2fa = false
   orgsRequiring2fa = ''
+  // Translation keys for the current-method badge (displayed uppercase, so the visible text is unchanged)
+  readonly methodLabels: Record<TwoFactorMethod, string> = { disabled: 'Disabled', email: 'Email', token: 'Token' }
 
   methodForm = new FormGroup({
     method: new FormControl<TwoFactorMethod>('disabled', { nonNullable: true }),
@@ -107,7 +109,7 @@ export class ProfileTwoFactorComponent implements OnInit, OnDestroy {
   }
 
   resendTokenEmail(): void {
-    if (!confirm(`Resend a test email token to ${this.user.email}?`)) return
+    if (!confirm(this._transloco.translate('Resend a test email token to {{email}}?', { email: this.user.email }))) return
 
     this._twoFactorService
       .resendTokenEmail(this.user.org_id, this.user.email)

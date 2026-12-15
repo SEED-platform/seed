@@ -1,29 +1,36 @@
-<div class="relative mr-1 flex flex-col">
-  <mat-label class="text-sm text-secondary">Filter Group</mat-label>
+<div class="relative mr-1 flex flex-col" *transloco="let t">
+  <mat-label class="text-sm text-secondary">{{ t('Filter Group') }}</mat-label>
   <div class="flex h-8 items-center gap-1">
     <mat-select
       class="h-6 w-50 self-start rounded-sm border border-gray-500 bg-card p-3 text-sm"
       [(value)]="selectedFilterGroupId"
+      [aria-label]="t('Filter Group')"
+      [placeholder]="t('None')"
       (selectionChange)="onFilterGroupChange($event.value)"
-      placeholder="None"
     >
-      <mat-option class="text-sm" [value]="null">None</mat-option>
+      <mat-option class="text-sm" [value]="null">{{ t('None') }}</mat-option>
       @for (fg of filterGroups; track fg.id) {
         <mat-option class="text-sm" [value]="fg.id">{{ fg.name }}</mat-option>
       }
     </mat-select>
 
     @if (modified) {
-      <span class="text-xs text-warn" matTooltip="Filters have been modified">●</span>
+      <span
+        class="text-xs text-warn"
+        [attr.aria-label]="t('Filters have been modified')"
+        [matTooltip]="t('Filters have been modified')"
+        role="img"
+        >●</span
+      >
     }
 
     @if (isAliRoot) {
       <div class="flex items-center gap-2">
         <button
           class="size-8! min-w-0!"
-          [attr.aria-label]="'Save Filter Group' | transloco"
+          [attr.aria-label]="t('Save Filter Group')"
           [disabled]="!selectedFilterGroup || !modified"
-          [matTooltip]="'Save' | transloco"
+          [matTooltip]="t('Save')"
           (click)="saveFilterGroup()"
           mat-icon-button
         >
@@ -31,9 +38,9 @@
         </button>
         <button
           class="size-8! min-w-0!"
-          [attr.aria-label]="'Rename Filter Group' | transloco"
+          [attr.aria-label]="t('Rename Filter Group')"
           [disabled]="!selectedFilterGroup"
-          [matTooltip]="'Rename' | transloco"
+          [matTooltip]="t('Rename')"
           (click)="renameFilterGroup()"
           mat-icon-button
         >
@@ -41,9 +48,9 @@
         </button>
         <button
           class="size-8! min-w-0!"
-          [attr.aria-label]="'Delete Filter Group' | transloco"
+          [attr.aria-label]="t('Delete Filter Group')"
           [disabled]="!selectedFilterGroup"
-          [matTooltip]="'Delete' | transloco"
+          [matTooltip]="t('Delete')"
           (click)="deleteFilterGroup()"
           mat-icon-button
         >
@@ -51,8 +58,8 @@
         </button>
         <button
           class="size-8! min-w-0!"
-          [attr.aria-label]="'New Filter Group' | transloco"
-          [matTooltip]="'New Filter Group' | transloco"
+          [attr.aria-label]="t('New Filter Group')"
+          [matTooltip]="t('New Filter Group')"
           (click)="newFilterGroup()"
           mat-icon-button
         >
@@ -69,24 +76,24 @@
       type="button"
     >
       <mat-icon class="icon-size-5 text-blue-600!" [class.text-blue-800!]="hasLabelSelections" fontIcon="label" />
-      <span>Filter by labels</span>
+      <span>{{ t('Filter by labels') }}</span>
     </button>
   </div>
 
   <!-- Label filter panel (collapsible popover) -->
   @if (showLabelPanel && labels.length > 0) {
-    <div class="absolute top-full right-0 z-10 mt-1 w-96 rounded-sm border bg-white p-3 shadow-md dark:bg-gray-900" *transloco="let t">
+    <div class="absolute top-full right-0 z-10 mt-1 w-96 rounded-sm border bg-white p-3 shadow-md dark:bg-gray-900">
       <div class="mb-2 flex items-center justify-between">
-        <span class="text-sm font-semibold">Label Filters</span>
+        <span class="text-sm font-semibold">{{ t('Label Filters') }}</span>
         <button class="size-6! min-w-0!" [attr.aria-label]="t('Close')" (click)="showLabelPanel = false" mat-icon-button>
           <mat-icon class="icon-size-4" fontIcon="close" />
         </button>
       </div>
       <div class="grid grid-cols-[minmax(0,1fr)_5rem_5rem_5rem] gap-2 text-xs">
         <div></div>
-        <div class="text-center font-semibold">AND</div>
-        <div class="text-center font-semibold">OR</div>
-        <div class="text-center font-semibold">Exclude</div>
+        <div class="text-center font-semibold">{{ t('AND') }}</div>
+        <div class="text-center font-semibold">{{ t('OR') }}</div>
+        <div class="text-center font-semibold">{{ t('Exclude') }}</div>
       </div>
       <div class="max-h-48 overflow-y-auto">
         @for (label of labels; track label.id) {
@@ -97,7 +104,7 @@
             </div>
             <label class="flex cursor-pointer items-center justify-center text-xs">
               <input
-                [attr.aria-label]="label.name + ' AND'"
+                [attr.aria-label]="t('{{label}} AND', { label: label.name })"
                 [checked]="isLabelSelected(label.id, 'and')"
                 (change)="toggleLabel(label.id, 'and')"
                 type="checkbox"
@@ -105,7 +112,7 @@
             </label>
             <label class="flex cursor-pointer items-center justify-center text-xs">
               <input
-                [attr.aria-label]="label.name + ' OR'"
+                [attr.aria-label]="t('{{label}} OR', { label: label.name })"
                 [checked]="isLabelSelected(label.id, 'or')"
                 (change)="toggleLabel(label.id, 'or')"
                 type="checkbox"
@@ -113,7 +120,7 @@
             </label>
             <label class="flex cursor-pointer items-center justify-center text-xs">
               <input
-                [attr.aria-label]="label.name + ' Exclude'"
+                [attr.aria-label]="t('{{label}} Exclude', { label: label.name })"
                 [checked]="isLabelSelected(label.id, 'exclude')"
                 (change)="toggleLabel(label.id, 'exclude')"
                 type="checkbox"

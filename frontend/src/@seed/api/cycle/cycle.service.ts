@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, map, take, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -14,6 +15,7 @@ export class CycleService {
   private _userService = inject(UserService)
   private _snackBar = inject(SnackBarService)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private _cycles = new BehaviorSubject<Cycle[]>([])
   orgId: number
 
@@ -35,17 +37,15 @@ export class CycleService {
 
   fetchCycles(orgId: number): Observable<Cycle[]> {
     const url = `/api/v3/cycles/?organization_id=${orgId}`
-    return this._httpClient
-      .get<CyclesResponse>(url)
-      .pipe(
-        map(({ cycles }) => cycles),
-        tap((cycles) => {
-          this._cycles.next(cycles)
-        }),
-        catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching cycles')
-        }),
-      )
+    return this._httpClient.get<CyclesResponse>(url).pipe(
+      map(({ cycles }) => cycles),
+      tap((cycles) => {
+        this._cycles.next(cycles)
+      }),
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching cycles'))
+      }),
+    )
   }
 
   getCycle(orgId: number, cycleId: number): Observable<Cycle> {
@@ -54,7 +54,7 @@ export class CycleService {
       take(1),
       map(({ cycles }) => cycles),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching cycles')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching cycles'))
       }),
     )
   }
@@ -63,11 +63,11 @@ export class CycleService {
     const url = `/api/v3/cycles/?organization_id=${orgId}`
     return this._httpClient.post<CycleResponse>(url, data).pipe(
       tap((response) => {
-        this._snackBar.success(`Created Cycle ${response.cycles.name}`)
+        this._snackBar.success(this._transloco.translate('Created Cycle {{cycleName}}', { cycleName: response.cycles.name }))
         this.getCycles(orgId as number)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating cycle')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating cycle'))
       }),
     )
   }
@@ -76,11 +76,11 @@ export class CycleService {
     const url = `/api/v3/cycles/${id}/?organization_id=${orgId}`
     return this._httpClient.put<CycleResponse>(url, data).pipe(
       tap((response) => {
-        this._snackBar.success(`Updated Cycle ${response.cycles.name}`)
+        this._snackBar.success(this._transloco.translate('Updated Cycle {{cycleName}}', { cycleName: response.cycles.name }))
         this.getCycles(orgId as number)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating cycle')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating cycle'))
       }),
     )
   }
@@ -92,7 +92,7 @@ export class CycleService {
         this.getCycles(orgId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting cycle')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting cycle'))
       }),
     )
   }

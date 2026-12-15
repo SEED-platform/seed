@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing'
 import { Subject } from 'rxjs'
 import { ErrorService } from '@seed/services/error/error.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { UserService } from '../user'
 import { ColumnService } from './column.service'
 import type { Column } from './column.types'
@@ -18,6 +19,7 @@ describe('ColumnService organization context', () => {
   beforeEach(() => {
     organizationId$ = new Subject<number>()
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

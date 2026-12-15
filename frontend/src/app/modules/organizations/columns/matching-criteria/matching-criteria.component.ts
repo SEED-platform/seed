@@ -2,12 +2,13 @@ import { Location } from '@angular/common'
 import { ChangeDetectionStrategy, Component, inject, type OnDestroy, ViewEncapsulation } from '@angular/core'
 import { FormControl, FormGroup } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoService } from '@jsverse/transloco'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, Subject, takeUntil, tap } from 'rxjs'
 import { type Column, ColumnService, type Organization, OrganizationService } from '@seed/api'
 import { SharedImports } from '@seed/directives'
 import { ConfigService } from '@seed/services'
-import { naturalSort } from '@seed/utils'
+import { escapeHtml, naturalSort } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory'
 import { ConfirmModalComponent } from './modal/confirm-modal.component'
 
@@ -25,6 +26,7 @@ export class MatchingCriteriaComponent implements OnDestroy {
   protected _organizationService = inject(OrganizationService)
   protected readonly _unsubscribeAll$ = new Subject<void>()
   private _dialog = inject(MatDialog)
+  private _transloco = inject(TranslocoService)
   availableColumns: Column[]
   addForm = new FormGroup({ columnToAdd: new FormControl<number>(null) })
   columnDefsCurrent: ColDef[] = []
@@ -75,22 +77,25 @@ export class MatchingCriteriaComponent implements OnDestroy {
   setColDefs() {
     this.columnDefsCurrent = [
       { field: 'id', hide: true },
-      { field: 'display_name', headerName: 'Column Name' },
+      { field: 'display_name', headerName: this._transloco.translate('Column Name') },
       ...(this.isLocked
-        ? [{ field: 'status', headerName: 'Status', cellClass: 'text-secondary' }]
-        : [{ field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer }]),
+        ? [{ field: 'status', headerName: this._transloco.translate('Status'), cellClass: 'text-secondary' }]
+        : [{ field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer }]),
     ]
     this.columnDefsPending = [
       { field: 'id', hide: true },
-      { field: 'display_name', headerName: 'Column Name' },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer },
+      { field: 'display_name', headerName: this._transloco.translate('Column Name') },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
     ]
   }
 
-  actionRenderer = () => {
+  actionRenderer = ({ data }: { data?: { display_name: string } }) => {
+    const removeLabel = escapeHtml(this._transloco.translate('Remove {{name}}', { name: data?.display_name ?? '' }))
     return `
       <div class="flex gap-2 mt-2 align-center"">
-        <span class="material-icons cursor-pointer text-secondary" data-action="delete">clear</span>
+        <button type="button" class="flex" aria-label="${removeLabel}" data-action="delete">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
+        </button>
       </div>
     `
   }
@@ -101,7 +106,7 @@ export class MatchingCriteriaComponent implements OnDestroy {
       .map((column) => ({
         id: column.id,
         display_name: column.display_name,
-        ...(this.isLocked ? { status: 'Locked' } : {}),
+        ...(this.isLocked ? { status: this._transloco.translate('Locked') } : {}),
       }))
     this.rowDataPending = this.rowDataPending.filter((r) => !this.matchingColumns.some((c) => c.id === r.id))
   }
@@ -131,7 +136,7 @@ export class MatchingCriteriaComponent implements OnDestroy {
     if (event.colDef.field !== 'actions') return
 
     const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
+    const action = target.closest('[data-action]')?.getAttribute('data-action')
     if (!action) return
 
     const { id } = event.data as { id: string }
@@ -143,7 +148,7 @@ export class MatchingCriteriaComponent implements OnDestroy {
     if (event.colDef.field !== 'actions') return
 
     const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
+    const action = target.closest('[data-action]')?.getAttribute('data-action')
     if (!action) return
 
     const { id } = event.data as { id: number }
@@ -163,7 +168,7 @@ export class MatchingCriteriaComponent implements OnDestroy {
     this.pendingRemovals = this.pendingRemovals.filter((c) => c.id !== column.id)
     this.rowDataCurrent = [
       ...this.rowDataCurrent,
-      { id: column.id, display_name: column.display_name, ...(this.isLocked ? { status: 'Locked' } : {}) },
+      { id: column.id, display_name: column.display_name, ...(this.isLocked ? { status: this._transloco.translate('Locked') } : {}) },
     ]
   }
 

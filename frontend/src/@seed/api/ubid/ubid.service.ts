@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject, take, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -16,6 +17,7 @@ export class UbidService {
   private _ubids = new ReplaySubject<Ubid[]>()
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   ubids$ = this._ubids.asObservable()
 
@@ -33,7 +35,7 @@ export class UbidService {
           this._ubids.next(ubids)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching UBIDs')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching UBIDs'))
         }),
       )
       .subscribe()
@@ -44,10 +46,10 @@ export class UbidService {
     return this._httpClient.delete(url).pipe(
       tap(() => {
         this.list(orgId, viewId, type)
-        this._snackBar.success('UBID deleted successfully')
+        this._snackBar.success(this._transloco.translate('UBID deleted successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting UBID')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting UBID'))
       }),
     )
   }
@@ -57,10 +59,10 @@ export class UbidService {
     return this._httpClient.put<Ubid>(url, ubid_details).pipe(
       tap(() => {
         this.list(orgId, viewId, type)
-        this._snackBar.success('UBID updated successfully')
+        this._snackBar.success(this._transloco.translate('UBID updated successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating UBID')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating UBID'))
       }),
     )
   }
@@ -70,10 +72,10 @@ export class UbidService {
     return this._httpClient.post<Ubid>(url, ubid_details).pipe(
       tap(() => {
         this.list(orgId, viewId, type)
-        this._snackBar.success('UBID created successfully')
+        this._snackBar.success(this._transloco.translate('UBID created successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating UBID')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating UBID'))
       }),
     )
   }
@@ -87,7 +89,7 @@ export class UbidService {
     return this._httpClient.post<ValidateUbidResponse>(url, { ubid }).pipe(
       map(({ data }) => data.valid),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error validating UBID')
+        return this._errorService.handleError(error, this._transloco.translate('Error validating UBID'))
       }),
     )
   }
@@ -100,7 +102,7 @@ export class UbidService {
     }
     return this._httpClient.post<DecodeResults>(url, data).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching UBID decode results')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching UBID decode results'))
       }),
     )
   }
@@ -113,7 +115,7 @@ export class UbidService {
     }
     return this._httpClient.post<{ status: string }>(url, data).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error decoding UBIDs by ID')
+        return this._errorService.handleError(error, this._transloco.translate('Error decoding UBIDs by ID'))
       }),
     )
   }
@@ -123,7 +125,7 @@ export class UbidService {
     return this._httpClient.post<{ status: string; data: number }>(url, { ubid1, ubid2 }).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error comparing UBIDs')
+        return this._errorService.handleError(error, this._transloco.translate('Error comparing UBIDs'))
       }),
     )
   }
@@ -137,7 +139,7 @@ export class UbidService {
     return this._httpClient.post<{ status: string; data: Ubid[] }>(url, data).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching UBID models')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching UBID models'))
       }),
     )
   }

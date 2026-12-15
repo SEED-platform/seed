@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@
 import type { FormControl, FormGroup } from '@angular/forms'
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { RouterLink } from '@angular/router'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { finalize, take } from 'rxjs'
 import { Animations } from '@seed/animations'
 import type { Alert } from '@seed/components'
@@ -20,12 +20,13 @@ import { AuthService } from 'app/core/auth/auth.service'
   encapsulation: ViewEncapsulation.None,
   animations: Animations,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink],
+  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink, TranslocoDirective],
 })
 export class AuthResetPasswordComponent implements OnInit {
   private _authService = inject(AuthService)
   private _configService = inject(ConfigService)
   private _formBuilder = inject(FormBuilder)
+  private _transloco = inject(TranslocoService)
 
   alert: Alert
   resetPasswordForm: FormGroup<{
@@ -81,14 +82,14 @@ export class AuthResetPasswordComponent implements OnInit {
           // Set the alert
           this.alert = {
             type: 'success',
-            message: 'Your password has been reset.',
+            message: this._transloco.translate('Your password has been reset.'),
           }
         },
         error: (/* response */) => {
           // Set the alert
           this.alert = {
             type: 'error',
-            message: 'Something went wrong, please try again.',
+            message: this._transloco.translate('Something went wrong, please try again.'),
           }
         },
       })

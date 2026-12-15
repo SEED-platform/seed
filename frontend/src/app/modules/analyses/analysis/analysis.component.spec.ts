@@ -3,21 +3,29 @@ import { NO_ERRORS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { CellClickedEvent } from 'ag-grid-community'
 import { of } from 'rxjs'
 import type { AnalysesMessage, Analysis, View } from '@seed/api'
 import { AnalysisService, CycleService, MediaService, OrganizationService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AnalysisComponent } from './analysis.component'
 
 const failedAnalysis = { id: 3, name: 'Savings', service: 'BETTER', status: 'Failed', configuration: {} } as Analysis
-const failedMessage = { id: 1, analysis: 3, analysis_property_view: null, user_message: 'No properties met the requirements' } as AnalysesMessage
+const failedMessage = {
+  id: 1,
+  analysis: 3,
+  analysis_property_view: null,
+  user_message: 'No properties met the requirements',
+} as AnalysesMessage
 
 describe('AnalysisComponent', () => {
   const configure = (providers: { analysisService?: object; mediaService?: object; userService?: object }) => {
     return TestBed.configureTestingModule({
-      imports: [AnalysisComponent],
+      // Missing keys render without their params, so provide the one this spec checks
+      imports: [AnalysisComponent, getTranslocoTestingModule({ '{{service}} Analysis': '{{service}} Analysis' })],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '3' }) } } },
         { provide: AnalysisService, useValue: providers.analysisService ?? {} },
@@ -47,7 +55,7 @@ describe('AnalysisComponent', () => {
       getRunDuration: () => '',
     }
     await configure({ analysisService, userService: { currentOrganizationId$: of(1) } })
-      .overrideComponent(AnalysisComponent, { set: { imports: [CommonModule], schemas: [NO_ERRORS_SCHEMA] } })
+      .overrideComponent(AnalysisComponent, { set: { imports: [CommonModule, TranslocoDirective], schemas: [NO_ERRORS_SCHEMA] } })
       .compileComponents()
     const fixture = TestBed.createComponent(AnalysisComponent)
     fixture.detectChanges()

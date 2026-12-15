@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { MaterialImports } from '@seed/materials'
 import { ModalHeaderComponent } from '../modal'
 
@@ -8,7 +9,7 @@ import { ModalHeaderComponent } from '../modal'
   selector: 'seed-delete-modal',
   templateUrl: './delete-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent],
+  imports: [MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class DeleteModalComponent {
   private _dialogRef = inject(MatDialogRef<DeleteModalComponent>)

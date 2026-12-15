@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, forwardRef, inject, input } from '@angular/core'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { NavigationItem, VerticalNavigationComponent } from '@seed/components'
 import {
@@ -19,6 +20,7 @@ import { MaterialImports } from '@seed/materials'
   imports: [
     CommonModule,
     MaterialImports,
+    TranslocoDirective,
     VerticalNavigationBasicItemComponent,
     VerticalNavigationCollapsibleItemComponent,
     VerticalNavigationDividerItemComponent,

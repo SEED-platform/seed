@@ -3,6 +3,7 @@ import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import type { MatStepper } from '@angular/material/stepper'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { catchError, Subject, switchMap, takeUntil, tap } from 'rxjs'
@@ -19,7 +20,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-detail-sensor-readings-upload',
   templateUrl: './sensor-readings-upload.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, ProgressBarComponent],
+  imports: [AgGridAngular, CommonModule, MaterialImports, ProgressBarComponent, TranslocoDirective],
 })
 export class SensorReadingsUploadModalComponent implements OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -28,6 +29,7 @@ export class SensorReadingsUploadModalComponent implements OnDestroy {
   private _uploaderService = inject(UploaderService)
   private _sensorService = inject(SensorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   readonly allowedTypes = [
     'text/plain',
@@ -55,14 +57,14 @@ export class SensorReadingsUploadModalComponent implements OnDestroy {
 
   columnDefs: Record<string, ColDef[]> = {
     step2: [
-      { field: 'column_name', headerName: 'Column Name' },
-      { field: 'num_readings', headerName: 'Number of Readings' },
-      { field: 'exists', headerName: 'Exists' },
+      { field: 'column_name', headerName: this._transloco.translate('Column Name') },
+      { field: 'num_readings', headerName: this._transloco.translate('Number of Readings') },
+      { field: 'exists', headerName: this._transloco.translate('Exists') },
     ],
     step4: [
-      { field: 'column_name', headerName: 'Column Name' },
-      { field: 'num_readings', headerName: 'Number of Readings' },
-      { field: 'errors', headerName: 'Errors' },
+      { field: 'column_name', headerName: this._transloco.translate('Column Name') },
+      { field: 'num_readings', headerName: this._transloco.translate('Number of Readings') },
+      { field: 'errors', headerName: this._transloco.translate('Errors') },
     ],
   }
 
@@ -114,13 +116,13 @@ export class SensorReadingsUploadModalComponent implements OnDestroy {
     const { orgId, viewId, cycleId } = this.data
 
     const failureFn = () => {
-      this._snackBar.alert('File Upload Failed')
+      this._snackBar.alert(this._transloco.translate('File Upload Failed'))
     }
 
     const successFn = () => {
       this.completed[3] = true
       this._sensorService.listSensorUsage(orgId, viewId)
-      this._snackBar.success('Sensors uploaded successfully')
+      this._snackBar.success(this._transloco.translate('Sensors uploaded successfully'))
       this.importedReadings = this.progressBarObj.message as SensorReadingPreview[]
       setTimeout(() => {
         this.stepper.next()

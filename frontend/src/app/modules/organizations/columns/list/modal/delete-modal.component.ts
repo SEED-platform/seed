@@ -1,6 +1,7 @@
 import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, ProgressResponse } from '@seed/api'
 import { ColumnService } from '@seed/api'
@@ -14,13 +15,14 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-cycles-delete-modal',
   templateUrl: './delete-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, MaterialImports],
+  imports: [AlertComponent, MaterialImports, TranslocoDirective],
 })
 export class DeleteModalComponent implements OnDestroy {
   private _columnService = inject(ColumnService)
   private _uploaderService = inject(UploaderService)
   private _dialogRef = inject(MatDialogRef<DeleteModalComponent>)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   errorMessage: string
   inProgress = false
@@ -39,12 +41,12 @@ export class DeleteModalComponent implements OnDestroy {
     this.inProgress = true
     const successFn = () => {
       setTimeout(() => {
-        this._snackBar.success('Column deleted')
+        this._snackBar.success(this._transloco.translate('Column deleted'))
         this.close()
       }, 300)
     }
     const failureFn = () => {
-      this._snackBar.alert('Failed to delete column')
+      this._snackBar.alert(this._transloco.translate('Failed to delete column'))
       this.close()
     }
 

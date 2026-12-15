@@ -1,6 +1,7 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DOCUMENT, inject } from '@angular/core'
 import { FormsModule, ReactiveFormsModule } from '@angular/forms'
+import { TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
 import { UserService } from '@seed/api'
@@ -19,6 +20,7 @@ export class ProfileDeveloperComponent implements OnInit, OnDestroy {
   private _changeDetectorRef = inject(ChangeDetectorRef)
   private _document = inject(DOCUMENT)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
 
   user: CurrentUser
@@ -40,10 +42,10 @@ export class ProfileDeveloperComponent implements OnInit, OnDestroy {
     this._userService.generateApiKey().subscribe({
       error: (error) => {
         console.error('Error generating API key:', error)
-        this._snackBar.alert('Failed to generate new API key')
+        this._snackBar.alert(this._transloco.translate('Failed to generate new API key'))
       },
       complete: () => {
-        this._snackBar.success('New API Key Generated!')
+        this._snackBar.success(this._transloco.translate('New API Key Generated!'))
       },
     })
   }

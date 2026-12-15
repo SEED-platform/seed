@@ -22,7 +22,7 @@
           <h2>{% trans "Log in to SEED Platform™" %}</h2>
             <div class="login-or-create">
               <div>
-                <p>Existing account?</p>
+                <p>{% translate "Existing account?" %}</p>
                 <a href="{% url "landing:login" %}" class="btn btn-primary login-btn">{% trans "Sign in" %}</a>
               </div>
               {% if context.self_registration %}

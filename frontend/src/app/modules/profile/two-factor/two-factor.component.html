@@ -25,7 +25,7 @@
             [class.text-gray-700]="user.two_factor_method === 'disabled'"
             [class.dark:bg-gray-700]="user.two_factor_method === 'disabled'"
             [class.dark:text-gray-100]="user.two_factor_method === 'disabled'"
-            >{{ user.two_factor_method }}</span
+            >{{ t(methodLabels[user.two_factor_method]) }}</span
           >
         </div>
 

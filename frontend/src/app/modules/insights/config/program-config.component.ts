@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { RouterModule } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { finalize, Subject, take, tap } from 'rxjs'
 import type { Program, ProgramResponse, ProgramUpsertPayload } from '@seed/api'
@@ -18,12 +19,13 @@ import type { Organization } from 'app/modules/organizations/organizations.types
   selector: 'seed-program-config',
   templateUrl: './program-config.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, FormsModule, ReactiveFormsModule, RouterModule],
+  imports: [MaterialImports, ModalHeaderComponent, FormsModule, ReactiveFormsModule, RouterModule, TranslocoDirective],
 })
 export class ProgramConfigComponent implements OnInit, OnDestroy {
   private _dialogRef = inject(MatDialogRef<ProgramConfigComponent>)
   private _programService = inject(ProgramService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _unsubscribeAll$ = new Subject<void>()
 
   metricTypes = [
@@ -145,13 +147,13 @@ export class ProgramConfigComponent implements OnInit, OnDestroy {
       = (!values.actual_energy_column && values.target_energy_column) || (!values.actual_emission_column && values.target_emission_column)
 
     if ((!hasEnergyMetric && !hasEmissionMetric) || noEnergyMetricType || noEmissionMetricType) {
-      return 'A completed energy or emission metric is required'
+      return this._transloco.translate('A completed energy or emission metric is required')
     }
     if (actualEnergyNoTargetNotBoolean || actualEmissionNoTargetNotBoolean) {
-      return 'The actual energy or emission column must be boolean if no target column is selected'
+      return this._transloco.translate('The actual energy or emission column must be boolean if no target column is selected')
     }
     if (targetWithoutActual) {
-      return 'The actual energy or emission column must be included when a target column is selected'
+      return this._transloco.translate('The actual energy or emission column must be included when a target column is selected')
     }
     return null
   }

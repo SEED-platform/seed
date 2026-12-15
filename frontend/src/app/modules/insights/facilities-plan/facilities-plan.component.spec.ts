@@ -9,6 +9,7 @@ import type { Mock } from 'vitest'
 import type { Column, FacilitiesPlan, FacilitiesPlanRun, FacilitiesPlanRunProperty, SerializedColumn } from '@seed/api'
 import { ColumnService, FacilitiesPlanRunService, FacilitiesPlanService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { FacilitiesPlanComponent } from './facilities-plan.component'
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
@@ -143,10 +144,13 @@ describe('FacilitiesPlanComponent', () => {
     facilitiesPlanRuns$ = new BehaviorSubject([] as FacilitiesPlanRun[])
 
     getPropertiesSpy = vi.fn().mockName('getProperties').mockReturnValue(of(mockPropertiesResponse))
-    runSpy = vi.fn().mockName('run').mockReturnValue(of({ status: 'success' }))
+    runSpy = vi
+      .fn()
+      .mockName('run')
+      .mockReturnValue(of({ status: 'success' }))
 
     await TestBed.configureTestingModule({
-      imports: [FacilitiesPlanComponent],
+      imports: [FacilitiesPlanComponent, getTranslocoTestingModule()],
       providers: [
         {
           provide: FacilitiesPlanService,
@@ -160,13 +164,24 @@ describe('FacilitiesPlanComponent', () => {
             getProperties: getPropertiesSpy,
             run: runSpy,
             export: vi.fn().mockName('export').mockReturnValue(of(new Blob())),
-            getAllIds: vi.fn().mockName('getAllIds').mockReturnValue(of({ ids: [] })),
+            getAllIds: vi
+              .fn()
+              .mockName('getAllIds')
+              .mockReturnValue(of({ ids: [] })),
           },
         },
         { provide: UserService, useValue: { currentOrganizationId$: orgId$.asObservable() } },
         { provide: ColumnService, useValue: { propertyColumns$: new BehaviorSubject<Column[]>([]).asObservable() } },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
-        { provide: MatDialog, useValue: { open: vi.fn().mockName('open').mockReturnValue({ afterClosed: () => of(null) }) } },
+        {
+          provide: MatDialog,
+          useValue: {
+            open: vi
+              .fn()
+              .mockName('open')
+              .mockReturnValue({ afterClosed: () => of(null) }),
+          },
+        },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })

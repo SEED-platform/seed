@@ -231,7 +231,10 @@ describe('InventoryComponent filter and sort changes', () => {
 
       expect(refresh).toHaveBeenCalledTimes(1)
       expect(component.requestedFilterSorts).toEqual({ filters: { ...edited, ...hiddenFilters }, sorts: savedSorts })
-      expect(component.userSettings).toEqual({ filters: { properties: { ...edited, ...hiddenFilters } }, sorts: { properties: savedSorts } })
+      expect(component.userSettings).toEqual({
+        filters: { properties: { ...edited, ...hiddenFilters } },
+        sorts: { properties: savedSorts },
+      })
     })
 
     it('keeps the hidden sorts when a visible sort is removed, while a new sort replaces them', () => {
@@ -252,11 +255,14 @@ describe('InventoryComponent filter and sort changes', () => {
       gridApi.getFilterModel.mockImplementation(() => structuredClone(filters))
       gridApi.getColumnState.mockReturnValue([{ colId: 'site_eui_2', sort: 'asc' }])
       TestBed.configureTestingModule({ imports: [getTranslocoTestingModule()] })
-      const chips = Object.assign(TestBed.runInInjectionContext(() => new FilterSortChipsComponent()), {
-        gridApi,
-        type: 'properties',
-        userSettings: component.userSettings,
-      })
+      const chips = Object.assign(
+        TestBed.runInInjectionContext(() => new FilterSortChipsComponent()),
+        {
+          gridApi,
+          type: 'properties',
+          userSettings: component.userSettings,
+        },
+      )
       // As the template routes them, apart from the grid's events
       chips.savedFilterSortRemoved.subscribe((filtersSorts) => {
         component.onFilterSortChange(filtersSorts)
@@ -330,6 +336,7 @@ describe('InventoryComponent filter and sort changes', () => {
         _dialog: { open: () => ({ afterClosed: () => of('New') }) },
         _filterGroupService: filterGroupService,
         _snackBar: { success: () => undefined },
+        _transloco: { translate: (key: string) => key },
         andLabels: [],
         excludeLabels: [],
         // As the template binds the page's
@@ -375,7 +382,10 @@ describe('InventoryComponent filter and sort changes', () => {
 
       load()
       expect(component.columnDefs.map(({ sort }) => sort)).toEqual(['asc', 'desc'])
-      expect(gridApi.setFilterModel).toHaveBeenCalledExactlyOnceWith({ Building: filters.Building, removed_column_3: hiddenFilters.removed_column_3 })
+      expect(gridApi.setFilterModel).toHaveBeenCalledExactlyOnceWith({
+        Building: filters.Building,
+        removed_column_3: hiddenFilters.removed_column_3,
+      })
       // As the grid then reports them, having dropped address_line_1_1's filter with its column
       component.onGridFilterSortChange({
         filters: gridApi.setFilterModel.mock.lastCall[0],

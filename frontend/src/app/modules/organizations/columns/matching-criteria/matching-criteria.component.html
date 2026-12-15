@@ -1,10 +1,10 @@
-<seed-page-table-container [flushTop]="true">
+<seed-page-table-container *transloco="let t" [flushTop]="true">
   <!-- Current -->
   <div class="mb-4 ml-4 flex items-center text-lg font-medium">
     <mat-icon svgIcon="fa-solid:layer-group"></mat-icon>
-    <span class="ml-4">Current Criteria</span>
+    <span class="ml-4">{{ t('Current Criteria') }}</span>
     @if (isLocked) {
-      <span class="ml-2 text-sm text-secondary">(Locked — org has access levels and inventory data)</span>
+      <span class="ml-2 text-sm text-secondary">{{ t('(Locked — org has access levels and inventory data)') }}</span>
     }
   </div>
 
@@ -28,14 +28,14 @@
     <div class="mt-2 flex justify-between">
       <div class="my-4 ml-4 flex items-center text-lg font-medium">
         <mat-icon svgIcon="fa-solid:pen-to-square"></mat-icon>
-        <span class="ml-4">Pending Changes</span>
+        <span class="ml-4">{{ t('Pending Changes') }}</span>
       </div>
 
-      <button class="my-2" (click)="save()" mat-flat-button color="primary">Save Changes</button>
+      <button class="my-2" (click)="save()" mat-flat-button color="primary">{{ t('Save Changes') }}</button>
     </div>
 
     @if (rowDataPending.length) {
-      <div class="mb-4 ml-4 text-sm font-medium text-secondary">Adding</div>
+      <div class="mb-4 ml-4 text-sm font-medium text-secondary">{{ t('Adding') }}</div>
       <div class="mb-4">
         <ag-grid-angular
           [columnDefs]="columnDefsPending"
@@ -49,14 +49,14 @@
     }
 
     @if (pendingRemovals.length) {
-      <div class="mb-4 ml-4 text-sm font-medium text-secondary">Removing</div>
+      <div class="mb-4 ml-4 text-sm font-medium text-secondary">{{ t('Removing') }}</div>
       <div class="mb-4">
         @for (col of pendingRemovals; track col.id) {
           <div class="ml-4 flex items-center gap-2 py-1">
             <mat-icon class="scale-75 text-red-600 dark:text-red-400">remove_circle</mat-icon>
             <span>{{ col.display_name }}</span>
-            <button (click)="undoRemoval(col)" mat-icon-button matTooltip="Undo removal">
-              <mat-icon class="scale-75">undo</mat-icon>
+            <button [attr.aria-label]="t('Undo removal')" [matTooltip]="t('Undo removal')" (click)="undoRemoval(col)" mat-icon-button>
+              <mat-icon class="scale-75" aria-hidden="true">undo</mat-icon>
             </button>
           </div>
         }
@@ -69,7 +69,7 @@
   <form class="mt-4 flex w-1/2 flex-col" [formGroup]="addForm" (ngSubmit)="addColumn()">
     <div class="flex gap-4">
       <mat-form-field class="w-full" hideRequiredMarker>
-        <mat-label>Add Column</mat-label>
+        <mat-label>{{ t('Add Column') }}</mat-label>
         <mat-select formControlName="columnToAdd">
           @for (c of availableColumns; track c.id) {
             <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
@@ -77,7 +77,7 @@
         </mat-select>
       </mat-form-field>
 
-      <button class="my-auto flex" [disabled]="!addForm.get('columnToAdd').value" mat-stroked-button>Add</button>
+      <button class="my-auto flex" [disabled]="!addForm.get('columnToAdd').value" mat-stroked-button>{{ t('Add') }}</button>
     </div>
   </form>
 </seed-page-table-container>

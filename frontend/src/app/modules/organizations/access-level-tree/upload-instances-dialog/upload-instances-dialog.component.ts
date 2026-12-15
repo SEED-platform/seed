@@ -4,7 +4,7 @@ import { HttpEventType } from '@angular/common/http'
 import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, last, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import { OrganizationService, ProgressService } from '@seed/api'
 import type { UploadAccessLevelInstancesResponse } from '@seed/api/organization/organization.types'
@@ -25,6 +25,7 @@ export class UploadInstancesDialogComponent implements OnDestroy {
   private _dialogRef = inject(MatDialogRef<UploadInstancesDialogComponent>)
   private _organizationService = inject(OrganizationService)
   private _progressService = inject(ProgressService)
+  private _transloco = inject(TranslocoService)
 
   private readonly _unsubscribeAll$ = new Subject<void>()
   readonly allowedTypes = ['text/csv', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
@@ -59,7 +60,7 @@ export class UploadInstancesDialogComponent implements OnDestroy {
           const tempfile = response.body?.tempfile
           if (!tempfile) {
             const message = (response.body as Record<string, unknown>)?.message
-            throw new Error(typeof message === 'string' ? message : 'Upload failed: no tempfile returned')
+            throw new Error(typeof message === 'string' ? message : this._transloco.translate('Upload failed: no tempfile returned'))
           }
           // Setup next progress message and initiate the saving process
           this.progress.unshift({ message: 'Saving access levels', value: 0 })

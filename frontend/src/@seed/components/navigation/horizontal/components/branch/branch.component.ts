@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core'
 import type { MatMenu } from '@angular/material/menu'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import { HorizontalNavigationBasicItemComponent } from '@seed/components/navigation/horizontal/components/basic/basic.component'
 import { HorizontalNavigationDividerItemComponent } from '@seed/components/navigation/horizontal/components/divider/divider.component'
@@ -29,6 +30,7 @@ import { MaterialImports } from '@seed/materials'
     forwardRef(() => HorizontalNavigationBranchItemComponent),
     HorizontalNavigationDividerItemComponent,
     MaterialImports,
+    TranslocoDirective,
   ],
 })
 export class HorizontalNavigationBranchItemComponent implements OnInit, OnDestroy {

@@ -15,13 +15,15 @@ import {
   SettingsComponent,
 } from '.'
 
-const genericTypeMatcher = (args: OrganizationGenericTypeMatcher) => (segments: UrlSegment[]): UrlMatchResult | null => {
-  // Lazy-loaded children receive an empty segment list for the bare `/organizations` URL
-  if (segments[0]?.path === args.validPage && args.validTypes.includes(segments[1]?.path)) {
-    return { consumed: segments, posParams: { type: segments[1] } }
-  }
-  return null
-}
+const genericTypeMatcher
+  = (args: OrganizationGenericTypeMatcher) =>
+    (segments: UrlSegment[]): UrlMatchResult | null => {
+    // Lazy-loaded children receive an empty segment list for the bare `/organizations` URL
+      if (segments[0]?.path === args.validPage && args.validTypes.includes(segments[1]?.path)) {
+        return { consumed: segments, posParams: { type: segments[1] } }
+      }
+      return null
+    }
 
 export const dataQualityTypeMatcher = (segments: UrlSegment[]) => {
   const args = { segments, validTypes: ['goal', 'properties', 'taxlots'], validPage: 'data-quality' }

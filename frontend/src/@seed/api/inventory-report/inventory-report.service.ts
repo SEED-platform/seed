@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient, HttpParams } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -10,6 +11,7 @@ import type { AggregatedReportDataResponse, ReportDataResponse } from './invento
 export class InventoryReportService {
   private _errorService = inject(ErrorService)
   private _httpClient = inject(HttpClient)
+  private _transloco = inject(TranslocoService)
 
   getReportData(
     orgId: number,
@@ -30,7 +32,7 @@ export class InventoryReportService {
     return this._httpClient.get<ReportDataResponse>(url, { params }).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching report data')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching report data'))
       }),
     )
   }
@@ -55,7 +57,7 @@ export class InventoryReportService {
     return this._httpClient.get<AggregatedReportDataResponse>(url, { params }).pipe(
       map(({ aggregated_data }) => aggregated_data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching aggregated report data')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching aggregated report data'))
       }),
     )
   }
@@ -79,7 +81,7 @@ export class InventoryReportService {
     return this._httpClient.get(url, { params, responseType: 'arraybuffer' }).pipe(
       map((buffer) => new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error exporting report data')
+        return this._errorService.handleError(error, this._transloco.translate('Error exporting report data'))
       }),
     )
   }

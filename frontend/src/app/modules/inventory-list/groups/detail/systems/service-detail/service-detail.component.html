@@ -1,67 +1,69 @@
-<seed-page
-  [config]="{
-    title: service ? service.system_name + ' — ' + service.name : 'Service Detail',
-    titleIcon: 'fa-solid:gears',
-    breadcrumbs: [
-      { label: 'Groups', link: layout.groupsLink },
-      { label: layout.group?.name, link: layout.groupLink, translate: false },
-      { label: 'Systems & Services', link: layout.groupLink + '/systems' },
-      'Service Detail',
-    ],
-  }"
->
-</seed-page>
+<ng-container *transloco="let t">
+  <seed-page
+    [config]="{
+      title: service ? service.system_name + ' — ' + service.name : 'Service Detail',
+      titleIcon: 'fa-solid:gears',
+      breadcrumbs: [
+        { label: 'Groups', link: layout.groupsLink },
+        { label: layout.group?.name, link: layout.groupLink, translate: false },
+        { label: 'Systems & Services', link: layout.groupLink + '/systems' },
+        'Service Detail',
+      ],
+    }"
+  >
+  </seed-page>
 
-<div class="m-5 flex flex-col gap-6 bg-card p-2.5">
-  @if (loading) {
-    <div class="text-sm text-secondary">Loading...</div>
-  } @else if (!service) {
-    <div class="text-sm text-secondary">Service not found</div>
-  } @else {
-    <!-- Add Properties button -->
-    <div class="flex justify-end">
-      <button (click)="addProperties()" mat-flat-button color="primary">
-        <mat-icon svgIcon="fa-solid:plus"></mat-icon>
-        Add Properties
-      </button>
-    </div>
+  <div class="m-5 flex flex-col gap-6 bg-card p-2.5">
+    @if (loading) {
+      <div class="text-sm text-secondary">{{ t('Loading...') }}</div>
+    } @else if (!service) {
+      <div class="text-sm text-secondary">{{ t('Service not found') }}</div>
+    } @else {
+      <!-- Add Properties button -->
+      <div class="flex justify-end">
+        <button (click)="addProperties()" mat-flat-button color="primary">
+          <mat-icon svgIcon="fa-solid:plus"></mat-icon>
+          {{ t('Add Properties') }}
+        </button>
+      </div>
 
-    <!-- Connected Properties -->
-    <div>
-      <div class="mb-3 text-sm font-semibold tracking-wide text-secondary uppercase">Connected Properties</div>
+      <!-- Connected Properties -->
+      <div>
+        <div class="mb-3 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Connected Properties') }}</div>
 
-      @if (service.properties.length) {
-        <table class="w-full border-collapse text-sm">
-          <thead>
-            <tr class="border-b bg-default text-left text-xs font-semibold tracking-wide text-secondary uppercase">
-              <th class="px-3 py-2">Property</th>
-              <th class="px-3 py-2">Connected Via</th>
-              <th class="px-3 py-2">Connection Type</th>
-              <th class="px-3 py-2">Has Meter Data</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (prop of service.properties; track prop.property_id) {
-              <tr class="border-b hover:bg-default">
-                <td class="px-3 py-2">
-                  <a class="text-primary hover:underline" [routerLink]="['/', inventoryType, prop.property_view_id]">
-                    {{ prop.property_display_name || 'Property ' + prop.property_id }}
-                  </a>
-                </td>
-                <td class="px-3 py-2">
-                  <a class="text-primary hover:underline" [routerLink]="['/', inventoryType, prop.property_view_id, 'meters']">
-                    {{ prop.meter_alias || 'Meter ' + prop.meter_id }}
-                  </a>
-                </td>
-                <td class="px-3 py-2">{{ prop.meter_type }}</td>
-                <td class="px-3 py-2">{{ prop.has_meter_data ? 'Yes' : 'No' }}</td>
+        @if (service.properties.length) {
+          <table class="w-full border-collapse text-sm">
+            <thead>
+              <tr class="border-b bg-default text-left text-xs font-semibold tracking-wide text-secondary uppercase">
+                <th class="px-3 py-2">{{ t('Property') }}</th>
+                <th class="px-3 py-2">{{ t('Connected Via') }}</th>
+                <th class="px-3 py-2">{{ t('Connection Type') }}</th>
+                <th class="px-3 py-2">{{ t('Has Meter Data') }}</th>
               </tr>
-            }
-          </tbody>
-        </table>
-      } @else {
-        <div class="text-xs text-secondary">No properties connected to this service</div>
-      }
-    </div>
-  }
-</div>
+            </thead>
+            <tbody>
+              @for (prop of service.properties; track prop.property_id) {
+                <tr class="border-b hover:bg-default">
+                  <td class="px-3 py-2">
+                    <a class="text-primary hover:underline" [routerLink]="['/', inventoryType, prop.property_view_id]">
+                      {{ prop.property_display_name || t('Property {{id}}', { id: prop.property_id }) }}
+                    </a>
+                  </td>
+                  <td class="px-3 py-2">
+                    <a class="text-primary hover:underline" [routerLink]="['/', inventoryType, prop.property_view_id, 'meters']">
+                      {{ prop.meter_alias || t('Meter {{id}}', { id: prop.meter_id }) }}
+                    </a>
+                  </td>
+                  <td class="px-3 py-2">{{ prop.meter_type }}</td>
+                  <td class="px-3 py-2">{{ prop.has_meter_data ? t('Yes') : t('No') }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="text-xs text-secondary">{{ t('No properties connected to this service') }}</div>
+        }
+      </div>
+    }
+  </div>
+</ng-container>

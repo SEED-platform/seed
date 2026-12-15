@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common'
 import type { OnChanges, OnDestroy, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, FirstDataRenderedEvent, GridApi, GridReadyEvent } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
@@ -16,7 +17,7 @@ import type { GenericRelatedInventory, InventoryType, ViewResponse } from 'app/m
   selector: 'seed-inventory-detail-paired-grid',
   templateUrl: './paired-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class PairedGridComponent implements OnChanges, OnDestroy {
   @Input() org: Organization
@@ -27,6 +28,7 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
   private _columnService = inject(ColumnService)
   private _configService = inject(ConfigService)
   private _pairingService = inject(PairingService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   gridApi: GridApi
@@ -84,13 +86,13 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
       { field: 'id', hide: true },
       {
         field: idField,
-        headerName: idName,
+        headerName: this._transloco.translate(idName),
         // Build the link here from the row's raw values: the default column can be the same field
         cellRenderer: ({ value, data }: { value: string; data: { viewId: number } }) =>
           `<a href="${others}/${escapeHtml(data.viewId)}/" class="underline">${escapeHtml(value)}</a>`,
       },
       { field: this.defaultColumn.column_name, headerName: this.defaultColumn.display_name },
-      { field: 'Unpair', headerName: 'Unpair', cellRenderer: this.unpairRenderer },
+      { field: 'Unpair', headerName: this._transloco.translate('Unpair'), cellRenderer: this.unpairRenderer },
     ]
     this.rowData = this.data.map((item: GenericRelatedInventory) => ({
       id: (item[other] as { id: string }).id,
@@ -101,7 +103,8 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
   }
 
   unpairRenderer = () => {
-    return '<span class="material-icons mt-2  cursor-pointer text-secondary">clear</span>'
+    const unpairLabel = escapeHtml(this._transloco.translate('Unpair'))
+    return `<button type="button" class="mt-2 inline-flex" aria-label="${unpairLabel}"><span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span></button>`
   }
 
   get gridHeight() {
@@ -116,7 +119,11 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
   onCellClicked(event: CellClickedEvent) {
     if (event.colDef.field !== 'Unpair') return
     const { id } = event.data as { id: number }
-    if (confirm(`Are you sure you want to unpair this ${this.otherMap[this.type].other}?`)) {
+    const message
+      = this.type === 'taxlots'
+        ? this._transloco.translate('Are you sure you want to unpair this property?')
+        : this._transloco.translate('Are you sure you want to unpair this taxlot?')
+    if (confirm(message)) {
       this._pairingService.unpairInventory(this.org.id, this.viewId, id, this.type).subscribe(() => {
         this.refreshView.emit()
       })

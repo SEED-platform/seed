@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject, take, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -18,6 +19,7 @@ export class CustomReportService {
   private _errorService = inject(ErrorService)
   private _httpClient = inject(HttpClient)
   private _userService = inject(UserService)
+  private _transloco = inject(TranslocoService)
 
   private _customReports = new ReplaySubject<CustomReport[]>(1)
   private _currentReports: CustomReport[] = []
@@ -45,7 +47,7 @@ export class CustomReportService {
           return data_views
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching custom reports')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching custom reports'))
         }),
       )
       .subscribe()
@@ -56,7 +58,7 @@ export class CustomReportService {
     return this._httpClient.get<CustomReportResponse>(url).pipe(
       map(({ data_view }) => data_view),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching custom report')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching custom report'))
       }),
     )
   }
@@ -69,7 +71,7 @@ export class CustomReportService {
         this._customReports.next(this._currentReports)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating custom report')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating custom report'))
       }),
     )
   }
@@ -82,7 +84,7 @@ export class CustomReportService {
         this._customReports.next(this._currentReports)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating custom report')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating custom report'))
       }),
     )
   }
@@ -95,7 +97,7 @@ export class CustomReportService {
         this._customReports.next(this._currentReports)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting custom report')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting custom report'))
       }),
     )
   }
@@ -105,7 +107,7 @@ export class CustomReportService {
     return this._httpClient.post<CustomReportEvaluateResponse>(url, { columns }).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error evaluating custom report')
+        return this._errorService.handleError(error, this._transloco.translate('Error evaluating custom report'))
       }),
     )
   }

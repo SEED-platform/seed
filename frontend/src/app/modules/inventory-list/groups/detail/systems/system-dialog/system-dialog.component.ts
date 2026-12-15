@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { DesType, EvseType, GroupSystem, SystemType } from '@seed/api'
 import { GroupsService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
@@ -10,12 +11,13 @@ import type { SystemDialogData } from '../dialog-types'
   selector: 'seed-system-dialog',
   templateUrl: './system-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports],
+  imports: [FormsModule, MaterialImports, TranslocoDirective],
 })
 export class SystemDialogComponent {
   private _data = inject(MAT_DIALOG_DATA) as SystemDialogData
   private _dialogRef = inject(MatDialogRef<SystemDialogComponent>)
   private _groupsService = inject(GroupsService)
+  private _transloco = inject(TranslocoService)
 
   action = this._data.action
   systemName = this._data.system?.name ?? ''
@@ -38,9 +40,9 @@ export class SystemDialogComponent {
   evseTypes: EvseType[] = ['Level1-120V', 'Level2-240V', 'Level3-DC Fast']
 
   get title(): string {
-    if (this.action === 'create') return 'Create System'
-    if (this.action === 'edit') return 'Edit System'
-    return 'Delete System'
+    if (this.action === 'create') return this._transloco.translate('Create System')
+    if (this.action === 'edit') return this._transloco.translate('Edit System')
+    return this._transloco.translate('Delete System')
   }
 
   get isValid(): boolean {

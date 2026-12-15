@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http'
 import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, of, switchMap, tap } from 'rxjs'
 import { GroupsService, OrganizationService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
@@ -21,7 +22,7 @@ export type UploadReadingsDialogData = {
   selector: 'seed-upload-readings-dialog',
   templateUrl: './upload-readings-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports],
+  imports: [MaterialImports, TranslocoDirective],
 })
 export class UploadReadingsDialogComponent implements OnInit {
   private _data = inject(MAT_DIALOG_DATA) as UploadReadingsDialogData
@@ -30,6 +31,7 @@ export class UploadReadingsDialogComponent implements OnInit {
   private _organizationService = inject(OrganizationService)
   private _httpClient = inject(HttpClient)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   meterName = this._data.meter.alias || `${this._data.meter.type} (ID: ${this._data.meter.id})`
   state: 'upload' | 'processing' | 'confirmation' = 'upload'
@@ -87,8 +89,8 @@ export class UploadReadingsDialogComponent implements OnInit {
         }),
         catchError((error: { error?: { message?: string }; message?: string }) => {
           this.uploadSucceeded = false
-          const message = error?.error?.message || error?.message || 'Upload failed'
-          return of({ message: `Failure: ${message}` })
+          const message = error?.error?.message || error?.message || this._transloco.translate('Upload failed')
+          return of({ message: this._transloco.translate('Failure: {{message}}', { message }) })
         }),
       )
       .subscribe((result) => {

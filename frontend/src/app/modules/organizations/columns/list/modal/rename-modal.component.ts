@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Column, RenameColumnResponse } from '@seed/api'
 import { ColumnService } from '@seed/api'
 import { AlertComponent } from '@seed/components'
@@ -11,12 +12,13 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-columns-rename-modal',
   templateUrl: './rename-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports],
+  imports: [AlertComponent, FormsModule, MaterialImports, TranslocoDirective],
 })
 export class RenameModalComponent {
   private _dialogRef = inject(MatDialogRef<RenameModalComponent>)
   private _columnService = inject(ColumnService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   data = inject(MAT_DIALOG_DATA) as { column: Column; allColumnNames: string[] }
 
@@ -51,12 +53,12 @@ export class RenameModalComponent {
           this.step = 2
           this.inProgress = false
           if (response.success) {
-            this._snackBar.success('Column renamed successfully')
+            this._snackBar.success(this._transloco.translate('Column renamed successfully'))
           }
         },
         error: () => {
           this.inProgress = false
-          this._snackBar.alert('Failed to rename column')
+          this._snackBar.alert(this._transloco.translate('Failed to rename column'))
         },
       })
   }

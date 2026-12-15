@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import { ConfirmationService } from '../confirmation'
 
 const NLR_TERMS_ACCEPTED_AT_KEY = 'nlrTermsAcceptedAt'
@@ -8,6 +9,7 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
 @Injectable({ providedIn: 'root' })
 export class TermsService {
   private _confirmationService = inject(ConfirmationService)
+  private _transloco = inject(TranslocoService)
 
   hasAcceptedTerms(email: string): boolean {
     const key = `${NLR_TERMS_ACCEPTED_AT_KEY}:${email.toLowerCase().trim()}`
@@ -52,12 +54,12 @@ export class TermsService {
       actions: {
         confirm: {
           show: false,
-          label: 'Close',
+          label: this._transloco.translate('Close'),
           color: 'accent',
         },
         cancel: {
           show: true,
-          label: 'Close',
+          label: this._transloco.translate('Close'),
         },
       },
       dismissible: true,

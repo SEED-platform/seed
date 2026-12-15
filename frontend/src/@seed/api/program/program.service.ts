@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, map, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -15,6 +16,7 @@ export class ProgramService {
   // private _programs = new ReplaySubject<Program[]>(1)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   programs$ = this._programs
   orgId: number
@@ -39,7 +41,7 @@ export class ProgramService {
           return compliance_metrics
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching Programs')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching Programs'))
         }),
       )
       .subscribe()
@@ -51,10 +53,10 @@ export class ProgramService {
     return this._httpClient.post<ProgramResponse>(url, payload).pipe(
       tap(() => {
         this.list(orgId)
-        this._snackBar.success('Successfully created Program')
+        this._snackBar.success(this._transloco.translate('Successfully created Program'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating Program')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating Program'))
       }),
     )
   }
@@ -65,10 +67,10 @@ export class ProgramService {
     return this._httpClient.put<ProgramResponse>(url, payload).pipe(
       tap(() => {
         this.list(orgId)
-        this._snackBar.success('Successfully updated Program')
+        this._snackBar.success(this._transloco.translate('Successfully updated Program'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating Program')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating Program'))
       }),
     )
   }
@@ -78,10 +80,10 @@ export class ProgramService {
     return this._httpClient.delete<ProgramResponse>(url).pipe(
       tap(() => {
         this.list(orgId)
-        this._snackBar.success('Successfully deleted Program')
+        this._snackBar.success(this._transloco.translate('Successfully deleted Program'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting Program')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting Program'))
       }),
     )
   }
@@ -93,7 +95,7 @@ export class ProgramService {
     return this._httpClient.get<{ data: ProgramData }>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error evaluating Program')
+        return this._errorService.handleError(error, this._transloco.translate('Error evaluating Program'))
       }),
     )
   }

@@ -4,10 +4,19 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import { FormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Chart } from 'chart.js'
 import { combineLatest, finalize, skip, Subject, take, takeUntil, tap } from 'rxjs'
-import type { Column, CustomReport, CustomReportEvaluateResponse, Cycle, FilterGroup, SimpleCartesianScale, UserAuth } from '@seed/api'
+import type {
+  Column,
+  CustomReport,
+  CustomReportEvaluateResponse,
+  CustomReportGraphDataset,
+  Cycle,
+  FilterGroup,
+  SimpleCartesianScale,
+  UserAuth,
+} from '@seed/api'
 import { ColumnService, CustomReportService, CycleService, FilterGroupService, UserService } from '@seed/api'
 import { DeleteModalComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
@@ -47,7 +56,7 @@ const COLORS = [
   templateUrl: './custom-reports.component.html',
   styleUrl: './custom-reports.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, CommonModule, FormsModule, MaterialImports, PageComponent, RouterLink],
+  imports: [TranslocoDirective, CommonModule, FormsModule, MaterialImports, PageComponent, RouterLink],
 })
 export class CustomReportsComponent implements OnDestroy, OnInit {
   @ViewChild('chartCanvas', { static: false }) canvas!: ElementRef<HTMLCanvasElement>
@@ -60,6 +69,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
   private _filterGroupService = inject(FilterGroupService)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private _unsubscribeAll$ = new Subject<void>()
   private _currentScheme = 'light'
@@ -242,7 +252,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
   clickNewReport(): void {
     this.selectedReport = {
       id: 0,
-      name: 'New Custom Report',
+      name: this._transloco.translate('New Custom Report'),
       organization_id: this.orgId,
       filter_groups: [],
       cycles: [],
@@ -286,7 +296,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
     this.createErrors = []
 
     if (!this.fields.name) {
-      this.createErrors.push('A name is required.')
+      this.createErrors.push(this._transloco.translate('A name is required.'))
     }
 
     const checkedFilterGroups = Object.entries(this.fields.filterGroupCheckboxes)
@@ -297,17 +307,17 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
       .filter(([, v]) => v)
       .map(([k]) => Number(k))
     if (checkedCycles.length < 1) {
-      this.createErrors.push('At least one cycle must be selected.')
+      this.createErrors.push(this._transloco.translate('At least one cycle must be selected.'))
     }
 
     if (!this.sourceColumnByLocation.first_axis) {
-      this.createErrors.push('The first axis must have a source column.')
+      this.createErrors.push(this._transloco.translate('The first axis must have a source column.'))
     }
     if (this.firstAxisAggregations.length < 1) {
-      this.createErrors.push('The first axis needs at least one selected aggregation.')
+      this.createErrors.push(this._transloco.translate('The first axis needs at least one selected aggregation.'))
     }
     if (this.sourceColumnByLocation.second_axis && this.secondAxisAggregations.length < 1) {
-      this.createErrors.push('The second axis needs at least one selected aggregation.')
+      this.createErrors.push(this._transloco.translate('The second axis needs at least one selected aggregation.'))
     }
 
     if (this.createErrors.length > 0) {
@@ -376,7 +386,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
 
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '400px',
-      data: { instance: report.name, model: 'Custom Report' },
+      data: { instance: report.name, model: this._transloco.translate('Custom Report') },
     })
 
     dialogRef
@@ -648,7 +658,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
               maxWidth: 500,
               title: {
                 display: true,
-                text: 'Solid Line (Left Axis) - Dashed Line (Right Axis)',
+                text: this._transloco.translate('Solid Line (Left Axis) - Dashed Line (Right Axis)'),
               },
               labels: {
                 boxHeight: 0,
@@ -720,7 +730,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
             const color = this.colorsByLabelPrefix[`${ds.filter_group} - ${ds.aggregation}`]
             datasets.push({
               ...ds,
-              label: `${ds.filter_group} - ${ds.aggregation} - ${ds.column}`,
+              label: this._datasetLabel(ds, noFilterGroups),
               backgroundColor: color,
               borderColor: color,
               tension: 0.1,
@@ -752,7 +762,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
             const color = this.colorsByLabelPrefix[`${ds.filter_group} - ${ds.aggregation}`]
             datasets.push({
               ...ds,
-              label: `${ds.filter_group} - ${ds.aggregation} - ${ds.column}`,
+              label: this._datasetLabel(ds, noFilterGroups),
               backgroundColor: color,
               borderColor: color,
               tension: 0.1,
@@ -777,9 +787,16 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
     this.chart.data.datasets = datasets as never[]
     if (this.selectedReport) {
       const titlePlugin = this.chart.options.plugins?.title
-      if (titlePlugin) titlePlugin.text = `Selected Configuration: ${this.selectedReport.name}`
+      if (titlePlugin) titlePlugin.text = this._transloco.translate('Selected Configuration: {{name}}', { name: this.selectedReport.name })
     }
     this.chart.update()
+  }
+
+  private _datasetLabel(ds: CustomReportGraphDataset, noFilterGroups: boolean): string {
+    // Without filter groups, the backend names the single placeholder group 'All'
+    const filterGroup = noFilterGroups ? this._transloco.translate(ds.filter_group) : ds.filter_group
+    const aggregation = this._transloco.translate(ds.aggregation)
+    return `${filterGroup} - ${aggregation} - ${ds.column}`
   }
 
   private _escapeRegexValue(value: string): string {

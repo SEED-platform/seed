@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoService } from '@jsverse/transloco'
 import { type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, Organization, ProgressResponse } from '@seed/api'
 import { ColumnService } from '@seed/api'
@@ -22,6 +23,7 @@ export class FormModalComponent implements OnDestroy, OnInit {
   private _columnService = inject(ColumnService)
   private _snackBar = inject(SnackBarService)
   private _uploaderService = inject(UploaderService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   column: Column
   organization: Organization
@@ -58,12 +60,12 @@ export class FormModalComponent implements OnDestroy, OnInit {
     const successFn = () => {
       setTimeout(() => {
         this.refreshFn(this.data.column.organization_id).subscribe()
-        this._snackBar.success('Column Updated')
+        this._snackBar.success(this._transloco.translate('Column Updated'))
         this.close()
       }, 300)
     }
     const failureFn = () => {
-      this._snackBar.alert('Failed to update column')
+      this._snackBar.alert(this._transloco.translate('Failed to update column'))
       this.close()
     }
     const c = this.form.value as Column

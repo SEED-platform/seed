@@ -1,4 +1,5 @@
 <seed-page
+  *transloco="let t"
   [config]="{
     title: type === 'taxlots' ? 'Tax Lot' : 'Property',
     titleIcon: 'fa-solid:timeline',
@@ -9,11 +10,11 @@
   <div class="m-5 flex flex-col gap-4">
     <!-- Controls -->
     <div class="flex items-center justify-between">
-      <div class="text-sm text-secondary">{{ timeline.length }} cycle(s)</div>
+      <div class="text-sm text-secondary">{{ t('{{count}} cycle(s)', { count: timeline.length }) }}</div>
       <div class="flex items-center gap-3">
-        <span class="text-sm text-secondary">Sort:</span>
+        <span class="text-sm text-secondary">{{ t('Sort:') }}</span>
         <button class="text-sm" (click)="toggleSort()" mat-stroked-button>
-          {{ sortDesc ? 'Oldest to Newest' : 'Newest to Oldest' }}
+          {{ sortDesc ? t('Oldest to Newest') : t('Newest to Oldest') }}
         </button>
       </div>
     </div>
@@ -21,14 +22,18 @@
     @if (loading) {
       <mat-progress-bar mode="indeterminate"></mat-progress-bar>
     } @else if (!timeline.length) {
-      <div class="py-8 text-center text-sm text-secondary">No timeline events found.</div>
+      <div class="py-8 text-center text-sm text-secondary">{{ t('No timeline events found.') }}</div>
     } @else {
       <!-- Cycle groups -->
       @for (cycle of timeline; track cycle.cycle) {
         <mat-expansion-panel class="bg-card" expanded>
           <mat-expansion-panel-header>
-            <mat-panel-title class="font-semibold">{{ cycleNameById[cycle.cycle] ?? 'Cycle ' + cycle.cycle }}</mat-panel-title>
-            <mat-panel-description class="text-xs text-secondary">{{ cycle.events.length }} event(s)</mat-panel-description>
+            <mat-panel-title class="font-semibold">{{
+              cycleNameById[cycle.cycle] ?? t('Cycle {{cycleId}}', { cycleId: cycle.cycle })
+            }}</mat-panel-title>
+            <mat-panel-description class="text-xs text-secondary">{{
+              t('{{count}} event(s)', { count: cycle.events.length })
+            }}</mat-panel-description>
           </mat-expansion-panel-header>
 
           <div class="flex flex-col gap-2 pt-1">
@@ -37,13 +42,13 @@
                 <mat-expansion-panel-header>
                   <mat-panel-title class="flex items-center gap-3 text-sm">
                     <mat-icon class="icon-size-4 shrink-0" [svgIcon]="eventIcon[event.event_type]"></mat-icon>
-                    <span class="font-medium">{{ eventLabel[event.event_type] }}</span>
+                    <span class="font-medium">{{ t(eventLabel[event.event_type]) }}</span>
                     <span class="text-secondary">{{ event.modified | date: 'yyyy-MM-dd HH:mm' }}</span>
                     @if (userName(event.user_id)) {
                       <span class="text-secondary">{{ userName(event.user_id) }}</span>
                     }
                     @if (event.audit_date) {
-                      <span class="text-secondary">Audit: {{ event.audit_date }}</span>
+                      <span class="text-secondary">{{ t('Audit: {{auditDate}}', { auditDate: event.audit_date }) }}</span>
                     }
                     @if (event.analysis) {
                       <span class="text-secondary">{{ event.analysis.service }}</span>
@@ -63,18 +68,18 @@
                 @if (event.event_type === 'AnalysisEvent' && event.analysis) {
                   <div class="rounded-sm bg-gray-50 p-3 text-sm dark:bg-gray-800">
                     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-                      <dt class="text-secondary">Name</dt>
+                      <dt class="text-secondary">{{ t('Name') }}</dt>
                       <dd class="font-medium">{{ event.analysis.name }}</dd>
-                      <dt class="text-secondary">Service</dt>
+                      <dt class="text-secondary">{{ t('Service') }}</dt>
                       <dd>{{ event.analysis.service }}</dd>
-                      <dt class="text-secondary">Created</dt>
+                      <dt class="text-secondary">{{ t('Created') }}</dt>
                       <dd>{{ event.analysis.created_at | date: 'yyyy-MM-dd' }}</dd>
                       @if (formatDuration(event.analysis.start_time, event.analysis.end_time)) {
-                        <dt class="text-secondary">Duration</dt>
+                        <dt class="text-secondary">{{ t('Duration') }}</dt>
                         <dd>{{ formatDuration(event.analysis.start_time, event.analysis.end_time) }}</dd>
                       }
                       @if (event.analysis.status) {
-                        <dt class="text-secondary">Status</dt>
+                        <dt class="text-secondary">{{ t('Status') }}</dt>
                         <dd>{{ event.analysis.status }}</dd>
                       }
                     </dl>
@@ -89,8 +94,8 @@
                         <mat-expansion-panel-header>
                           <mat-panel-title class="text-sm font-medium">{{ scenario.name }}</mat-panel-title>
                           <mat-panel-description class="flex gap-4 text-xs">
-                            <span>Elec: {{ scenario.annual_electricity_savings ?? 'N/A' }} kBtu</span>
-                            <span>{{ scenario.measures?.length ?? 0 }} measure(s)</span>
+                            <span>{{ t('Elec: {{savings}} kBtu', { savings: scenario.annual_electricity_savings ?? t('N/A') }) }}</span>
+                            <span>{{ t('{{count}} measure(s)', { count: scenario.measures?.length ?? 0 }) }}</span>
                           </mat-panel-description>
                         </mat-expansion-panel-header>
                         @if (scenario.measures?.length) {
@@ -104,7 +109,7 @@
                             }
                           </div>
                         } @else {
-                          <div class="text-sm text-secondary">No measures.</div>
+                          <div class="text-sm text-secondary">{{ t('No measures.') }}</div>
                         }
                       </mat-expansion-panel>
                     }

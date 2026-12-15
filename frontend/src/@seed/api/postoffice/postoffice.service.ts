@@ -1,5 +1,6 @@
 import { HttpClient, type HttpErrorResponse } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import { catchError, map, type Observable, ReplaySubject, Subject, takeUntil, tap } from 'rxjs'
 import { UserService } from '@seed/api'
 import { ErrorService } from '@seed/services'
@@ -13,6 +14,7 @@ export class PostOfficeService {
   private _errorService = inject(ErrorService)
   private _emailTemplates = new ReplaySubject<EmailTemplate[]>()
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   orgId: number
   emailTemplates$ = this._emailTemplates.asObservable()
@@ -31,7 +33,7 @@ export class PostOfficeService {
         this._emailTemplates.next(emailTemplates)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Could not fetch email templates')
+        return this._errorService.handleError(error, this._transloco.translate('Could not fetch email templates'))
       }),
     )
   }
@@ -43,7 +45,7 @@ export class PostOfficeService {
         return response.data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'could not create template')
+        return this._errorService.handleError(error, this._transloco.translate('could not create template'))
       }),
     )
   }
@@ -55,7 +57,7 @@ export class PostOfficeService {
         return response.data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'could not update template')
+        return this._errorService.handleError(error, this._transloco.translate('could not update template'))
       }),
     )
   }
@@ -64,7 +66,7 @@ export class PostOfficeService {
     const url = `/api/v3/postoffice/${id}/?organization_id=${organization_id}`
     return this._httpClient.delete(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'could not delete template')
+        return this._errorService.handleError(error, this._transloco.translate('could not delete template'))
       }),
     )
   }
@@ -80,13 +82,13 @@ export class PostOfficeService {
     return this._httpClient.post<SendEmailResponse>(url, data).pipe(
       tap(({ status }) => {
         if (status === 'success') {
-          this._snackBar.success('Successfully sent email')
+          this._snackBar.success(this._transloco.translate('Successfully sent email'))
         } else {
-          this._snackBar.alert('Error sending email')
+          this._snackBar.alert(this._transloco.translate('Error sending email'))
         }
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error sending email')
+        return this._errorService.handleError(error, this._transloco.translate('Error sending email'))
       }),
     )
   }

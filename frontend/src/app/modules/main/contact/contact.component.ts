@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { PageComponent } from '@seed/components'
 
 @Component({
@@ -6,6 +7,6 @@ import { PageComponent } from '@seed/components'
   templateUrl: './contact.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [PageComponent],
+  imports: [PageComponent, TranslocoDirective],
 })
 export class ContactComponent {}

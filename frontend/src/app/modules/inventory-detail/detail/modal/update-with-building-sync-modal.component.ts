@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { take } from 'rxjs'
 import { InventoryService } from '@seed/api'
 import { AlertComponent, ModalHeaderComponent } from '@seed/components'
@@ -10,12 +11,13 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-update-with-building-sync-modal',
   templateUrl: './update-with-building-sync-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, MaterialImports, ModalHeaderComponent],
+  imports: [AlertComponent, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class UpdateWithBuildingSyncModalComponent {
   private _dialogRef = inject(MatDialogRef<UpdateWithBuildingSyncModalComponent>)
   private _inventoryService = inject(InventoryService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   data = inject(MAT_DIALOG_DATA) as { orgId: number; viewId: number; cycleId: number }
 
@@ -37,11 +39,11 @@ export class UpdateWithBuildingSyncModalComponent {
       .pipe(take(1))
       .subscribe({
         next: (result) => {
-          this._snackBar.success(result.message ?? 'Property updated with BuildingSync successfully.')
+          this._snackBar.success(result.message ?? this._transloco.translate('Property updated with BuildingSync successfully.'))
           this._dialogRef.close(true)
         },
         error: () => {
-          this.errorMessage = 'Error updating property with BuildingSync file.'
+          this.errorMessage = this._transloco.translate('Error updating property with BuildingSync file.')
           this.uploading = false
         },
       })

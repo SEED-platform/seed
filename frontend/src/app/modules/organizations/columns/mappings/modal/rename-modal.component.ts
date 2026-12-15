@@ -2,6 +2,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { type ColumnMappingProfile, ColumnMappingProfileService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 
@@ -9,7 +10,7 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-column-mappings-rename-modal',
   templateUrl: './rename-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule],
+  imports: [MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class RenameModalComponent implements OnInit {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)

@@ -2,6 +2,7 @@ import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import { GoalService } from '@seed/api'
 import { ModalHeaderComponent } from '@seed/components'
@@ -21,12 +22,13 @@ const QUESTION_OPTIONS = [
   selector: 'seed-bulk-edit-goal-notes-modal',
   templateUrl: './bulk-edit-goal-notes-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule],
+  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class BulkEditGoalNotesModalComponent implements OnDestroy {
   private _dialogRef = inject(MatDialogRef<BulkEditGoalNotesModalComponent>)
   private _goalService = inject(GoalService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   data = inject(MAT_DIALOG_DATA) as { goalId: number; viewIds: number[] }
@@ -69,7 +71,7 @@ export class BulkEditGoalNotesModalComponent implements OnDestroy {
       .bulkUpdateGoalNotes(this.data.goalId, this.data.viewIds, payload)
       .pipe(takeUntil(this._unsubscribeAll$))
       .subscribe((result) => {
-        this._snackBar.success(result.message || 'Goal notes updated successfully.')
+        this._snackBar.success(result.message || this._transloco.translate('Goal notes updated successfully.'))
         this._dialogRef.close(true)
       })
   }

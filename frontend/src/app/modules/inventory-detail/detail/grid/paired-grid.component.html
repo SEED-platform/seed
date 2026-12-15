@@ -1,7 +1,7 @@
-<div class="mb-5 flex flex-col gap-4">
+<div class="mb-5 flex flex-col gap-4" *transloco="let t">
   <div class="ml-4 flex text-lg font-medium">
     <mat-icon svgIcon="fa-solid:map"></mat-icon>
-    <span class="ml-4">Paired {{ this.type === 'taxlots' ? 'Properties' : 'Tax Lots' }}</span>
+    <span class="ml-4">{{ this.type === 'taxlots' ? t('Paired Properties') : t('Paired Tax Lots') }}</span>
   </div>
 
   <ag-grid-angular

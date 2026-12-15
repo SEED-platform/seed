@@ -1,26 +1,26 @@
-<div class="relative flex h-full w-full flex-col">
+<div class="relative flex h-full w-full flex-col" *transloco="let t">
   <div class="flex flex-auto flex-col p-6">
     <div class="mb-4 text-xl font-medium">{{ title }}</div>
 
     @if (action === 'delete') {
       <p class="text-sm">
-        Are you sure you want to delete the system <strong>{{ systemName }}</strong>?
+        {{ t('Are you sure you want to delete the system') }} <strong>{{ systemName }}</strong>?
       </p>
     } @else {
       <div class="flex flex-col gap-4">
         <!-- Name -->
         <mat-form-field class="w-full">
-          <mat-label>System Name</mat-label>
+          <mat-label>{{ t('System Name') }}</mat-label>
           <input [(ngModel)]="systemName" matInput autocomplete="off" />
         </mat-form-field>
 
         <!-- Type (only on create) -->
         @if (!isEdit) {
           <mat-form-field class="w-full">
-            <mat-label>System Type</mat-label>
+            <mat-label>{{ t('System Type') }}</mat-label>
             <mat-select [(ngModel)]="systemType">
-              @for (t of systemTypes; track t) {
-                <mat-option [value]="t">{{ t }}</mat-option>
+              @for (systemTypeOption of systemTypes; track systemTypeOption) {
+                <mat-option [value]="systemTypeOption">{{ t(systemTypeOption) }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
@@ -29,30 +29,30 @@
         <!-- DES fields -->
         @if (systemType === 'DES') {
           <mat-form-field class="w-full">
-            <mat-label>DES Type</mat-label>
+            <mat-label>{{ t('DES Type') }}</mat-label>
             <mat-select [(ngModel)]="desType">
-              @for (t of desTypes; track t) {
-                <mat-option [value]="t">{{ t }}</mat-option>
+              @for (desTypeOption of desTypes; track desTypeOption) {
+                <mat-option [value]="desTypeOption">{{ t(desTypeOption) }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
 
           @if (desType !== 'Chiller') {
             <mat-form-field class="w-full">
-              <mat-label>Heating Capacity (MMBtu)</mat-label>
+              <mat-label>{{ t('Heating Capacity (MMBtu)') }}</mat-label>
               <input [(ngModel)]="heatingCapacity" matInput type="number" placeholder="2.5" />
             </mat-form-field>
           }
 
           @if (desType === 'Chiller' || desType === 'CHP') {
             <mat-form-field class="w-full">
-              <mat-label>Cooling Capacity (Ton)</mat-label>
+              <mat-label>{{ t('Cooling Capacity (Ton)') }}</mat-label>
               <input [(ngModel)]="coolingCapacity" matInput type="number" placeholder="250" />
             </mat-form-field>
           }
 
           <mat-form-field class="w-full">
-            <mat-label>Count</mat-label>
+            <mat-label>{{ t('Count') }}</mat-label>
             <input [(ngModel)]="count" matInput type="number" min="1" placeholder="1" />
           </mat-form-field>
         }
@@ -60,26 +60,26 @@
         <!-- EVSE fields -->
         @if (systemType === 'EVSE') {
           <mat-form-field class="w-full">
-            <mat-label>EVSE Type</mat-label>
+            <mat-label>{{ t('EVSE Type') }}</mat-label>
             <mat-select [(ngModel)]="evseType">
-              @for (t of evseTypes; track t) {
-                <mat-option [value]="t">{{ t }}</mat-option>
+              @for (evseTypeOption of evseTypes; track evseTypeOption) {
+                <mat-option [value]="evseTypeOption">{{ evseTypeOption }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
 
           <mat-form-field class="w-full">
-            <mat-label>Power (kW)</mat-label>
+            <mat-label>{{ t('Power (kW)') }}</mat-label>
             <input [(ngModel)]="power" matInput type="number" placeholder="6.6" />
           </mat-form-field>
 
           <mat-form-field class="w-full">
-            <mat-label>Voltage (V)</mat-label>
+            <mat-label>{{ t('Voltage (V)') }}</mat-label>
             <input [(ngModel)]="voltage" matInput type="number" placeholder="240" />
           </mat-form-field>
 
           <mat-form-field class="w-full">
-            <mat-label>Count</mat-label>
+            <mat-label>{{ t('Count') }}</mat-label>
             <input [(ngModel)]="count" matInput type="number" min="1" placeholder="1" />
           </mat-form-field>
         }
@@ -87,22 +87,22 @@
         <!-- Battery fields -->
         @if (systemType === 'Battery') {
           <mat-form-field class="w-full">
-            <mat-label>Efficiency (%)</mat-label>
+            <mat-label>{{ t('Efficiency (%)') }}</mat-label>
             <input [(ngModel)]="efficiency" matInput type="number" min="0" max="100" placeholder="90" />
           </mat-form-field>
 
           <mat-form-field class="w-full">
-            <mat-label>Power Capacity (kW)</mat-label>
+            <mat-label>{{ t('Power Capacity (kW)') }}</mat-label>
             <input [(ngModel)]="powerCapacity" matInput type="number" placeholder="20" />
           </mat-form-field>
 
           <mat-form-field class="w-full">
-            <mat-label>Energy Capacity (kWh)</mat-label>
+            <mat-label>{{ t('Energy Capacity (kWh)') }}</mat-label>
             <input [(ngModel)]="energyCapacity" matInput type="number" placeholder="80" />
           </mat-form-field>
 
           <mat-form-field class="w-full">
-            <mat-label>Voltage (V)</mat-label>
+            <mat-label>{{ t('Voltage (V)') }}</mat-label>
             <input [(ngModel)]="voltage" matInput type="number" placeholder="480" />
           </mat-form-field>
         }
@@ -111,11 +111,11 @@
   </div>
 
   <div class="flex items-center justify-end gap-2 bg-gray-50 px-6 py-4 dark:bg-black/10">
-    <button [matDialogClose]="false" [disabled]="submitted" mat-stroked-button>Cancel</button>
+    <button [matDialogClose]="false" [disabled]="submitted" mat-stroked-button>{{ t('Cancel') }}</button>
     @if (action === 'delete') {
       <button [disabled]="submitted" (click)="deleteSystem()" mat-flat-button color="warn">
         @if (!submitted) {
-          Delete
+          {{ t('Delete') }}
         } @else {
           <mat-progress-spinner [diameter]="24" mode="indeterminate"></mat-progress-spinner>
         }
@@ -123,7 +123,7 @@
     } @else {
       <button [disabled]="submitted || !isValid" (click)="save()" mat-flat-button color="primary">
         @if (!submitted) {
-          {{ action === 'create' ? 'Create' : 'Save' }}
+          {{ action === 'create' ? t('Create') : t('Save') }}
         } @else {
           <mat-progress-spinner [diameter]="24" mode="indeterminate"></mat-progress-spinner>
         }

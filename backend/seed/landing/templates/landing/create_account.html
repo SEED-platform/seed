@@ -13,7 +13,7 @@
       <div class="section_forms">
         <div class="form_title">
           <h2>{% trans "Create Your Account" %}</h2>
-          <p>By creating an account, signing in, and using this website, you are agreeing to our <a href="{{ STATIC_URL }}seed/Terms_of_Service.txt" target="_blank" rel="noopener noreferrer">Terms of Service</a>.</p>
+          <p>{% blocktranslate trimmed with terms_url=STATIC_URL|add:"seed/Terms_of_Service.txt" %}By creating an account, signing in, and using this website, you are agreeing to our <a href="{{ terms_url }}" target="_blank" rel="noopener noreferrer">Terms of Service</a>.{% endblocktranslate %}</p>
           <form id="AuthNewPassword" class="signup_form" action="" method="post">
             {% csrf_token %}
             <table class="signup_table">

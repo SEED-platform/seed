@@ -2,12 +2,14 @@ import { CommonModule } from '@angular/common'
 import type { OnChanges, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridOptions, GridReadyEvent, Theme } from 'ag-grid-community'
 import { filter, type Observable, switchMap } from 'rxjs'
 import { type DataLogger, SensorService } from '@seed/api'
 import { DeleteModalComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
+import { escapeHtml } from '@seed/utils'
 import { FormModalComponent } from './modal/form-modal.component'
 import { SensorReadingsUploadModalComponent } from './modal/sensor-readings-upload.component'
 import { SensorsUploadModalComponent } from './modal/sensors-upload.component'
@@ -16,7 +18,7 @@ import { SensorsUploadModalComponent } from './modal/sensors-upload.component'
   selector: 'seed-inventory-detail-sensors-data-loggers-grid',
   templateUrl: './data-loggers-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class DataLoggersGridComponent implements OnChanges {
   @Input() cycleId: number
@@ -28,6 +30,7 @@ export class DataLoggersGridComponent implements OnChanges {
   @Output() excludedIdsChange = new EventEmitter<number[]>()
   private _dialog = inject(MatDialog)
   private _sensorService = inject(SensorService)
+  private _transloco = inject(TranslocoService)
   excludedIds: number[] = []
   gridApi: GridApi
   gridHeight = 0
@@ -44,13 +47,13 @@ export class DataLoggersGridComponent implements OnChanges {
 
   columnDefs: ColDef[] = [
     { field: 'id', hide: true },
-    { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer, width: 300 },
-    { field: 'display_name', headerName: 'Display Name' },
-    { field: 'identifier', headerName: 'Data Logger ID', hide: true },
-    { field: 'location_description', headerName: 'Location Description' },
-    { field: 'manufacturer_name', headerName: 'Manufacturer Name' },
-    { field: 'model_name', headerName: 'Model Name' },
-    { field: 'serial_number', headerName: 'Serial Number' },
+    { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: () => this.actionRenderer(), width: 300 },
+    { field: 'display_name', headerName: this._transloco.translate('Display Name') },
+    { field: 'identifier', headerName: this._transloco.translate('Data Logger ID'), hide: true },
+    { field: 'location_description', headerName: this._transloco.translate('Location Description') },
+    { field: 'manufacturer_name', headerName: this._transloco.translate('Manufacturer Name') },
+    { field: 'model_name', headerName: this._transloco.translate('Model Name') },
+    { field: 'serial_number', headerName: this._transloco.translate('Serial Number') },
   ]
 
   ngOnChanges(changes: SimpleChanges) {
@@ -72,18 +75,23 @@ export class DataLoggersGridComponent implements OnChanges {
   }
 
   actionRenderer() {
+    const t = (key: string) => escapeHtml(this._transloco.translate(key))
     return `
       <div class="flex gap-2 align-center">
-        <span class="inline-flex items-center gap-1 cursor-pointer text-secondary border rounded-full h-8 mt-1 px-3 hover:bg-blue-200 dark:hover:bg-sky-900" title="Add Sensors" data-action="addSensors">
-          <span class="material-icons text-base">add</span>
-          <span class="text-sm">Sensors</span>
-        </span>
-        <span class="inline-flex items-center gap-1 cursor-pointer text-secondary border rounded-full h-8 mt-1 px-3 hover:bg-blue-200 dark:hover:bg-sky-900"" title="Add Readings" data-action="addReadings">
-          <span class="material-icons text-base">add</span>
-          <span class="text-sm">Readings</span>
-        </span>
-        <span class="mt-2 material-icons cursor-pointer text-secondary" title="Edit" data-action="edit">edit</span>
-        <span class="mt-2 material-icons cursor-pointer text-secondary" title="Delete" data-action="delete">clear</span>
+        <button type="button" class="inline-flex items-center gap-1 cursor-pointer text-secondary border rounded-full h-8 mt-1 px-3 hover:bg-blue-200 dark:hover:bg-sky-900" title="${t('Add Sensors')}" aria-label="${t('Add Sensors')}" data-action="addSensors">
+          <span class="material-icons text-base" aria-hidden="true">add</span>
+          <span class="text-sm">${t('Sensors')}</span>
+        </button>
+        <button type="button" class="inline-flex items-center gap-1 cursor-pointer text-secondary border rounded-full h-8 mt-1 px-3 hover:bg-blue-200 dark:hover:bg-sky-900" title="${t('Add Readings')}" aria-label="${t('Add Readings')}" data-action="addReadings">
+          <span class="material-icons text-base" aria-hidden="true">add</span>
+          <span class="text-sm">${t('Readings')}</span>
+        </button>
+        <button type="button" class="mt-2 flex" title="${t('Edit')}" aria-label="${t('Edit')}" data-action="edit">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">edit</span>
+        </button>
+        <button type="button" class="mt-2 flex" title="${t('Delete')}" aria-label="${t('Delete')}" data-action="delete">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
+        </button>
       </div>
     `
   }
@@ -149,7 +157,7 @@ export class DataLoggersGridComponent implements OnChanges {
   deleteDataLogger(dataLogger: DataLogger) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Sensor', instance: dataLogger.display_name },
+      data: { model: this._transloco.translate('Sensor'), instance: dataLogger.display_name },
     })
 
     dialogRef

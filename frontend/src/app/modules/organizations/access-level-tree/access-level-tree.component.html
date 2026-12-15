@@ -74,7 +74,7 @@
                   <div
                     class="flex items-center justify-between bg-primary-600 px-4 py-2 text-sm font-semibold text-white dark:bg-primary-500"
                   >
-                    <span>{{ t('Level') }} 1: {{ accessLevelNames[0] }}</span>
+                    <span>{{ t('Level {{level}}: {{name}}', { level: 1, name: accessLevelNames[0] }) }}</span>
                     <button class="ml-2 rounded-sm px-3 py-1 text-xs font-medium text-white hover:bg-white/20" (click)="toggleExpandAll()">
                       {{ allExpanded ? t('Collapse All') : t('Expand All') }}
                     </button>
@@ -88,7 +88,7 @@
                       @if (currentUser.is_ali_root) {
                         <button
                           class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-none bg-transparent hover:bg-gray-300 dark:hover:bg-gray-600"
-                          [attr.aria-label]="t('Actions for') + ' ' + root.name"
+                          [attr.aria-label]="t('Actions for {{name}}', { name: root.name })"
                           [matMenuTriggerFor]="instanceMenu"
                           [matMenuTriggerData]="{ $implicit: root, depth: 0 }"
                           (click)="$event.stopPropagation()"
@@ -108,8 +108,8 @@
         </mat-drawer-content>
       </mat-drawer-container>
     </mat-drawer-content>
-    <mat-drawer [(opened)]="helpOpened" [attr.aria-label]="'Help' | transloco" mode="over" position="end" role="dialog">
-      <button class="float-right m-2" [attr.aria-label]="'Close' | transloco" (click)="helpOpened = false" mat-icon-button>
+    <mat-drawer [(opened)]="helpOpened" [attr.aria-label]="t('Help')" mode="over" position="end" role="dialog">
+      <button class="float-right m-2" [attr.aria-label]="t('Close')" (click)="helpOpened = false" mat-icon-button>
         <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
       </button>
       <ng-container *ngTemplateOutlet="helpTemplate"></ng-container>
@@ -130,7 +130,7 @@
       }"
       [style.padding-left.rem]="depth * 1.5 + 1"
     >
-      {{ t('Level') }} {{ depth + 1 }}: {{ accessLevelNames[depth] }}
+      {{ t('Level {{level}}: {{name}}', { level: depth + 1, name: accessLevelNames[depth] }) }}
     </div>
     @for (instance of tree; track instance.id) {
       @let isExpanded = expanded.has(instance.id);
@@ -142,7 +142,13 @@
         [attr.role]="hasChildren ? 'button' : null"
         [attr.tabindex]="hasChildren ? 0 : null"
         [attr.aria-expanded]="hasChildren ? isExpanded : null"
-        [attr.aria-label]="hasChildren ? (isExpanded ? t('Collapse') + ' ' + instance.name : t('Expand') + ' ' + instance.name) : null"
+        [attr.aria-label]="
+          hasChildren
+            ? isExpanded
+              ? t('Collapse {{name}}', { name: instance.name })
+              : t('Expand {{name}}', { name: instance.name })
+            : null
+        "
         (click)="hasChildren && toggleExpand(instance.id)"
         (keydown.enter)="hasChildren && toggleExpand(instance.id)"
         (keydown.space)="hasChildren && toggleExpand(instance.id); $event.preventDefault()"
@@ -159,7 +165,7 @@
         @if (currentUser.is_ali_root) {
           <button
             class="m-1.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border-none bg-transparent opacity-0 group-hover:opacity-100 hover:bg-gray-300 focus:opacity-100 dark:hover:bg-gray-600 pointer-coarse:opacity-100"
-            [attr.aria-label]="t('Actions for') + ' ' + instance.name"
+            [attr.aria-label]="t('Actions for {{name}}', { name: instance.name })"
             [matMenuTriggerFor]="instanceMenu"
             [matMenuTriggerData]="{ $implicit: instance, depth }"
             (click)="$event.stopPropagation()"

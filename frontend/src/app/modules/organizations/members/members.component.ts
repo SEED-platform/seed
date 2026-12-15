@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { BriefOrganization, OrganizationUser, UserAuth } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
@@ -19,12 +19,13 @@ import { ResetPasswordsModalComponent } from './modal/reset-passwords-modal.comp
   selector: 'seed-organizations-members',
   templateUrl: './members.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, MaterialImports, PageComponent, SharedImports, TableContainerComponent],
+  imports: [MaterialImports, PageComponent, SharedImports, TableContainerComponent],
 })
 export class MembersComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _userService = inject(UserService)
   private _dialog = inject(MatDialog)
+  private _transloco = inject(TranslocoService)
   private _organization: BriefOrganization
 
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -81,7 +82,7 @@ export class MembersComponent implements OnDestroy, OnInit {
   deleteMember(member: OrganizationUser): void {
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Member', instance: member.email },
+      data: { model: this._transloco.translate('Member'), instance: member.email },
     })
 
     dialogRef

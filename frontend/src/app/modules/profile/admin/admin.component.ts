@@ -48,7 +48,18 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   // Organization table
   orgDataSource = new MatTableDataSource<OrgTableRow>([])
-  orgColumns = ['expand', 'parent_id', 'id', 'name', 'created', 'number_of_users', 'cycle_count', 'property_counts', 'taxlot_counts', 'actions']
+  orgColumns = [
+    'expand',
+    'parent_id',
+    'id',
+    'name',
+    'created',
+    'number_of_users',
+    'cycle_count',
+    'property_counts',
+    'taxlot_counts',
+    'actions',
+  ]
   // Expanded cycle rows: a spacer spanning the columns before Cycles, then values under Cycles / Properties / Tax Lots
   cycleColumns = ['cycle_lead', 'cycle_name', 'cycle_properties', 'cycle_taxlots', 'cycle_trail']
   cycleLeadColspan = this.orgColumns.indexOf('cycle_count')
@@ -78,13 +89,10 @@ export class AdminComponent implements OnInit, OnDestroy {
     email: new FormControl('', [Validators.required, Validators.email]),
     // Legacy parity: superusers can create the user in a brand-new org, which the user then owns
     orgMode: new FormControl<CreateUserOrgMode>('existing', { nonNullable: true }),
-    newOrgName: new FormControl(
-      { value: '', disabled: true },
-      [
-        (control: AbstractControl<string>) => (control.value?.trim() ? null : { required: true }),
-        (control: AbstractControl<string>) => this._uniqueOrgName(control),
-      ],
-    ),
+    newOrgName: new FormControl({ value: '', disabled: true }, [
+      (control: AbstractControl<string>) => (control.value?.trim() ? null : { required: true }),
+      (control: AbstractControl<string>) => this._uniqueOrgName(control),
+    ]),
     organizationId: new FormControl<number>(null, Validators.required),
     role: new FormControl<UserRole>('member', Validators.required),
     accessLevel: new FormControl<string>(null, Validators.required),
@@ -199,7 +207,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   deleteOrganization(org: AdminOrganization): void {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '400px',
-      data: { instance: org.name, model: 'Organization' },
+      data: { instance: org.name, model: this._transloco.translate('Organization') },
     })
 
     dialogRef.afterClosed().subscribe((confirmed) => {
@@ -291,7 +299,10 @@ export class AdminComponent implements OnInit, OnDestroy {
         .subscribe({
           next: (response) => {
             const message = response.org_created
-              ? this._transloco.translate('User "{{email}}" created as owner of new organization "{{orgName}}"', { email, orgName: response.org })
+              ? this._transloco.translate('User "{{email}}" created as owner of new organization "{{orgName}}"', {
+                  email,
+                  orgName: response.org,
+                })
               : this._transloco.translate('User "{{email}}" created', { email })
             this._snackBar.success(message)
             formDirective.resetForm({ role: 'member', orgMode: 'existing' })
@@ -341,7 +352,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     const orgId = this.selectedRemoveOrgId
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '400px',
-      data: { instance: user.email, model: 'User' },
+      data: { instance: user.email, model: this._transloco.translate('User') },
     })
 
     dialogRef.afterClosed().subscribe((confirmed) => {

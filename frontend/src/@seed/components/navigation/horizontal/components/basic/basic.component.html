@@ -1,6 +1,7 @@
 <!-- Item wrapper -->
 <div
   class="seed-horizontal-navigation-item-wrapper"
+  *transloco="let t"
   [class.seed-horizontal-navigation-item-has-subtitle]="!!item().subtitle"
   [ngClass]="item().classes?.wrapper"
 >
@@ -18,7 +19,7 @@
       [queryParamsHandling]="item().queryParamsHandling ?? null"
       [routerLinkActive]="'seed-horizontal-navigation-item-active'"
       [routerLinkActiveOptions]="isActiveMatchOptions"
-      [matTooltip]="item().tooltip || ''"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
     >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
     </div>
@@ -26,7 +27,12 @@
 
   <!-- Item with an external link -->
   @if (item().link && item().externalLink && !item().fn && !item().disabled) {
-    <a class="seed-horizontal-navigation-item" [href]="item().link" [target]="item().target || '_self'" [matTooltip]="item().tooltip || ''">
+    <a
+      class="seed-horizontal-navigation-item"
+      [href]="item().link"
+      [target]="item().target || '_self'"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
+    >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
     </a>
   }
@@ -38,7 +44,7 @@
       [ngClass]="{
         'seed-horizontal-navigation-item-active-forced': item().active,
       }"
-      [matTooltip]="item().tooltip || ''"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
       (click)="item().fn(item())"
     >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
@@ -59,7 +65,7 @@
       [queryParamsHandling]="item().queryParamsHandling ?? null"
       [routerLinkActive]="'seed-horizontal-navigation-item-active'"
       [routerLinkActiveOptions]="isActiveMatchOptions"
-      [matTooltip]="item().tooltip || ''"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
       (click)="item().fn(item())"
     >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
@@ -72,7 +78,7 @@
       class="seed-horizontal-navigation-item"
       [href]="item().link"
       [target]="item().target || '_self'"
-      [matTooltip]="item().tooltip || ''"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
       (click)="item().fn(item())"
       mat-menu-item
     >
@@ -87,7 +93,7 @@
       [ngClass]="{
         'seed-horizontal-navigation-item-active-forced': item().active,
       }"
-      [matTooltip]="item().tooltip || ''"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
     >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
     </div>
@@ -109,16 +115,16 @@
   }
 
   <!-- Title & Subtitle -->
-  <div class="seed-horizontal-navigation-item-title-wrapper">
+  <div class="seed-horizontal-navigation-item-title-wrapper" *transloco="let t">
     <div class="seed-horizontal-navigation-item-title">
       <span [ngClass]="item().classes?.title">
-        {{ item().title }}
+        {{ t(item().title) }}
       </span>
     </div>
     @if (item().subtitle) {
       <div class="seed-horizontal-navigation-item-subtitle">
         <span [ngClass]="item().classes?.subtitle">
-          {{ item().subtitle }}
+          {{ t(item().subtitle) }}
         </span>
       </div>
     }

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent, RowDragEndEvent } from 'ag-grid-community'
 import { combineLatest, filter, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
@@ -28,6 +29,7 @@ export class PairingComponent implements OnDestroy, OnInit {
   private _pairingService = inject(PairingService)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -178,7 +180,7 @@ export class PairingComponent implements OnDestroy, OnInit {
   withPairedColumn(columnDefs: ColDef[]): ColDef[] {
     const pairedColumn: ColDef = {
       field: 'paired',
-      headerName: 'Paired',
+      headerName: this._transloco.translate('Paired'),
       minWidth: 260,
       sortable: false,
       filter: false,
@@ -191,10 +193,14 @@ export class PairingComponent implements OnDestroy, OnInit {
   pairedCellRenderer = ({ data }: { data: State }) => {
     const related = data.related ?? []
     if (!related.length) {
-      const hint = this.type === 'taxlots' ? 'Drag Tax Lot here to pair with this Property' : 'Drag Property here to pair with this Tax Lot'
-      return `<span class="text-xs italic text-secondary">${hint}</span>`
+      const hint
+        = this.type === 'taxlots'
+          ? this._transloco.translate('Drag Tax Lot here to pair with this Property')
+          : this._transloco.translate('Drag Property here to pair with this Tax Lot')
+      return `<span class="text-xs italic text-secondary">${escapeHtml(hint)}</span>`
     }
 
+    const unpairTitle = escapeHtml(this._transloco.translate('Unpair'))
     const chips = related
       .map((related_state) => {
         const viewId = this.type === 'taxlots' ? related_state.taxlot_view_id : related_state.property_view_id
@@ -202,7 +208,9 @@ export class PairingComponent implements OnDestroy, OnInit {
         return `
           <span class="mb-1 mr-1 inline-flex items-center gap-1 rounded-full bg-primary-100 px-2 py-0.5 text-xs dark:bg-primary-800">
             ${escapeHtml(label)}
-            <span class="material-icons icon-size-3 cursor-pointer" data-action="unpair" data-view-id="${escapeHtml(viewId)}" title="Unpair">close</span>
+            <button type="button" class="flex" data-action="unpair" data-view-id="${escapeHtml(viewId)}" title="${unpairTitle}" aria-label="${unpairTitle}">
+              <span class="material-icons icon-size-3 cursor-pointer" aria-hidden="true">close</span>
+            </button>
           </span>
         `
       })

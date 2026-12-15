@@ -1,12 +1,13 @@
-<div class="h-full-page-tabs flex flex-col gap-2">
+<div class="h-full-page-tabs flex flex-col gap-2" *transloco="let t">
   <div class="m-5 flex flex-wrap items-center gap-2">
     <div class="flex flex-wrap items-center gap-2">
-      <mat-label class="mr-4 text-sm text-secondary">Column List Profile</mat-label>
+      <mat-label class="mr-4 text-sm text-secondary" [id]="profileLabelId">{{ t('Column List Profile') }}</mat-label>
       <mat-select
         class="h-10 w-60 rounded-sm border border-gray-500 p-3 text-sm"
+        [aria-labelledby]="profileLabelId"
+        [placeholder]="t('(no profiles)')"
         [value]="currentProfile?.id"
         (selectionChange)="selectProfile($event)"
-        placeholder="(no profiles)"
       >
         @for (profile of profiles; track profile.id) {
           <mat-option [value]="profile.id">{{ profile.name }}</mat-option>
@@ -14,35 +15,35 @@
       </mat-select>
     </div>
     <button
-      [attr.aria-label]="'Create New Profile' | transloco"
-      [matTooltip]="'Create New Profile' | transloco"
+      [attr.aria-label]="t('Create New Profile')"
+      [matTooltip]="t('Create New Profile')"
       (click)="openProfileModal('create')"
       mat-icon-button
     >
       <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
     </button>
     <button
-      [attr.aria-label]="'Rename this Profile' | transloco"
+      [attr.aria-label]="t('Rename this Profile')"
       [disabled]="!currentProfile"
-      [matTooltip]="'Rename this Profile' | transloco"
+      [matTooltip]="t('Rename this Profile')"
       (click)="openProfileModal('rename')"
       mat-icon-button
     >
       <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil"></mat-icon>
     </button>
     <button
-      [attr.aria-label]="'Delete This Profile' | transloco"
+      [attr.aria-label]="t('Delete This Profile')"
       [disabled]="!currentProfile"
-      [matTooltip]="'Delete This Profile' | transloco"
+      [matTooltip]="t('Delete This Profile')"
       (click)="openDeleteModal()"
       mat-icon-button
     >
       <mat-icon class="scale-75 fill-red-700" svgIcon="fa-solid:trash"></mat-icon>
     </button>
     <button
-      [attr.aria-label]="'Copy This Profile' | transloco"
+      [attr.aria-label]="t('Copy This Profile')"
       [disabled]="!currentProfile"
-      [matTooltip]="'Copy This Profile' | transloco"
+      [matTooltip]="t('Copy This Profile')"
       (click)="openProfileModal('create', currentProfile.columns)"
       mat-icon-button
     >
@@ -65,7 +66,9 @@
 
   <!-- legend -->
   <div class="ml-4 text-sm text-gray-500 italic">
-    <span class="mr-4"><span class="material-icons ml-1 text-md text-gray-500">emergency</span>Extra Data Column</span>
-    <span><span class="material-icons ml-1 text-lg text-gray-500">link</span>Derived Column</span>
+    <span class="mr-4"
+      ><span class="material-icons ml-1 text-md text-gray-500" aria-hidden="true">emergency</span>{{ t('Extra Data Column') }}</span
+    >
+    <span><span class="material-icons ml-1 text-lg text-gray-500" aria-hidden="true">link</span>{{ t('Derived Column') }}</span>
   </div>
 </div>

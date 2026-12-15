@@ -1,6 +1,6 @@
-<seed-modal-header [close]="dismiss.bind(this)" title="Sync to Salesforce" titleIcon="fa-solid:arrows-rotate" />
-
 <ng-container *transloco="let t">
+  <seed-modal-header [close]="dismiss.bind(this)" [title]="t('Sync to Salesforce')" titleIcon="fa-solid:arrows-rotate" />
+
   <mat-dialog-content>
     @if (isLoading) {
       <div class="flex justify-center p-10">
@@ -88,9 +88,9 @@
               }
               <!-- Report Status -->
               <tr class="border-divider/50 border-b">
-                <td class="py-1.5 font-medium">{{ t('Report Status') }}</td>
+                <td class="py-1.5 font-medium" id="sync-salesforce-report-status-label">{{ t('Report Status') }}</td>
                 <td class="py-1.5 pr-2 text-right">
-                  <mat-select class="w-full text-sm" [(ngModel)]="reportStatus">
+                  <mat-select class="w-full text-sm" [(ngModel)]="reportStatus" aria-labelledby="sync-salesforce-report-status-label">
                     <mat-option [value]="null">—</mat-option>
                     @for (opt of reportStatusOptions; track opt) {
                       <mat-option [value]="opt">{{ opt }}</mat-option>
@@ -101,9 +101,9 @@
               </tr>
               <!-- Review Status -->
               <tr class="border-divider/50 border-b">
-                <td class="py-1.5 font-medium">{{ t('Review Status') }}</td>
+                <td class="py-1.5 font-medium" id="sync-salesforce-review-status-label">{{ t('Review Status') }}</td>
                 <td class="py-1.5 pr-2 text-right">
-                  <mat-select class="w-full text-sm" [(ngModel)]="reviewStatus">
+                  <mat-select class="w-full text-sm" [(ngModel)]="reviewStatus" aria-labelledby="sync-salesforce-review-status-label">
                     <mat-option [value]="null">—</mat-option>
                     @for (opt of reviewStatusOptions; track opt) {
                       <mat-option [value]="opt">{{ opt }}</mat-option>

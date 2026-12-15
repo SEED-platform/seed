@@ -1,6 +1,7 @@
 import type { OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { AnalysisServiceType, BSyncrModelTypes, Cycle, SelectMetersType } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
@@ -10,7 +11,7 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-simple-config',
   templateUrl: './simple-config.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class SimpleConfigComponent implements OnChanges, OnDestroy, OnInit {
   @Input() cycles: Cycle[] = []

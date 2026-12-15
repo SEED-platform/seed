@@ -12,9 +12,18 @@ const column = (column_name: string, display_name: string, table_name: Column['t
 
 describe('DataQualityInventoryTableComponent', () => {
   const setup = async () => {
-    const open = vi.fn().mockName('open').mockReturnValue({ afterClosed: () => of(null) })
-    const propertyColumns = [column('custom_id_1', 'Custom ID 1', 'PropertyState'), column('custom_id_1', 'Custom ID 1 (Tax Lot)', 'TaxLotState')]
-    const taxLotColumns = [column('custom_id_1', 'Custom ID 1', 'TaxLotState'), column('custom_id_1', 'Custom ID 1 (Property)', 'PropertyState')]
+    const open = vi
+      .fn()
+      .mockName('open')
+      .mockReturnValue({ afterClosed: () => of(null) })
+    const propertyColumns = [
+      column('custom_id_1', 'Custom ID 1', 'PropertyState'),
+      column('custom_id_1', 'Custom ID 1 (Tax Lot)', 'TaxLotState'),
+    ]
+    const taxLotColumns = [
+      column('custom_id_1', 'Custom ID 1', 'TaxLotState'),
+      column('custom_id_1', 'Custom ID 1 (Property)', 'PropertyState'),
+    ]
     await TestBed.configureTestingModule({
       imports: [DataQualityInventoryTableComponent, getTranslocoTestingModule()],
       providers: [

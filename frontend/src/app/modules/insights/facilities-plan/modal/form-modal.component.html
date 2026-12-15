@@ -67,8 +67,13 @@
         @for (colId of selectedColumnIds; track colId) {
           <div class="flex items-center justify-between border-b border-gray-100 py-1 dark:border-gray-700">
             <span class="text-sm">{{ getColumnName(colId) }}</span>
-            <button (click)="removeColumn(colId)" mat-icon-button type="button">
-              <mat-icon>close</mat-icon>
+            <button
+              [attr.aria-label]="t('Remove {{name}}', { name: getColumnName(colId) })"
+              (click)="removeColumn(colId)"
+              mat-icon-button
+              type="button"
+            >
+              <mat-icon aria-hidden="true">close</mat-icon>
             </button>
           </div>
         }

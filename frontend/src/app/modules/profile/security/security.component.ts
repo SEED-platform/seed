@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core'
 import type { FormGroup } from '@angular/forms'
 import { FormBuilder, FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
+import { TranslocoService } from '@jsverse/transloco'
 import { Subject, take, takeUntil } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
 import { UserService } from '@seed/api'
@@ -22,6 +23,7 @@ import { SEEDValidators } from '@seed/validators'
 export class ProfileSecurityComponent implements OnInit, OnDestroy {
   private _configService = inject(ConfigService)
   private _formBuilder = inject(FormBuilder)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
 
   alert: Alert
@@ -74,17 +76,17 @@ export class ProfileSecurityComponent implements OnInit, OnDestroy {
 
       this._userService.updatePassword(passwordData).subscribe({
         error: (error: { error?: { message?: string } }) => {
-          const error_msg = error.error?.message || 'An unknown error occurred.'
+          const errorMessage = error.error?.message || this._transloco.translate('An unknown error occurred.')
           this.alert = {
             type: 'error',
-            message: `Error Updating Password: ${error_msg}`,
+            message: this._transloco.translate('Error Updating Password: {{errorMessage}}', { errorMessage }),
           }
           this.showAlert = true
         },
         complete: () => {
           this.alert = {
             type: 'success',
-            message: 'Changes saved!',
+            message: this._transloco.translate('Changes saved!'),
           }
           this.showAlert = true
         },

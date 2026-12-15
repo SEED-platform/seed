@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { finalize, take, tap } from 'rxjs'
 import type { ReportConfiguration, ReportConfigurationUpsertPayload } from '@seed/api'
 import { ReportConfigurationService } from '@seed/api'
@@ -11,7 +12,7 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-report-config-modal',
   templateUrl: './report-config-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule],
+  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class ReportConfigModalComponent {
   private _dialogRef = inject(MatDialogRef<ReportConfigModalComponent>)

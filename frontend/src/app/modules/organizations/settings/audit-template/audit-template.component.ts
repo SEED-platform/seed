@@ -147,9 +147,7 @@ export class AuditTemplateComponent implements OnDestroy, OnInit {
     this.saving = true
     const saveOrganization$ = this.auditTemplateForm.dirty ? this._organizationService.updateSettings(this.organization) : of(undefined)
     return saveOrganization$.pipe(
-      switchMap(() =>
-        this.auditTemplateForm.get('audit_template_sync_enabled').value ? this._saveSchedule() : of(undefined),
-      ),
+      switchMap(() => (this.auditTemplateForm.get('audit_template_sync_enabled').value ? this._saveSchedule() : of(undefined))),
       tap(() => {
         this.auditTemplateForm.markAsPristine()
       }),

@@ -1,51 +1,46 @@
-<seed-page [config]="config">
+<seed-page *transloco="let t" [config]="config">
   <!-- Members table -->
   <seed-page-table-container>
     <div class="table-scroll">
       <table class="mat-elevation-z8 w-full bg-transparent" [dataSource]="membersDataSource" [trackBy]="trackByFn" mat-table matSort>
         <ng-container matColumnDef="name">
-          <th *matHeaderCellDef mat-header-cell>Member Name</th>
+          <th *matHeaderCellDef mat-header-cell>{{ t('Member Name') }}</th>
           <td *matCellDef="let member" mat-cell>{{ member.first_name }} {{ member.last_name }}</td>
         </ng-container>
 
         <ng-container matColumnDef="email">
-          <th *matHeaderCellDef mat-header-cell>Email</th>
+          <th *matHeaderCellDef mat-header-cell>{{ t('Email') }}</th>
           <td *matCellDef="let member" mat-cell>{{ member.email }}</td>
         </ng-container>
 
         <ng-container matColumnDef="access level">
-          <th *matHeaderCellDef mat-header-cell>Access Level</th>
+          <th *matHeaderCellDef mat-header-cell>{{ t('Access Level') }}</th>
           <td *matCellDef="let member" mat-cell>{{ member.access_level }}</td>
         </ng-container>
 
         <ng-container matColumnDef="access level instance">
-          <th *matHeaderCellDef mat-header-cell>Access Level Instance</th>
+          <th *matHeaderCellDef mat-header-cell>{{ t('Access Level Instance') }}</th>
           <td *matCellDef="let member" mat-cell>{{ member.access_level_instance_name }}</td>
         </ng-container>
 
         <ng-container matColumnDef="role">
-          <th *matHeaderCellDef mat-header-cell>Role</th>
-          <td *matCellDef="let member" mat-cell>{{ member.role }}</td>
+          <th *matHeaderCellDef mat-header-cell>{{ t('Role') }}</th>
+          <td *matCellDef="let member" mat-cell>{{ t(member.role) }}</td>
         </ng-container>
 
         <ng-container matColumnDef="actions">
-          <th class="select-none" *matHeaderCellDef mat-header-cell>Actions</th>
+          <th class="select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
           <td class="w-50 text-right whitespace-nowrap" *matCellDef="let member" mat-cell>
             <button
               class="mr-2"
-              [attr.aria-label]="'Edit member' | transloco"
-              [matTooltip]="'Edit member' | transloco"
+              [attr.aria-label]="t('Edit member')"
+              [matTooltip]="t('Edit member')"
               (click)="editMember(member)"
               mat-icon-button
             >
               <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
             </button>
-            <button
-              [attr.aria-label]="'Delete member' | transloco"
-              [matTooltip]="'Delete member' | transloco"
-              (click)="deleteMember(member)"
-              mat-icon-button
-            >
+            <button [attr.aria-label]="t('Delete member')" [matTooltip]="t('Delete member')" (click)="deleteMember(member)" mat-icon-button>
               <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
             </button>
           </td>

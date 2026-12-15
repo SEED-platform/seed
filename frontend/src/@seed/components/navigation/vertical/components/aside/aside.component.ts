@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, input, untracked } from '@angular/core'
 import { isActive, NavigationEnd, Router } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { filter, Subject, takeUntil } from 'rxjs'
 import type { NavigationItem, VerticalNavigationComponent } from '@seed/components'
 import {
@@ -22,6 +23,7 @@ import { exactMatchOptions, subsetMatchOptions } from '@seed/utils'
   imports: [
     CommonModule,
     MaterialImports,
+    TranslocoDirective,
     VerticalNavigationBasicItemComponent,
     VerticalNavigationCollapsibleItemComponent,
     VerticalNavigationDividerItemComponent,

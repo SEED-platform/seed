@@ -2,6 +2,7 @@ import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { finalize, Subject, tap } from 'rxjs'
 import { InventoryService } from '@seed/api'
 import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
@@ -13,12 +14,13 @@ import type { InventoryType } from 'app/modules/inventory/inventory.types'
   selector: 'seed-femp-export-modal',
   templateUrl: './femp-export-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class FempExportModalComponent implements OnDestroy {
   private _dialog = inject(MatDialogRef<FempExportModalComponent>)
   private _inventoryService = inject(InventoryService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _unsubscribeAll$ = new Subject<void>()
 
   exportType: 'evaluation' | 'facility' = 'evaluation'
@@ -65,7 +67,7 @@ export class FempExportModalComponent implements OnDestroy {
     a.download = filename
     a.click()
     URL.revokeObjectURL(url)
-    this._snackBar.success(`Exported ${filename}`)
+    this._snackBar.success(this._transloco.translate('Exported {{filename}}', { filename }))
   }
 
   close(): void {

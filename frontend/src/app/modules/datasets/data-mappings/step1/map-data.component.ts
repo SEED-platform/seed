@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output
 import { FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute } from '@angular/router'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellValueChangedEvent, ColDef, GridApi, GridReadyEvent, RowClassParams, RowNode } from 'ag-grid-community'
 import { Subject, switchMap, take } from 'rxjs'
@@ -33,7 +33,7 @@ import { CreateProfileComponent } from './modal/create-profile.component'
   selector: 'seed-map-data',
   templateUrl: './map-data.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, AgGridAngular, AlertComponent, CommonModule, MaterialImports, ReactiveFormsModule, FormsModule],
+  imports: [AgGridAngular, AlertComponent, CommonModule, FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class MapDataComponent implements OnChanges, OnDestroy {
   @Input() orgId: number
@@ -53,6 +53,7 @@ export class MapDataComponent implements OnChanges, OnDestroy {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)
   private _dialog = inject(MatDialog)
   private _router = inject(ActivatedRoute)
+  private _transloco = inject(TranslocoService)
   columnDefs: ColDef[]
   dataValid = false
   defaultInventoryType: InventoryDisplayType = 'Property'
@@ -119,6 +120,7 @@ export class MapDataComponent implements OnChanges, OnDestroy {
       this.seedHeaderChange.bind(this),
       this.dataTypeChange.bind(this),
       this.validateData.bind(this),
+      (key: string) => this._transloco.translate(key),
     )
   }
 
@@ -323,13 +325,15 @@ export class MapDataComponent implements OnChanges, OnDestroy {
         .filter((c) => c.is_matching_criteria)
         .map((c) => c.display_name)
         .join(', ')
-      this.errorMessages.push(`At least one of the following Property fields is required: ${matchingColNames}.`)
+      this.errorMessages.push(
+        this._transloco.translate('At least one of the following Property fields is required: {{fields}}.', { fields: matchingColNames }),
+      )
     }
 
     // all fields must be mapped (no empty fields)
     if (!toFields.every((f) => f)) {
       this.dataValid = false
-      this.errorMessages.push('All SEED Headers must be mapped. Empty values are not allowed.')
+      this.errorMessages.push(this._transloco.translate('All SEED Headers must be mapped. Empty values are not allowed.'))
     }
 
     // no duplicates
@@ -350,7 +354,7 @@ export class MapDataComponent implements OnChanges, OnDestroy {
       if (v) this.duplicateCounts[v] = (this.duplicateCounts[v] ?? 0) + 1
     })
     this.dataValid = false
-    this.errorMessages.push('Duplicate headers found. Each SEED Header must be unique.')
+    this.errorMessages.push(this._transloco.translate('Duplicate headers found. Each SEED Header must be unique.'))
   }
 
   markDuplicates() {

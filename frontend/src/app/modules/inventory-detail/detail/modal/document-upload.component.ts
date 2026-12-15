@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { InventoryService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import type { PropertyDocumentExtension, PropertyDocumentType } from 'app/modules/inventory/inventory.types'
@@ -8,7 +9,7 @@ import type { PropertyDocumentExtension, PropertyDocumentType } from 'app/module
   selector: 'seed-detail-document-upload',
   templateUrl: './document-upload.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports],
+  imports: [MaterialImports, TranslocoDirective],
 })
 export class DocumentUploadModalComponent {
   private _dialogRef = inject(MatDialogRef<DocumentUploadModalComponent>)

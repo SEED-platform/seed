@@ -3,6 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { forkJoin, Subject, switchMap, take, tap } from 'rxjs'
 import { InventoryService, UbidService } from '@seed/api'
 import { ModalHeaderComponent } from '@seed/components'
@@ -13,7 +14,7 @@ import type { InventoryType } from 'app/modules/inventory'
   selector: 'seed-ubid-compare-modal',
   templateUrl: './ubid-compare.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class UbidCompareComponent implements OnInit, OnDestroy {
   private _dialogRef = inject(MatDialogRef<UbidCompareComponent>)

@@ -3,6 +3,7 @@ import type { CellClickedEvent } from 'ag-grid-community'
 import { of } from 'rxjs'
 import { MediaService } from '@seed/api'
 import { ConfigService } from '@seed/services'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { BuildingFile, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { BuildingFilesGridComponent } from './building-files-grid.component'
 
@@ -10,7 +11,7 @@ describe('BuildingFilesGridComponent', () => {
   it('downloads building files with the media service', async () => {
     const download = vi.fn().mockName('download').mockReturnValue(of(undefined))
     await TestBed.configureTestingModule({
-      imports: [BuildingFilesGridComponent],
+      imports: [BuildingFilesGridComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
         { provide: MediaService, useValue: { download } },

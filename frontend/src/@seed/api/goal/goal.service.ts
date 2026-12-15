@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, map, take, tap } from 'rxjs'
 import { OrganizationService } from '@seed/api/organization'
@@ -25,6 +26,7 @@ export class GoalService {
   private _organizationService = inject(OrganizationService)
   private _snackBar = inject(SnackBarService)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private _goals = new BehaviorSubject<Goal[]>([])
   private _portfolioSummary = new BehaviorSubject<PortfolioSummary | null>(null)
   orgId: number
@@ -53,7 +55,7 @@ export class GoalService {
           this._goals.next(goals)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching goals')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching goals'))
         }),
       )
       .subscribe()
@@ -63,7 +65,10 @@ export class GoalService {
     const url = `/api/v3/goals/${goalId}/cycles/${cycleGoalId}/portfolio_summary?organization_id=${orgId}`
     return this._httpClient.get<PortfolioSummary>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -72,7 +77,10 @@ export class GoalService {
     const url = `/api/v3/goals/${goalId}/get_weighted_euis/?organization_id=${orgId}`
     return this._httpClient.get<weightedEUIsResponse>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -81,7 +89,10 @@ export class GoalService {
     const url = `/api/v3/goals/${goalId}/?organization_id=${orgId}`
     return this._httpClient.put<Goal>(url, editedGoal).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -90,7 +101,10 @@ export class GoalService {
     const url = `/api/v3/goals/?organization_id=${orgId}`
     return this._httpClient.post<Goal>(url, { ...newGoal, organization: orgId }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -105,7 +119,10 @@ export class GoalService {
       })
       .pipe(
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+          return this._errorService.handleError(
+            error,
+            this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+          )
         }),
       )
   }
@@ -115,7 +132,10 @@ export class GoalService {
     return this._httpClient.get<CycleGoalsResponse>(url).pipe(
       map(({ cycle_goals }) => cycle_goals),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching cycle goals: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching cycle goals: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -125,10 +145,10 @@ export class GoalService {
     return this._httpClient.delete(url).pipe(
       tap(() => {
         this._goals.next(this._goals.value.filter((g) => g.id !== goalId))
-        this._snackBar.success('Goal deleted')
+        this._snackBar.success(this._transloco.translate('Goal deleted'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting goal')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting goal'))
       }),
     )
   }
@@ -137,7 +157,7 @@ export class GoalService {
     const url = `/api/v3/goals/${goalId}/cycles/${cycleGoalId}/?organization_id=${this.orgId}`
     return this._httpClient.delete(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting cycle goal')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting cycle goal'))
       }),
     )
   }
@@ -158,7 +178,7 @@ export class GoalService {
       })
       .pipe(
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error updating cycle goal')
+          return this._errorService.handleError(error, this._transloco.translate('Error updating cycle goal'))
         }),
       )
   }
@@ -177,7 +197,7 @@ export class GoalService {
       })
       .pipe(
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching properties')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching properties'))
         }),
       )
   }
@@ -190,7 +210,7 @@ export class GoalService {
     const url = `/api/v3/properties/${propertyId}/goal_notes/${goalNoteId}/?organization_id=${this.orgId}`
     return this._httpClient.put<GoalNote>(url, data).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating goal note')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating goal note'))
       }),
     )
   }
@@ -200,7 +220,7 @@ export class GoalService {
     return this._httpClient.get<{ property_view_ids: number[] }>(url).pipe(
       map(({ property_view_ids }) => property_view_ids),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching property view IDs')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching property view IDs'))
       }),
     )
   }
@@ -210,7 +230,7 @@ export class GoalService {
     const payload = { id: historicalNoteId, property: propertyId, text: data.text }
     return this._httpClient.put<HistoricalNote>(url, payload).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating historical note')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating historical note'))
       }),
     )
   }
@@ -229,7 +249,7 @@ export class GoalService {
     const url = `/api/v3/goals/${goalId}/bulk_update_goal_notes/?organization_id=${this.orgId}`
     return this._httpClient.put<{ status: string; message: string }>(url, { property_view_ids: propertyViewIds, data }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error bulk updating goal notes')
+        return this._errorService.handleError(error, this._transloco.translate('Error bulk updating goal notes'))
       }),
     )
   }
@@ -251,7 +271,7 @@ export class GoalService {
       .put<{ status: string }>(url, { cycle_goal_id: cycleGoalId, report_status: reportStatus, review_status: reviewStatus })
       .pipe(
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error syncing current report to Salesforce')
+          return this._errorService.handleError(error, this._transloco.translate('Error syncing current report to Salesforce'))
         }),
       )
   }
@@ -260,7 +280,7 @@ export class GoalService {
     const url = `/api/v3/goals/${goalId}/update_salesforce_historical/?organization_id=${orgId}`
     return this._httpClient.put<{ status: string }>(url, { cycle_goal_ids: cycleGoalIds }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error syncing historical reports to Salesforce')
+        return this._errorService.handleError(error, this._transloco.translate('Error syncing historical reports to Salesforce'))
       }),
     )
   }

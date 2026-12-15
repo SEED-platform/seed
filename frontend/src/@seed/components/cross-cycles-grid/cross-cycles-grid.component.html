@@ -3,10 +3,11 @@
     <div class="flex flex-wrap items-end gap-4">
       @if (mode === 'list') {
         <div class="flex flex-col">
-          <mat-label class="text-sm text-secondary">{{ t('Cycle') }}</mat-label>
+          <mat-label class="text-sm text-secondary" [id]="cycleLabelId">{{ t('Cycle') }}</mat-label>
           <mat-select
             class="h-8 w-60 rounded-sm border border-gray-500 p-3 text-sm"
             [(value)]="selectedCycleIds"
+            [aria-labelledby]="cycleLabelId"
             [placeholder]="t('Select Cycles')"
             (closed)="onSelectCycleClosed()"
             multiple
@@ -19,10 +20,11 @@
       }
 
       <div class="flex flex-col">
-        <mat-label class="text-sm text-secondary">{{ t('Column List Profile') }}</mat-label>
+        <mat-label class="text-sm text-secondary" [id]="profileLabelId">{{ t('Column List Profile') }}</mat-label>
         <mat-select
           class="h-8 w-60 rounded-sm border border-gray-500 p-3 text-sm"
           [(value)]="selectedProfileId"
+          [aria-labelledby]="profileLabelId"
           [placeholder]="profiles.length ? t('Select Profile') : t('(no profiles)')"
           (selectionChange)="onSelectProfile()"
         >
@@ -78,7 +80,7 @@
       @if (changedColumnNames.length) {
         <div class="mt-2 flex items-start gap-2 text-sm text-secondary">
           <span class="mt-0.5 inline-block size-4 shrink-0 rounded-sm border border-yellow-500 bg-yellow-500/15" aria-hidden="true"></span>
-          <span>{{ t('Values differ between records') }}: {{ changedColumnNames.join(', ') }}</span>
+          <span>{{ t('Values differ between records: {{columns}}', { columns: changedColumnNames.join(', ') }) }}</span>
         </div>
       }
     }

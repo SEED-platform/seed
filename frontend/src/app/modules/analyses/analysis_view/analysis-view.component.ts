@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import type { SafeHtml } from '@angular/platform-browser'
 import { DomSanitizer } from '@angular/platform-browser'
 import { ActivatedRoute, RouterModule } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
@@ -27,7 +28,7 @@ type DisplayedOutputFile = { id: number; kind: 'html'; html: SafeHtml } | { id: 
   selector: 'seed-analysis-view',
   templateUrl: './analysis-view.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent, RouterModule],
+  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent, RouterModule, TranslocoDirective],
 })
 export class AnalysisViewComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)
@@ -36,6 +37,7 @@ export class AnalysisViewComponent implements OnDestroy, OnInit {
   private _mediaService = inject(MediaService)
   private _organizationService = inject(OrganizationService)
   private _sanitizer = inject(DomSanitizer)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private _cycleService = inject(CycleService)
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -57,8 +59,8 @@ export class AnalysisViewComponent implements OnDestroy, OnInit {
   rowData: Record<string, unknown>[] = []
   gridTheme$ = this._configService.gridTheme$
   columnDefs: ColDef[] = [
-    { field: 'key', headerName: 'Field' },
-    { field: 'value', headerName: 'Value', cellDataType: 'text' },
+    { field: 'key', headerName: this._transloco.translate('Field') },
+    { field: 'value', headerName: this._transloco.translate('Value'), cellDataType: 'text' },
   ]
 
   ngOnInit() {

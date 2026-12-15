@@ -4,7 +4,21 @@ import { ActivatedRoute } from '@angular/router'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import { isEqual } from 'lodash-es'
 import type { Observable } from 'rxjs'
-import { BehaviorSubject, catchError, combineLatest, defer, filter, finalize, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  defer,
+  filter,
+  finalize,
+  map,
+  of,
+  Subject,
+  switchMap,
+  take,
+  takeUntil,
+  tap,
+} from 'rxjs'
 import type { Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
 import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, OrganizationService, UserService } from '@seed/api'
 import { PageComponent } from '@seed/components'
@@ -482,7 +496,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
   setFilters() {
     if (Object.keys(this.filters).length === 0) return
 
-    this.gridApi.setFilterModel(savedFilterModel({ filters: this.filters, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }))
+    this.gridApi.setFilterModel(
+      savedFilterModel({ filters: this.filters, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }),
+    )
   }
 
   /*
@@ -542,7 +558,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
         filters: { ...this.userSettings.filters, [this.type]: fg.query_dict as Record<string, Record<string, unknown>> },
       }
       // The grid shows those it can, e.g., not the legacy UI's
-      this.gridApi?.setFilterModel(savedFilterModel({ filters: fg.query_dict, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }))
+      this.gridApi?.setFilterModel(
+        savedFilterModel({ filters: fg.query_dict, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }),
+      )
     } else {
       // When deselecting a filter group, preserve whatever filters the grid currently has (and the saved ones it can't show)
       const currentGridFilters = this._withHiddenFilters(this.gridApi?.getFilterModel() ?? {})

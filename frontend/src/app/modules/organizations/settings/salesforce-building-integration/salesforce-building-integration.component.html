@@ -83,7 +83,7 @@
                       </mat-form-field>
                     </div>
                     <div>
-                      <button (click)="testConnection()" type="button" mat-stroked-button>Test Connection</button>
+                      <button (click)="testConnection()" type="button" mat-stroked-button>{{ t('Test Connection') }}</button>
                     </div>
                     @if (testConnectionStatus === 'success') {
                       <div class="mt-2 flex items-center space-x-2 rounded-lg bg-green-50 p-3 text-green-700">
@@ -130,17 +130,17 @@
                         <input type="email" matInput formControlName="logging_email" />
                         <mat-hint>{{ t('SF_LOGGING_EMAIL_TEXT') }}</mat-hint>
                         @if (salesforceForm.get('salesforceConfig.logging_email').hasError('email')) {
-                          <mat-error>Please enter a valid email address</mat-error>
+                          <mat-error>{{ t('Please enter a valid email address') }}</mat-error>
                         }
                       </mat-form-field>
                     </div>
                     @if (salesforceConfig) {
                       <div class="flex flex-row items-center space-x-2">
                         <div class="text-grey-700 text-lg">
-                          {{ t('Last Salesforce Update') }}: {{ salesforceConfig.last_update_date || 'N/A' }}
+                          {{ t('Last Salesforce Update') }}: {{ salesforceConfig.last_update_date || t('N/A') }}
                         </div>
                         @if (salesforceConfig.last_update_date) {
-                          <button (click)="resetUpdateDate()" type="button" mat-stroked-button>Reset</button>
+                          <button (click)="resetUpdateDate()" type="button" mat-stroked-button>{{ t('Reset') }}</button>
                         }
                       </div>
                     }

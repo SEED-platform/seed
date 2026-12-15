@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { Router } from '@angular/router'
+import { TranslocoService } from '@jsverse/transloco'
 import { combineLatest, EMPTY, Subject, switchMap, takeUntil } from 'rxjs'
 import type {
   AccessLevelInstancesByDepth,
@@ -38,6 +39,7 @@ export class ConfigureGoalsDialogComponent implements OnInit, OnDestroy {
   private _dialogRef = inject(MatDialogRef<ConfigureGoalsDialogComponent>)
   private _router = inject(Router)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   data = inject(MAT_DIALOG_DATA) as ConfigureGoalsData
 
   goalForm = new FormGroup({
@@ -185,7 +187,7 @@ export class ConfigureGoalsDialogComponent implements OnInit, OnDestroy {
         this.currentGoal = null
         this.goalForm.reset()
         this.isDeleting = false
-        this._snackBar.success('Goal deleted')
+        this._snackBar.success(this._transloco.translate('Goal deleted'))
       })
   }
 
@@ -221,7 +223,7 @@ export class ConfigureGoalsDialogComponent implements OnInit, OnDestroy {
           this.goals = [...this.goals, goal]
           this._goalService.get(this.organization.id)
           this.isSaving = false
-          this._snackBar.success('Goal created')
+          this._snackBar.success(this._transloco.translate('Goal created'))
         })
     } else {
       this._goalService
@@ -232,7 +234,7 @@ export class ConfigureGoalsDialogComponent implements OnInit, OnDestroy {
           this.goals = this.goals.map((g) => (g.id === goal.id ? goal : g))
           this._goalService.get(this.organization.id)
           this.isSaving = false
-          this._snackBar.success('Goal saved')
+          this._snackBar.success(this._transloco.translate('Goal saved'))
         })
     }
   }

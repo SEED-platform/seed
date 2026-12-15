@@ -8,11 +8,11 @@
   }"
 >
   <div class="content mx-5 my-2">
-    <div class="flex items-center justify-between gap-8">
+    <div class="flex items-center justify-between gap-8" *transloco="let t">
       <!-- Program Select -->
       <div class="compact-form flex-1">
         <mat-form-field class="w-full">
-          <mat-label class="text-secondary">Select Program</mat-label>
+          <mat-label class="text-secondary">{{ t('Select Program') }}</mat-label>
           <mat-select [value]="program" (selectionChange)="programChange($event.value)">
             @for (program of programs; track $index) {
               <mat-option class="compact-form" [value]="program">
@@ -29,25 +29,31 @@
           @for (entry of colors | keyvalue; track $index) {
             <div class="flex items-center p-2">
               <div class="mr-2 h-4 w-4" [style.backgroundColor]="entry.value"></div>
-              <span class="text-sm">{{ entry.key | titlecase }}</span>
+              <span class="text-sm">{{ t(entry.key | titlecase) }}</span>
             </div>
           }
         </div>
       </div>
 
       <div>
-        <mat-icon
-          class="scale-75 cursor-pointer"
+        <button
+          class="inline-flex items-center rounded-sm hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:hover:bg-gray-700 dark:focus-visible:outline-primary-400"
+          [attr.aria-label]="t('Refresh Chart')"
+          [title]="t('Refresh Chart')"
           (click)="refreshChart()"
-          svgIcon="fa-solid:arrows-rotate"
-          title="Refresh Chart"
-        ></mat-icon>
-        <mat-icon
-          class="scale-75 cursor-pointer"
+          type="button"
+        >
+          <mat-icon class="scale-75" aria-hidden="true" svgIcon="fa-solid:arrows-rotate"></mat-icon>
+        </button>
+        <button
+          class="inline-flex items-center rounded-sm hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:hover:bg-gray-700 dark:focus-visible:outline-primary-400"
+          [attr.aria-label]="t('Download Chart')"
+          [title]="t('Download Chart')"
           (click)="downloadChart()"
-          svgIcon="fa-solid:cloud-arrow-down"
-          title="Download Chart"
-        ></mat-icon>
+          type="button"
+        >
+          <mat-icon class="scale-75" aria-hidden="true" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
+        </button>
       </div>
     </div>
 
@@ -61,20 +67,20 @@
         </div>
       </div>
       <div class="graph mx-[5vw] h-[calc(100vh-400px)]">
-        <canvas #programOverviewChart></canvas>
+        <canvas #programOverviewChart [attr.aria-label]="chartLabel" role="img"></canvas>
       </div>
     </div>
   </div>
 
   @if (loading) {
-    <div class="absolute top-20 w-full">
-      <seed-progress-bar [outline]="true" title="Loading Program..."></seed-progress-bar>
+    <div class="absolute top-20 w-full" *transloco="let t">
+      <seed-progress-bar [outline]="true" [title]="t('Loading Program...')"></seed-progress-bar>
     </div>
   }
 
   @if (!program) {
-    <div class="absolute top-20 w-full">
-      <seed-not-found icon="fa-solid:triangle-exclamation" message="No Programs Found"></seed-not-found>
+    <div class="absolute top-20 w-full" *transloco="let t">
+      <seed-not-found [message]="t('No Programs Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     </div>
   }
 </seed-page>

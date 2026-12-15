@@ -1,25 +1,28 @@
 import { CommonModule } from '@angular/common'
 import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { map } from 'rxjs'
 import { MediaService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 
 @Component({
   selector: 'seed-inventory-detail-building-files-grid',
   templateUrl: './building-files-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class BuildingFilesGridComponent implements OnInit {
   @Input() view: ViewResponse
   @Input() type: InventoryType
   private _configService = inject(ConfigService)
   private _mediaService = inject(MediaService)
+  private _transloco = inject(TranslocoService)
   gridApi: GridApi
   gridTheme$ = this._configService.gridTheme$.pipe(map((t) => t.withParams({ oddRowBackgroundColor: 'rgba(0,0,0,0.04)' })))
   columnDefs: ColDef[] = []
@@ -42,17 +45,20 @@ export class BuildingFilesGridComponent implements OnInit {
 
   setColumnDefs() {
     this.columnDefs = [
-      { field: 'file_type', headerName: 'File Type' },
-      { field: 'filename', headerName: 'File Name' },
-      { field: 'created', headerName: 'Created' },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer },
+      { field: 'file_type', headerName: this._transloco.translate('File Type') },
+      { field: 'filename', headerName: this._transloco.translate('File Name') },
+      { field: 'created', headerName: this._transloco.translate('Created') },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
     ]
   }
 
   actionRenderer = () => {
+    const downloadLabel = escapeHtml(this._transloco.translate('Download'))
     return `
       <div class="flex gap-2 mt-2 align-center">
-        <span class="material-icons cursor-pointer text-secondary" data-action="download">cloud_download</span>
+        <button type="button" class="flex" aria-label="${downloadLabel}" data-action="download">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">cloud_download</span>
+        </button>
       </div>
     `
   }

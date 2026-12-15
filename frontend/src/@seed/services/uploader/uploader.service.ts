@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, combineLatest, finalize, interval, of, Subject, switchMap, takeUntil, takeWhile, tap, throwError } from 'rxjs'
 import type { ProgressResponse } from '@seed/api'
@@ -21,6 +22,7 @@ import type {
 export class UploaderService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
 
   get defaultProgressBarObj(): ProgressBarObj {
     return {
@@ -115,7 +117,7 @@ export class UploaderService {
 
     return this._httpClient.get<GreenButtonMeterPreview>(url, { params }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching greenButton preview')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching greenButton preview'))
       }),
     )
   }
@@ -129,7 +131,7 @@ export class UploaderService {
 
     return this._httpClient.post<UploadResponse>(url, formData).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error uploading file')
+        return this._errorService.handleError(error, this._transloco.translate('Error uploading file'))
       }),
     )
   }
@@ -139,7 +141,7 @@ export class UploaderService {
     const params = { organization_id: orgId, view_id: viewId, data_logger_id: dataLoggerId }
     return this._httpClient.get<SensorPreviewResponse>(url, { params }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching sensor preview')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching sensor preview'))
       }),
     )
   }
@@ -149,7 +151,7 @@ export class UploaderService {
     const params = { organization_id: orgId, view_id: viewId, data_logger_id: dataLoggerId }
     return this._httpClient.get<SensorReadingPreview[]>(url, { params }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching sensor readings preview')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching sensor readings preview'))
       }),
     )
   }
@@ -158,7 +160,7 @@ export class UploaderService {
     const url = `/api/v3/import_files/${fileId}/pm_meters_preview/?organization_id=${orgId}`
     return this._httpClient.get<MeterPreviewResponse>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching meters preview')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching meters preview'))
       }),
     )
   }
@@ -168,7 +170,7 @@ export class UploaderService {
     const body = { cycle_id: cycleId, multiple_cycle_upload: multipleCycleUpload }
     return this._httpClient.post<ProgressResponse>(url, body).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error saving raw data')
+        return this._errorService.handleError(error, this._transloco.translate('Error saving raw data'))
       }),
     )
   }

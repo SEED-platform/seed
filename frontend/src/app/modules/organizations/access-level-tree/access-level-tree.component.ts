@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoService } from '@jsverse/transloco'
 import { debounceTime, distinctUntilChanged, Subject, takeUntil } from 'rxjs'
 import type { AccessLevelInstance, AccessLevelTree, CurrentUser } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
@@ -27,7 +27,7 @@ import { UploadInstancesDialogComponent } from './upload-instances-dialog'
 @Component({
   selector: 'seed-organizations-access-level-tree',
   templateUrl: './access-level-tree.component.html',
-  imports: [CommonModule, ImageOverlayDirective, MaterialImports, PageComponent, SharedImports, TranslocoPipe],
+  imports: [CommonModule, ImageOverlayDirective, MaterialImports, PageComponent, SharedImports],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
@@ -42,6 +42,7 @@ export class AccessLevelTreeComponent implements OnInit, OnDestroy {
   private _matDialog = inject(MatDialog)
   private _mediaWatcherService = inject(MediaWatcherService)
   private _organizationService = inject(OrganizationService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
 
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -183,7 +184,14 @@ export class AccessLevelTreeComponent implements OnInit, OnDestroy {
       const warnings = reasons ?? []
       const totalChildren = this.countChildren(this._getUnfilteredInstance(instance))
       if (totalChildren > 0) {
-        warnings.push(`Has ${totalChildren} Access Level Instance${totalChildren === 1 ? '' : 's'} below this one`)
+        warnings.push(
+          this._transloco.translate(
+            totalChildren === 1
+              ? 'Has {{count}} Access Level Instance below this one'
+              : 'Has {{count}} Access Level Instances below this one',
+            { count: totalChildren },
+          ),
+        )
       }
 
       this._matDialog.open(DeleteInstanceDialogComponent, {

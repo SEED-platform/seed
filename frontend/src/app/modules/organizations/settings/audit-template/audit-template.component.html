@@ -42,14 +42,17 @@
                 <mat-label>{{ t('Audit Template Password') }} </mat-label>
                 <input [formControlName]="'audit_template_password'" [type]="passwordHidden ? 'password' : 'text'" matInput />
                 <button
-                  [attr.aria-label]="t('Hide password')"
-                  [attr.aria-pressed]="passwordHidden"
+                  [attr.aria-label]="passwordHidden ? t('Show password') : t('Hide password')"
                   (click)="togglePassword()"
                   mat-icon-button
                   matSuffix
                   type="button"
                 >
-                  <mat-icon class="icon-size-5" [svgIcon]="passwordHidden ? 'fa-solid:eye-slash' : 'fa-solid:eye'"></mat-icon>
+                  <mat-icon
+                    class="icon-size-5"
+                    [svgIcon]="passwordHidden ? 'fa-solid:eye-slash' : 'fa-solid:eye'"
+                    aria-hidden="true"
+                  ></mat-icon>
                 </button>
                 <mat-hint>
                   {{ t('Use the password associated with your account from the') }}
@@ -133,7 +136,7 @@
                   <mat-label>{{ t('Day') }}</mat-label>
                   <mat-select formControlName="audit_template_config_day">
                     @for (d of days; track d.index) {
-                      <mat-option [value]="d.index">{{ d.name }}</mat-option>
+                      <mat-option [value]="d.index">{{ t(d.name) }}</mat-option>
                     }
                   </mat-select>
                 </mat-form-field>

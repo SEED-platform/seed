@@ -8,7 +8,7 @@
 >
 </seed-page>
 
-<div class="m-5">
+<div class="m-5" *transloco="let t">
   @if (rowData.length) {
     <ag-grid-angular
       [columnDefs]="columnDefs"
@@ -18,6 +18,6 @@
       (gridReady)="onGridReady($event)"
     ></ag-grid-angular>
   } @else {
-    <seed-not-found message="No Groups Found" icon="fa-solid:triangle-exclamation"></seed-not-found>
+    <seed-not-found [message]="t('No Groups Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
   }
 </div>

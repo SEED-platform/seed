@@ -30,7 +30,15 @@ describe('saveColumnChanges', () => {
 
     const save = (tableName = 'PropertyState') =>
       firstValueFrom(
-        saveColumnChanges({ columnService, snackBar, transloco, uploaderService, organizationId: 1, tableName, changes: { 5: { merge_protection: 0 } } }),
+        saveColumnChanges({
+          columnService,
+          snackBar,
+          transloco,
+          uploaderService,
+          organizationId: 1,
+          tableName,
+          changes: { 5: { merge_protection: 0 } },
+        }),
       )
     return { columnService, snackBar, save }
   }

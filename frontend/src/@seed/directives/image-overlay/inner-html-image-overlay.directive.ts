@@ -1,6 +1,7 @@
 import type { AfterViewInit, OnDestroy, OnInit } from '@angular/core'
 import { Directive, ElementRef, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import { openInNewTab } from '@seed/utils'
 import { MediaWatcherService } from '../../services'
@@ -15,6 +16,7 @@ export class InnerHTMLImageOverlayDirective implements OnInit, OnDestroy, AfterV
   private _matDialog = inject(MatDialog)
   private _mediaWatcherService = inject(MediaWatcherService)
   private _elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
+  private _transloco = inject(TranslocoService)
 
   private _isScreenSmall = true
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -52,7 +54,7 @@ export class InnerHTMLImageOverlayDirective implements OnInit, OnDestroy, AfterV
       autoFocus: false,
       data: {
         imageSrc,
-        altText: 'Image preview',
+        altText: this._transloco.translate('Image preview'),
       } satisfies ImageOverlayData,
     })
   }

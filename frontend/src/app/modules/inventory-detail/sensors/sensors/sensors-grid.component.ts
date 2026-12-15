@@ -2,19 +2,21 @@ import { CommonModule } from '@angular/common'
 import type { OnChanges, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridOptions, GridReadyEvent, RowNode, Theme } from 'ag-grid-community'
 import { filter, type Observable, switchMap } from 'rxjs'
 import { type Sensor, SensorService } from '@seed/api'
 import { DeleteModalComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
+import { escapeHtml } from '@seed/utils'
 import { FormModalComponent } from './modal/form-modal.component'
 
 @Component({
   selector: 'seed-inventory-detail-sensors-grid',
   templateUrl: './sensors-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class SensorsGridComponent implements OnChanges {
   @Input() sensors: Sensor[]
@@ -25,6 +27,7 @@ export class SensorsGridComponent implements OnChanges {
   @Output() excludedIdsChange = new EventEmitter<number[]>()
   private _dialog = inject(MatDialog)
   private _sensorService = inject(SensorService)
+  private _transloco = inject(TranslocoService)
   excludedIds: number[] = []
   gridApi: GridApi
   gridHeight = 0
@@ -41,14 +44,14 @@ export class SensorsGridComponent implements OnChanges {
 
   columnDefs: ColDef[] = [
     { field: 'id', hide: true },
-    { field: 'display_name', headerName: 'Display Name' },
-    { field: 'data_logger', headerName: 'Data Logger' },
-    { field: 'sensor_type', headerName: 'Type' },
-    { field: 'location_description', headerName: 'Location Description' },
-    { field: 'units', headerName: 'Units' },
-    { field: 'column_name', headerName: 'Column Name' },
-    { field: 'description', headerName: 'Description' },
-    { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer, width: 300 },
+    { field: 'display_name', headerName: this._transloco.translate('Display Name') },
+    { field: 'data_logger', headerName: this._transloco.translate('Data Logger') },
+    { field: 'sensor_type', headerName: this._transloco.translate('Type') },
+    { field: 'location_description', headerName: this._transloco.translate('Location Description') },
+    { field: 'units', headerName: this._transloco.translate('Units') },
+    { field: 'column_name', headerName: this._transloco.translate('Column Name') },
+    { field: 'description', headerName: this._transloco.translate('Description') },
+    { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: () => this.actionRenderer(), width: 300 },
   ]
 
   ngOnChanges(changes: SimpleChanges) {
@@ -76,10 +79,16 @@ export class SensorsGridComponent implements OnChanges {
   }
 
   actionRenderer() {
+    const editTitle = escapeHtml(this._transloco.translate('Edit'))
+    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
     return `
       <div class="mt-2 flex gap-2 align-center">
-        <span class="material-icons cursor-pointer text-secondary" title="Edit" data-action="edit">edit</span>
-        <span class="material-icons cursor-pointer text-secondary" title="Delete" data-action="delete">clear</span>
+        <button type="button" class="flex" title="${editTitle}" aria-label="${editTitle}" data-action="edit">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">edit</span>
+        </button>
+        <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
+        </button>
       </div>
     `
   }
@@ -93,7 +102,7 @@ export class SensorsGridComponent implements OnChanges {
     if (event.colDef.field !== 'actions') return
 
     const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
+    const action = target.closest('[data-action]')?.getAttribute('data-action')
     const { id } = event.data as { id: number }
     const sensor = this.sensors.find((s) => s.id === id)
 
@@ -117,7 +126,7 @@ export class SensorsGridComponent implements OnChanges {
   deleteSensor(sensor: Sensor) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Sensor', instance: sensor.display_name },
+      data: { model: this._transloco.translate('Sensor'), instance: sensor.display_name },
     })
 
     dialogRef

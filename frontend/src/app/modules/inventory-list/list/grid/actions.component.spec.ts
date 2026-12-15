@@ -5,6 +5,7 @@ import { BehaviorSubject, of } from 'rxjs'
 import type { ConfigResponse, Organization } from '@seed/api'
 import { AuditTemplateService, ConfigService, InventoryService, OrganizationService } from '@seed/api'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { ActionsComponent } from './actions.component'
 
 describe('ActionsComponent Salesforce update', () => {
@@ -12,15 +13,24 @@ describe('ActionsComponent Salesforce update', () => {
   let organization$: BehaviorSubject<Organization>
   let deploymentSalesforce: boolean
 
-  const org = (overrides: Partial<Organization>) => ({ salesforce_enabled: false, bb_salesforce_enabled: false, ...overrides }) as Organization
+  const org = (overrides: Partial<Organization>) =>
+    ({ salesforce_enabled: false, bb_salesforce_enabled: false, ...overrides }) as Organization
 
   beforeEach(() => {
     organization$ = new BehaviorSubject(org({}))
     deploymentSalesforce = true
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         { provide: AuditTemplateService, useValue: {} },
-        { provide: ConfigService, useValue: { get config$() { return of({ integrations: { salesforce: deploymentSalesforce, better: false } } as ConfigResponse) } } },
+        {
+          provide: ConfigService,
+          useValue: {
+            get config$() {
+              return of({ integrations: { salesforce: deploymentSalesforce, better: false } } as ConfigResponse)
+            },
+          },
+        },
         { provide: DOCUMENT, useValue: document },
         { provide: InventoryService, useValue: {} },
         { provide: MatDialog, useValue: {} },

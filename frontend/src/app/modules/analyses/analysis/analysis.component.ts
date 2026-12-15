@@ -4,6 +4,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
@@ -32,6 +33,7 @@ export class AnalysisComponent implements OnDestroy, OnInit {
   private _mediaService = inject(MediaService)
   private _organizationService = inject(OrganizationService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   analysisId = Number(this._route.snapshot.paramMap.get('id'))
@@ -119,21 +121,26 @@ export class AnalysisComponent implements OnDestroy, OnInit {
   setColumnDefs() {
     this.columnDefs = {
       analysis: [
-        { field: 'status', headerName: 'Status', cellRenderer: this.statusRenderer },
-        { field: 'number_of_analysis_property_views', headerName: 'Property Count' },
+        { field: 'status', headerName: this._transloco.translate('Status'), cellRenderer: this.statusRenderer },
+        { field: 'number_of_analysis_property_views', headerName: this._transloco.translate('Property Count') },
         {
           field: 'created_at',
-          headerName: 'Created At',
+          headerName: this._transloco.translate('Created At'),
           valueFormatter: ({ value }: { value: string }) => new Date(value).toLocaleDateString(),
         },
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        { field: 'cycles', headerName: 'Cycle', valueFormatter: this.getCycle.bind(this) },
-        { field: 'run_duration', headerName: 'Run Duration', valueGetter: this._analysisService.getRunDuration },
+        { field: 'cycles', headerName: this._transloco.translate('Cycle'), valueFormatter: this.getCycle.bind(this) },
+        { field: 'run_duration', headerName: this._transloco.translate('Run Duration'), valueGetter: this._analysisService.getRunDuration },
       ],
       views: [
-        { field: 'display_name', headerName: 'Property', cellRenderer: this.propertyRenderer },
-        { field: 'results', headerName: 'Results', cellRenderer: this.resultsRenderer },
-        { field: 'messages', headerName: 'Messages', cellRenderer: this.messagesRenderer, valueFormatter: () => null },
+        { field: 'display_name', headerName: this._transloco.translate('Property'), cellRenderer: this.propertyRenderer },
+        { field: 'results', headerName: this._transloco.translate('Results'), cellRenderer: this.resultsRenderer },
+        {
+          field: 'messages',
+          headerName: this._transloco.translate('Messages'),
+          cellRenderer: this.messagesRenderer,
+          valueFormatter: () => null,
+        },
       ],
     }
   }
@@ -156,25 +163,30 @@ export class AnalysisComponent implements OnDestroy, OnInit {
 
   propertyRenderer = (params: { value: string; data: View }) => {
     const { value, data } = params
-    const name = value ?? `Property ${data.property}`
+    const name = value ?? this._transloco.translate('Property {{propertyId}}', { propertyId: data.property })
+    const viewLabel = escapeHtml(this._transloco.translate('View Property'))
     return `
-      <div class="text-primary dark:text-primary-300 cursor-pointer" title="View Property" data-action="viewProperty">
+      <div class="text-primary dark:text-primary-300 cursor-pointer" title="${viewLabel}" data-action="viewProperty">
         ${escapeHtml(name)}
-        <span class="material-icons text-secondary text-sm">open_in_new</span>
+        <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
       </div>
     `
   }
 
   resultsRenderer = ({ data }: { data: View }) => {
+    const downloadLabel = escapeHtml(this._transloco.translate('Download'))
     const downloadHTML = data.output_files.length
-      ? '<span class="material-icons cursor-pointer text-secondary mt-1" data-action="download">cloud_download</span>'
+      ? `<button type="button" class="mt-1 flex" aria-label="${downloadLabel}" data-action="download"><span class="material-icons cursor-pointer text-secondary" aria-hidden="true">cloud_download</span></button>`
       : ''
+
+    const viewLabel = escapeHtml(this._transloco.translate('View Results'))
+    const resultsLabel = escapeHtml(this._transloco.translate('Results'))
 
     return `
       <div class="flex gap-4">
-        <div class="text-primary dark:text-primary-300 cursor-pointer" title="View Results" data-action="viewResults">
-          Results
-          <span class="material-icons text-secondary text-sm">open_in_new</span>
+        <div class="text-primary dark:text-primary-300 cursor-pointer" title="${viewLabel}" data-action="viewResults">
+          ${resultsLabel}
+          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
         </div>
         ${downloadHTML}
       </div>
@@ -226,7 +238,7 @@ export class AnalysisComponent implements OnDestroy, OnInit {
     if (event.colDef.field === 'messages') return
 
     const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
+    const action = target.closest('[data-action]')?.getAttribute('data-action')
     const { id, output_files } = event.data as View
 
     if (action === 'viewProperty') {

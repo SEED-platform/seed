@@ -13,7 +13,9 @@ describe('filter-chips utils', () => {
 
   describe('buildFilterDisplayName', () => {
     it('describes a simple text filter', () => {
-      expect(buildFilterDisplayName(columnDefs[0], { filterType: 'text', type: 'contains', filter: 'Main' })).toBe('Address Line 1 contains Main')
+      expect(buildFilterDisplayName(columnDefs[0], { filterType: 'text', type: 'contains', filter: 'Main' })).toBe(
+        'Address Line 1 contains Main',
+      )
     })
 
     it('joins multiple conditions with the operator', () => {
@@ -29,9 +31,9 @@ describe('filter-chips utils', () => {
     })
 
     it('uses the date portion of date filters', () => {
-      expect(buildFilterDisplayName(columnDefs[2], { filterType: 'date', type: 'equals', dateFrom: '2020-01-01 00:00:00', dateTo: null })).toBe(
-        'Cycle Start = 2020-01-01',
-      )
+      expect(
+        buildFilterDisplayName(columnDefs[2], { filterType: 'date', type: 'equals', dateFrom: '2020-01-01 00:00:00', dateTo: null }),
+      ).toBe('Cycle Start = 2020-01-01')
     })
 
     it('uses the date portion of floating date filters, which separate the time with T', () => {

@@ -92,11 +92,11 @@ export class DataQualityInventoryTableComponent implements AfterViewInit, OnChan
   }
 
   getCriteria(rule: Rule) {
-    return DataQualityUtils.getCriteria(rule)
+    return DataQualityUtils.getCriteria(rule, this._transloco)
   }
 
   getRangeText(rule: Rule) {
-    return DataQualityUtils.getRangeText(rule)
+    return DataQualityUtils.getRangeText(rule, this._transloco)
   }
 
   formatDate(dateYMD: number) {
@@ -131,10 +131,10 @@ export class DataQualityInventoryTableComponent implements AfterViewInit, OnChan
   }
 
   deleteRule(rule: Rule) {
-    const displayName = `${this.getFieldName(rule.field)} ${DataQualityUtils.getCriteria(rule)}`
+    const displayName = `${this.getFieldName(rule.field)} ${this.getCriteria(rule)}`
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Rule', instance: displayName },
+      data: { model: this._transloco.translate('Rule'), instance: displayName },
     })
 
     dialogRef

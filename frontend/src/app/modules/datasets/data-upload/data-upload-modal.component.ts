@@ -5,6 +5,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { type MatStepper } from '@angular/material/stepper'
 import { Router, RouterModule } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
@@ -19,7 +20,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-data-upload-modal',
   templateUrl: './data-upload-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, ReactiveFormsModule, RouterModule],
+  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, ReactiveFormsModule, RouterModule, TranslocoDirective],
 })
 export class DataUploadModalComponent implements AfterViewInit, OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -32,6 +33,7 @@ export class DataUploadModalComponent implements AfterViewInit, OnDestroy {
   private _errorService = inject(ErrorService)
   private _router = inject(Router)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   allowedTypes: string
   completed = { 1: false, 2: false }
@@ -103,7 +105,7 @@ export class DataUploadModalComponent implements AfterViewInit, OnDestroy {
           this.step2(progress_key)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error uploading file')
+          return this._errorService.handleError(error, this._transloco.translate('Error uploading file'))
         }),
       )
       .subscribe()
@@ -128,7 +130,7 @@ export class DataUploadModalComponent implements AfterViewInit, OnDestroy {
     this.inProgress = true
 
     const failureFn = () => {
-      this._snackBar.alert('File Upload Failed')
+      this._snackBar.alert(this._transloco.translate('File Upload Failed'))
       this.inProgress = false
     }
 

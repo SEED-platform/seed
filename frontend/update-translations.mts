@@ -1,11 +1,23 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import AdmZip from 'adm-zip'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { LokaliseApi } from '@lokalise/node-api'
+import AdmZip from 'adm-zip'
 import ora from 'ora'
 
 const projectId = '3537487659ca9b1dce98a7.36378626'
 const branch = 'angular'
+
+// Waits for a queued export to finish and returns its bundle URL
+const waitForBundle = async (lokaliseApi: LokaliseApi, branchId: string, processId: string): Promise<string> => {
+  for (let attempt = 0; attempt < 90; attempt++) {
+    const { status, message, details } = await lokaliseApi.queuedProcesses().get(processId, { project_id: branchId })
+    if (status === 'finished' && 'download_url' in details) return details.download_url
+    if (status === 'failed' || status === 'cancelled') throw new Error(`Lokalise export ${status}: ${message}`)
+    await sleep(2000)
+  }
+  throw new Error('Timed out waiting for the Lokalise export')
+}
 
 const spinner = ora({
   text: `Fetching translations for the '${branch}' branch...`,
@@ -29,14 +41,17 @@ try {
     enableCompression: true,
   })
 
-  const { bundle_url } = await lokaliseApi.files().download(`${projectId}:${branch}`, {
+  // The branch is too big for Lokalise's synchronous export, so queue the export and wait for it
+  const branchId = `${projectId}:${branch}`
+  const { process_id } = await lokaliseApi.files().async_download(branchId, {
     add_newline_eof: true,
     format: 'json',
     indentation: '2sp',
     original_filenames: false,
   })
+  const bundleUrl = await waitForBundle(lokaliseApi, branchId, process_id)
 
-  const zipResponse = await fetch(bundle_url)
+  const zipResponse = await fetch(bundleUrl)
 
   const i18nDir = 'public/i18n'
   const zip = new AdmZip(Buffer.from(await zipResponse.arrayBuffer()))

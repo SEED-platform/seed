@@ -1,6 +1,7 @@
 import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { RouterModule } from '@angular/router'
+import { TranslocoService } from '@jsverse/transloco'
 import { of, Subject, switchMap, takeUntil } from 'rxjs'
 import type { ProgressResponse, SubProgressResponse } from '@seed/api'
 import { MappingService } from '@seed/api'
@@ -29,6 +30,7 @@ export class MatchMergeComponent implements OnDestroy {
   private _mappingService = inject(MappingService)
   private _uploaderService = inject(UploaderService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   inProgress = true
 
@@ -60,7 +62,7 @@ export class MatchMergeComponent implements OnDestroy {
     const successFn = () => {
       this.matchMergeComplete.emit()
       this.inProgress = false
-      this._snackBar.success('Data Upload Complete')
+      this._snackBar.success(this._transloco.translate('Data Upload Complete'))
     }
 
     const { progress_data, sub_progress_data } = data

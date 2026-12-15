@@ -1,4 +1,4 @@
-import type { CellValueChangedEvent, ColDef, ColGroupDef, ICellRendererParams } from 'ag-grid-community'
+import type { CellValueChangedEvent, ColDef, ColGroupDef, ICellRendererParams, ValueFormatterParams } from 'ag-grid-community'
 import { EditHeaderComponent } from '@seed/components'
 import { AutocompleteCellComponent } from '@seed/components/ag-grid/autocomplete.component'
 import { escapeHtml } from '@seed/utils'
@@ -16,7 +16,8 @@ const canEdit = (to_data_type: string, field: string, isNewColumn: boolean): boo
 }
 
 const dropdownRenderer = (params: ICellRendererParams) => {
-  const value = params.value as string
+  // show the translated label (from the column's valueFormatter) when there is one
+  const value = (params.valueFormatted ?? params.value) as string
   const data = params.data as { to_data_type: string; isNewColumn: boolean }
   const field = params.colDef.field
 
@@ -50,7 +51,11 @@ export const buildColumnDefs = (
   seedHeaderChange: (event: CellValueChangedEvent) => void,
   dataTypeChange: (event: CellValueChangedEvent) => void,
   validateData: (event?: CellValueChangedEvent) => void,
+  translate: (key: string) => string,
 ): (ColDef | ColGroupDef)[] => {
+  // option values stay in English (they are compared and mapped to API values); only their labels are translated
+  const translateValue = ({ value }: ValueFormatterParams<unknown, string>) => (value ? translate(value) : '')
+
   const seedCols: ColDef[] = [
     { field: 'isExtraData', hide: true },
     { field: 'isNewColumn', hide: true },
@@ -58,7 +63,7 @@ export const buildColumnDefs = (
     // OMIT
     {
       field: 'omit',
-      headerName: 'Omit',
+      headerName: translate('Omit'),
       cellEditor: 'agCheckboxCellEditor',
       editable: true,
       width: 70,
@@ -66,15 +71,16 @@ export const buildColumnDefs = (
     },
     {
       field: 'to_table_name',
-      headerName: 'Inventory Type',
+      headerName: translate('Inventory Type'),
       headerComponent: EditHeaderComponent,
       headerComponentParams: {
-        name: 'Inventory Type',
+        name: translate('Inventory Type'),
       },
       cellEditor: 'agSelectCellEditor',
       cellEditorParams: {
         values: ['Property', 'Tax Lot'],
       },
+      valueFormatter: translateValue,
       cellRenderer: dropdownRenderer,
       editable: true,
       cellClass: canEditClass,
@@ -82,14 +88,14 @@ export const buildColumnDefs = (
     // SEED HEADER
     {
       field: 'to_field_display_name',
-      headerName: 'SEED Header',
+      headerName: translate('SEED Header'),
       cellEditor: AutocompleteCellComponent,
       cellEditorParams: (params: ICellRendererParams) => {
         return { values: getColumnOptions(params, propertyColumnNames, taxlotColumnNames) }
       },
       headerComponent: EditHeaderComponent,
       headerComponentParams: {
-        name: 'SEED Header',
+        name: translate('SEED Header'),
       },
       onCellValueChanged: seedHeaderChange,
       editable: true,
@@ -101,15 +107,16 @@ export const buildColumnDefs = (
     // DATA TYPE: Editable if isExtraData is true
     {
       field: 'to_data_type',
-      headerName: 'Data Type',
+      headerName: translate('Data Type'),
       headerComponent: EditHeaderComponent,
       headerComponentParams: {
-        name: 'Data Type',
+        name: translate('Data Type'),
       },
       cellEditor: 'agSelectCellEditor',
       cellEditorParams: {
         values: dataTypeOptions,
       },
+      valueFormatter: translateValue,
       cellRenderer: dropdownRenderer,
       editable: (params) => {
         const data = params?.data as { isNewColumn: boolean }
@@ -126,10 +133,10 @@ export const buildColumnDefs = (
      */
     {
       field: 'from_units',
-      headerName: 'Units',
+      headerName: translate('Units'),
       headerComponent: EditHeaderComponent,
       headerComponentParams: {
-        name: 'Units',
+        name: translate('Units'),
       },
       cellEditor: 'agSelectCellEditor',
       cellEditorParams: ({ data }: { data: { to_data_type: string } }) => {
@@ -147,12 +154,12 @@ export const buildColumnDefs = (
         return canEdit(data.to_data_type, 'from_units', null) ? canEditClass : ''
       },
     },
-    { field: 'from_field', headerName: 'Data File Header' },
-    { field: 'row1', headerName: 'Row 1' },
-    { field: 'row2', headerName: 'Row 2' },
-    { field: 'row3', headerName: 'Row 3' },
-    { field: 'row4', headerName: 'Row 4' },
-    { field: 'row5', headerName: 'Row 5' },
+    { field: 'from_field', headerName: translate('Data File Header') },
+    { field: 'row1', headerName: translate('Row 1') },
+    { field: 'row2', headerName: translate('Row 2') },
+    { field: 'row3', headerName: translate('Row 3') },
+    { field: 'row4', headerName: translate('Row 4') },
+    { field: 'row5', headerName: translate('Row 5') },
   ]
 
   const columnDefs = [

@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -12,6 +13,7 @@ export class PairingService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   pairInventory(orgId: number, viewId: number, otherViewId: number, inventoryType: InventoryType): Observable<unknown> {
     const url
@@ -21,10 +23,10 @@ export class PairingService {
 
     return this._httpClient.put<unknown>(url, {}).pipe(
       tap(() => {
-        this._snackBar.success('Paired successfully')
+        this._snackBar.success(this._transloco.translate('Paired successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error pairing inventory')
+        return this._errorService.handleError(error, this._transloco.translate('Error pairing inventory'))
       }),
     )
   }
@@ -37,10 +39,10 @@ export class PairingService {
 
     return this._httpClient.put<unknown>(url, {}).pipe(
       tap(() => {
-        this._snackBar.success('Unpaired successfully')
+        this._snackBar.success(this._transloco.translate('Unpaired successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error unpairing inventory')
+        return this._errorService.handleError(error, this._transloco.translate('Error unpairing inventory'))
       }),
     )
   }

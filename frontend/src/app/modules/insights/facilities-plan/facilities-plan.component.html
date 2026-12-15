@@ -17,11 +17,23 @@
 
         <!-- Edit / Delete icon buttons -->
         @if (currentRun) {
-          <button [title]="t('Edit Plan Run')" (click)="openEditModal()" mat-icon-button color="primary">
-            <mat-icon>edit</mat-icon>
+          <button
+            [attr.aria-label]="t('Edit Plan Run')"
+            [title]="t('Edit Plan Run')"
+            (click)="openEditModal()"
+            mat-icon-button
+            color="primary"
+          >
+            <mat-icon aria-hidden="true">edit</mat-icon>
           </button>
-          <button [title]="t('Delete Plan Run')" (click)="openDeleteModal()" mat-icon-button color="warn">
-            <mat-icon>delete</mat-icon>
+          <button
+            [attr.aria-label]="t('Delete Plan Run')"
+            [title]="t('Delete Plan Run')"
+            (click)="openDeleteModal()"
+            mat-icon-button
+            color="warn"
+          >
+            <mat-icon aria-hidden="true">delete</mat-icon>
           </button>
         }
       }

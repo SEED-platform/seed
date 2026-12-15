@@ -28,6 +28,7 @@ import {
 } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { PortfolioSummaryComponent } from './portfolio-summary.component'
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
@@ -148,23 +149,50 @@ describe('PortfolioSummaryComponent', () => {
     columnsSubject = new BehaviorSubject<Column[]>([])
 
     getPortfolioSummarySpy = vi.fn().mockName('getPortfolioSummary').mockReturnValue(of(mockPortfolioSummary))
-    getWeightedEUIsSpy = vi.fn().mockName('getWeightedEUIs').mockReturnValue(of({ status: 'success', results: mockWeightedEUIs }))
-    getCycleGoalsSpy = vi.fn().mockName('getCycleGoals').mockReturnValue(of([mockCycleGoal, mockOlderCycleGoal]))
+    getWeightedEUIsSpy = vi
+      .fn()
+      .mockName('getWeightedEUIs')
+      .mockReturnValue(of({ status: 'success', results: mockWeightedEUIs }))
+    getCycleGoalsSpy = vi
+      .fn()
+      .mockName('getCycleGoals')
+      .mockReturnValue(of([mockCycleGoal, mockOlderCycleGoal]))
     getPropertiesSpy = vi.fn().mockName('getProperties').mockReturnValue(of(mockPropertiesResponse))
-    getPropertyViewIdsSpy = vi.fn().mockName('getPropertyViewIds').mockReturnValue(of([201]))
+    getPropertyViewIdsSpy = vi
+      .fn()
+      .mockName('getPropertyViewIds')
+      .mockReturnValue(of([201]))
     deleteCycleGoalSpy = vi.fn().mockName('deleteCycleGoal').mockReturnValue(of({}))
-    editGoalSpy = vi.fn().mockName('editGoal').mockReturnValue(of({ ...mockGoal }))
+    editGoalSpy = vi
+      .fn()
+      .mockName('editGoal')
+      .mockReturnValue(of({ ...mockGoal }))
     updateGoalNoteSpy = vi.fn().mockName('updateGoalNote').mockReturnValue(of({}))
     updateHistoricalNoteSpy = vi.fn().mockName('updateHistoricalNote').mockReturnValue(of({}))
     listByCycleGoalSpy = vi.fn().mockName('listByCycleGoal').mockReturnValue(of([]))
-    verifyTokenSpy = vi.fn().mockName('verifyToken').mockReturnValue(of({ valid: true }))
-    getLoginUrlSpy = vi.fn().mockName('getLoginUrl').mockReturnValue(of({ url: 'http://sf.example.com' }))
+    verifyTokenSpy = vi
+      .fn()
+      .mockName('verifyToken')
+      .mockReturnValue(of({ valid: true }))
+    getLoginUrlSpy = vi
+      .fn()
+      .mockName('getLoginUrl')
+      .mockReturnValue(of({ url: 'http://sf.example.com' }))
     alertSpy = vi.fn().mockName('alert')
-    dialogOpenSpy = vi.fn().mockName('open').mockReturnValue({ afterClosed: () => of(null) })
+    dialogOpenSpy = vi
+      .fn()
+      .mockName('open')
+      .mockReturnValue({ afterClosed: () => of(null) })
     routerNavigateSpy = vi.fn().mockName('navigate').mockResolvedValue(true)
 
     await TestBed.configureTestingModule({
-      imports: [PortfolioSummaryComponent],
+      imports: [
+        PortfolioSummaryComponent,
+        getTranslocoTestingModule({
+          'Approved on {{timestamp}} by {{user}}': 'Approved on {{timestamp}} by {{user}}',
+          'Approved on {{timestamp}}': 'Approved on {{timestamp}}',
+        }),
+      ],
       providers: [
         {
           provide: OrganizationService,
@@ -803,7 +831,10 @@ describe('PortfolioSummaryComponent', () => {
       component.exportTable()
       const [blob] = vi.mocked(createObjectURL).mock.lastCall as [Blob]
       expect(await blob.text()).toBe(
-        ['"Cycle Name","Baseline?","EUI","Goal","Annual % Imp","Cumulative % Imp"', '"FY2024 ""Q4"", final","No","88.00","80","12","12"'].join('\n'),
+        [
+          '"Cycle Name","Baseline?","EUI","Goal","Annual % Imp","Cumulative % Imp"',
+          '"FY2024 ""Q4"", final","No","88.00","80","12","12"',
+        ].join('\n'),
       )
     })
   })

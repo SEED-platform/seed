@@ -7,6 +7,7 @@ import type { Mock } from 'vitest'
 import type { CycleGoal, Goal, Organization, SalesforceSummaryResponse } from '@seed/api'
 import { GoalService } from '@seed/api'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { SyncSalesforceData } from '../portfolio-summary.types'
 import { SyncSalesforceDialogComponent } from './sync-salesforce-dialog.component'
 
@@ -117,13 +118,19 @@ describe('SyncSalesforceDialogComponent', () => {
 
   beforeEach(async () => {
     getSalesforceSummarySpy = vi.fn().mockName('getSalesforceSummary').mockReturnValue(of(mockSummaryResponse))
-    updateSalesforceCurrentSpy = vi.fn().mockName('updateSalesforceCurrent').mockReturnValue(of({ status: 'success' }))
-    updateSalesforceHistoricalSpy = vi.fn().mockName('updateSalesforceHistorical').mockReturnValue(of({ status: 'success' }))
+    updateSalesforceCurrentSpy = vi
+      .fn()
+      .mockName('updateSalesforceCurrent')
+      .mockReturnValue(of({ status: 'success' }))
+    updateSalesforceHistoricalSpy = vi
+      .fn()
+      .mockName('updateSalesforceHistorical')
+      .mockReturnValue(of({ status: 'success' }))
     dialogRefCloseSpy = vi.fn().mockName('close')
     snackBarSuccessSpy = vi.fn().mockName('success')
 
     await TestBed.configureTestingModule({
-      imports: [SyncSalesforceDialogComponent],
+      imports: [SyncSalesforceDialogComponent, getTranslocoTestingModule()],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: mockDialogData },
         { provide: MatDialogRef, useValue: { close: dialogRefCloseSpy } },

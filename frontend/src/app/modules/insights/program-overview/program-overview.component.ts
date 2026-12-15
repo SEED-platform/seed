@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import { MatDialog } from '@angular/material/dialog'
 import type { ParamMap } from '@angular/router'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { ActiveElement, TooltipItem } from 'chart.js'
 import { Chart } from 'chart.js'
 import { combineLatest, filter, merge, Subject, switchMap, takeUntil, tap } from 'rxjs'
@@ -19,7 +20,7 @@ import { ProgramConfigComponent } from '../config'
   selector: 'seed-program-overview',
   templateUrl: './program-overview.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, PageComponent, ProgressBarComponent, NotFoundComponent],
+  imports: [CommonModule, MaterialImports, PageComponent, ProgressBarComponent, NotFoundComponent, TranslocoDirective],
 })
 export class ProgramOverviewComponent implements OnDestroy, OnInit {
   @ViewChild('programOverviewChart', { static: true }) canvas!: ElementRef<HTMLCanvasElement>
@@ -32,6 +33,7 @@ export class ProgramOverviewComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private _reset$ = new Subject<void>()
   private _unsubscribeAll$ = new Subject<void>()
@@ -168,7 +170,7 @@ export class ProgramOverviewComponent implements OnDestroy, OnInit {
             stacked: true,
             position: 'left',
             display: true,
-            title: { text: 'Number of Buildings', display: true },
+            title: { text: this._transloco.translate('Number of Buildings'), display: true },
           },
         },
         responsive: true,
@@ -261,6 +263,11 @@ export class ProgramOverviewComponent implements OnDestroy, OnInit {
 
   get canConfigureProgram() {
     return this.currentUser?.org_role !== 'viewer'
+  }
+
+  // Accessible name for the chart canvas: its title, or the page name until the title is set
+  get chartLabel(): string {
+    return this.chartName || this._transloco.translate('Program Overview')
   }
 
   ngOnDestroy(): void {

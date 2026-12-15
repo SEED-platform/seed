@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
@@ -15,7 +16,7 @@ export type FilterGroupModalData = {
   selector: 'seed-filter-group-modal',
   templateUrl: './filter-group-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ModalHeaderComponent],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class FilterGroupModalComponent {
   private _dialogRef = inject(MatDialogRef<FilterGroupModalComponent>)

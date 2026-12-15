@@ -23,6 +23,7 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
+from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_protect
 from django_otp import devices_for_user
 from django_otp.plugins.otp_email.models import EmailDevice
@@ -122,13 +123,13 @@ def create_account(request):
                 except Exception as e:
                     logger.error(f"Unexpected error creating new account: {e!s}")
                     errors = form._errors.setdefault(NON_FIELD_ERRORS, errors)
-                    errors.append("An unexpected error occurred. Please contact the site administrator.")
+                    errors.append(_("An unexpected error occurred. Please contact the site administrator."))
             else:
                 errors = form._errors.setdefault(NON_FIELD_ERRORS, errors)
-                errors.append("Invalid reCAPTCHA, please try again")
+                errors.append(_("Invalid reCAPTCHA, please try again"))
         else:
             errors = form._errors.setdefault(NON_FIELD_ERRORS, errors)
-            errors.append("Username and/or password were invalid.")
+            errors.append(_("Username and/or password were invalid."))
 
     else:
         form = CustomCreateUserForm()

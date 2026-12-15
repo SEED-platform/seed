@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DOCUMENT, EventEmitter, inject, Inp
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatMenuTrigger } from '@angular/material/menu'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { GridApi } from 'ag-grid-community'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Organization } from '@seed/api'
@@ -65,6 +65,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   private _organizationService = inject(OrganizationService)
   private _dialog = inject(MatDialog)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   hasSelection: boolean
   organization: Organization | null = null
@@ -73,7 +74,9 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   // The property-level Salesforce integration, not Building Benchmarking (bb_salesforce_enabled), which is for the portfolio summary
   get showSalesforceUpdate(): boolean {
-    return !this.groupMode && this.type === 'properties' && this.salesforceDeploymentEnabled && this.organization?.salesforce_enabled === true
+    return (
+      !this.groupMode && this.type === 'properties' && this.salesforceDeploymentEnabled && this.organization?.salesforce_enabled === true
+    )
   }
 
   get canEmailSelection(): boolean {
@@ -126,10 +129,10 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
       .pipe(takeUntil(this._unsubscribeAll$))
       .subscribe((result) => {
         if (result.status === 'success') {
-          this._snackBar.success(result.message || 'Salesforce updated successfully.')
+          this._snackBar.success(result.message || this._transloco.translate('Salesforce updated successfully.'))
           this.refreshInventory.emit(null)
         } else {
-          this._snackBar.alert(result.message || 'Error updating Salesforce.')
+          this._snackBar.alert(result.message || this._transloco.translate('Error updating Salesforce.'))
         }
       })
   }
@@ -149,10 +152,14 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   }
 
   deleteStates = () => {
-    const displayType = this.type === 'taxlots' ? 'Tax Lot' : 'Property'
+    const count = this.selectedViewIds.length
+    const model
+      = this.type === 'taxlots'
+        ? this._transloco.translate('{{count}} Tax Lot States', { count })
+        : this._transloco.translate('{{count}} Property States', { count })
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: `${this.selectedViewIds.length} ${displayType} States`, instance: '' },
+      data: { model, instance: '' },
     })
 
     dialogRef

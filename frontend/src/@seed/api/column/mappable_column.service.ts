@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject, Subject, takeUntil } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -14,6 +15,7 @@ export class MappableColumnService {
   private _propertyColumns = new ReplaySubject<Column[]>(1)
   private _taxLotColumns = new ReplaySubject<Column[]>(1)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   propertyColumns$ = this._propertyColumns.asObservable()
@@ -37,7 +39,7 @@ export class MappableColumnService {
       }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching columns')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching columns'))
       }),
     )
   }
@@ -52,7 +54,7 @@ export class MappableColumnService {
       }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching columns')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching columns'))
       }),
     )
   }

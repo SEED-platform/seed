@@ -3,6 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellValueChangedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { Subject, switchMap, take, takeUntil, tap } from 'rxjs'
@@ -18,13 +19,23 @@ import type { InventoryDisplayType, InventoryType } from 'app/modules/inventory/
   selector: 'seed-inventory-groups-modal',
   templateUrl: './groups-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule],
+  imports: [
+    AgGridAngular,
+    AlertComponent,
+    CommonModule,
+    FormsModule,
+    MaterialImports,
+    ModalHeaderComponent,
+    ReactiveFormsModule,
+    TranslocoDirective,
+  ],
 })
 export class GroupsModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<GroupsModalComponent>)
   private _configService = inject(ConfigService)
   private _groupsService = inject(GroupsService)
   private _organizationService = inject(OrganizationService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -89,17 +100,17 @@ export class GroupsModalComponent implements OnDestroy, OnInit {
     this.setRowData()
     const showMembership = this.data.viewIds.length === 1
     this.columnDefs = [
-      { field: 'name', headerName: 'Group Name', flex: 1 },
-      { field: 'access_level_instance_data.name', headerName: 'Access Level Instance' },
+      { field: 'name', headerName: this._transloco.translate('Group Name'), flex: 1 },
+      { field: 'access_level_instance_data.name', headerName: this._transloco.translate('Access Level Instance') },
       {
         field: 'inventory_list',
-        headerName: 'Inventory',
+        headerName: this._transloco.translate('Inventory'),
         flex: 0.5,
         valueFormatter: ({ data }: { data: InventoryGroup }) => String(data.inventory_list.length),
       },
       {
         field: 'add',
-        headerName: 'Add',
+        headerName: this._transloco.translate('Add'),
         flex: 0.5,
         editable: showMembership ? (params) => this.allSameAli && !(params.data as { isMember: boolean }).isMember : this.allSameAli,
         headerClass: () => (this.allSameAli ? '' : 'text-secondary'),
@@ -109,7 +120,7 @@ export class GroupsModalComponent implements OnDestroy, OnInit {
       },
       {
         field: 'remove',
-        headerName: 'Remove',
+        headerName: this._transloco.translate('Remove'),
         flex: 0.5,
         editable: showMembership ? (params) => (params.data as { isMember: boolean }).isMember : true,
         cellStyle: showMembership

@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import type { MatStepper } from '@angular/material/stepper'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, switchMap } from 'rxjs'
 import { InventoryService } from '@seed/api'
 import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
@@ -13,7 +14,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-update-derived-data',
   templateUrl: './update-derived-data.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent],
+  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class UpdateDerivedDataComponent implements OnInit, OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -21,6 +22,7 @@ export class UpdateDerivedDataComponent implements OnInit, OnDestroy {
   private _inventoryService = inject(InventoryService)
   private _uploaderService = inject(UploaderService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   propertyViewIds: number[] = []
@@ -37,7 +39,7 @@ export class UpdateDerivedDataComponent implements OnInit, OnDestroy {
 
   onSubmit() {
     const successFn = () => {
-      this._snackBar.success('Derived data updated successfully.')
+      this._snackBar.success(this._transloco.translate('Derived data updated successfully.'))
       this.close(true)
     }
 

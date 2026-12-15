@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject, take, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -21,6 +22,7 @@ export class FilterGroupService {
   private _currentFilterGroups: FilterGroup[] = []
   private _httpClient = inject(HttpClient)
   private _userService = inject(UserService)
+  private _transloco = inject(TranslocoService)
 
   filterGroups$ = this._filterGroups.asObservable()
 
@@ -48,7 +50,7 @@ export class FilterGroupService {
           return filterGroups
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching filter groups')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching filter groups'))
         }),
       )
       .subscribe()
@@ -63,7 +65,7 @@ export class FilterGroupService {
         return data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating filter group')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating filter group'))
       }),
     )
   }
@@ -77,7 +79,7 @@ export class FilterGroupService {
         return data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating filter group')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating filter group'))
       }),
     )
   }
@@ -90,7 +92,7 @@ export class FilterGroupService {
         this._filterGroups.next(this._currentFilterGroups)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting filter group')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting filter group'))
       }),
     )
   }
