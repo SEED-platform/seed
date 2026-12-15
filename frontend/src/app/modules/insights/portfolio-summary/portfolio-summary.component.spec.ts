@@ -2,12 +2,14 @@ import { NO_ERRORS_SCHEMA } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
+import type { MatSelectChange } from '@angular/material/select'
 import { Router } from '@angular/router'
 import type { CellValueChangedEvent, GridApi, SelectionChangedEvent } from 'ag-grid-community'
 import { BehaviorSubject, of, ReplaySubject } from 'rxjs'
 import type { Mock } from 'vitest'
 import type {
   Column,
+  CurrentUser,
   CycleGoal,
   Goal,
   GoalPagination,
@@ -121,6 +123,8 @@ describe('PortfolioSummaryComponent', () => {
   let component: PortfolioSummaryComponent
   let fixture: ComponentFixture<PortfolioSummaryComponent>
 
+  let currentUser$: BehaviorSubject<CurrentUser>
+  let updateOrganizationUserSpy: Mock
   let orgSubject: ReplaySubject<Organization>
   let deploymentConfigSubject: BehaviorSubject<{ integrations: { salesforce: boolean; better: boolean } }>
   let goalsSubject: BehaviorSubject<Goal[]>
@@ -143,6 +147,8 @@ describe('PortfolioSummaryComponent', () => {
   let routerNavigateSpy: Mock
 
   beforeEach(async () => {
+    currentUser$ = new BehaviorSubject({ org_user_id: 99, settings: { cycleId: 5 } } as CurrentUser)
+    updateOrganizationUserSpy = vi.fn().mockName('updateOrganizationUser').mockReturnValue(of({}))
     orgSubject = new ReplaySubject<Organization>(1)
     deploymentConfigSubject = new BehaviorSubject({ integrations: { salesforce: true, better: true } })
     goalsSubject = new BehaviorSubject<Goal[]>([])
@@ -196,7 +202,7 @@ describe('PortfolioSummaryComponent', () => {
       providers: [
         {
           provide: OrganizationService,
-          useValue: { currentOrganization$: orgSubject.asObservable(), updateOrganizationUser: () => of({}) },
+          useValue: { currentOrganization$: orgSubject.asObservable(), updateOrganizationUser: updateOrganizationUserSpy },
         },
         {
           provide: GoalService,
@@ -223,7 +229,7 @@ describe('PortfolioSummaryComponent', () => {
             getLoginUrl: getLoginUrlSpy,
           },
         },
-        { provide: UserService, useValue: { currentUser$: of({ org_user_id: 99 }) } },
+        { provide: UserService, useValue: { currentUser$ } },
         { provide: MatDialog, useValue: { open: dialogOpenSpy } },
         { provide: Router, useValue: { navigate: routerNavigateSpy } },
         { provide: SnackBarService, useValue: { success: vi.fn().mockName('success'), alert: alertSpy } },
@@ -353,6 +359,25 @@ describe('PortfolioSummaryComponent', () => {
       goalsSubject.next([mockGoal])
       // portfolioSummary is reset during _applyGoalSelection, then re-populated by selectCycleGoal
       expect(component.portfolioSummary).toEqual(mockPortfolioSummary) // repopulated
+    })
+
+    it("should keep the goal in the app's copy of the user's settings, which other pages save", () => {
+      goalsSubject.next([mockGoal])
+      expect(currentUser$.value.settings).toEqual({ cycleId: 5, insights: { portfolioSummary: { goalId: mockGoal.id } } })
+    })
+
+    it("should save the goal in the new organization's settings after switching organizations", () => {
+      goalsSubject.next([mockGoal])
+      const { settings: previousSettings } = currentUser$.value
+      currentUser$.next({ org_user_id: 100, settings: {} } as CurrentUser)
+      orgSubject.next({ ...mockOrganization, id: 2 })
+      goalsSubject.next([{ ...mockGoal, id: 7 }])
+      component.selectGoal({ value: 7 } as MatSelectChange)
+
+      const { settings } = currentUser$.value
+      expect(settings).toEqual({ insights: { portfolioSummary: { goalId: 7 } } })
+      expect(updateOrganizationUserSpy).toHaveBeenLastCalledWith(100, 2, settings)
+      expect(previousSettings.insights.portfolioSummary.goalId).toBe(mockGoal.id)
     })
 
     it('should initialize the partner note form with the goal note text', () => {

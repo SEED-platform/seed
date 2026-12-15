@@ -11,6 +11,7 @@ import { MaterialImports } from '@seed/materials'
   templateUrl: './access-levels-toggle.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MaterialImports, TranslocoDirective],
+  host: { class: 'shrink-0' },
 })
 export class AccessLevelsToggleComponent {
   // The access level columns, which exclude the organization's root level

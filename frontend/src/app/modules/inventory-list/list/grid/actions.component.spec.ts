@@ -126,7 +126,27 @@ describe('ActionsComponent access levels menu', () => {
     expect(items).not.toContain('Show')
   })
 
+  it('toggles them', async () => {
+    await open({ levels: ['Root', 'Building'] })
+    const toggled = vi.fn()
+    fixture.componentInstance.toggleAccessLevels.subscribe(toggled)
+
+    const items = [...document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel [mat-menu-item]')]
+    items.find((item) => item.textContent.trim() === 'Hide').click()
+
+    expect(toggled).toHaveBeenCalledTimes(1)
+  })
+
+  it('only offers to hide or show them for tax lots', async () => {
+    const items = await open({ levels: ['Root', 'Building'], type: 'taxlots' })
+    expect(items).toContain('Access Levels')
+    expect(items).toContain('Hide')
+    expect(items).not.toContain('Edit')
+  })
+
   it('has no empty Access Levels section for tax lots in an org without levels', async () => {
-    expect(await open({ levels: ['Root'], type: 'taxlots' })).not.toContain('Access Levels')
+    const items = await open({ levels: ['Root'], type: 'taxlots' })
+    expect(items).toContain('Select All')
+    expect(items).not.toContain('Access Levels')
   })
 })

@@ -39,4 +39,15 @@ describe('AccessLevelsToggleComponent', () => {
     buttons()[0].click()
     expect(toggled).toBe(1)
   })
+
+  it('keeps the keyboard focus, so that it can be toggled again', () => {
+    const [button] = buttons()
+    button.focus()
+
+    for (const shown of [false, true]) {
+      fixture.componentRef.setInput('shown', shown)
+      fixture.detectChanges()
+      expect(document.activeElement).toBe(button)
+    }
+  })
 })

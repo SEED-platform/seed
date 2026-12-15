@@ -107,7 +107,6 @@ export class InventoryGridComponent implements OnChanges {
   @Output() gridReady = new EventEmitter<GridApi>()
   @Output() selectionChanged = new EventEmitter<null>()
   @Output() selectAllMatching = new EventEmitter<void>()
-  @Output() gridReset = new EventEmitter<null>()
   private _configService = inject(ConfigService)
   private _organizationService = inject(OrganizationService)
   private _router = inject(Router)
@@ -295,7 +294,7 @@ export class InventoryGridComponent implements OnChanges {
       headerComponent: CellHeaderMenuComponent,
       headerComponentParams: {
         currentUser: this.currentUser,
-        // The page's settings which each save replaces
+        // The page's settings, which it can replace
         getUserSettings: () => this.userSettings,
         type: this.type,
       },

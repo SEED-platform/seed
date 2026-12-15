@@ -272,7 +272,6 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     // Load user settings first, then subscribe to goals so savedGoalId is available when goals arrive
     this._userService.currentUser$
       .pipe(
-        take(1),
         switchMap((currentUser) => {
           this._orgUserId = currentUser.org_user_id
           this._userSettings = currentUser.settings ?? {}
@@ -809,10 +808,8 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     this.currentGoal = this.goals.find((g) => g.id === goalId) ?? null
     if (!this.currentGoal) return
 
-    this._userSettings = {
-      ...this._userSettings,
-      insights: { ...(this._userSettings.insights ?? {}), portfolioSummary: { goalId } },
-    }
+    // In the app's copy of the settings, which other pages change and save too
+    this._userSettings.insights = { ...this._userSettings.insights, portfolioSummary: { goalId } }
     if (this._orgUserId && this.organization?.id) {
       this._organizationService.updateOrganizationUser(this._orgUserId, this.organization.id, this._userSettings).pipe(take(1)).subscribe()
     }

@@ -54,7 +54,7 @@
       </seed-inventory-grid-config-selector>
 
       <!-- Filter Groups -->
-      @if (gridApi) {
+      @if (gridApi && currentUser) {
         <seed-filter-group-selector
           [currentUser]="currentUser"
           [filters]="userSettings?.filters?.[type]"
