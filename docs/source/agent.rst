@@ -177,7 +177,10 @@ Limits
 * Meter-based energy use is the total of every energy meter (all fuels, kBtu, not per square
   foot), shared among the calendar months each reading covers. A building counts only if its
   readings cover half of each month asked about. Seasons are the northern hemisphere's; the months
-  are those of the cycle's first year, or the closest year with readings, as the answer says.
+  are those of the cycle's first year, or the closest year with readings, as the answer says. Only
+  whole calendar months are measured, so a cycle that does not begin and end on the first of a month
+  is read as the whole months nearest its dates, which the answer also says. A reading counts for
+  every month it covers, so a year with only an annual bill is still found.
 * A search finds words, not meaning, and "without boilers" means none was recorded.
 * Scanned PDFs have no text, and DXF drawings are not read.
 * Answers come from a language model and can be wrong; they cite their sources.
