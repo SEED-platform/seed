@@ -2,7 +2,7 @@ import { OverlayContainer } from '@angular/cdk/overlay'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, DOCUMENT, inject, isDevMode, Renderer2, ViewEncapsulation } from '@angular/core'
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router'
-import { filter, Subject, takeUntil } from 'rxjs'
+import { distinctUntilKeyChanged, filter, Subject, takeUntil } from 'rxjs'
 import { UserService, VersionService } from '@seed/api'
 import type { SEEDConfig } from '@seed/services'
 import { ConfigService, PlatformService } from '@seed/services'
@@ -38,7 +38,8 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   ngOnInit(): void {
-    this._userService.currentUser$.pipe(takeUntil(this._unsubscribeAll$)).subscribe(({ color_scheme }) => {
+    // Once per user, since refreshing them (e.g., to switch organizations) can return the scheme from before a change
+    this._userService.currentUser$.pipe(distinctUntilKeyChanged('id'), takeUntil(this._unsubscribeAll$)).subscribe(({ color_scheme }) => {
       this._configService.config = { scheme: color_scheme }
     })
 
