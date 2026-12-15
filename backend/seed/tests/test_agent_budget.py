@@ -58,6 +58,8 @@ class BudgetTests(AgentAdminTestCase):
         with pytest.raises(AgentBudgetExceededError):
             llm.embed(["text"])
 
+    # With the chat model named, the client doesn't ask a model server which to use, so the test needs none
+    @override_settings(SEED_AGENT_CHAT_MODEL="test-model")
     def test_a_question_over_budget_says_so(self):
         self.set_budget(10)
         self.spend(10)

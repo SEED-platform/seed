@@ -504,9 +504,11 @@ class IndexingTests(TestCase):
         self.user = User.objects.create_user("owner@demo.com", password="test_pass")
         self.org, _, _ = create_organization(self.user, "indexing-org")
         self.llm = MeteredFakeLLM()
-        patcher = mock.patch("seed.agent.knowledge.AgentLLM", side_effect=metered_model(self.llm))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        # index_source builds its model in knowledge, and the passages it reads are embedded by one that documents builds
+        for target in ("seed.agent.knowledge.AgentLLM", "seed.agent.documents.AgentLLM"):
+            patcher = mock.patch(target, side_effect=metered_model(self.llm))
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def add(self, uploaded_by):
         from django.core.files.uploadedfile import SimpleUploadedFile
