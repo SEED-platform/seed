@@ -689,7 +689,8 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
           filter(() => this.currentGoal?.id === goalId),
         )
         .subscribe((goal) => {
-          this.currentGoal = goal
+          // The response doesn't have the goal's cycles
+          this.currentGoal = { ...this.currentGoal, ...goal }
         })
     })
   }

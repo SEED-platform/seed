@@ -794,6 +794,21 @@ describe('PortfolioSummaryComponent', () => {
     })
   })
 
+  // ─── changePartnerNoteApproval ───────────────────────────────────────────────
+
+  describe('changePartnerNoteApproval', () => {
+    it("should keep the goal's cycles, which the response doesn't have", () => {
+      orgSubject.next(mockOrganization)
+      goalsSubject.next([mockGoal])
+      const { cycle_goals, ...response } = mockGoal
+      editGoalSpy.mockReturnValue(of({ ...response, partner_note_approval: true }))
+      component.changePartnerNoteApproval(true)
+
+      expect(component.currentGoal.partner_note_approval).toBe(true)
+      expect(component.currentGoal.cycle_goals).toEqual(cycle_goals)
+    })
+  })
+
   describe('partnerNoteApprovalLabel', () => {
     it('should return empty string when there is no approval timestamp', () => {
       component.currentGoal = { ...mockGoal, partner_note_approval_time: undefined }
