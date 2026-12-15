@@ -135,7 +135,9 @@ def queue_building_files(building_file_ids: Iterable[int], run: Callable | None 
 
 def queue_sources(source_ids: Iterable[int], run: Callable | None = None) -> int:
     """Have the agent read the reference files (with `run(task, id)`, by default in the background); returns how many"""
-    ids = list(source_ids)
+    ids = list(
+        AgentKnowledgeSource.objects.filter(_agent_on("organization__"), pk__in=list(source_ids)).values_list("pk", flat=True)
+    )
     AgentKnowledgeSource.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
     for source_id in ids:
         (run or tasks.run_in_background)(tasks.index_knowledge_source, source_id)

@@ -105,7 +105,7 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
   // The server has the agent on, but not a model server it can use
   modelServerUnavailable = computed(() => {
     const status = this.status()
-    return status?.server_enabled === true && (!status.llm || status.llm.reachable === false)
+    return status?.server_enabled === true && status.enabled && (!status.llm || status.llm.reachable === false)
   })
   sources = computed(() => this.config()?.knowledge.sources ?? [])
   defaults = computed(() => this.config()?.defaults ?? [])

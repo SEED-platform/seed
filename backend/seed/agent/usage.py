@@ -213,6 +213,12 @@ def admin_usage() -> dict:
     document_counts = dict(
         InventoryDocument.objects.exclude(property=None).values_list("property__organization_id").annotate(n=Count("id"))
     )
+    for organization_id, count in (
+        BuildingFile.objects.filter(property_state__propertyview__isnull=False)
+        .values_list("property_state__organization_id")
+        .annotate(n=Count("id", distinct=True))
+    ):
+        document_counts[organization_id] = document_counts.get(organization_id, 0) + count
 
     organizations = []
     totals = {"organizations": 0, "sources": 0, "documents": 0, "contexts": 0, "tokens": 0, "embedded_contexts": 0}
