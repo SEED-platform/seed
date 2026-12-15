@@ -25,8 +25,8 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_protect
-from django_otp import devices_for_user
 from django_otp.plugins.otp_email.models import EmailDevice
+from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers
@@ -39,6 +39,7 @@ from seed.landing.models import SEEDUser
 from seed.landing.throttling import AccountEmailRateThrottle, LoginRateThrottle, throttle_posts
 from seed.tasks import invite_new_user_to_seed
 from seed.utils.api_schema import AutoSchemaHelper
+from seed.utils.two_factor import get_two_factor_device
 
 from .forms import CustomCreateUserForm
 
@@ -176,8 +177,7 @@ class CustomLoginView(LoginView):
             try:
                 # Usernames are lowercase emails
                 user = SEEDUser.objects.get(username=(request.session.get("user_email") or "").lower())
-                devices = list(devices_for_user(user))
-                device = devices[0]
+                device = get_two_factor_device(user)
                 if isinstance(device, EmailDevice):
                     device.generate_challenge()  # waits for django-otp's cooldown between emails
             except SEEDUser.DoesNotExist:
@@ -199,10 +199,9 @@ class CustomLoginView(LoginView):
         # Kept in the (per-browser) session, not the shared cache, which concurrent logins would overwrite
         request.session["user_email"] = user.email
 
-        devices = list(devices_for_user(user))
+        device = get_two_factor_device(user)
 
-        if devices:
-            device = devices[0]
+        if device:
             method_2fa = "disabled"
             if isinstance(device, EmailDevice):
                 method_2fa = "email"
@@ -253,7 +252,7 @@ class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
       1. POST {username, password}            -- credentials correct, user has 2FA:
          returns {two_factor_required: true, two_factor_method: 'email'|'token'} (HTTP 200).
          Email devices are triggered automatically so the code is sent immediately.
-      2. POST {username, password, otp_token} -- OTP verified:
+      2. POST {username, password, otp_token} -- OTP (or backup token) verified:
          returns {access, refresh} (normal JWT response, HTTP 200).
 
     Users who authenticate via API key never hit this endpoint, so they are unaffected.
@@ -262,16 +261,15 @@ class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
     otp_token = serializers.CharField(required=False, default="", allow_blank=True)
 
     def validate(self, attrs):
-        otp_token = attrs.pop("otp_token", "") or ""
+        otp_token = "".join((attrs.pop("otp_token", "") or "").split())  # authenticator apps show codes as "123 456"
 
         # Validate username/password via parent; raises AuthenticationFailed (401) on failure.
         data = super().validate(attrs)
 
-        devices = list(devices_for_user(self.user))
-        if not devices:
+        device = get_two_factor_device(self.user)
+        if not device:
             return self._logged_in(data)  # no 2FA configured -- issue tokens normally
 
-        device = devices[0]
         two_factor_method = "email" if isinstance(device, EmailDevice) else "token"
 
         if not otp_token:
@@ -279,6 +277,11 @@ class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
                 device.generate_challenge()  # generates token and emails it to the user
             # Return a signal dict instead of tokens; the view returns this with HTTP 200.
             return {"two_factor_required": True, "two_factor_method": two_factor_method}
+
+        # Codes are numbers, and generated backup tokens have letters. Don't try both devices, since each would count the other's
+        # tokens as failed attempts, and those lock the backup tokens for longer each time
+        if not otp_token.isdigit():
+            device = StaticDevice.objects.devices_for_user(self.user, confirmed=True).first() or device
 
         if not device.verify_token(otp_token):
             raise serializers.ValidationError({"otp_token": ["Invalid verification code."]})

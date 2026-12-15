@@ -12,6 +12,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django_otp.plugins.otp_email.models import EmailDevice
+from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from seed.tests.util import AccessLevelBaseTestCase
@@ -40,6 +41,24 @@ class TwoFactorViewsTests(AccessLevelBaseTestCase):
 
         self.assertEqual(response.json(), {"methods": DISABLED})
         self.assertFalse(EmailDevice.objects.filter(user=self.root_owner_user).exists())
+
+    def test_backup_tokens_do_not_hide_the_method(self):
+        StaticDevice.objects.create(user=self.root_owner_user, name="backup")
+        self.login_as_root_owner()
+
+        self.assertEqual(self.client.get(reverse("api:v3:user-current")).json()["two_factor_method"], "email")
+        response = self._post("resend-token-email", {"user_email": self.root_owner_user.email})
+        self.assertEqual(response.json(), {"message": "Token email sent"})
+
+        # Choosing the current method again keeps the devices
+        email = {"disabled": False, "email": True, "token": False}
+        self._post("set-method", {"user_email": self.root_owner_user.email, "methods": email})
+        self.assertEqual(list(EmailDevice.objects.filter(user=self.root_owner_user)), [self.owner_device])
+        self.assertTrue(StaticDevice.objects.filter(user=self.root_owner_user).exists())
+        # Choosing an authenticator app changes nothing until its first code is verified
+        token = {"disabled": False, "email": False, "token": True}
+        response = self._post("set-method", {"user_email": self.root_owner_user.email, "methods": token})
+        self.assertEqual(response.json()["methods"], email)
 
     def test_set_method_for_another_user_is_denied(self):
         self.login_as_child_member()

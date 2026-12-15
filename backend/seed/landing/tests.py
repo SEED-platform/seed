@@ -3,6 +3,9 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from base64 import b32encode
+
+import pyotp
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.contrib.auth.models import AnonymousUser
@@ -14,6 +17,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django_otp.plugins.otp_email.models import EmailDevice
+from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from seed.landing.models import SEEDUser as User
@@ -133,6 +137,60 @@ class UserLoginTest(TestCase):
         response = clients[0].post(login_url, {"custom_login_view-current_step": "token", "token-otp_token": "000000"}, secure=True)
         self.assertContains(response, f'Resend Email Token to "{users[0]["email"]}"')
         self.assertNotContains(response, users[1]["email"])
+
+
+class BackupTokensTest(TestCase):
+    """Backup tokens are an OTP device too, which must not replace the one that the user signs in with"""
+
+    def setUp(self):
+        self.credentials = {"username": "test_user@demo.com", "password": "test_password"}
+        self.user = User.objects.create_user(email="test_user@demo.com", **self.credentials)
+        self.backup_tokens = StaticDevice.objects.create(user=self.user, name="backup").token_set
+        self.backup_tokens.create(token="abcd2345")
+
+    def _token(self, **data):
+        return self.client.post(reverse("token_obtain_pair"), {**self.credentials, **data})
+
+    def test_authenticator_codes_sign_in(self):
+        device = TOTPDevice.objects.create(user=self.user, name="default")
+        code = pyotp.TOTP(b32encode(device.bin_key).decode()).now()
+
+        self.assertEqual(self._token().json(), {"two_factor_required": True, "two_factor_method": "token"})
+        self.assertIn("access", self._token(otp_token=f"{code[:3]} {code[3:]}").json())
+        self.assertEqual(StaticDevice.objects.get(user=self.user).throttling_failure_count, 0)
+
+    def test_emailed_codes_sign_in(self):
+        device = EmailDevice.objects.create(user=self.user, name="default")
+
+        self.assertEqual(self._token().json(), {"two_factor_required": True, "two_factor_method": "email"})
+        self.assertEqual(len(mail.outbox), 1)
+        device.refresh_from_db()
+        self.assertIn("access", self._token(otp_token=device.token).json())
+
+    def test_backup_tokens_sign_in_once(self):
+        TOTPDevice.objects.create(user=self.user, name="default")
+
+        self.assertIn("access", self._token(otp_token="abcd2345").json())
+        self.assertEqual(self._token(otp_token="abcd2345").status_code, 400)
+
+    def test_wrong_codes_do_not_lock_the_backup_tokens(self):
+        TOTPDevice.objects.create(user=self.user, name="default")
+
+        self.assertEqual(self._token(otp_token="000000").status_code, 400)
+
+        self.assertIn("access", self._token(otp_token="abcd2345").json())
+
+    @override_settings(OTP_EMAIL_COOLDOWN_DURATION=0)  # the auth step just sent a code
+    def test_the_login_form_resends_emailed_codes(self):
+        EmailDevice.objects.create(user=self.user, name="default")
+        auth = {"auth-username": self.credentials["username"], "auth-password": self.credentials["password"]}
+
+        self.client.post(reverse("login"), {"custom_login_view-current_step": "auth", **auth}, secure=True)
+
+        self.assertEqual(self.client.session["method_2fa"], "email")
+        sent = len(mail.outbox)
+        self.client.post(reverse("login"), {"custom_login_view-current_step": "token", "resend_email": "1"}, secure=True)
+        self.assertEqual(len(mail.outbox), sent + 1)
 
 
 LIMITED_RATES = {**settings.REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": {"login": "2/minute", "account_email": "1/hour"}}
