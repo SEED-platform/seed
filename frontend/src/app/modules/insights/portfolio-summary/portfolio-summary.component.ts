@@ -121,6 +121,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   isLoggedIntoBbSalesforce = false
   salesforceEnabled = true
   goals: Goal[] = []
+  // Slow responses can arrive after another goal or cycle is selected, so each checks that its own still is
   currentGoal: Goal | null = null
   goalSearchCtrl = new FormControl('')
   currentCycleGoal: CycleGoal | null = null
@@ -322,11 +323,15 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     })
     dialogRef.afterClosed().subscribe((newCycleGoal?: CycleGoal) => {
       if (newCycleGoal && this.currentGoal) {
+        const goalId = this.currentGoal.id
         this._goalService
-          .getCycleGoals(this.currentGoal.id, this.organization.id)
-          .pipe(takeUntil(this._unsubscribeAll$))
+          .getCycleGoals(goalId, this.organization.id)
+          .pipe(
+            takeUntil(this._unsubscribeAll$),
+            filter(() => this.currentGoal?.id === goalId),
+          )
           .subscribe((cycleGoals) => {
-            if (this.currentGoal) this.currentGoal = { ...this.currentGoal, cycle_goals: cycleGoals }
+            this.currentGoal = { ...this.currentGoal, cycle_goals: cycleGoals }
           })
       }
     })
@@ -345,13 +350,17 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     })
     dialogRef.afterClosed().subscribe((updatedCycleGoal?: CycleGoal) => {
       if (updatedCycleGoal && this.currentGoal) {
+        const goalId = this.currentGoal.id
         this._goalService
-          .getCycleGoals(this.currentGoal.id, this.organization.id)
-          .pipe(takeUntil(this._unsubscribeAll$))
+          .getCycleGoals(goalId, this.organization.id)
+          .pipe(
+            takeUntil(this._unsubscribeAll$),
+            filter(() => this.currentGoal?.id === goalId),
+          )
           .subscribe((cycleGoals) => {
-            if (this.currentGoal) this.currentGoal = { ...this.currentGoal, cycle_goals: cycleGoals }
+            this.currentGoal = { ...this.currentGoal, cycle_goals: cycleGoals }
             const updated = cycleGoals.find((cg) => cg.id === updatedCycleGoal.id) ?? cycleGoals[0] ?? null
-            if (updated) this.selectCycleGoal(updated)
+            if (updated && this.currentCycleGoal?.id === updatedCycleGoal.id) this.selectCycleGoal(updated)
           })
       }
     })
@@ -359,14 +368,19 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
 
   openDeleteCycleGoal(): void {
     if (!this.currentGoal || !this.currentCycleGoal) return
+    const goalId = this.currentGoal.id
     const cycleGoalId = this.currentCycleGoal.id
     this._goalService
-      .deleteCycleGoal(this.currentGoal.id, cycleGoalId)
-      .pipe(take(1))
+      .deleteCycleGoal(goalId, cycleGoalId)
+      .pipe(
+        take(1),
+        filter(() => this.currentGoal?.id === goalId),
+      )
       .subscribe(() => {
-        if (!this.currentGoal) return
         const remaining = this.currentGoal.cycle_goals.filter((cg) => cg.id !== cycleGoalId)
         this.currentGoal = { ...this.currentGoal, cycle_goals: remaining }
+        if (this.currentCycleGoal?.id !== cycleGoalId) return
+
         this.currentCycleGoal = remaining[0] ?? null
         if (this.currentCycleGoal) {
           this.selectCycleGoal(this.currentCycleGoal)
@@ -403,7 +417,10 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     if (!this.currentGoal) return
     this._goalService
       .getPortfolioSummary(this.currentGoal.id, cycleGoal.id, this.organization.id)
-      .pipe(takeUntil(this._unsubscribeAll$))
+      .pipe(
+        takeUntil(this._unsubscribeAll$),
+        filter(() => this.currentCycleGoal === cycleGoal),
+      )
       .subscribe((portfolioSummary) => {
         this.cycleGoalSummaryData = [portfolioSummary]
         this.portfolioSummary = portfolioSummary
@@ -633,17 +650,22 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
 
   savePartnerNote(): void {
     if (!this.currentGoal) return
+    const goalId = this.currentGoal.id
     this._goalService
-      .editGoal(this.currentGoal.id, { partner_note: this.partnerNoteForm.value.text }, this.organization.id)
-      .pipe(takeUntil(this._unsubscribeAll$))
+      .editGoal(goalId, { partner_note: this.partnerNoteForm.value.text }, this.organization.id)
+      .pipe(
+        takeUntil(this._unsubscribeAll$),
+        filter(() => this.currentGoal?.id === goalId),
+      )
       .subscribe((goal) => {
-        if (this.currentGoal) this.currentGoal = { ...this.currentGoal, partner_note: goal.partner_note }
+        this.currentGoal = { ...this.currentGoal, partner_note: goal.partner_note }
         this.setEditingPartnerNote(false)
       })
   }
 
   changePartnerNoteApproval(isApproved: boolean): void {
     if (!this.currentGoal) return
+    const goalId = this.currentGoal.id
     const now = isApproved ? new Date().toJSON() : null
     const orgUserId$ = isApproved
       ? this._userService.currentUser$.pipe(
@@ -654,7 +676,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     orgUserId$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((orgUserId) => {
       this._goalService
         .editGoal(
-          this.currentGoal.id,
+          goalId,
           {
             partner_note_approval: isApproved,
             partner_note_approval_time: now,
@@ -662,7 +684,10 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
           },
           this.organization.id,
         )
-        .pipe(takeUntil(this._unsubscribeAll$))
+        .pipe(
+          takeUntil(this._unsubscribeAll$),
+          filter(() => this.currentGoal?.id === goalId),
+        )
         .subscribe((goal) => {
           this.currentGoal = goal
         })
@@ -730,14 +755,22 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
 
   private _loadProperties(page: number): void {
     if (!this.currentGoal || !this.currentCycleGoal) return
+    const cycleGoal = this.currentCycleGoal
+    const isSelected = () => this.currentCycleGoal === cycleGoal && this.propertyPage === page
     this._goalService
-      .getProperties(this.currentGoal.id, this.currentCycleGoal.id, this.organization.id, page)
-      .pipe(takeUntil(this._unsubscribeAll$))
-      .subscribe((res) => {
-        this.goalProperties = res.properties
-        this.propertiesPagination = res.pagination
-        this.propertyPage = res.pagination.page
-        if (!this.propertyColumnDefs.length) this._buildPropertyColumnDefs()
+      .getProperties(this.currentGoal.id, cycleGoal.id, this.organization.id, page)
+      .pipe(takeUntil(this._unsubscribeAll$), filter(isSelected))
+      .subscribe({
+        next: (res) => {
+          this.goalProperties = res.properties
+          this.propertiesPagination = res.pagination
+          this.propertyPage = res.pagination.page
+          if (!this.propertyColumnDefs.length) this._buildPropertyColumnDefs()
+        },
+        // Back to the page that's still shown, so that its buttons work
+        error: () => {
+          if (isSelected()) this.propertyPage = this.propertiesPagination?.page ?? 1
+        },
       })
   }
 
@@ -762,9 +795,13 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
 
   private _reloadPortfolioSummary(): void {
     if (!this.currentGoal || !this.currentCycleGoal) return
+    const cycleGoal = this.currentCycleGoal
     this._goalService
-      .getPortfolioSummary(this.currentGoal.id, this.currentCycleGoal.id, this.organization.id)
-      .pipe(take(1))
+      .getPortfolioSummary(this.currentGoal.id, cycleGoal.id, this.organization.id)
+      .pipe(
+        take(1),
+        filter(() => this.currentCycleGoal === cycleGoal),
+      )
       .subscribe((portfolioSummary) => {
         this.cycleGoalSummaryData = [portfolioSummary]
         this.portfolioSummary = portfolioSummary
@@ -781,7 +818,10 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     if (baselineCycleId) {
       this._labelService
         .listByCycleGoal(orgId, goalId, baselineCycleId)
-        .pipe(take(1))
+        .pipe(
+          take(1),
+          filter(() => this.currentCycleGoal === cycleGoal),
+        )
         .subscribe((labels) => {
           this.baselineLabels = new Map<number, PropertyViewLabel[]>()
           for (const label of labels.filter((item) => item.goal === goalId)) {
@@ -795,7 +835,10 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
 
     this._labelService
       .listByCycleGoal(orgId, goalId, currentCycleId)
-      .pipe(take(1))
+      .pipe(
+        take(1),
+        filter(() => this.currentCycleGoal === cycleGoal),
+      )
       .subscribe((labels) => {
         this.currentLabels = new Map<number, PropertyViewLabel[]>()
         for (const label of labels.filter((item) => item.goal === goalId)) {
@@ -819,6 +862,10 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     }
 
     this.partnerNoteForm.setValue({ text: this.currentGoal.partner_note ?? '' })
+    this.setEditingPartnerNote(false)
+    this.chart?.destroy()
+    this.chart = null
+    this.goalSummaryData = []
     this.currentCycleGoal = null
     this.cycleGoalSummaryData = []
     this.portfolioSummary = null
@@ -826,18 +873,24 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     this.propertiesPagination = null
 
     this._goalService
-      .getWeightedEUIs(this.currentGoal.id, this.organization.id)
-      .pipe(takeUntil(this._unsubscribeAll$))
+      .getWeightedEUIs(goalId, this.organization.id)
+      .pipe(
+        takeUntil(this._unsubscribeAll$),
+        filter(() => this.currentGoal?.id === goalId),
+      )
       .subscribe(({ results }) => {
         this._createChart(results)
         this.goalSummaryData = results
       })
 
     this._goalService
-      .getCycleGoals(this.currentGoal.id, this.organization.id)
-      .pipe(takeUntil(this._unsubscribeAll$))
+      .getCycleGoals(goalId, this.organization.id)
+      .pipe(
+        takeUntil(this._unsubscribeAll$),
+        filter(() => this.currentGoal?.id === goalId),
+      )
       .subscribe((cycleGoals) => {
-        if (this.currentGoal) this.currentGoal = { ...this.currentGoal, cycle_goals: cycleGoals }
+        this.currentGoal = { ...this.currentGoal, cycle_goals: cycleGoals }
         // Auto-select the cycle with the latest end date
         const latest = [...cycleGoals].sort((a, b) => new Date(b.current_cycle.end).getTime() - new Date(a.current_cycle.end).getTime())[0]
         if (latest) this.selectCycleGoal(latest)
