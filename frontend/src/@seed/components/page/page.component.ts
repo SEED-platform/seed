@@ -1,8 +1,8 @@
 import { CommonModule } from '@angular/common'
-import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, Input, ViewEncapsulation } from '@angular/core'
+import { toSignal } from '@angular/core/rxjs-interop'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
-import { Subject, takeUntil } from 'rxjs'
+import { takeWhile } from 'rxjs'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { LoadingService } from '@seed/services'
@@ -19,28 +19,14 @@ import type { BreadcrumbItem, Config } from './page.types'
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: ':host { display: flex; flex: 1 1 auto; }',
 })
-export class PageComponent implements OnDestroy {
+export class PageComponent {
   @Input() config: Config
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
   private _drawerService = inject(DrawerService)
-  private _loadingService = inject(LoadingService)
-  private readonly _unsubscribeAll$ = new Subject<void>()
   type = this._route.snapshot.paramMap.get('type') as InventoryType
-  loading: boolean
-  hasLoaded: boolean
-
-  constructor() {
-    // show loading only once
-    this._loadingService.show$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((loading) => {
-      if (!this.hasLoaded && !loading) {
-        this.loading = false
-        this.hasLoaded = true
-      } else if (!this.hasLoaded) {
-        this.loading = true
-      }
-    })
-  }
+  // Show loading only once. A signal, so that the content also appears on OnPush pages
+  readonly loading = toSignal(inject(LoadingService).show$.pipe(takeWhile((loading) => loading, true)), { requireSync: true })
 
   // Every page uses the compact header unless its config opts out with `dense: false`
   get dense(): boolean {
@@ -94,10 +80,5 @@ export class PageComponent implements OnDestroy {
       await this._router.navigateByUrl('/', { skipLocationChange: true })
       await this._router.navigateByUrl(newUrl)
     }
-  }
-
-  ngOnDestroy(): void {
-    this._unsubscribeAll$.next()
-    this._unsubscribeAll$.complete()
   }
 }
