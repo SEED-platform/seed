@@ -127,7 +127,7 @@ export class DataQualityComponent implements OnDestroy, OnInit {
   }
 
   resetRules = () => {
-    if (confirm('Are you sure you want to reset all data quality rules? This action cannot be undone.')) {
+    if (confirm(this._transloco.translate('Are you sure you want to reset all data quality rules? This action cannot be undone.'))) {
       this._dataQualityService.resetRules(this._orgId).subscribe(() => {
         this.getRules()
       })

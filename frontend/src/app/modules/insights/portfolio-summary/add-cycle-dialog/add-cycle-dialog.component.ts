@@ -37,10 +37,6 @@ export class AddCycleDialogComponent implements OnInit, OnDestroy {
     return !!this.data.existingCycleGoal
   }
 
-  get title(): string {
-    return this.isEditing ? 'Edit Cycle' : 'Add Cycle'
-  }
-
   ngOnInit(): void {
     this.isLoggedIntoBbSalesforce = this.data.isLoggedIntoBbSalesforce
 

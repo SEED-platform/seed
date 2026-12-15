@@ -1,4 +1,5 @@
 <seed-page
+  *transloco="let t"
   [config]="{
     titleIcon: 'fa-solid:envelope',
     title: 'Email Templates',
@@ -12,16 +13,8 @@
   <div class="p-4">
     <div class="overflow-hidden rounded-2xl bg-card shadow-sm">
       <mat-drawer-container class="min-h-96">
-        <mat-drawer
-          class="w-1/2"
-          #drawer
-          [(opened)]="helpOpened"
-          [attr.aria-label]="'Help' | transloco"
-          mode="over"
-          position="end"
-          role="dialog"
-        >
-          <button class="float-right m-2" [attr.aria-label]="'Close' | transloco" (click)="helpOpened = false" mat-icon-button>
+        <mat-drawer class="w-1/2" #drawer [(opened)]="helpOpened" [attr.aria-label]="t('Help')" mode="over" position="end" role="dialog">
+          <button class="float-right m-2" [attr.aria-label]="t('Close')" (click)="helpOpened = false" mat-icon-button>
             <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
           </button>
           <ng-container *ngTemplateOutlet="helpTemplate"></ng-container>

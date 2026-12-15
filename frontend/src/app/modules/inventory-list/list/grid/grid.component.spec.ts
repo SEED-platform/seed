@@ -45,7 +45,13 @@ describe('InventoryGridComponent server-side filtering', () => {
   // Date-time strings, which AG Grid would otherwise give a time picker, and a number stored as text
   const rowData = [
     { property_view_id: 1, address_line_1_1: '1 Main St', gross_floor_area_2: 1000, year_ending_3: '2020-12-31T10:00:00', Building: 'A' },
-    { property_view_id: 2, address_line_1_1: '2 Oak Ave', gross_floor_area_2: '2,500', year_ending_3: '2021-12-31T10:00:00', Building: 'B' },
+    {
+      property_view_id: 2,
+      address_line_1_1: '2 Oak Ave',
+      gross_floor_area_2: '2,500',
+      year_ending_3: '2021-12-31T10:00:00',
+      Building: 'B',
+    },
     { property_view_id: 3, address_line_1_1: '3 Elm Rd', gross_floor_area_2: 4000, year_ending_3: '2022-12-31T10:00:00', Building: 'B' },
   ]
   // Each filter excludes every row, if the grid filtered them itself
@@ -132,7 +138,10 @@ describe('InventoryGridComponent server-side filtering', () => {
     expect(component.gridApi.getDisplayedRowCount()).toBe(rowData.length)
 
     // A new page rebuilds the column defs
-    fixture.componentRef.setInput('rowData', rowData.map((row) => ({ ...row })))
+    fixture.componentRef.setInput(
+      'rowData',
+      rowData.map((row) => ({ ...row })),
+    )
     fixture.detectChanges()
     await fixture.whenStable()
 
@@ -206,7 +215,10 @@ describe('InventoryGridComponent server-side filtering', () => {
       await fixture.whenStable()
     }
     const newRows = async () => {
-      fixture.componentRef.setInput('rowData', rowData.map((row) => ({ ...row })))
+      fixture.componentRef.setInput(
+        'rowData',
+        rowData.map((row) => ({ ...row })),
+      )
       fixture.detectChanges()
       await fixture.whenStable()
     }

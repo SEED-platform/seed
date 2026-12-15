@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { take } from 'rxjs'
 import { ColumnService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
@@ -17,6 +17,7 @@ export class CreateColumnModalComponent {
   private _dialogRef = inject(MatDialogRef<CreateColumnModalComponent>)
   private _columnService = inject(ColumnService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   data = inject(MAT_DIALOG_DATA) as { orgId: number; tableName: string; existingNames: string[] }
 
@@ -39,7 +40,7 @@ export class CreateColumnModalComponent {
       .pipe(take(1))
       .subscribe({
         next: () => {
-          this._snackBar.success(`Column "${this.columnName.trim()}" created.`)
+          this._snackBar.success(this._transloco.translate('Column "{{columnName}}" created.', { columnName: this.columnName.trim() }))
           this._dialogRef.close(true)
         },
         error: () => {

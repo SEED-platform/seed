@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnChanges, OnDestroy, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { map, Subject, takeUntil, tap } from 'rxjs'
@@ -9,6 +10,7 @@ import type { Organization } from '@seed/api'
 import { InventoryService, MediaService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { InventoryDocument, InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { DocumentUploadModalComponent } from '../modal/document-upload.component'
 
@@ -16,7 +18,7 @@ import { DocumentUploadModalComponent } from '../modal/document-upload.component
   selector: 'seed-inventory-detail-documents-grid',
   templateUrl: './documents-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class DocumentsGridComponent implements OnChanges, OnDestroy {
   @Input() org: Organization
@@ -28,6 +30,7 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
   private _dialog = inject(MatDialog)
   private _inventoryService = inject(InventoryService)
   private _mediaService = inject(MediaService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   gridApi: GridApi
   gridTheme$ = this._configService.gridTheme$.pipe(map((t) => t.withParams({ oddRowBackgroundColor: 'rgba(0,0,0,0.04)' })))
@@ -55,10 +58,10 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
     this.columnDefs = [
       { field: 'id', hide: true },
       { field: 'file', hide: true },
-      { field: 'file_type', headerName: 'File Type' },
-      { field: 'filename', headerName: 'File Name' },
-      { field: 'created', headerName: 'Created' },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer },
+      { field: 'file_type', headerName: this._transloco.translate('File Type') },
+      { field: 'filename', headerName: this._transloco.translate('File Name') },
+      { field: 'created', headerName: this._transloco.translate('Created') },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
     ]
 
     this.rowData = this.view.property.inventory_documents.map(({ id, file, created, file_type, filename }) => ({
@@ -71,10 +74,16 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
   }
 
   actionRenderer = () => {
+    const downloadTitle = escapeHtml(this._transloco.translate('Download'))
+    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
     return `
       <div class="flex gap-2 mt-2 align-center">
-        <span class="material-icons cursor-pointer text-secondary" title="Download" data-action="download">cloud_download</span>
-        <span class="material-icons cursor-pointer text-secondary" title="Delete" data-action="delete">clear</span>
+        <button type="button" class="flex" title="${downloadTitle}" aria-label="${downloadTitle}" data-action="download">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">cloud_download</span>
+        </button>
+        <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
+        </button>
       </div>
     `
   }
@@ -93,7 +102,7 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
     if (event.colDef.field !== 'actions') return
 
     const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
+    const action = target.closest('[data-action]')?.getAttribute('data-action')
     const { id, file, filename } = event.data as { id: string; file: string; filename: string }
 
     if (action === 'download') {
@@ -108,7 +117,7 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
   }
 
   deleteDocument(id: string) {
-    if (confirm('Are you sure you want to delete this document?')) {
+    if (confirm(this._transloco.translate('Are you sure you want to delete this document?'))) {
       this._inventoryService
         .deletePropertyDocument(this.org.id, this.viewId, id)
         .pipe(

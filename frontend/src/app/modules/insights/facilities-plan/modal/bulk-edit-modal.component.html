@@ -5,8 +5,11 @@
   </div>
   <mat-divider class="mb-2"></mat-divider>
   <p class="px-6 text-sm text-gray-500 dark:text-gray-400">
-    {{ t('Editing') }} {{ data.propertyViewIds.length }} {{ t('selected') }}
-    {{ data.propertyViewIds.length === 1 ? t('property') : t('properties') }}.
+    {{
+      data.propertyViewIds.length === 1
+        ? t('Editing {{count}} selected property.', { count: data.propertyViewIds.length })
+        : t('Editing {{count}} selected properties.', { count: data.propertyViewIds.length })
+    }}
     {{ t('Leave a field blank to leave it unchanged') }}
   </p>
 

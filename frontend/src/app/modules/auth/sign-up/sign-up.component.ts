@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@
 import type { FormControl, FormGroup } from '@angular/forms'
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { Router, RouterLink } from '@angular/router'
-import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { take } from 'rxjs'
 import { Animations } from '@seed/animations'
 import type { Alert } from '@seed/components'
@@ -19,7 +19,7 @@ import { AuthService } from 'app/core/auth/auth.service'
   encapsulation: ViewEncapsulation.None,
   animations: Animations,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink, TranslocoDirective],
+  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink, TranslocoDirective],
 })
 export class AuthSignUpComponent implements OnInit {
   private _authService = inject(AuthService)
@@ -27,6 +27,7 @@ export class AuthSignUpComponent implements OnInit {
   private _formBuilder = inject(FormBuilder)
   private _router = inject(Router)
   private _termsOfServiceService = inject(TermsService)
+  private _transloco = inject(TranslocoService)
 
   alert: Alert
   signUpForm: FormGroup<{
@@ -83,7 +84,7 @@ export class AuthSignUpComponent implements OnInit {
         // Set the alert
         this.alert = {
           type: 'error',
-          message: 'Something went wrong, please try again.',
+          message: this._transloco.translate('Something went wrong, please try again.'),
         }
 
         this.showAlert = true

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { ColumnMapping, ColumnMappingProfile, ColumnMappingProfileType } from '@seed/api'
 import { ColumnMappingProfileService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
@@ -10,7 +11,7 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-data-mapping-create-profile',
   templateUrl: './create-profile.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class CreateProfileComponent {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)

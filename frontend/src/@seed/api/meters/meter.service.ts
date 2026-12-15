@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import { BehaviorSubject, catchError, take, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -15,6 +16,7 @@ export class MeterService {
   private _httpClient = inject(HttpClient)
   private _organizationService = inject(OrganizationService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   meters$ = this._meters.asObservable()
   meterReadings$ = this._meterReadings.asObservable()
@@ -29,7 +31,7 @@ export class MeterService {
           this._meters.next(meters)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching meters')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching meters'))
         }),
       )
       .subscribe()
@@ -46,7 +48,7 @@ export class MeterService {
           this._meterReadings.next(readings)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching meter usage')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching meter usage'))
         }),
       )
       .subscribe()
@@ -56,11 +58,11 @@ export class MeterService {
     const url = `/api/v3/properties/${viewId}/meters/${meterId}/?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Meter deleted successfully')
+        this._snackBar.success(this._transloco.translate('Meter deleted successfully'))
         this.list(orgId, viewId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting meter')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting meter'))
       }),
     )
   }
@@ -75,7 +77,7 @@ export class MeterService {
 
     return this._httpClient.put(url, { meter_config }).pipe(
       tap(() => {
-        this._snackBar.success('Meter connection updated successfully')
+        this._snackBar.success(this._transloco.translate('Meter connection updated successfully'))
         if (viewId) {
           this.list(orgId, viewId)
         } else if (groupId) {
@@ -83,7 +85,7 @@ export class MeterService {
         }
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating meter connection')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating meter connection'))
       }),
     )
   }

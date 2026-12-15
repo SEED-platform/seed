@@ -2,6 +2,7 @@ import type { AfterViewInit, OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import type { MatStepper } from '@angular/material/stepper'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, EMPTY, Subject, switchMap, take, takeUntil } from 'rxjs'
 import type { ProgressResponse } from '@seed/api'
 import { CacheService, InventoryService } from '@seed/api'
@@ -14,7 +15,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-export-building-sync-xlsx-modal',
   templateUrl: './export-building-sync-xlsx-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent],
+  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class ExportBuildingSyncXlsxModalComponent implements AfterViewInit, OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -22,6 +23,7 @@ export class ExportBuildingSyncXlsxModalComponent implements AfterViewInit, OnDe
   private _dialogRef = inject(MatDialogRef<ExportBuildingSyncXlsxModalComponent>)
   private _inventoryService = inject(InventoryService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _uploaderService = inject(UploaderService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -55,7 +57,7 @@ export class ExportBuildingSyncXlsxModalComponent implements AfterViewInit, OnDe
                   a.download = `buildingsync_property_${this.data.viewId}.xlsx`
                   a.click()
                   URL.revokeObjectURL(a.href)
-                  this._snackBar.success('BuildingSync Excel file downloaded.')
+                  this._snackBar.success(this._transloco.translate('BuildingSync Excel file downloaded.'))
                   this.close()
                 })
             },

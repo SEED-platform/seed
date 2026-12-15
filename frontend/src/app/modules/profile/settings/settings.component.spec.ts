@@ -7,6 +7,7 @@ import type { CurrentUser, OrganizationUserResponse, OrganizationUserSettings } 
 import { OrganizationService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { ProfileSettingsComponent } from './settings.component'
 
 describe('ProfileSettingsComponent', () => {
@@ -38,7 +39,7 @@ describe('ProfileSettingsComponent', () => {
     showSuccess = vi.fn().mockName('success')
 
     await TestBed.configureTestingModule({
-      imports: [ProfileSettingsComponent],
+      imports: [ProfileSettingsComponent, getTranslocoTestingModule()],
       providers: [
         { provide: UserService, useValue: { currentUser$: of(currentUser) } },
         { provide: OrganizationService, useValue: { updateOrganizationUser } },

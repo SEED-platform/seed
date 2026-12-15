@@ -23,13 +23,14 @@
     <!-- Goal selector -->
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex items-center gap-3">
-        <mat-label class="shrink-0 text-sm text-secondary">{{ t('Goal') }}:</mat-label>
+        <mat-label class="shrink-0 text-sm text-secondary" id="portfolio-summary-goal-label">{{ t('Goal') }}:</mat-label>
         <mat-form-field class="w-72" subscriptSizing="dynamic">
           <mat-select
             [value]="currentGoal?.id"
             [placeholder]="t('(select a goal)')"
             (selectionChange)="selectGoal($event)"
             (openedChange)="onGoalDropdownOpened($event)"
+            aria-labelledby="portfolio-summary-goal-label"
           >
             <mat-select-trigger>{{ currentGoal?.name ?? t('(select a goal)') }}</mat-select-trigger>
             <!-- Search input pinned at top of dropdown -->
@@ -37,7 +38,8 @@
               <input
                 class="h-8 w-full bg-transparent outline-hidden"
                 [formControl]="goalSearchCtrl"
-                [placeholder]="t('Search\u2026')"
+                [placeholder]="t('Search…')"
+                [attr.aria-label]="t('Search…')"
                 (click)="$event.stopPropagation()"
                 (keydown)="$event.stopPropagation()"
               />
@@ -56,10 +58,14 @@
           <div class="flex items-center gap-2">
             <span class="text-secondary">{{ t('Connection:') }}</span>
             @if (isLoggedIntoBbSalesforce) {
-              <mat-icon class="icon-size-4 text-green-500">check_circle</mat-icon>
+              <mat-icon class="icon-size-4 text-green-500" [attr.aria-label]="t('Connected to Salesforce')" aria-hidden="false" role="img"
+                >check_circle</mat-icon
+              >
               <button (click)="loginToSalesforce()" mat-stroked-button>{{ t('Logout') }}</button>
             } @else {
-              <mat-icon class="icon-size-4 text-red-500">cancel</mat-icon>
+              <mat-icon class="icon-size-4 text-red-500" [attr.aria-label]="t('Not connected to Salesforce')" aria-hidden="false" role="img"
+                >cancel</mat-icon
+              >
               <button (click)="loginToSalesforce()" mat-flat-button color="primary">{{ t('Login') }}</button>
             }
           </div>
@@ -198,8 +204,14 @@
                   >
                 </p>
               </div>
-              <button class="shrink-0" [title]="t('Dismiss')" (click)="showDQBanner = false" mat-icon-button>
-                <mat-icon class="icon-size-4">close</mat-icon>
+              <button
+                class="shrink-0"
+                [attr.aria-label]="t('Dismiss')"
+                [title]="t('Dismiss')"
+                (click)="showDQBanner = false"
+                mat-icon-button
+              >
+                <mat-icon class="icon-size-4" aria-hidden="true">close</mat-icon>
               </button>
             </div>
           }
@@ -262,7 +274,13 @@
                       >{{ t('Selected') }}: {{ selectedPropertyViewIds.length }} / {{ propertiesPagination.total }}</span
                     >
                   }
-                  <span>{{ propertiesPagination.start }}–{{ propertiesPagination.end }} of {{ propertiesPagination.total }}</span>
+                  <span>{{
+                    t('{{start}}–{{end}} of {{total}}', {
+                      start: propertiesPagination.start,
+                      end: propertiesPagination.end,
+                      total: propertiesPagination.total,
+                    })
+                  }}</span>
                   <button
                     [attr.aria-label]="'Previous page' | transloco"
                     [matTooltip]="'Previous page' | transloco"
@@ -315,7 +333,7 @@
             </button>
           </div>
           <div class="w-full max-w-2xl">
-            <canvas id="canvas" #canvas></canvas>
+            <canvas id="canvas" #canvas [attr.aria-label]="t('Energy Use Intensity by Reporting Period')" role="img"></canvas>
           </div>
         </div>
 
@@ -381,7 +399,7 @@
         </div>
       </div>
     } @else {
-      <seed-not-found icon="fa-solid:square-poll-horizontal" message="No Goal Selected"></seed-not-found>
+      <seed-not-found [message]="t('No Goal Selected')" icon="fa-solid:square-poll-horizontal"></seed-not-found>
     }
   </div>
 </seed-page>

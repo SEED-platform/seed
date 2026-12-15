@@ -1,9 +1,9 @@
 @if (sensors.length) {
-  <div>
+  <div *transloco="let t">
     <mat-divider></mat-divider>
     <div class="my-5 flex items-center text-lg font-medium">
       <mat-icon svgIcon="fa-solid:temperature-half"></mat-icon>
-      <span class="ml-4">Sensors</span>
+      <span class="ml-4">{{ t('Sensors') }}</span>
     </div>
     <div class="my-5">
       <ag-grid-angular

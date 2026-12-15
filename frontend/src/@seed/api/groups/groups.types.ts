@@ -99,7 +99,7 @@ export type GroupMeterUsageResponse = {
   status: string;
   data: {
     readings: Record<string, unknown>[];
-    column_defs: { field: string; headerName?: string }[];
+    column_defs: { field: string; displayName?: string }[];
   };
 }
 

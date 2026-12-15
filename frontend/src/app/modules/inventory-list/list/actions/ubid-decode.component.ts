@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { catchError, EMPTY, filter, Subject, switchMap, take, tap } from 'rxjs'
@@ -15,17 +16,18 @@ import type { InventoryType } from 'app/modules/inventory'
   selector: 'seed-ubid-decode-modal',
   templateUrl: './ubid-decode.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class UbidDecodeComponent implements OnInit, OnDestroy {
   private _dialogRef = inject(MatDialogRef<UbidDecodeComponent>)
   private _unsubscribeAll$ = new Subject<void>()
   private _ubidService = inject(UbidService)
   private _configService = inject(ConfigService)
+  private _transloco = inject(TranslocoService)
 
   colDefs: ColDef[] = [
-    { field: 'key', flex: 1 },
-    { field: 'value', flex: 0.5 },
+    { field: 'key', headerName: this._transloco.translate('Key'), flex: 1 },
+    { field: 'value', headerName: this._transloco.translate('Value'), flex: 0.5 },
   ]
   errorMessage: string
   gridHeight = 175
@@ -46,9 +48,9 @@ export class UbidDecodeComponent implements OnInit, OnDestroy {
         take(1),
         tap((results) => {
           this.rowData = [
-            { key: 'UBID Not Yet Decoded', value: results.ubid_not_decoded },
-            { key: 'UBID Already Decoded - unlikely to change', value: results.ubid_successfully_decoded },
-            { key: 'Missing UBID - will be ignored', value: results.ubid_unpopulated },
+            { key: this._transloco.translate('UBID Not Yet Decoded'), value: results.ubid_not_decoded },
+            { key: this._transloco.translate('UBID Already Decoded - unlikely to change'), value: results.ubid_successfully_decoded },
+            { key: this._transloco.translate('Missing UBID - will be ignored'), value: results.ubid_unpopulated },
           ]
           this.status = 'review'
         }),
@@ -67,14 +69,14 @@ export class UbidDecodeComponent implements OnInit, OnDestroy {
         tap((results) => {
           this.gridHeight = 135
           this.rowData = [
-            { key: 'UBID Not Decoded', value: results.ubid_not_decoded },
-            { key: 'UBID Successfully Decoded', value: results.ubid_successfully_decoded },
+            { key: this._transloco.translate('UBID Not Decoded'), value: results.ubid_not_decoded },
+            { key: this._transloco.translate('UBID Successfully Decoded'), value: results.ubid_successfully_decoded },
           ]
           this.status = 'complete'
         }),
         catchError(() => {
           this.status = 'error'
-          this.errorMessage = 'An error occurred while decoding UBIDs.'
+          this.errorMessage = this._transloco.translate('An error occurred while decoding UBIDs.')
           return EMPTY
         }),
       )

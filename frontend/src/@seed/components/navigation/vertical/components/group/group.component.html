@@ -1,6 +1,7 @@
 <!-- Item wrapper -->
 <div
   class="seed-vertical-navigation-item-wrapper"
+  *transloco="let t"
   [class.seed-vertical-navigation-item-has-subtitle]="!!item().subtitle"
   [ngClass]="item().classes?.wrapper"
 >
@@ -14,13 +15,13 @@
     <div class="seed-vertical-navigation-item-title-wrapper">
       <div class="seed-vertical-navigation-item-title">
         <span [ngClass]="item().classes?.title">
-          {{ item().title }}
+          {{ t(item().title) }}
         </span>
       </div>
       @if (item().subtitle) {
         <div class="seed-vertical-navigation-item-subtitle">
           <span [ngClass]="item().classes?.subtitle">
-            {{ item().subtitle }}
+            {{ t(item().subtitle) }}
           </span>
         </div>
       }

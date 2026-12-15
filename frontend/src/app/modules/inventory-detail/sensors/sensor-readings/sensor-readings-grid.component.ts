@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnChanges, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { FormsModule } from '@angular/forms'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent, Theme } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
@@ -14,7 +15,7 @@ import type { Pagination } from 'app/modules/inventory/inventory.types'
   selector: 'seed-inventory-detail-sensor-readings-grid',
   templateUrl: './sensor-readings-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, FormsModule],
+  imports: [AgGridAngular, CommonModule, MaterialImports, FormsModule, TranslocoDirective],
 })
 export class SensorReadingsGridComponent implements OnChanges {
   @Input() usage: SensorUsage
@@ -25,6 +26,7 @@ export class SensorReadingsGridComponent implements OnChanges {
   @Output() occupiedHoursOnlyChange = new EventEmitter<boolean>()
   @Output() intervalChange = new EventEmitter<ReadingInterval>()
   private _sensorService = inject(SensorService)
+  private _transloco = inject(TranslocoService)
   gridApi: GridApi
   gridHeight = 0
   columnDefs: ColDef[]
@@ -43,11 +45,18 @@ export class SensorReadingsGridComponent implements OnChanges {
       // this.columnDefs = this.usage.column_defs // would require a new v4 endpoint (just for displayName -> headerName)
       this.columnDefs = this.usage.column_defs.map((cd) => ({
         field: cd.field,
-        headerName: cd.displayName,
+        headerName: cd.displayName ?? this.fixedHeaderName(cd.field),
       }))
 
       this.getGridHeight()
     }
+  }
+
+  // The API sends the fixed date column (timestamp, month, or year) without a displayName, so ag-grid would
+  // derive an English header from the field; translate that header instead
+  fixedHeaderName(field: string): string | undefined {
+    const headers: Record<string, string> = { timestamp: 'Timestamp', month: 'Month', year: 'Year' }
+    return headers[field] ? this._transloco.translate(headers[field]) : undefined
   }
 
   getGridHeight() {

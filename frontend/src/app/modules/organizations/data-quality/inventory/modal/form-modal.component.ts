@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { combineLatest, distinctUntilChanged, type Observable, Subject, takeUntil } from 'rxjs'
 import type { Column, DataQualityFormGroup, Label, Rule } from '@seed/api'
 import { DataQualityService, LabelService } from '@seed/api'
@@ -14,7 +15,7 @@ import { DataQualityValidator } from '../../data-quality.validator'
   selector: 'seed-organizations-members-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, LabelComponent, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, LabelComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { GroupsService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import type { ServiceDialogData } from '../dialog-types'
@@ -9,12 +10,13 @@ import type { ServiceDialogData } from '../dialog-types'
   selector: 'seed-service-dialog',
   templateUrl: './service-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports],
+  imports: [FormsModule, MaterialImports, TranslocoDirective],
 })
 export class ServiceDialogComponent {
   private _data = inject(MAT_DIALOG_DATA) as ServiceDialogData
   private _dialogRef = inject(MatDialogRef<ServiceDialogComponent>)
   private _groupsService = inject(GroupsService)
+  private _transloco = inject(TranslocoService)
 
   action = this._data.action
   systemName = this._data.systemName
@@ -23,9 +25,10 @@ export class ServiceDialogComponent {
   submitted = false
 
   get title(): string {
-    if (this.action === 'create') return `Create Service for ${this.systemName}`
-    if (this.action === 'edit') return `Edit Service for ${this.systemName}`
-    return `Delete Service for ${this.systemName}`
+    const params = { systemName: this.systemName }
+    if (this.action === 'create') return this._transloco.translate('Create Service for {{systemName}}', params)
+    if (this.action === 'edit') return this._transloco.translate('Edit Service for {{systemName}}', params)
+    return this._transloco.translate('Delete Service for {{systemName}}', params)
   }
 
   get isValid(): boolean {

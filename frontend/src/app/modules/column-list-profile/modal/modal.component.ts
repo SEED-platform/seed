@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { EMPTY, finalize, switchMap, tap } from 'rxjs'
 import type { Column } from '@seed/api'
 import { InventoryService } from '@seed/api'
@@ -13,12 +14,13 @@ import type { InventoryDisplayType, InventoryType, Profile, ProfileLocation, Pro
   selector: 'seed-column-list-profile-modal',
   templateUrl: './modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class ModalComponent {
   private _dialogRef = inject(MatDialogRef<ModalComponent>)
   private _inventoryService = inject(InventoryService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   data = inject(MAT_DIALOG_DATA) as {
     columns: Column[];
@@ -68,7 +70,7 @@ export class ModalComponent {
       .pipe(
         switchMap((profile) => this.setOrder(profile)),
         tap(() => {
-          this._snackBar.success('Profile updated')
+          this._snackBar.success(this._transloco.translate('Profile updated'))
         }),
         finalize(() => {
           setTimeout(() => {

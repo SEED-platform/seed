@@ -3,6 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { Router } from '@angular/router'
+import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent, RowClassParams } from 'ag-grid-community'
 import { BehaviorSubject, combineLatest, filter, finalize, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
@@ -19,6 +20,7 @@ import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import { BulkEditModalComponent } from './modal/bulk-edit-modal.component'
 import { DeleteModalComponent } from './modal/delete-modal.component'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -38,6 +40,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   private _router = inject(Router)
   private _facilitiesPlanService = inject(FacilitiesPlanService)
   private _facilitiesPlanRunService = inject(FacilitiesPlanRunService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -136,7 +139,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   onCellClicked(event: CellClickedEvent): void {
     if (event.colDef.field !== 'property_view_id') return
     const target = event.event?.target as HTMLElement
-    if (target?.getAttribute('data-action') !== 'detail') return
+    if (target?.closest('[data-action]')?.getAttribute('data-action') !== 'detail') return
     const viewId = (event.data as FacilitiesPlanRunProperty).property_view_id
     void this._router.navigate(['/properties', viewId])
   }
@@ -244,6 +247,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   private _buildColumnDefs(): void {
     if (!this.currentRun) return
     const run = this.currentRun
+    const detailTitle = escapeHtml(this._transloco.translate('Go to property detail'))
     const cols: ColDef[] = [
       {
         headerName: '',
@@ -256,11 +260,12 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
         suppressMovable: true,
         cellRenderer: ({ value }: { value: number }) =>
           value
-            ? '<div class="flex mt-2 align-center"><span class="material-icons-outlined cursor-pointer" title="Go to property detail" data-action="detail">info</span></div>'
+            ? `<div class="flex mt-2 align-center"><button type="button" class="flex" title="${detailTitle}" aria-label="${detailTitle}" data-action="detail"><span class="material-icons-outlined cursor-pointer" aria-hidden="true">info</span></button></div>`
             : '',
       },
       {
-        headerName: run.property_display_field?.display_name || run.property_display_field?.column_name || 'Property',
+        headerName:
+          run.property_display_field?.display_name || run.property_display_field?.column_name || this._transloco.translate('Property'),
         field: `${run.property_display_field?.column_name}_${run.property_display_field?.id}`,
       },
       ...Object.entries(run.columns ?? {})
@@ -279,10 +284,34 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
               }
             : {}),
         })),
-      { headerName: 'Total Energy Usage', field: 'total_energy_usage', sortable: false, filter: false, floatingFilter: false },
-      { headerName: '% of Total Energy', field: 'percentage_of_total_energy_usage', sortable: false, filter: false, floatingFilter: false },
-      { headerName: 'Running %', field: 'running_percentage', sortable: false, filter: false, floatingFilter: false },
-      { headerName: 'Running Sq Ft', field: 'running_square_footage', sortable: false, filter: false, floatingFilter: false },
+      {
+        headerName: this._transloco.translate('Total Energy Usage'),
+        field: 'total_energy_usage',
+        sortable: false,
+        filter: false,
+        floatingFilter: false,
+      },
+      {
+        headerName: this._transloco.translate('% of Total Energy'),
+        field: 'percentage_of_total_energy_usage',
+        sortable: false,
+        filter: false,
+        floatingFilter: false,
+      },
+      {
+        headerName: this._transloco.translate('Running %'),
+        field: 'running_percentage',
+        sortable: false,
+        filter: false,
+        floatingFilter: false,
+      },
+      {
+        headerName: this._transloco.translate('Running Sq Ft'),
+        field: 'running_square_footage',
+        sortable: false,
+        filter: false,
+        floatingFilter: false,
+      },
     ]
 
     if (run.columns?.compliance_cycle_year_column) {

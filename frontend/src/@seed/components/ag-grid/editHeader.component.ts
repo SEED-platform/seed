@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core'
   template: `
     <div class="flex items-center gap-2">
       <span>{{ name }}</span>
-      <span class="material-icons text-secondary my-auto scale-75">edit</span>
+      <span class="material-icons my-auto scale-75 text-secondary">edit</span>
     </div>
   `,
 })

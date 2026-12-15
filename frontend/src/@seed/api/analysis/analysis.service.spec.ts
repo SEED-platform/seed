@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing'
 import { firstValueFrom, of } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { OrganizationService } from '../organization'
 import { UserService } from '../user'
 import { AnalysisService } from './analysis.service'
@@ -28,6 +29,7 @@ describe('AnalysisService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

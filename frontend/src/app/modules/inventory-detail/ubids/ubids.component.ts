@@ -3,6 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
@@ -12,6 +13,7 @@ import { InventoryService, OrganizationService, UbidService, UserService } from 
 import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { MapComponent } from '../detail'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -20,7 +22,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-inventory-detail-ubids',
   templateUrl: './ubids.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MapComponent, MaterialImports, NotFoundComponent, PageComponent],
+  imports: [AgGridAngular, CommonModule, MapComponent, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class UbidsComponent implements OnDestroy, OnInit {
   @ViewChild(MapComponent) mapComponent!: MapComponent
@@ -29,6 +31,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
   private _inventoryService = inject(InventoryService)
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
+  private _transloco = inject(TranslocoService)
   private _ubidService = inject(UbidService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -105,26 +108,33 @@ export class UbidsComponent implements OnDestroy, OnInit {
       { field: 'property', hide: true },
       { field: 'taxlot', hide: true },
       { field: 'ubid', headerName: 'UBID' },
-      { field: 'preferred', headerName: 'Preferred', cellRenderer: this.preferredRenderer },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer },
+      { field: 'preferred', headerName: this._transloco.translate('Preferred'), cellRenderer: this.preferredRenderer },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
     ]
   }
 
-  preferredRenderer({ value }: { value: boolean }) {
+  preferredRenderer = ({ value }: { value: boolean }) => {
     if (!value) return ''
 
+    const preferredLabel = escapeHtml(this._transloco.translate('Preferred'))
     return `
       <div class="flex gap-2 mt-2 align-center">
-        <span class="material-icons cursor-pointer text-secondary">check_circle</span>
+        <span class="material-icons cursor-pointer text-secondary" role="img" aria-label="${preferredLabel}">check_circle</span>
       </div>
     `
   }
 
   actionRenderer = () => {
+    const editLabel = escapeHtml(this._transloco.translate('Edit'))
+    const deleteLabel = escapeHtml(this._transloco.translate('Delete'))
     return `
       <div class="flex gap-2 mt-2 align-center">
-        <span class="material-icons cursor-pointer text-secondary" data-action="edit">edit</span>
-        <span class="material-icons cursor-pointer text-secondary" data-action="delete">clear</span>
+        <button type="button" class="flex" aria-label="${editLabel}" data-action="edit">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">edit</span>
+        </button>
+        <button type="button" class="flex" aria-label="${deleteLabel}" data-action="delete">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
+        </button>
       </div>
     `
   }
@@ -144,7 +154,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
     if (event.colDef.field !== 'actions') return
 
     const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
+    const action = target.closest('[data-action]')?.getAttribute('data-action')
 
     if (action === 'edit') {
       this.editUbid(event.data as Ubid)

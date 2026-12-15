@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http'
 import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { forkJoin, take } from 'rxjs'
 import type { Cycle, OrganizationUser, Scenario } from '@seed/api'
 import { CycleService, InventoryService, OrganizationService } from '@seed/api'
@@ -15,7 +16,7 @@ import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './tim
   selector: 'seed-inventory-detail-timeline',
   templateUrl: './timeline.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, PageComponent],
+  imports: [CommonModule, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class TimelineComponent implements OnInit {
   private _cycleService = inject(CycleService)
@@ -23,6 +24,7 @@ export class TimelineComponent implements OnInit {
   private _inventoryService = inject(InventoryService)
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
+  private _transloco = inject(TranslocoService)
 
   cycles: Cycle[] = []
   cycleNameById: Record<number, string> = {}
@@ -123,10 +125,10 @@ export class TimelineComponent implements OnInit {
     const m = Math.floor(s / 60)
     const h = Math.floor(m / 60)
     const d = Math.floor(h / 24)
-    if (d) return `${d} days`
-    if (h) return `${h} hours`
-    if (m) return `${m} minutes`
-    return `${s} seconds`
+    if (d) return this._transloco.translate('{{count}} days', { count: d })
+    if (h) return this._transloco.translate('{{count}} hours', { count: h })
+    if (m) return this._transloco.translate('{{count}} minutes', { count: m })
+    return this._transloco.translate('{{count}} seconds', { count: s })
   }
 
   hasMeasures(scenarios: Scenario[]): boolean {

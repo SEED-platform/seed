@@ -2,7 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { Cycle } from '@seed/api'
 import { CycleService } from '@seed/api'
@@ -15,7 +15,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-organizations-cycles',
   templateUrl: './cycles.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, MaterialImports, PageComponent, TableContainerComponent],
+  imports: [MaterialImports, PageComponent, TableContainerComponent, TranslocoDirective],
 })
 export class CyclesComponent implements OnDestroy, OnInit {
   private _cycleService = inject(CycleService)

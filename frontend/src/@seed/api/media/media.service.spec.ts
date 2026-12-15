@@ -8,6 +8,7 @@ import { ErrorService } from '@seed/services'
 import { authInterceptor } from 'app/core/auth/auth.interceptor'
 import { AuthService } from 'app/core/auth/auth.service'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { MediaService } from './media.service'
 
 describe('MediaService', () => {
@@ -26,6 +27,7 @@ describe('MediaService', () => {
     } as unknown as MockedObject<SnackBarService>
 
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         // Use the app's auth interceptor to check that media requests get the user's token
         provideHttpClient(withInterceptors([authInterceptor])),

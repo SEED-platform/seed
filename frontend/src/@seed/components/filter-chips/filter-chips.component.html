@@ -5,7 +5,7 @@
       {{ item.displayName }}
       <button
         class="flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
-        [attr.aria-label]="t('Remove') + ' ' + item.displayName"
+        [attr.aria-label]="t('Remove {{name}}', { name: item.displayName })"
         (click)="removed.emit(item)"
         type="button"
       >

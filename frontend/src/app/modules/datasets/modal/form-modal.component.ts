@@ -2,6 +2,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { Dataset } from '@seed/api'
 import { DatasetService } from '@seed/api'
 import { ModalHeaderComponent } from '@seed/components'
@@ -12,7 +13,7 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-dataset-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule],
+  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

@@ -3,11 +3,13 @@ import { NO_ERRORS_SCHEMA } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute, convertToParamMap } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { BehaviorSubject, defer, of, throwError } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
 import type { AnalysesMessage, Analysis, AnalysisView, View } from '@seed/api'
 import { AnalysisService, CycleService, MediaService, OrganizationService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AnalysisViewComponent } from './analysis-view.component'
 
 const REPORT_URL = '/api/v3/media/analysis_output_files/report.html'
@@ -46,14 +48,17 @@ describe('AnalysisViewComponent', () => {
     view$ = new BehaviorSubject<View>(null)
     originalView$ = new BehaviorSubject<number>(null)
     // Like the service, update the shared streams when the request is made
-    getAnalysisView = vi.fn().mockName('getAnalysisView').mockImplementation(() =>
-      defer(() => {
-        view$.next(testView)
-        originalView$.next(5)
-        const response: AnalysisView = { status: 'success', view: testView, original_view: 5 }
-        return of(response)
-      }),
-    )
+    getAnalysisView = vi
+      .fn()
+      .mockName('getAnalysisView')
+      .mockImplementation(() =>
+        defer(() => {
+          view$.next(testView)
+          originalView$.next(5)
+          const response: AnalysisView = { status: 'success', view: testView, original_view: 5 }
+          return of(response)
+        }),
+      )
     const analysisService = {
       analysis$,
       messages$,
@@ -65,7 +70,7 @@ describe('AnalysisViewComponent', () => {
     }
 
     await TestBed.configureTestingModule({
-      imports: [AnalysisViewComponent],
+      imports: [AnalysisViewComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '3', viewId: '7' }) } } },
         { provide: AnalysisService, useValue: analysisService },
@@ -77,7 +82,7 @@ describe('AnalysisViewComponent', () => {
       ],
     })
       // Render the template's results without the page, grid, and Material components
-      .overrideComponent(AnalysisViewComponent, { set: { imports: [CommonModule], schemas: [NO_ERRORS_SCHEMA] } })
+      .overrideComponent(AnalysisViewComponent, { set: { imports: [CommonModule, TranslocoDirective], schemas: [NO_ERRORS_SCHEMA] } })
       .compileComponents()
 
     fixture = TestBed.createComponent(AnalysisViewComponent)

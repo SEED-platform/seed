@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { GroupService, GroupSystem, InventoryGroup, Meter, MeterConfig } from '@seed/api'
 import { GroupsService, MeterService } from '@seed/api'
@@ -12,13 +13,14 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-organizations-members-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)
   private _groupsService = inject(GroupsService)
   private _meterService = inject(MeterService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   data = inject(MAT_DIALOG_DATA) as { meter: Meter; orgId: number; groupId: number | null; viewId: number | null }
   groups: InventoryGroup[]
@@ -137,7 +139,7 @@ export class FormModalComponent implements OnDestroy, OnInit {
       .pipe(
         takeUntil(this._unsubscribeAll$),
         tap(() => {
-          this._snackBar.success('Meter connection updated successfully')
+          this._snackBar.success(this._transloco.translate('Meter connection updated successfully'))
           this._dialogRef.close(true)
         }),
       )

@@ -3,7 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, ElementRef, inject, ViewChild } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
-import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { NgxWigComponent, NgxWigModule } from 'ngx-wig'
 import { filter, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import { type EmailTemplate, PostOfficeService, UserService } from '@seed/api'
@@ -18,22 +18,14 @@ import { sanitizeEmailHtml } from './sanitize-email-html'
   selector: 'seed-organizations-email-templates',
   templateUrl: './email-templates.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [
-    CommonModule,
-    MaterialImports,
-    NgxWigModule,
-    NotFoundComponent,
-    PageComponent,
-    ReactiveFormsModule,
-    TranslocoDirective,
-    TranslocoPipe,
-  ],
+  imports: [CommonModule, MaterialImports, NgxWigModule, NotFoundComponent, PageComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class EmailTemplatesComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
   private _orgId: number
   private _postOfficeService = inject(PostOfficeService)
   private _snackBarService = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   helpOpened = false
@@ -149,7 +141,7 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
   delete() {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Email Template', instance: this.selectedTemplate.name },
+      data: { model: this._transloco.translate('Email Template'), instance: this.selectedTemplate.name },
     })
 
     dialogRef
@@ -174,7 +166,7 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
     this._postOfficeService.update(this._orgId, template).subscribe(() => {
       Object.assign(target, template)
       this.refreshTemplates(this.selectedTemplate.id)
-      this._snackBarService.success('Template Updated')
+      this._snackBarService.success(this._transloco.translate('Template Updated'))
     })
   }
 }

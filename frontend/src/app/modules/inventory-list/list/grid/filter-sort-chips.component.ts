@@ -61,7 +61,12 @@ export class FilterSortChipsComponent implements OnChanges {
   }
 
   getFilterChips() {
-    this.filterChips = buildFilterChips({ filterModel: this.filters, columnDefs: this.columnDefs, columns: this.columns })
+    this.filterChips = buildFilterChips({
+      filterModel: this.filters,
+      columnDefs: this.columnDefs,
+      columns: this.columns,
+      translate: (key, params) => this._transloco.translate(key, params),
+    })
   }
 
   getLabelChips() {
@@ -84,7 +89,8 @@ export class FilterSortChipsComponent implements OnChanges {
   getSortChips() {
     this.sortChips = []
     for (let sort of this.sorts) {
-      const direction = sort.startsWith('-') ? 'desc' : 'asc'
+      // The sort direction's abbreviation, shown after the column's name
+      const direction = sort.startsWith('-') ? this._transloco.translate('desc') : this._transloco.translate('asc')
       sort = sort.replace(/^-/, '')
       const colDef = this.columnDefs.find(({ field }) => field === sort)
       if (colDef) {

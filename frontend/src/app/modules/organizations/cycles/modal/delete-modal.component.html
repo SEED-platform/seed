@@ -1,27 +1,29 @@
-<div class="mt-4 ml-4 flex gap-4" mat-dialog-title>
-  <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:trash-can"></mat-icon>
-  <div class="text-2xl leading-6 font-medium">Delete Cycle</div>
-</div>
-<mat-divider></mat-divider>
-
-<div class="mt-4 mb-4">
-  @if (inProgress) {
-    <mat-progress-bar [value]="progressBarObj.progress" mode="determinate"></mat-progress-bar>
-  }
-  <div class="mx-4 my-10 flex justify-evenly">
-    Are you sure you want to delete cycle {{ data.cycle.name }}? This action cannot be undone.
+<ng-container *transloco="let t">
+  <div class="mt-4 ml-4 flex gap-4" mat-dialog-title>
+    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:trash-can"></mat-icon>
+    <div class="text-2xl leading-6 font-medium">{{ t('Delete Cycle') }}</div>
   </div>
-  @if (errorMessage) {
-    <seed-alert type="error">{{ errorMessage }}</seed-alert>
-  }
-</div>
-<mat-divider></mat-divider>
+  <mat-divider></mat-divider>
 
-<div class="flex justify-end">
-  <mat-dialog-actions>
-    <button [disabled]="errorMessage" (click)="onSubmit()" mat-raised-button color="warn">Delete</button>
-  </mat-dialog-actions>
-  <mat-dialog-actions>
-    <button (click)="dismiss()" mat-stroked-button>Dismiss</button>
-  </mat-dialog-actions>
-</div>
+  <div class="mt-4 mb-4">
+    @if (inProgress) {
+      <mat-progress-bar [value]="progressBarObj.progress" mode="determinate"></mat-progress-bar>
+    }
+    <div class="mx-4 my-10 flex justify-evenly">
+      {{ t('Are you sure you want to delete cycle {{cycleName}}? This action cannot be undone.', { cycleName: data.cycle.name }) }}
+    </div>
+    @if (errorMessage) {
+      <seed-alert type="error">{{ errorMessage }}</seed-alert>
+    }
+  </div>
+  <mat-divider></mat-divider>
+
+  <div class="flex justify-end">
+    <mat-dialog-actions>
+      <button [disabled]="errorMessage" (click)="onSubmit()" mat-raised-button color="warn">{{ t('Delete') }}</button>
+    </mat-dialog-actions>
+    <mat-dialog-actions>
+      <button (click)="dismiss()" mat-stroked-button>{{ t('Dismiss') }}</button>
+    </mat-dialog-actions>
+  </div>
+</ng-container>

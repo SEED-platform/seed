@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridReadyEvent, TextMatcherParams } from 'ag-grid-community'
 import { catchError, EMPTY, of, Subject, switchMap, takeUntil, tap } from 'rxjs'
@@ -79,7 +80,7 @@ const STAT_COLUMN_CONFIGS: StatColumnConfig[] = [
     `,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent],
+  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class SummaryComponent implements OnDestroy, OnInit {
   private _columnService = inject(ColumnService)
@@ -88,6 +89,7 @@ export class SummaryComponent implements OnDestroy, OnInit {
   private _propertyService = inject(PropertyService)
   private _userService = inject(UserService)
   private _route = inject(ActivatedRoute)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   availableColumns: Pick<PropertyColumnSummary, 'column_name' | 'display_name' | 'is_extra_data'>[] = []
@@ -249,12 +251,18 @@ export class SummaryComponent implements OnDestroy, OnInit {
     const selectedStats = this.availableStatColumns.filter((config) => this.selectedStatKeys.includes(config.key))
     const showCycle = this.selectedCycleIds.length > 1
     this.columnDefs = [
-      { field: 'display_name', headerName: 'Field', filter: true, floatingFilter: true, cellRenderer: this.columnRenderer },
-      { field: 'cycle_name', headerName: 'Cycle', hide: !showCycle },
+      {
+        field: 'display_name',
+        headerName: this._transloco.translate('Field'),
+        filter: true,
+        floatingFilter: true,
+        cellRenderer: this.columnRenderer,
+      },
+      { field: 'cycle_name', headerName: this._transloco.translate('Cycle'), hide: !showCycle },
       { field: 'is_extra_data', hide: true },
       ...selectedStats.map((config) => ({
         field: config.key,
-        headerName: config.label,
+        headerName: this._transloco.translate(config.label),
         valueFormatter: ({ value }: { value: unknown }) => this.formatStatValue(value),
       })),
     ]
@@ -281,13 +289,15 @@ export class SummaryComponent implements OnDestroy, OnInit {
       const marker = document.createElement('span')
       marker.className = 'material-icons ml-1 mb-2 text-secondary text-xs'
       marker.textContent = 'emergency'
+      marker.setAttribute('role', 'img')
+      marker.setAttribute('aria-label', this._transloco.translate('Extra Data Column'))
       container.append(marker)
     }
 
     if (this.selectedCycleIds.length > 1) {
       const cycleLabel = document.createElement('div')
       cycleLabel.className = 'text-secondary text-xs'
-      cycleLabel.textContent = `Cycle ${cycle_name}`
+      cycleLabel.textContent = this._transloco.translate('Cycle {{cycleName}}', { cycleName: cycle_name })
       container.append(cycleLabel)
     }
 
@@ -576,13 +586,13 @@ export class SummaryComponent implements OnDestroy, OnInit {
   }
 
   getCycleName(cycleId: number): string {
-    return this.cycles.find((cycle) => cycle.cycle_id === cycleId)?.name ?? `Cycle ${cycleId}`
+    return this.cycles.find((cycle) => cycle.cycle_id === cycleId)?.name ?? this._transloco.translate('Cycle {{cycleId}}', { cycleId })
   }
 
   getCyclePickerLabel(maxNames = 2): string {
     const source = this.cyclePickerOpen ? this.pendingCycleIds : this.selectedCycleIds
     if (!source.length) {
-      return 'No cycles selected'
+      return this._transloco.translate('No cycles selected')
     }
 
     const names = source.map((cycleId) => this.getCycleName(cycleId))
@@ -606,9 +616,9 @@ export class SummaryComponent implements OnDestroy, OnInit {
 
   getRowDisplayLabel(): string {
     if (this.selectedRowsOnly) {
-      return `${this.getDisplayedRowCount()} selected rows shown`
+      return this._transloco.translate('{{count}} selected rows shown', { count: this.getDisplayedRowCount() })
     }
-    return `${this.getTotalRowCount()} rows`
+    return this._transloco.translate('{{count}} rows', { count: this.getTotalRowCount() })
   }
 
   exportSummaryCsv() {

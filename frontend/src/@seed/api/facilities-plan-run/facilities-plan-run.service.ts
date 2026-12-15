@@ -1,6 +1,7 @@
 import type { HttpErrorResponse, HttpResponse } from '@angular/common/http'
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, map, tap } from 'rxjs'
 import { ErrorService, SKIP_LOADING } from '@seed/services'
@@ -23,6 +24,7 @@ export class FacilitiesPlanRunService {
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
   private _userService = inject(UserService)
+  private _transloco = inject(TranslocoService)
   private _facilitiesPlanRuns = new BehaviorSubject<FacilitiesPlanRun[]>([])
 
   facilitiesPlanRuns$ = this._facilitiesPlanRuns.asObservable()
@@ -44,7 +46,9 @@ export class FacilitiesPlanRunService {
         tap((runs) => {
           this._facilitiesPlanRuns.next(runs)
         }),
-        catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error fetching Facilities Plan Runs')),
+        catchError((error: HttpErrorResponse) =>
+          this._errorService.handleError(error, this._transloco.translate('Error fetching Facilities Plan Runs')),
+        ),
       )
       .subscribe()
   }
@@ -54,9 +58,11 @@ export class FacilitiesPlanRunService {
     return this._httpClient.post<FacilitiesPlanRun>(url, data).pipe(
       tap(() => {
         this.list()
-        this._snackBar.success('Facilities Plan Run created')
+        this._snackBar.success(this._transloco.translate('Facilities Plan Run created'))
       }),
-      catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error creating Facilities Plan Run')),
+      catchError((error: HttpErrorResponse) =>
+        this._errorService.handleError(error, this._transloco.translate('Error creating Facilities Plan Run')),
+      ),
     )
   }
 
@@ -65,9 +71,11 @@ export class FacilitiesPlanRunService {
     return this._httpClient.put<FacilitiesPlanRun>(url, data).pipe(
       tap(() => {
         this.list()
-        this._snackBar.success('Facilities Plan Run updated')
+        this._snackBar.success(this._transloco.translate('Facilities Plan Run updated'))
       }),
-      catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error updating Facilities Plan Run')),
+      catchError((error: HttpErrorResponse) =>
+        this._errorService.handleError(error, this._transloco.translate('Error updating Facilities Plan Run')),
+      ),
     )
   }
 
@@ -76,9 +84,11 @@ export class FacilitiesPlanRunService {
     return this._httpClient.delete<HttpResponse<null>>(url).pipe(
       tap(() => {
         this.list()
-        this._snackBar.success('Facilities Plan Run deleted')
+        this._snackBar.success(this._transloco.translate('Facilities Plan Run deleted'))
       }),
-      catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error deleting Facilities Plan Run')),
+      catchError((error: HttpErrorResponse) =>
+        this._errorService.handleError(error, this._transloco.translate('Error deleting Facilities Plan Run')),
+      ),
     )
   }
 
@@ -98,7 +108,11 @@ export class FacilitiesPlanRunService {
     }
     return this._httpClient
       .get<FacilitiesPlanRunPropertiesResponse>(`/api/v3/facilities_plan_runs/${runId}/properties/`, { params })
-      .pipe(catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error fetching Facilities Plan properties')))
+      .pipe(
+        catchError((error: HttpErrorResponse) =>
+          this._errorService.handleError(error, this._transloco.translate('Error fetching Facilities Plan properties')),
+        ),
+      )
   }
 
   getAllIds(runId: number, filters: FacilitiesPlanRunColumnFilter[]): Observable<FacilitiesPlanRunIdsResponse> {
@@ -108,7 +122,11 @@ export class FacilitiesPlanRunService {
     }
     return this._httpClient
       .get<FacilitiesPlanRunIdsResponse>(`/api/v3/facilities_plan_runs/${runId}/properties/`, { params })
-      .pipe(catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error fetching all IDs')))
+      .pipe(
+        catchError((error: HttpErrorResponse) =>
+          this._errorService.handleError(error, this._transloco.translate('Error fetching all IDs')),
+        ),
+      )
   }
 
   run(runId: number): Observable<FacilitiesPlanRun> {
@@ -116,9 +134,11 @@ export class FacilitiesPlanRunService {
     return this._httpClient.post<FacilitiesPlanRun>(url, {}).pipe(
       tap(() => {
         this.list()
-        this._snackBar.success('Facilities Plan calculated')
+        this._snackBar.success(this._transloco.translate('Facilities Plan calculated'))
       }),
-      catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error running Facilities Plan')),
+      catchError((error: HttpErrorResponse) =>
+        this._errorService.handleError(error, this._transloco.translate('Error running Facilities Plan')),
+      ),
     )
   }
 
@@ -126,7 +146,11 @@ export class FacilitiesPlanRunService {
     const url = `/api/v3/facilities_plan_runs/${runId}/export/?organization_id=${this.orgId}`
     return this._httpClient
       .post(url, {}, { responseType: 'blob' })
-      .pipe(catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error exporting Facilities Plan')))
+      .pipe(
+        catchError((error: HttpErrorResponse) =>
+          this._errorService.handleError(error, this._transloco.translate('Error exporting Facilities Plan')),
+        ),
+      )
   }
 
   private _formatFilters(filters: FacilitiesPlanRunColumnFilter[]): Record<string, string | number> {

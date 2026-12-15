@@ -3,6 +3,7 @@ import type { OnChanges, OnDestroy, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { RouterModule } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { Subject, take, takeUntil, tap } from 'rxjs'
@@ -18,7 +19,7 @@ import { MeterDataUploadModalComponent } from '../../data-upload/meter-upload-mo
   selector: 'seed-match-merge-results',
   templateUrl: './results.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, RouterModule],
+  imports: [AgGridAngular, CommonModule, MaterialImports, RouterModule, TranslocoDirective],
 })
 export class ResultsComponent implements OnChanges, OnDestroy {
   @Input() cycleId: number
@@ -32,6 +33,7 @@ export class ResultsComponent implements OnChanges, OnDestroy {
   private _datasetService = inject(DatasetService)
   private _dialog = inject(MatDialog)
   private _mappingService = inject(MappingService)
+  private _transloco = inject(TranslocoService)
   private _uploaderService = inject(UploaderService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -39,8 +41,8 @@ export class ResultsComponent implements OnChanges, OnDestroy {
   generalData: Record<string, unknown>[]
   generalColDefs: ColDef[] = []
   inventoryColDefs: ColDef[] = [
-    { field: 'status', headerName: 'Status' },
-    { field: 'count', headerName: 'Count' },
+    { field: 'status', headerName: this._transloco.translate('Status') },
+    { field: 'count', headerName: this._transloco.translate('Count') },
   ]
   matchingResults: MatchingResultsResponse
   propertyData: Record<string, unknown>[] = []
@@ -95,7 +97,7 @@ export class ResultsComponent implements OnChanges, OnDestroy {
     this.propertyData = Object.entries(properties)
       .filter(([_, v]) => v)
       .map(([k, v]) => ({
-        status: this.readableString(k),
+        status: this._transloco.translate(this.readableString(k)),
         count: v,
       }))
   }
@@ -106,7 +108,7 @@ export class ResultsComponent implements OnChanges, OnDestroy {
     this.taxlotData = Object.entries(tax_lots)
       .filter(([_, v]) => v)
       .map(([k, v]) => ({
-        status: this.readableString(k),
+        status: this._transloco.translate(this.readableString(k)),
         count: v,
       }))
   }

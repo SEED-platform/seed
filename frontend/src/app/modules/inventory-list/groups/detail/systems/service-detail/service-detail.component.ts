@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, RouterLink } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { GroupServiceDetail } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
@@ -16,7 +17,7 @@ import { AddPropertiesDialogComponent } from './dialogs/add-properties-dialog.co
   selector: 'seed-service-detail',
   templateUrl: './service-detail.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, RouterLink],
+  imports: [MaterialImports, PageComponent, RouterLink, TranslocoDirective],
 })
 export class ServiceDetailComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)

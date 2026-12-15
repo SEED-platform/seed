@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, from, map, switchMap, throwError } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -23,6 +24,7 @@ export class MediaService {
   private _errorService = inject(ErrorService)
   private _httpClient = inject(HttpClient)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   /**
    * Returns the media endpoint URL for a file reference from the API, or null if it isn't a media file. A reference can
@@ -42,7 +44,7 @@ export class MediaService {
    * Fetches a media file as a blob
    */
   getBlob(fileOrUrl: string | null | undefined): Observable<Blob> {
-    return this._getBlob(fileOrUrl, 'Error fetching file')
+    return this._getBlob(fileOrUrl, this._transloco.translate('Error fetching file'))
   }
 
   /**
@@ -64,7 +66,7 @@ export class MediaService {
    * Downloads a media file, named `filename` or else the file's name
    */
   download(fileOrUrl: string | null | undefined, filename?: string): Observable<void> {
-    return this._getBlob(fileOrUrl, 'Error downloading file').pipe(
+    return this._getBlob(fileOrUrl, this._transloco.translate('Error downloading file')).pipe(
       map((blob) => {
         // Files can be uploaded by any member, so never give an HTML or SVG file a type that the browser would render
         const file = new Blob([blob], { type: 'application/octet-stream' })
@@ -76,7 +78,7 @@ export class MediaService {
   private _getBlob(fileOrUrl: string | null | undefined, errorMessage: string): Observable<Blob> {
     const url = this.toApiUrl(fileOrUrl)
     if (!url) {
-      this._snackBar.alert('File is not available')
+      this._snackBar.alert(this._transloco.translate('File is not available'))
       return throwError(() => new Error(`File is not available: ${fileOrUrl}`))
     }
 

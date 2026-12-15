@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, distinctUntilChanged, map, ReplaySubject, switchMap, take, tap } from 'rxjs'
 import type {
@@ -27,6 +28,7 @@ export class UserService {
   private _currentUser = new ReplaySubject<CurrentUser>(1)
   private _auth = new ReplaySubject<UserAuth>(1)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
 
   currentOrganizationId$ = this._currentOrganizationId.asObservable().pipe(distinctUntilChanged())
   currentUser$ = this._currentUser.asObservable()
@@ -85,7 +87,7 @@ export class UserService {
     const url = orgId == null ? '/api/v3/users/' : `/api/v3/users/?organization_id=${orgId}`
     return this._httpClient.post<CreateUserResponse>(url, params).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating user')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating user'))
       }),
     )
   }
@@ -99,7 +101,7 @@ export class UserService {
         this._currentUser.next(user)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating user')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating user'))
       }),
     )
   }
@@ -111,7 +113,7 @@ export class UserService {
     const url = `/api/v3/users/${userId}/role/?organization_id=${orgId}`
     return this._httpClient.put<{ status: string }>(url, { role }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating user role')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating user role'))
       }),
     )
   }
@@ -120,7 +122,7 @@ export class UserService {
     const url = `/api/v3/users/${userId}/access_level_instance/?organization_id=${orgId}`
     return this._httpClient.put<{ status: string }>(url, { access_level_instance_id: accessLevelInstanceId }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating user access level instance')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating user access level instance'))
       }),
     )
   }
@@ -138,7 +140,7 @@ export class UserService {
         this.getCurrentUser().subscribe()
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating password')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating password'))
       }),
     )
   }
@@ -167,7 +169,7 @@ export class UserService {
         this._auth.next(auth)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error checking user authorization')
+        return this._errorService.handleError(error, this._transloco.translate('Error checking user authorization'))
       }),
     )
   }
@@ -179,7 +181,7 @@ export class UserService {
     return this._httpClient.get<{ users: UserBrief[] }>('/api/v3/users/').pipe(
       map((response) => response.users),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching all users')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching all users'))
       }),
     )
   }

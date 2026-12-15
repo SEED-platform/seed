@@ -26,7 +26,7 @@
         <th *matHeaderCellDef mat-header-cell>{{ t('Severity') }}</th>
         <td class="w-26" *matCellDef="let rule" mat-cell>
           <div class="rounded-sm px-2 py-1" [ngClass]="severityLookup[rule.severity].class">
-            {{ severityLookup[rule.severity].name }}
+            {{ t(severityLookup[rule.severity].name) }}
           </div>
         </td>
       </ng-container>

@@ -28,7 +28,12 @@ describe('SalesforceLoginComponent', () => {
         { provide: OrganizationService, useValue: { currentOrganization$: of({ id: 1, org_id: 1 }) } },
         {
           provide: SalesforcePortfolioService,
-          useValue: { getToken: vi.fn().mockName('getToken').mockReturnValue(of({ status: 'success', response: '' })) },
+          useValue: {
+            getToken: vi
+              .fn()
+              .mockName('getToken')
+              .mockReturnValue(of({ status: 'success', response: '' })),
+          },
         },
       ],
     }).compileComponents()

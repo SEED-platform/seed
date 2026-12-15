@@ -1,21 +1,28 @@
-<seed-modal-header [close]="close.bind(this)" title="Export Report Data" titleIcon="fa-solid:file-export"></seed-modal-header>
+<ng-container *transloco="let t">
+  <seed-modal-header [close]="close.bind(this)" [title]="t('Export Report Data')" titleIcon="fa-solid:file-export"></seed-modal-header>
 
-<div class="p-6">
-  <mat-form-field class="w-full">
-    <mat-label>Export Name</mat-label>
-    <input [formControl]="nameControl" (keydown.enter)="nameControl.valid ? exportData() : null" matInput placeholder="File Name" />
-    <mat-hint>.xlsx will be appended automatically</mat-hint>
-  </mat-form-field>
-</div>
+  <div class="p-6">
+    <mat-form-field class="w-full">
+      <mat-label>{{ t('Export Name') }}</mat-label>
+      <input
+        [formControl]="nameControl"
+        [placeholder]="t('File Name')"
+        (keydown.enter)="nameControl.valid ? exportData() : null"
+        matInput
+      />
+      <mat-hint>{{ t('.xlsx will be appended automatically') }}</mat-hint>
+    </mat-form-field>
+  </div>
 
-<mat-divider></mat-divider>
-<div class="flex justify-end gap-2 p-4">
-  <button (click)="close()" mat-stroked-button>Cancel</button>
-  <button [disabled]="nameControl.invalid || exporting" (click)="exportData()" mat-raised-button color="primary">
-    @if (exporting) {
-      Exporting...
-    } @else {
-      Export
-    }
-  </button>
-</div>
+  <mat-divider></mat-divider>
+  <div class="flex justify-end gap-2 p-4">
+    <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
+    <button [disabled]="nameControl.invalid || exporting" (click)="exportData()" mat-raised-button color="primary">
+      @if (exporting) {
+        {{ t('Exporting...') }}
+      } @else {
+        {{ t('Export') }}
+      }
+    </button>
+  </div>
+</ng-container>

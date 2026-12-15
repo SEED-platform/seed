@@ -1,6 +1,7 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { switchMap, takeUntil } from 'rxjs'
 import { Subject } from 'rxjs/internal/Subject'
 import { DataQualityService } from '@seed/api'
@@ -13,7 +14,7 @@ import { DQCResultsModalComponent } from './results-modal.component'
   selector: 'seed-dqc-start-modal',
   templateUrl: './start-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [ProgressBarComponent],
+  imports: [ProgressBarComponent, TranslocoDirective],
 })
 export class DQCStartModalComponent implements OnDestroy, OnInit {
   private _dataQualityService = inject(DataQualityService)

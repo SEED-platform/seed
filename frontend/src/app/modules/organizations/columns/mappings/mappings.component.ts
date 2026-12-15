@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common'
 import { ChangeDetectionStrategy, Component, HostListener, inject, type OnDestroy, type OnInit, ViewEncapsulation } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type {
   CellClassParams,
@@ -52,6 +52,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
   private _columnMappingProfileService = inject(ColumnMappingProfileService)
   private _configService = inject(ConfigService)
   private _mappableColumnService = inject(MappableColumnService)
+  private _transloco = inject(TranslocoService)
   protected readonly _unsubscribeAll$ = new Subject<void>()
   private _gridApi!: GridApi<RenderMapping>
   orgId: number
@@ -60,9 +61,9 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
   mappableTaxlotColumns: Column[]
   selectedProfile: ColumnMappingProfile
   dataTypes: DataType[] = [
-    { id: '', value: 'None', type: 'none' },
-    { id: 'ft**2', value: 'square feet', type: 'area' },
-    { id: 'm**2', value: 'square metres', type: 'area' },
+    { id: '', value: this._transloco.translate('None'), type: 'none' },
+    { id: 'ft**2', value: this._transloco.translate('square feet'), type: 'area' },
+    { id: 'm**2', value: this._transloco.translate('square metres'), type: 'area' },
     { id: 'kBtu/ft**2/year', value: 'kBtu/ft²/year', type: 'eui' },
     { id: 'kWh/m**2/year', value: 'kWh/m²/year', type: 'eui' },
     { id: 'GJ/m**2/year', value: 'GJ/m²/year', type: 'eui' },
@@ -85,24 +86,32 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
     {
       headerName: 'SEED',
       children: [
-        { headerName: 'Omit?', field: 'is_omitted', cellRenderer: 'agCheckboxCellRenderer', editable: false, width: 100 },
         {
-          headerName: 'Inventory Type',
+          headerName: this._transloco.translate('Omit?'),
+          field: 'is_omitted',
+          cellRenderer: 'agCheckboxCellRenderer',
+          editable: false,
+          width: 100,
+        },
+        {
+          headerName: this._transloco.translate('Inventory Type'),
           field: 'to_table_name',
           editable: false,
           valueFormatter: (params: ValueFormatterParams) => {
-            return (params.value as string)?.slice(0, -5)
+            // 'PropertyState' -> 'Property', 'TaxLotState' -> 'TaxLot'
+            const inventoryType = (params.value as string)?.slice(0, -5)
+            return inventoryType ? this._transloco.translate(inventoryType) : inventoryType
           },
         },
         {
-          headerName: 'SEED Header',
+          headerName: this._transloco.translate('SEED Header'),
           field: 'to_field',
           valueFormatter: (params: ValueFormatterParams<RenderMapping>) => {
             return (params.data.column?.display_name || params.value) as string
           },
         },
         {
-          headerName: 'Measurement Units',
+          headerName: this._transloco.translate('Measurement Units'),
           field: 'from_units',
           editable: false,
           valueFormatter: (params: ValueFormatterParams<RenderMapping>) => {
@@ -119,10 +128,10 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
       ],
     },
     {
-      headerName: 'Profile',
+      headerName: this._transloco.translate('Profile'),
       children: [
         {
-          headerName: 'Data File Header',
+          headerName: this._transloco.translate('Data File Header'),
           field: 'from_field',
           cellClass: (params: CellClassParams<RenderMapping>) => {
             if (this.countFromFieldsInGrid(params.data.from_field) > 1) {
@@ -133,7 +142,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
           },
         },
         {
-          headerName: 'Actions',
+          headerName: this._transloco.translate('Actions'),
           cellRendererSelector: (_params) => {
             if (this.profileReadOnly()) {
               return undefined
@@ -413,7 +422,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
     }
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Column Mapping Profile', instance: this.selectedProfile.name },
+      data: { model: this._transloco.translate('Column Mapping Profile'), instance: this.selectedProfile.name },
     })
 
     dialogRef

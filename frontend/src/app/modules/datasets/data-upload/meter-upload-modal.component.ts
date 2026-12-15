@@ -3,6 +3,7 @@ import type { AfterViewInit, OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import type { MatStepper } from '@angular/material/stepper'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { catchError, EMPTY, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
@@ -19,7 +20,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-meter-data-upload-modal',
   templateUrl: './meter-upload-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent],
+  imports: [AgGridAngular, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -29,6 +30,7 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   private _configService = inject(ConfigService)
   private _uploaderService = inject(UploaderService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   readonly allowedTypes = [
     'application/vnd.ms-excel', // .xls
@@ -54,20 +56,20 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   validatedTypeUnits: ValidatedTypeUnit[] = []
   validFile = false
   readingDefs: ColDef[] = [
-    { field: 'pm_property_id', headerName: 'PM Property ID' },
-    { field: 'cycles', headerName: 'Cycles' },
-    { field: 'source_id', headerName: 'PM Meter ID' },
-    { field: 'type', headerName: 'Type' },
-    { field: 'incoming', headerName: 'Incoming' },
+    { field: 'pm_property_id', headerName: this._transloco.translate('PM Property ID') },
+    { field: 'cycles', headerName: this._transloco.translate('Cycles') },
+    { field: 'source_id', headerName: this._transloco.translate('PM Meter ID') },
+    { field: 'type', headerName: this._transloco.translate('Type') },
+    { field: 'incoming', headerName: this._transloco.translate('Incoming') },
   ]
   importedDefs: ColDef[] = [
     ...this.readingDefs,
-    { field: 'successfully_imported', headerName: 'Successfully Imported' },
-    { field: 'errors', headerName: 'Errors' },
+    { field: 'successfully_imported', headerName: this._transloco.translate('Successfully Imported') },
+    { field: 'errors', headerName: this._transloco.translate('Errors') },
   ]
   unitDefs: ColDef[] = [
-    { field: 'parsed_type', headerName: 'Type', flex: 1 },
-    { field: 'parsed_unit', headerName: 'Unit', flex: 1 },
+    { field: 'parsed_type', headerName: this._transloco.translate('Type'), flex: 1 },
+    { field: 'parsed_unit', headerName: this._transloco.translate('Unit'), flex: 1 },
   ]
 
   data = inject(MAT_DIALOG_DATA) as { datasetId: string; orgId: number; cycleId: number; reusedImportFileId: number }
@@ -148,7 +150,7 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
       this.importedMeters = this.progressBarObj.message as MeterImport[]
       this.setReadingTitle(this.importedMeters)
       setTimeout(() => {
-        this._snackBar.success('Meter Upload Complete')
+        this._snackBar.success(this._transloco.translate('Meter Upload Complete'))
         this.stepper.next()
       })
     }
@@ -169,7 +171,7 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
         catchError(() => {
           this.completed[3] = true
           setTimeout(() => {
-            this._snackBar.alert('Error Uploading Meters')
+            this._snackBar.alert(this._transloco.translate('Error Uploading Meters'))
             this.stepper.next()
           })
           return EMPTY
@@ -181,7 +183,18 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   setReadingTitle(meterImports: MeterImport[]) {
     const meterCount = meterImports.length
     const propertyCount = new Set(meterImports.map((m) => m.pm_property_id)).size
-    this.readingGridTitle = `${meterCount > 1 ? `${meterCount} Meters` : '1 Meter'} from ${propertyCount > 1 ? `${propertyCount} Properties` : '1 Property'}`
+    if (meterCount > 1 && propertyCount > 1) {
+      this.readingGridTitle = this._transloco.translate('{{meterCount}} Meters from {{propertyCount}} Properties', {
+        meterCount,
+        propertyCount,
+      })
+    } else if (meterCount > 1) {
+      this.readingGridTitle = this._transloco.translate('{{meterCount}} Meters from 1 Property', { meterCount })
+    } else if (propertyCount > 1) {
+      this.readingGridTitle = this._transloco.translate('1 Meter from {{propertyCount}} Properties', { propertyCount })
+    } else {
+      this.readingGridTitle = this._transloco.translate('1 Meter from 1 Property')
+    }
   }
 
   csvDownload(title: 'proposed_meter_imports' | 'validated_type_units' | 'imported_meters') {

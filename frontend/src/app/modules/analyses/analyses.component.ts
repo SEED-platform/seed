@@ -1,5 +1,6 @@
 import type { AfterViewInit, OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { filter, Subject, tap } from 'rxjs'
 import type { Analysis, Cycle } from '@seed/api'
 import { AnalysisService, CycleService, UserService } from '@seed/api'
@@ -9,7 +10,7 @@ import { AnalysesGridComponent, NotFoundComponent, PageComponent } from '@seed/c
   selector: 'seed-analyses',
   templateUrl: './analyses.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AnalysesGridComponent, NotFoundComponent, PageComponent],
+  imports: [AnalysesGridComponent, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class AnalysesComponent implements AfterViewInit, OnDestroy {
   private _analysisService = inject(AnalysisService)

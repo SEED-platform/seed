@@ -61,7 +61,7 @@ export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnIn
   }
 
   getCriteria(rule: Rule) {
-    return DataQualityUtils.getCriteria(rule)
+    return DataQualityUtils.getCriteria(rule, this._transloco)
   }
 
   editRule(rule: Rule) {
@@ -82,10 +82,10 @@ export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnIn
   }
 
   deleteRule(rule: Rule) {
-    const displayName = `${this.dataTypeLookup[rule.data_type]} ${DataQualityUtils.getCriteria(rule)}`
+    const displayName = `${this._transloco.translate(this.dataTypeLookup[rule.data_type])} ${this.getCriteria(rule)}`
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Rule', instance: displayName },
+      data: { model: this._transloco.translate('Rule'), instance: displayName },
     })
 
     dialogRef
@@ -103,7 +103,8 @@ export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnIn
 
   // Accessible name for the rule's on/off switch, so screen readers say which rule it controls
   toggleLabel(rule: Rule): string {
-    return `${this._transloco.translate('Enable rule')}: ${this.dataTypeLookup[rule.data_type]} ${this.getCriteria(rule)}`
+    const dataType = this._transloco.translate(this.dataTypeLookup[rule.data_type])
+    return `${this._transloco.translate('Enable rule')}: ${dataType} ${this.getCriteria(rule)}`
   }
 
   toggleEnable(rule: Rule) {

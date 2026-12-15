@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
 import { ActivatedRoute, Router } from '@angular/router'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { filter, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { DerivedColumn } from '@seed/api'
 import { DerivedColumnService, UserService } from '@seed/api'
@@ -27,6 +27,7 @@ export class DerivedColumnsComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
   private _userService = inject(UserService)
   private _derivedColumnService = inject(DerivedColumnService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _orgId: number
   readonly tabs: InventoryType[] = ['properties', 'taxlots']
@@ -104,7 +105,7 @@ export class DerivedColumnsComponent implements OnDestroy, OnInit {
   deleteDerivedColumn(derivedColumn: DerivedColumn) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Derived Column', instance: derivedColumn.name },
+      data: { model: this._transloco.translate('Derived Column'), instance: derivedColumn.name },
     })
 
     dialogRef

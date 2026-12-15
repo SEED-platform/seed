@@ -3,7 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import { TranslocoService } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellValueChangedEvent, ColDef } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
@@ -23,7 +23,7 @@ type LabelRow = Label & { add: boolean; remove: boolean; isApplied: boolean; isG
   selector: 'seed-labels-modal',
   templateUrl: './labels-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule],
+  imports: [AgGridAngular, CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class LabelsModalComponent implements OnInit, OnDestroy {
   private _unsubscribeAll$ = new Subject<void>()
@@ -100,13 +100,13 @@ export class LabelsModalComponent implements OnInit, OnDestroy {
     this.columnDefs = [
       {
         field: 'name',
-        headerName: 'Label',
+        headerName: this._translocoService.translate('Label'),
         flex: 1,
         cellRenderer: (params: { data: LabelRow }) => this.labelRenderer(params),
       },
       {
         field: 'add',
-        headerName: 'Add',
+        headerName: this._translocoService.translate('Add'),
         flex: 0.2,
         editable: hasApplied ? (params) => !(params.data as { isApplied: boolean }).isApplied : true,
         cellStyle: hasApplied
@@ -115,7 +115,7 @@ export class LabelsModalComponent implements OnInit, OnDestroy {
       },
       {
         field: 'remove',
-        headerName: 'Remove',
+        headerName: this._translocoService.translate('Remove'),
         flex: 0.2,
         editable: hasApplied ? (params) => (params.data as { isApplied: boolean }).isApplied : true,
         cellStyle: hasApplied
@@ -128,8 +128,10 @@ export class LabelsModalComponent implements OnInit, OnDestroy {
   labelRenderer({ data }: { data: LabelRow }) {
     let goalBadge = ''
     if (data.isGoalApplied) {
-      const badgeText = this._translocoService.translate('cross-cycle')
-      const badgeTitle = this._translocoService.translate('Applied by a cross-cycle data quality check from the Portfolio Summary page')
+      const badgeText = escapeHtml(this._translocoService.translate('cross-cycle'))
+      const badgeTitle = escapeHtml(
+        this._translocoService.translate('Applied by a cross-cycle data quality check from the Portfolio Summary page'),
+      )
       goalBadge = `<span class="text-secondary ml-2 whitespace-nowrap text-xs italic" title="${badgeTitle}">${badgeText}</span>`
     }
     return `

@@ -22,8 +22,9 @@
           {% for phone in backup_phones %}
             <li>
               {{ phone|as_action }}
+              {% translate "Are you sure?" as confirm_message %}
               <form method="post" action="{% url 'two_factor:phone_delete' phone.id %}"
-                  onsubmit="return confirm({% trans 'Are you sure?' %})">
+                  onsubmit="return confirm('{{ confirm_message|escapejs }}')">
                 {% csrf_token %}
                 <button class="btn btn-sm btn-warning"
                       type="submit">{% trans "Unregister" %}</button>
@@ -64,7 +65,7 @@
     </p>
   {% endif %}
   <div class="footer">
-    <a id="seed-home-link" type="button" class="btn btn-default-tfa">SEED Home</a>
+    <a id="seed-home-link" type="button" class="btn btn-default-tfa">{% translate "SEED Home" %}</a>
   </div>
 </div>
 {% endblock %}

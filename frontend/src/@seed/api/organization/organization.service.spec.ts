@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing'
 import { NEVER } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { InventoryService } from '../inventory'
 import { UserService } from '../user'
 import { OrganizationService } from './organization.service'
@@ -16,6 +17,7 @@ describe('OrganizationService uploads', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

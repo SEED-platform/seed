@@ -50,6 +50,9 @@ const parseDate = (value: string): Date => {
   return date.getMonth() === +m - 1 ? date : new Date(NaN)
 }
 
+// Gives each instance its own label ids, so aria-labelledby stays unique if the component renders more than once
+let nextInstanceId = 0
+
 @Component({
   selector: 'seed-cross-cycles-grid',
   templateUrl: './cross-cycles-grid.component.html',
@@ -101,6 +104,9 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
   rowData: Record<string, unknown>[] = []
   selectedCycleIds: number[] = []
   selectedProfileId?: number
+  private readonly _instanceId = nextInstanceId++
+  readonly cycleLabelId = `cross-cycles-cycle-label-${this._instanceId}`
+  readonly profileLabelId = `cross-cycles-profile-label-${this._instanceId}`
 
   gridOptions: GridOptions<Record<string, unknown>> = {
     // Stable IDs let the grid update rows in place when a group expands, instead of rebuilding every row (which reset
@@ -327,7 +333,7 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       suppressMovable: true,
       cellRenderer: ({ data, value }: { data: Record<string, unknown>; value: number }) =>
         !data._isGroup && value
-          ? `<button type="button" class="mt-2 flex w-full cursor-pointer justify-center" data-action="detail" title="${detailLabel}" aria-label="${detailLabel}"><span class="material-icons-outlined">info</span></button>`
+          ? `<button type="button" class="mt-2 flex w-full cursor-pointer justify-center" data-action="detail" title="${detailLabel}" aria-label="${detailLabel}"><span class="material-icons-outlined" aria-hidden="true">info</span></button>`
           : '',
     }
   }
@@ -542,7 +548,11 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       this.filterChips = []
       return
     }
-    this.filterChips = buildFilterChips({ filterModel: this.gridApi.getFilterModel(), columnDefs: this.columnDefs })
+    this.filterChips = buildFilterChips({
+      filterModel: this.gridApi.getFilterModel(),
+      columnDefs: this.columnDefs,
+      translate: (key, params) => this._transloco.translate(key, params),
+    })
   }
 
   onRemoveFilter(chip: FilterSortChip): void {

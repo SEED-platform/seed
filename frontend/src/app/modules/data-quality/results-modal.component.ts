@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { Subject, takeUntil, tap } from 'rxjs'
@@ -14,13 +15,14 @@ import { ConfigService } from '@seed/services'
   selector: 'seed-data-quality-results',
   templateUrl: './results-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class DQCResultsModalComponent implements OnDestroy, OnInit {
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _configService = inject(ConfigService)
   private _dataQualityService = inject(DataQualityService)
   private _dialog = inject(MatDialogRef<DQCResultsModalComponent>)
+  private _transloco = inject(TranslocoService)
 
   data = inject(MAT_DIALOG_DATA) as { orgId: number; dqcId: number }
 
@@ -64,16 +66,16 @@ export class DQCResultsModalComponent implements OnDestroy, OnInit {
 
     const errorDef = {
       field: 'detailed_message',
-      headerName: 'Error Message',
+      headerName: this._transloco.translate('Error Message'),
       cellClass: ({ data }: { data: { severity: string } }) => {
         return styleLookup[data?.severity] || ''
       },
     }
 
     const resultDefs = [
-      { field: 'table_name', headerName: 'Table' },
-      { field: 'formatted_field', headerName: 'Field' },
-      { field: 'label', headerName: 'Applied Label' },
+      { field: 'table_name', headerName: this._transloco.translate('Table') },
+      { field: 'formatted_field', headerName: this._transloco.translate('Field') },
+      { field: 'label', headerName: this._transloco.translate('Applied Label') },
       { field: 'severity', hide: true },
     ]
 

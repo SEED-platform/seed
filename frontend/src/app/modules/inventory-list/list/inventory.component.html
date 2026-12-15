@@ -35,15 +35,20 @@
       ></seed-inventory-grid-actions>
 
       <!-- Cycles -->
-      <seed-inventory-grid-config-selector [items]="cycles" [selectedId]="cycleId" (selectionChange)="onCycleChange($event)" label="Cycle">
+      <seed-inventory-grid-config-selector
+        [items]="cycles"
+        [selectedId]="cycleId"
+        [label]="t('Cycle')"
+        (selectionChange)="onCycleChange($event)"
+      >
       </seed-inventory-grid-config-selector>
 
       <!-- Profiles -->
       <seed-inventory-grid-config-selector
         [items]="profiles"
         [selectedId]="profileId"
+        [label]="t('Profile')"
         (selectionChange)="onProfileChange($event)"
-        label="Profile"
       >
       </seed-inventory-grid-config-selector>
 

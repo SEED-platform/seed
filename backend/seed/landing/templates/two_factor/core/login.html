@@ -56,7 +56,7 @@
     </div>
     {% endif %}
     {% if wizard.steps.current == 'token' and method_2fa == "email"%}
-      <button class="btn btn-light" name="resend_email" type="submit">Resend Email Token to "{{user_email}}"</button>
+      <button class="btn btn-light" name="resend_email" type="submit">{% blocktranslate trimmed %}Resend Email Token to "{{ user_email }}"{% endblocktranslate %}</button>
     {% endif %}
 
     {# hidden submit button to enable [enter] key #}

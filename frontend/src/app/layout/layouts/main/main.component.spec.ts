@@ -10,9 +10,12 @@ import { MainLayoutComponent } from './main.component'
 describe('MainLayoutComponent', () => {
   it('clears nav hover when collapsing and expands on the next click', () => {
     let hovered = true
-    const handleMouseLeave = vi.fn().mockName('handleMouseLeave').mockImplementation(() => {
-      hovered = false
-    })
+    const handleMouseLeave = vi
+      .fn()
+      .mockName('handleMouseLeave')
+      .mockImplementation(() => {
+        hovered = false
+      })
 
     TestBed.configureTestingModule({
       providers: [

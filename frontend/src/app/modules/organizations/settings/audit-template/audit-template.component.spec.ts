@@ -16,10 +16,13 @@ describe('AuditTemplateComponent', () => {
 
   const createComponent = () => {
     callOrder = []
-    updateSettings = vi.fn().mockName('updateSettings').mockImplementation(() => {
-      callOrder.push('organization')
-      return of(undefined)
-    })
+    updateSettings = vi
+      .fn()
+      .mockName('updateSettings')
+      .mockImplementation(() => {
+        callOrder.push('organization')
+        return of(undefined)
+      })
     const config: AuditTemplateConfig = {
       id: '1',
       update_at_day: 4,
@@ -27,14 +30,20 @@ describe('AuditTemplateComponent', () => {
       update_at_minute: 6,
       organization: 1,
     }
-    createConfig = vi.fn().mockName('create').mockImplementation(() => {
-      callOrder.push('schedule')
-      return of(config)
-    })
-    fetchCycles = vi.fn().mockName('fetchCycles').mockImplementation(() => {
-      callOrder.push('cycles')
-      return of([])
-    })
+    createConfig = vi
+      .fn()
+      .mockName('create')
+      .mockImplementation(() => {
+        callOrder.push('schedule')
+        return of(config)
+      })
+    fetchCycles = vi
+      .fn()
+      .mockName('fetchCycles')
+      .mockImplementation(() => {
+        callOrder.push('cycles')
+        return of([])
+      })
     openDialog = vi.fn().mockName('open')
 
     TestBed.configureTestingModule({

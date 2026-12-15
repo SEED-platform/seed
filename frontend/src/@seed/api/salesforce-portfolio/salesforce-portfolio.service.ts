@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, Subject, takeUntil, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -21,6 +22,7 @@ export class SalesforcePortfolioService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
   private _userService = inject(UserService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   orgId: number
 
@@ -40,7 +42,10 @@ export class SalesforcePortfolioService {
     return this._httpClient.get<SalesforcePortfolioConfigResponse>(url).pipe(
       map((response) => response.bb_salesforce_configs),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -50,7 +55,10 @@ export class SalesforcePortfolioService {
     return this._httpClient.get<getTokenResponse>(url).pipe(
       map((response) => response),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -60,7 +68,10 @@ export class SalesforcePortfolioService {
     return this._httpClient.get<getPartnersResponse>(url).pipe(
       map((response) => response),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -70,7 +81,10 @@ export class SalesforcePortfolioService {
     return this._httpClient.get<getPartnersResponse>(url).pipe(
       map((response) => response),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -80,7 +94,10 @@ export class SalesforcePortfolioService {
     return this._httpClient.put<SalesforcePortfolioConfigResponse>(url, { ...updatedSalesforcePortfolioConfig }).pipe(
       map((response) => response.bb_salesforce_configs),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -90,7 +107,10 @@ export class SalesforcePortfolioService {
     return this._httpClient.get<verifyTokenResponse>(url).pipe(
       map((response) => response),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -100,7 +120,10 @@ export class SalesforcePortfolioService {
     return this._httpClient.get<loginUrlResponse>(url).pipe(
       map((response) => response),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching summary: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Error fetching summary: {{message}}', { message: error.message }),
+        )
       }),
     )
   }

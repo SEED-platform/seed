@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { ConfirmationService } from '../confirmation'
 import { TermsService } from './terms.service'
 
@@ -12,6 +13,7 @@ describe('TermsService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [{ provide: ConfirmationService, useValue: { open: vi.fn().mockName('open') } }],
     })
     service = TestBed.inject(TermsService)

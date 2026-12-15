@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -16,6 +17,7 @@ import type {
 export class TwoFactorService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
 
   /**
    * Sets the current user's two-factor method. When enabling the token method for the first
@@ -26,7 +28,11 @@ export class TwoFactorService {
     const params = { organization_id: orgId }
     return this._httpClient
       .post<SetTwoFactorMethodResponse>(url, { user_email: userEmail, methods }, { params })
-      .pipe(catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error updating two-factor method')))
+      .pipe(
+        catchError((error: HttpErrorResponse) =>
+          this._errorService.handleError(error, this._transloco.translate('Error updating two-factor method')),
+        ),
+      )
   }
 
   /**
@@ -37,7 +43,11 @@ export class TwoFactorService {
     const params = { organization_id: orgId }
     return this._httpClient
       .post<ResendTwoFactorTokenEmailResponse>(url, { user_email: userEmail }, { params })
-      .pipe(catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error resending token email')))
+      .pipe(
+        catchError((error: HttpErrorResponse) =>
+          this._errorService.handleError(error, this._transloco.translate('Error resending token email')),
+        ),
+      )
   }
 
   /**
@@ -48,7 +58,11 @@ export class TwoFactorService {
     const params = { organization_id: orgId }
     return this._httpClient
       .post<GenerateTwoFactorQrCodeResponse>(url, { user_email: userEmail }, { params })
-      .pipe(catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error generating QR code')))
+      .pipe(
+        catchError((error: HttpErrorResponse) =>
+          this._errorService.handleError(error, this._transloco.translate('Error generating QR code')),
+        ),
+      )
   }
 
   /**
@@ -59,6 +73,8 @@ export class TwoFactorService {
     const params = { organization_id: orgId }
     return this._httpClient
       .post<VerifyTwoFactorCodeResponse>(url, { user_email: userEmail, code }, { params })
-      .pipe(catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error verifying code')))
+      .pipe(
+        catchError((error: HttpErrorResponse) => this._errorService.handleError(error, this._transloco.translate('Error verifying code'))),
+      )
   }
 }

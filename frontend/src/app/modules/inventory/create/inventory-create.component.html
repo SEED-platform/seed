@@ -1,4 +1,4 @@
-<seed-page *transloco="let t" [config]="{ title: t(titleKey), titleIcon: 'fa-solid:building' }">
+<seed-page *transloco="let t" [config]="{ title: titleKey, titleIcon: 'fa-solid:building' }">
   <div class="flex flex-col gap-6 p-6 sm:p-10">
     <!-- Errors + Save -->
     <div class="flex items-start justify-between gap-4">
@@ -81,7 +81,7 @@
         <tbody>
           @for (row of rows; track row.id; let i = $index) {
             <tr [class.bg-red-100]="row.is_duplicate" [class.dark:bg-red-900]="row.is_duplicate">
-              <td class="p-2">{{ row.table_name.slice(0, -5) }}</td>
+              <td class="p-2">{{ t(row.table_name.slice(0, -5)) }}</td>
               <td class="min-w-48 p-2">
                 <mat-form-field class="w-full" subscriptSizing="dynamic">
                   <input

@@ -1,5 +1,6 @@
 import { HttpClient, type HttpErrorResponse } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import { catchError, from, map, mergeMap, type Observable, ReplaySubject, switchMap, tap, toArray } from 'rxjs'
 import { OrganizationService } from '@seed/api'
 import { ErrorService } from '@seed/services'
@@ -13,6 +14,7 @@ export class DataQualityService {
   private _organizationService = inject(OrganizationService)
   private _snackBar = inject(SnackBarService)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private _rules = new ReplaySubject<Rule[]>()
   orgId: number
   rules$ = this._rules.asObservable()
@@ -28,7 +30,7 @@ export class DataQualityService {
         this._rules.next(dataQualityRules)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching data quality rules')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching data quality rules'))
       }),
     )
   }
@@ -37,10 +39,10 @@ export class DataQualityService {
     const url = `/api/v3/data_quality_checks/${orgId}/rules/${id}/`
     return this._httpClient.put<Rule>(url, rule).pipe(
       tap(() => {
-        this._snackBar.success('Data quality rule updated')
+        this._snackBar.success(this._transloco.translate('Data quality rule updated'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating data quality rule')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating data quality rule'))
       }),
     )
   }
@@ -55,7 +57,7 @@ export class DataQualityService {
       mergeMap((rule) => this._httpClient.put<Rule>(`/api/v3/data_quality_checks/${orgId}/rules/${rule.id}/`, { ...rule, enabled }), 5),
       toArray(),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating data quality rules')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating data quality rules'))
       }),
     )
   }
@@ -64,10 +66,10 @@ export class DataQualityService {
     const url = `/api/v3/data_quality_checks/${orgId}/rules/`
     return this._httpClient.post<Rule>(url, rule).pipe(
       tap(() => {
-        this._snackBar.success('Data quality rule created')
+        this._snackBar.success(this._transloco.translate('Data quality rule created'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating data quality rule')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating data quality rule'))
       }),
     )
   }
@@ -76,10 +78,10 @@ export class DataQualityService {
     const url = `/api/v3/data_quality_checks/${orgId}/rules/${id}/`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Rule deleted from organization')
+        this._snackBar.success(this._transloco.translate('Rule deleted from organization'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting rule')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting rule'))
       }),
     )
   }
@@ -88,10 +90,10 @@ export class DataQualityService {
     const url = `/api/v3/data_quality_checks/${orgId}/rules/reset/`
     return this._httpClient.put(url, {}).pipe(
       tap(() => {
-        this._snackBar.success('Data quality rules reset')
+        this._snackBar.success(this._transloco.translate('Data quality rules reset'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error resetting data quality rules')
+        return this._errorService.handleError(error, this._transloco.translate('Error resetting data quality rules'))
       }),
     )
   }
@@ -100,7 +102,7 @@ export class DataQualityService {
     const url = `/api/v3/import_files/${importFileId}/start_data_quality_checks/?organization_id=${orgId}`
     return this._httpClient.post<FullProgressResponse>(url, {}).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error starting data quality checks for import file')
+        return this._errorService.handleError(error, this._transloco.translate('Error starting data quality checks for import file'))
       }),
     )
   }
@@ -119,7 +121,7 @@ export class DataQualityService {
     }
     return this._httpClient.post<FullProgressResponse>(url, data).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching data quality results for organization')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching data quality results for organization'))
       }),
     )
   }
@@ -129,7 +131,7 @@ export class DataQualityService {
     return this._httpClient.get<DataQualityResultsResponse>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching data quality results')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching data quality results'))
       }),
     )
   }

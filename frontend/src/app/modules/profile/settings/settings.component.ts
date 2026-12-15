@@ -1,5 +1,6 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { Component, inject } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { Subject, takeUntil } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
@@ -21,6 +22,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
   private _configService = inject(ConfigService)
   private _organizationService = inject(OrganizationService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -59,7 +61,7 @@ export class ProfileSettingsComponent implements OnInit, OnDestroy {
         next: ({ data }) => {
           this.currentUser.settings = data.settings
           this.saving = false
-          this._snackBar.success('Changes Saved')
+          this._snackBar.success(this._transloco.translate('Changes Saved'))
         },
         error: () => {
           this._configService.config = { scheme: previousScheme ?? 'auto' }

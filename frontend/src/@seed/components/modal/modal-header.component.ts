@@ -31,7 +31,11 @@ export class ModalHeaderComponent {
     this._dialogRef
       ?.afterOpened()
       .pipe(take(1), takeUntilDestroyed(inject(DestroyRef)))
-      .subscribe(() => setTimeout(() => { this.moveInitialFocusPastClose() }))
+      .subscribe(() =>
+        setTimeout(() => {
+          this.moveInitialFocusPastClose()
+        }),
+      )
   }
 
   moveInitialFocusPastClose(): void {

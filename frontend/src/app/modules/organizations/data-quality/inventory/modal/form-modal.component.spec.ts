@@ -3,6 +3,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { of } from 'rxjs'
 import type { Column, Rule } from '@seed/api'
 import { DataQualityService, LabelService } from '@seed/api'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { FormModalComponent } from './form-modal.component'
 
 const column = (overrides: Partial<Column>): Column => ({ derived_column: null, table_name: 'PropertyState', ...overrides }) as Column
@@ -17,7 +18,7 @@ describe('FormModalComponent (data quality inventory rule)', () => {
       column({ column_name: 'jurisdiction_tax_lot_id', display_name: 'Tax Lot ID', table_name: 'TaxLotState' }),
     ]
     await TestBed.configureTestingModule({
-      imports: [FormModalComponent],
+      imports: [FormModalComponent, getTranslocoTestingModule()],
       providers: [
         {
           provide: MAT_DIALOG_DATA,

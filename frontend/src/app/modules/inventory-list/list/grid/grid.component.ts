@@ -304,12 +304,13 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   buildShortcutColumn(field: string, headerName: string, maxWidth: number, icon: string, action: string = null): ColDef {
+    const heading = this._transloco.translate(headerName)
     const column: ColDef = {
       field,
-      headerName,
-      headerTooltip: headerName,
+      headerName: heading,
+      headerTooltip: heading,
       headerComponent: IconHeaderComponent,
-      headerComponentParams: { icon, tooltip: headerName },
+      headerComponentParams: { icon, tooltip: heading },
       width: maxWidth,
       maxWidth,
       cellStyle: SHORTCUT_COLUMN_PADDING,
@@ -334,12 +335,13 @@ export class InventoryGridComponent implements OnChanges {
 
   buildInfoCell() {
     const field = this.type === 'taxlots' ? 'taxlot_view_id' : 'property_view_id'
+    const heading = this._transloco.translate('Info')
     return {
       field,
-      headerName: 'Info',
-      headerTooltip: 'Info',
+      headerName: heading,
+      headerTooltip: heading,
       headerComponent: IconHeaderComponent,
-      headerComponentParams: { icon: 'info', tooltip: 'Info' },
+      headerComponentParams: { icon: 'info', tooltip: heading },
       filter: false,
       sortable: false,
       suppressMovable: true,
@@ -370,7 +372,7 @@ export class InventoryGridComponent implements OnChanges {
     return {
       colId: 'labels',
       field: 'labels',
-      headerName: 'Labels',
+      headerName: this._transloco.translate('Labels'),
       width: SHORTCUT_COLUMN_WIDTH,
       // The collapsed width must be the minimum: ag-grid ignores a resize below the minimum, which defaults to 36, so the
       // column would stay open when it is collapsed. It is also left out of auto-sizing, which would size it to its icon.

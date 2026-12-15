@@ -3,6 +3,7 @@ import type { AfterViewInit, OnChanges, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { Router } from '@angular/router'
+import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, switchMap, take } from 'rxjs'
@@ -30,6 +31,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   private _userService = inject(UserService)
   private _router = inject(Router)
   private _dialog = inject(MatDialog)
+  private _transloco = inject(TranslocoService)
   currentUser: CurrentUser
 
   gridApi: GridApi
@@ -58,25 +60,25 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   setColumnDefs() {
     this.columnDefs = [
       { field: 'id', hide: true },
-      { field: 'name', headerName: 'Name', cellRenderer: this.nameRenderer },
-      { field: 'status', headerName: 'Status', cellRenderer: this.statusRenderer },
-      { field: 'service', headerName: 'Service' },
+      { field: 'name', headerName: this._transloco.translate('Name'), cellRenderer: this.nameRenderer },
+      { field: 'status', headerName: this._transloco.translate('Status'), cellRenderer: this.statusRenderer },
+      { field: 'service', headerName: this._transloco.translate('Service') },
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      { field: 'cycles', headerName: 'Cycle', valueFormatter: this.getCycle.bind(this) },
-      { field: 'number_of_analysis_property_views', headerName: 'Property Count' },
+      { field: 'cycles', headerName: this._transloco.translate('Cycle'), valueFormatter: this.getCycle.bind(this) },
+      { field: 'number_of_analysis_property_views', headerName: this._transloco.translate('Property Count') },
       {
         field: 'created_at',
-        headerName: 'Created At',
+        headerName: this._transloco.translate('Created At'),
         valueFormatter: ({ value }: { value: string }) => new Date(value).toLocaleDateString(),
       },
-      { field: 'run_duration', headerName: 'Run Duration', valueGetter: this._analysisService.getRunDuration },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer },
+      { field: 'run_duration', headerName: this._transloco.translate('Run Duration'), valueGetter: this._analysisService.getRunDuration },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
     ]
 
     if (this.highlights) {
       const highlightsCol = {
         field: 'highlights',
-        headerName: 'Highlights',
+        headerName: this._transloco.translate('Highlights'),
         cellRenderer: this.highlightsRenderer,
         valueFormatter: () => '', // suppress datatype warning
       }
@@ -84,7 +86,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
 
       const resultsCol = {
         field: 'results',
-        headerName: 'Results',
+        headerName: this._transloco.translate('Results'),
         cellRenderer: this.resultsRenderer,
       }
 
@@ -92,11 +94,11 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     }
   }
 
-  nameRenderer({ value }: { value: string }) {
+  nameRenderer = ({ value }: { value: string }) => {
     return `
-      <div class="text-primary dark:text-primary-300 cursor-pointer" title="Analysis Detail" data-action="detail">
+      <div class="text-primary dark:text-primary-300 cursor-pointer" title="${escapeHtml(this._transloco.translate('Analysis Detail'))}" data-action="detail">
         ${escapeHtml(value)}
-        <span class="material-icons text-secondary text-sm">open_in_new</span>
+        <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
       </div>
     `
   }
@@ -123,9 +125,9 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     if (!data.views.length) return ''
     return `
       <div class="flex gap-4">
-        <div class="text-primary dark:text-primary-300 cursor-pointer" title="View Results" data-action="viewResults">
-          Results
-          <span class="material-icons text-secondary text-sm">open_in_new</span>
+        <div class="text-primary dark:text-primary-300 cursor-pointer" title="${escapeHtml(this._transloco.translate('View Results'))}" data-action="viewResults">
+          ${escapeHtml(this._transloco.translate('Results'))}
+          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
         </div>
       </div>
     `
@@ -155,11 +157,17 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     const runningStatuses = new Set(['Pending Creation', 'Creating', 'Queued', 'Running'])
     const isRunning = runningStatuses.has(data.status)
 
+    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
+    const stopTitle = escapeHtml(this._transloco.translate('Stop'))
+    const startTitle = escapeHtml(this._transloco.translate('Start'))
+
     return `
       <div class="flex gap-2 mt-2 align-center">
-      <span class="material-icons action-icon cursor-pointer text-secondary" title="Delete" data-action="delete">clear</span>
-      ${isRunning ? ' <span class="material-icons action-icon cursor-pointer text-secondary" title="Stop" data-action="stop">dangerous</span>' : ''}
-      ${data.status === 'Ready' ? ' <span class="material-icons action-icon cursor-pointer text-secondary" title="Start" data-action="start">play_circle_filled</span>' : ''}
+      <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
+        <span class="material-icons action-icon cursor-pointer text-secondary" aria-hidden="true">clear</span>
+      </button>
+      ${isRunning ? ` <button type="button" class="flex" title="${stopTitle}" aria-label="${stopTitle}" data-action="stop"><span class="material-icons action-icon cursor-pointer text-secondary" aria-hidden="true">dangerous</span></button>` : ''}
+      ${data.status === 'Ready' ? ` <button type="button" class="flex" title="${startTitle}" aria-label="${startTitle}" data-action="start"><span class="material-icons action-icon cursor-pointer text-secondary" aria-hidden="true">play_circle_filled</span></button>` : ''}
       </div>
     `
   }
@@ -193,7 +201,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     if (!['actions', 'name', 'results'].includes(event.colDef.field)) return
 
     const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
+    const action = target.closest('[data-action]')?.getAttribute('data-action')
     const { id } = event.data as { id: number }
 
     const analysis = this.analyses.find((a) => a.id === id)
@@ -214,7 +222,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   deleteAnalysis(analysis: Analysis) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Analysis', instance: analysis.name },
+      data: { model: this._transloco.translate('Analysis'), instance: analysis.name },
     })
 
     dialogRef

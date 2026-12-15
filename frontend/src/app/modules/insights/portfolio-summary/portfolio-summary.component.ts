@@ -5,7 +5,7 @@ import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angul
 import { MatDialog } from '@angular/material/dialog'
 import type { MatSelectChange } from '@angular/material/select'
 import { Router, RouterLink } from '@angular/router'
-import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, CellValueChangedEvent, ColDef, GridApi, GridReadyEvent, SelectionChangedEvent } from 'ag-grid-community'
 import { Chart } from 'chart.js/auto'
@@ -101,6 +101,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   private _router = inject(Router)
   private _salesforcePortfolioService = inject(SalesforcePortfolioService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _propertyColumns: Column[] = []
@@ -135,56 +136,56 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   cycleGoalSummaryData: PortfolioSummary[] = []
   cycleGoalSummaryColumnDefs: ColDef[] = [
     {
-      headerName: 'Baseline Cycle',
+      headerName: this._transloco.translate('Baseline Cycle'),
       field: 'baseline_cycle_name',
       headerStyle: { backgroundColor: 'rgba(234,179,8,0.35)' },
       cellStyle: { backgroundColor: 'rgba(234,179,8,0.15)' },
     },
     {
-      headerName: 'Baseline Area (sq ft)',
+      headerName: this._transloco.translate('Baseline Area (sq ft)'),
       field: 'baseline_total_sqft',
       headerStyle: { backgroundColor: 'rgba(234,179,8,0.35)' },
       cellStyle: { backgroundColor: 'rgba(234,179,8,0.15)' },
     },
     {
-      headerName: 'Baseline kBTU',
+      headerName: this._transloco.translate('Baseline kBTU'),
       field: 'baseline_total_kbtu',
       headerStyle: { backgroundColor: 'rgba(234,179,8,0.35)' },
       cellStyle: { backgroundColor: 'rgba(234,179,8,0.15)' },
     },
     {
-      headerName: 'Baseline EUI',
+      headerName: this._transloco.translate('Baseline EUI'),
       field: 'baseline_weighted_eui',
       headerStyle: { backgroundColor: 'rgba(234,179,8,0.35)' },
       cellStyle: { backgroundColor: 'rgba(234,179,8,0.15)' },
     },
     {
-      headerName: 'Current Cycle',
+      headerName: this._transloco.translate('Current Cycle'),
       field: 'current_cycle_name',
       headerStyle: { backgroundColor: 'rgba(239,68,68,0.35)' },
       cellStyle: { backgroundColor: 'rgba(239,68,68,0.15)' },
     },
     {
-      headerName: 'Current Area (sq ft)',
+      headerName: this._transloco.translate('Current Area (sq ft)'),
       field: 'current_total_sqft',
       headerStyle: { backgroundColor: 'rgba(239,68,68,0.35)' },
       cellStyle: { backgroundColor: 'rgba(239,68,68,0.15)' },
     },
     {
-      headerName: 'Current kBTU',
+      headerName: this._transloco.translate('Current kBTU'),
       field: 'current_total_kbtu',
       headerStyle: { backgroundColor: 'rgba(239,68,68,0.35)' },
       cellStyle: { backgroundColor: 'rgba(239,68,68,0.15)' },
     },
     {
-      headerName: 'Current EUI',
+      headerName: this._transloco.translate('Current EUI'),
       field: 'current_weighted_eui',
       headerStyle: { backgroundColor: 'rgba(239,68,68,0.35)' },
       cellStyle: { backgroundColor: 'rgba(239,68,68,0.15)' },
     },
-    { headerName: 'Area % Change', field: 'sqft_change' },
+    { headerName: this._transloco.translate('Area % Change'), field: 'sqft_change' },
     {
-      headerName: 'EUI % Improvement',
+      headerName: this._transloco.translate('EUI % Improvement'),
       field: 'eui_change',
       cellStyle: (params) => {
         const value = params.value as number | null
@@ -201,14 +202,22 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   // Goal summary EUI table
   goalSummaryData: WeightedEUI[] = []
   goalSummaryColumnDefs: ColDef[] = [
-    { field: 'Cycle Name', headerName: 'Cycle Name' },
-    { field: 'Baseline?', headerName: 'Baseline?' },
+    { field: 'Cycle Name', headerName: this._transloco.translate('Cycle Name') },
+    { field: 'Baseline?', headerName: this._transloco.translate('Baseline?') },
     { field: 'EUI', headerName: 'EUI', valueFormatter: (p) => (p.value != null ? Number(p.value).toFixed(2) : '') },
-    { field: 'Goal', headerName: 'Goal', valueFormatter: (p) => (p.value != null ? Number(p.value).toFixed(2) : '') },
-    { field: 'Annual % Imp', headerName: 'Annual % Imp', valueFormatter: (p) => (p.value != null ? Number(p.value).toFixed(2) : '') },
+    {
+      field: 'Goal',
+      headerName: this._transloco.translate('Goal'),
+      valueFormatter: (p) => (p.value != null ? Number(p.value).toFixed(2) : ''),
+    },
+    {
+      field: 'Annual % Imp',
+      headerName: this._transloco.translate('Annual % Imp'),
+      valueFormatter: (p) => (p.value != null ? Number(p.value).toFixed(2) : ''),
+    },
     {
       field: 'Cumulative % Imp',
-      headerName: 'Cumulative % Imp',
+      headerName: this._transloco.translate('Cumulative % Imp'),
       valueFormatter: (p) => (p.value != null ? Number(p.value).toFixed(2) : ''),
     },
   ]
@@ -412,7 +421,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   onPropertyCellClicked(event: CellClickedEvent): void {
     if (event.colDef.field !== 'baseline_view_id') return
     const target = event.event?.target as HTMLElement
-    if (target?.getAttribute('data-action') !== 'detail') return
+    if (target?.closest('[data-action]')?.getAttribute('data-action') !== 'detail') return
     const viewId = (event.data as GoalProperty).baseline_view_id
     if (viewId != null) void this._router.navigate(['/properties', viewId])
   }
@@ -661,7 +670,9 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     if (!this.currentGoal?.partner_note_approval_time) return ''
     const timestamp = new Date(this.currentGoal.partner_note_approval_time).toLocaleString()
     const user = this.currentGoal.partner_note_approval_user_name ?? this.currentGoal.partner_note_approval_user ?? null
-    return user ? `Approved on ${timestamp} by ${user}` : `Approved on ${timestamp}`
+    return user
+      ? this._transloco.translate('Approved on {{timestamp}} by {{user}}', { timestamp, user })
+      : this._transloco.translate('Approved on {{timestamp}}', { timestamp })
   }
 
   // ─── Salesforce ───────────────────────────────────────────────────
@@ -679,7 +690,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
           window.location.href = response.url
         } else {
           // e.g., the organization's Salesforce connection isn't configured correctly
-          this._snackBar.alert(response.response ?? 'Cannot login to Salesforce')
+          this._snackBar.alert(response.response ?? this._transloco.translate('Cannot login to Salesforce'))
         }
       })
   }
@@ -913,35 +924,36 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         sortable: false,
         filter: false,
         suppressMovable: true,
-        cellRenderer: ({ value }: { value: number }) =>
-          value
-            ? '<div class="flex mt-2 align-center"><span class="material-icons-outlined cursor-pointer" title="Go to property detail" data-action="detail">info</span></div>'
-            : '',
+        cellRenderer: ({ value }: { value: number }) => {
+          if (!value) return ''
+          const title = escapeHtml(this._transloco.translate('Go to property detail'))
+          return `<div class="flex mt-2 align-center"><button type="button" class="flex" title="${title}" aria-label="${title}" data-action="detail"><span class="material-icons-outlined cursor-pointer" aria-hidden="true">info</span></button></div>`
+        },
       },
       // Matching criteria (pm_property_id, custom_id_1, ubid, etc.)
       ...matchingCols,
       // Standard property info
       {
-        headerName: 'Property Name',
+        headerName: this._transloco.translate('Property Name'),
         field: findField('property_name'),
         filter: 'agTextColumnFilter',
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'Property Type',
+        headerName: this._transloco.translate('Property Type'),
         field: findField('property_type'),
         filter: 'agTextColumnFilter',
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'Year Built',
+        headerName: this._transloco.translate('Year Built'),
         field: findField('year_built'),
         filter: 'agNumberColumnFilter',
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       // Baseline columns (yellow)
       {
-        headerName: 'Baseline Area',
+        headerName: this._transloco.translate('Baseline Area'),
         field: 'baseline_sqft',
         filter: 'agNumberColumnFilter',
         headerStyle: yellHdr,
@@ -949,7 +961,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'Baseline EUI',
+        headerName: this._transloco.translate('Baseline EUI'),
         field: 'baseline_eui',
         filter: 'agNumberColumnFilter',
         headerStyle: yellHdr,
@@ -957,7 +969,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'Baseline kBTU',
+        headerName: this._transloco.translate('Baseline kBTU'),
         field: 'baseline_kbtu',
         filter: 'agNumberColumnFilter',
         headerStyle: yellHdr,
@@ -965,7 +977,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'Baseline Labels',
+        headerName: this._transloco.translate('Baseline Labels'),
         colId: 'baseline_labels',
         field: 'baseline_view_id',
         width: 44,
@@ -979,7 +991,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       },
       // Current cycle columns (red)
       {
-        headerName: 'Current Area',
+        headerName: this._transloco.translate('Current Area'),
         field: 'current_sqft',
         filter: 'agNumberColumnFilter',
         headerStyle: redHdr,
@@ -987,7 +999,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'Current EUI',
+        headerName: this._transloco.translate('Current EUI'),
         field: 'current_eui',
         filter: 'agNumberColumnFilter',
         headerStyle: redHdr,
@@ -995,7 +1007,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'Current kBTU',
+        headerName: this._transloco.translate('Current kBTU'),
         field: 'current_kbtu',
         filter: 'agNumberColumnFilter',
         headerStyle: redHdr,
@@ -1003,7 +1015,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'Current Labels',
+        headerName: this._transloco.translate('Current Labels'),
         colId: 'current_labels',
         field: 'current_view_id',
         width: 44,
@@ -1017,7 +1029,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       },
       // Diff / comparison columns (grey)
       {
-        headerName: 'Sq Ft % Change',
+        headerName: this._transloco.translate('Sq Ft % Change'),
         field: 'sqft_change',
         sortable: false,
         filter: false,
@@ -1026,7 +1038,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerComponent: PortfolioSummaryHeaderMenuComponent,
       },
       {
-        headerName: 'EUI % Improvement',
+        headerName: this._transloco.translate('EUI % Improvement'),
         field: 'eui_change',
         sortable: false,
         filter: false,
@@ -1041,7 +1053,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         },
       },
       {
-        headerName: 'Question',
+        headerName: this._transloco.translate('Question'),
         colId: 'goal_note_question',
         sortable: false,
         filter: false,
@@ -1052,6 +1064,12 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         editable: true,
         cellEditor: 'agSelectCellEditor',
         cellEditorParams: { values: QUESTION_OPTIONS },
+        // Show the stored (English) question in the user's language, in the cell and in the editor's options
+        valueFormatter: (params) => {
+          const value = params.value as string | null | undefined
+          if (value === null || value === undefined) return '\u2014'
+          return value ? this._transloco.translate(value) : ''
+        },
         valueGetter: gnGetter('question'),
         valueSetter: (params) => {
           const row = params.data as GoalProperty
@@ -1061,7 +1079,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         },
       },
       {
-        headerName: 'Resolution',
+        headerName: this._transloco.translate('Resolution'),
         colId: 'goal_note_resolution',
         sortable: false,
         filter: false,
@@ -1079,7 +1097,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         },
       },
       {
-        headerName: 'Historical Notes',
+        headerName: this._transloco.translate('Historical Notes'),
         colId: 'historical_note_text',
         sortable: false,
         filter: false,
@@ -1098,7 +1116,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       },
       // Passed Checks — green when true, yellow when false
       {
-        headerName: 'Passed Checks',
+        headerName: this._transloco.translate('Passed Checks'),
         colId: 'goal_note_passed_checks',
         sortable: false,
         filter: false,
@@ -1121,7 +1139,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       },
       // New or Acquired (light grey)
       {
-        headerName: 'New or Acquired',
+        headerName: this._transloco.translate('New or Acquired'),
         colId: 'goal_note_new_or_acquired',
         sortable: false,
         filter: false,
@@ -1168,7 +1186,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
           legend: { display: false },
           title: {
             display: true,
-            text: 'Energy Use Intensity by Reporting Period',
+            text: this._transloco.translate('Energy Use Intensity by Reporting Period'),
             font: { size: 14 },
           },
           annotation: {
@@ -1182,7 +1200,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
                 borderDash: [6, 4],
                 label: {
                   display: true,
-                  content: 'GOAL',
+                  content: this._transloco.translate('GOAL'),
                   color: '#1E3A5F',
                   position: 'end',
                   backgroundColor: 'transparent',
@@ -1203,7 +1221,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
           x: {
             title: {
               display: true,
-              text: 'Reporting Period',
+              text: this._transloco.translate('Reporting Period'),
             },
           },
         },

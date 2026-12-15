@@ -3,6 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, input } from '@angular/core'
 import type { IsActiveMatchOptions } from '@angular/router'
 import { RouterLink, RouterLinkActive } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { HorizontalNavigationComponent } from '@seed/components/navigation/horizontal/horizontal.component'
 import { SeedNavigationService } from '@seed/components/navigation/navigation.service'
@@ -14,7 +15,7 @@ import { exactMatchOptions, subsetMatchOptions } from '@seed/utils'
   selector: 'seed-horizontal-navigation-basic-item',
   templateUrl: './basic.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MaterialImports, RouterLink, RouterLinkActive],
+  imports: [CommonModule, MaterialImports, RouterLink, RouterLinkActive, TranslocoDirective],
 })
 export class HorizontalNavigationBasicItemComponent implements OnInit, OnDestroy {
   private _changeDetectorRef = inject(ChangeDetectorRef)

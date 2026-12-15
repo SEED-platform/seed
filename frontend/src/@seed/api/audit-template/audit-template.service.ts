@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject } from 'rxjs'
 import { ErrorService } from '@seed/services/error/error.service'
@@ -18,6 +19,7 @@ export class AuditTemplateService {
   private _httpClient = inject(HttpClient)
   private _userService = inject(UserService)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private _reportTypes = new ReplaySubject<string[]>(1)
   private _auditTemplateConfig = new ReplaySubject<AuditTemplateConfig>(1)
   reportTypes$ = this._reportTypes.asObservable()
@@ -38,7 +40,7 @@ export class AuditTemplateService {
         return response.data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching Audit Template report types')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching Audit Template report types'))
       }),
     )
   }
@@ -52,7 +54,7 @@ export class AuditTemplateService {
       }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching audit template configs')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching audit template configs'))
       }),
     )
   }
@@ -65,7 +67,7 @@ export class AuditTemplateService {
         return r.data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating Audit Template Config')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating Audit Template Config'))
       }),
     )
   }
@@ -78,7 +80,7 @@ export class AuditTemplateService {
         return r.data[0]
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating Audit Template Config')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating Audit Template Config'))
       }),
     )
   }
@@ -87,7 +89,7 @@ export class AuditTemplateService {
     const url = `/api/v3/audit_template/batch_export_to_audit_template/?organization_id=${orgId}`
     return this._httpClient.post<ProgressResponse>(url, { property_view_ids: propertyViewIds }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error exporting to Audit Template')
+        return this._errorService.handleError(error, this._transloco.translate('Error exporting to Audit Template'))
       }),
     )
   }
@@ -96,7 +98,7 @@ export class AuditTemplateService {
     const url = `/api/v3/audit_template/batch_get_city_submission_xml/?organization_id=${orgId}`
     return this._httpClient.put<ProgressResponse>(url, { view_ids: viewIds, default_cycle: defaultCycle }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error importing Audit Template submissions')
+        return this._errorService.handleError(error, this._transloco.translate('Error importing Audit Template submissions'))
       }),
     )
   }
@@ -104,7 +106,7 @@ export class AuditTemplateService {
     const url = '/api/v3/audit_template/export_buildingsync_at_file/'
     return this._httpClient.get(url, { params: { organization_id: orgId, view_id: viewId }, responseType: 'text' }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error exporting Audit Template XML')
+        return this._errorService.handleError(error, this._transloco.translate('Error exporting Audit Template XML'))
       }),
     )
   }

@@ -3,23 +3,29 @@
     <div class="prose max-w-3xl">
       <p [innerHTML]="t('ABOUT_SEED')"></p>
       <ul>
-        <li>Map features are provided by <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></li>
-        <li><a href="https://www.energy.gov/cmei/buildings/standard-energy-efficiency-data-seed-platform">More Details</a></li>
-        <li><a class="cursor-pointer" (click)="showTermsOfService()">View Terms of Service</a></li>
+        <li>{{ t('Map features are provided by') }} <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></li>
+        <li>
+          <a href="https://www.energy.gov/cmei/buildings/standard-energy-efficiency-data-seed-platform">{{ t('More Details') }}</a>
+        </li>
+        <li>
+          <a class="cursor-pointer" (click)="showTermsOfService()">{{ t('View Terms of Service') }}</a>
+        </li>
       </ul>
 
-      <h2>Development Team:</h2>
+      <h2>{{ t('Development Team:') }}</h2>
       <ul>
         <li>
-          Managed by: <a href="https://www.nlr.gov/">National Laboratory of the Rockies</a> &
-          <a href="https://www.lbl.gov/">Lawrence Berkeley National Laboratory</a>
+          {{ t('Managed by:') }} <a href="https://www.nlr.gov/">{{ t('National Laboratory of the Rockies') }}</a> &
+          <a href="https://www.lbl.gov/">{{ t('Lawrence Berkeley National Laboratory') }}</a>
         </li>
         <li>
-          Funding from:
-          <a href="https://www.energy.gov/cmei/buildings/standard-energy-efficiency-data-seed-platform">U.S. Department of Energy</a>
+          {{ t('Funding from:') }}
+          <a href="https://www.energy.gov/cmei/buildings/standard-energy-efficiency-data-seed-platform">{{
+            t('U.S. Department of Energy')
+          }}</a>
         </li>
       </ul>
-      <h3>Version</h3>
+      <h3>{{ t('Version') }}</h3>
       <p class="not-prose">
         <code>v{{ version }}.{{ sha }}</code>
       </p>

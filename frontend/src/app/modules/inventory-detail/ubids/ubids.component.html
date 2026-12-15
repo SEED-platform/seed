@@ -1,4 +1,5 @@
 <seed-page
+  *transloco="let t"
   [config]="{
     title: 'Property',
     subTitle: viewDisplayField$ | async,
@@ -28,6 +29,6 @@
       ></ag-grid-angular>
     </div>
   } @else {
-    <seed-not-found message="No UBIDs Found" icon="fa-solid:triangle-exclamation"></seed-not-found>
+    <seed-not-found [message]="t('No UBIDs Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
   }
 </seed-page>

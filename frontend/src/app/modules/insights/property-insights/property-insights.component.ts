@@ -5,6 +5,7 @@ import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angul
 import { MatDialog } from '@angular/material/dialog'
 import type { ParamMap } from '@angular/router'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, RowClickedEvent } from 'ag-grid-community'
 import type { ActiveElement, TooltipItem } from 'chart.js'
@@ -50,6 +51,7 @@ import { ProgramConfigComponent } from '../config'
     NotFoundComponent,
     ProgressBarComponent,
     ReactiveFormsModule,
+    TranslocoDirective,
   ],
 })
 export class PropertyInsightsComponent implements OnDestroy, OnInit {
@@ -65,6 +67,7 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private _persistSettings$ = new Subject<void>()
   private _reset$ = new Subject<void>()
@@ -75,11 +78,13 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
   accessLevelInstances: AccessLevelsByDepth[keyof AccessLevelsByDepth] = []
   annotations: Record<string, AnnotationOptions>
   chart: Chart
+  chartAxesLabel = ''
   colDefs: ColDef[] = []
   colors: Record<string, string> = { compliant: '#77CCCB', 'non-compliant': '#A94455', unknown: '#DDDDDD' }
   currentUser: CurrentUser
   cycles: Cycle[]
   data: ProgramData
+  datasetLabels: Record<string, string> = { compliant: 'Compliant', 'non-compliant': 'Non-Compliant', unknown: 'Unknown' }
   datasets: PropertyInsightDataset[] = []
   datasetOrder: InsightDatasetVisibility[] = ['compliant', 'non-compliant', 'unknown', 'whisker']
   datasetVisibility: InsightDatasetVisibility[] = [...this.datasetOrder]
@@ -131,6 +136,11 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
 
   get accessLevelInstanceId() {
     return this.form.value.accessLevelInstanceId
+  }
+
+  // Accessible name for the chart canvas: its axes, or the page name until they are set
+  get chartLabel(): string {
+    return this.chartAxesLabel || this._transloco.translate('Property Insights')
   }
 
   ngOnInit() {
@@ -480,9 +490,9 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
 
     const { scales } = this.chart.options as { scales: { x: { title: { text: string } }; y: { title: { text: string } } } }
     this.colDefs = [
-      { field: 'x', headerName: `X: ${scales.x.title.text}`, flex: 1 },
-      { field: 'y', headerName: `Y: ${scales.y.title.text}`, flex: 1 },
-      { field: 'distance', headerName: 'Distance to Target', flex: 1 },
+      { field: 'x', headerName: this._transloco.translate('X: {{axisName}}', { axisName: scales.x.title.text }), flex: 1 },
+      { field: 'y', headerName: this._transloco.translate('Y: {{axisName}}', { axisName: scales.y.title.text }), flex: 1 },
+      { field: 'distance', headerName: this._transloco.translate('Distance to Target'), flex: 1 },
     ]
 
     this.rowData = this.chart.data.datasets.reduce(
@@ -516,6 +526,8 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
 
     const yScale = this.chart.options.scales.y as SimpleCartesianScale
     yScale.title = { display: true, text: yAxisName }
+    this.chartAxesLabel
+      = xAxisName && yAxisName ? this._transloco.translate('{{xLabel}} vs {{yLabel}}', { xLabel: xAxisName, yLabel: yAxisName }) : ''
     this.chart.options.plugins.annotation ??= { annotations: {} }
     this.chart.options.plugins.annotation.annotations = this.annotations
     this.chart.options.scales.x.ticks = {
@@ -533,7 +545,7 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
     const xAxisCol = this.programXAxisColumns.find((col) => col.id === this.xAxisColumnId)
     if (!xAxisCol || !this.program) return [null, null]
 
-    const xAxisName = xAxisCol.display_name
+    const xAxisName = xAxisCol.id === this.rankedCol.id ? this._transloco.translate(xAxisCol.display_name) : xAxisCol.display_name
     this.xCategorical = ['string', 'boolean'].includes(xAxisCol.data_type)
     const energyCol = this.propertyColumns.find((col) => col.id === this.program.actual_energy_column)
     const emissionCol = this.propertyColumns.find((col) => col.id === this.program.actual_emission_column)
@@ -558,7 +570,7 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
 
     const numProperties = Object.values(this.data.properties_by_cycles).reduce((acc, curr) => acc + curr.length, 0)
     if (numProperties > 3000) {
-      this._snackBar.alert('Too many properties to chart. Update program and try again.')
+      this._snackBar.alert(this._transloco.translate('Too many properties to chart. Update program and try again.'))
       return
     }
 
@@ -854,9 +866,9 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
                 const text: string[] = []
                 // property ID / default display field
                 if (context.raw.name) {
-                  text.push(`Property: ${context.raw.name}`)
+                  text.push(this._transloco.translate('Property: {{name}}', { name: context.raw.name }))
                 } else {
-                  text.push(`Property ID: ${context.raw.id}`)
+                  text.push(this._transloco.translate('Property ID: {{id}}', { id: context.raw.id }))
                 }
 
                 // x and y axis names and values

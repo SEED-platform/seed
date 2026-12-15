@@ -2,6 +2,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Column, ColumnMapping, ColumnMappingProfile } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
@@ -11,10 +12,11 @@ import { SeedHeaderAutocompleteComponent } from './seed-header-autocomplete.comp
   selector: 'seed-column-mappings-edit-modal',
   templateUrl: './edit-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule, SeedHeaderAutocompleteComponent],
+  imports: [MaterialImports, ReactiveFormsModule, SeedHeaderAutocompleteComponent, TranslocoDirective],
 })
 export class EditModalComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<EditModalComponent>)
+  private _transloco = inject(TranslocoService)
   errorMessage: string
   inProgress = false
   mapping: ColumnMapping
@@ -109,8 +111,8 @@ export class EditModalComponent implements OnInit {
     switch (col.data_type) {
       case 'area':
         return [
-          { id: 'ft**2', value: 'square feet' },
-          { id: 'm**2', value: 'square metres' },
+          { id: 'ft**2', value: this._transloco.translate('square feet') },
+          { id: 'm**2', value: this._transloco.translate('square metres') },
         ]
       case 'eui':
         return [

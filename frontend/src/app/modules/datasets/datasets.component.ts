@@ -3,7 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
@@ -30,6 +30,7 @@ export class DatasetsComponent implements OnDestroy, OnInit {
   private _datasetService = inject(DatasetService)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private _dialog = inject(MatDialog)
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -107,18 +108,23 @@ export class DatasetsComponent implements OnDestroy, OnInit {
   setColumnDefs() {
     this.columnDefs = [
       { field: 'id', hide: true },
-      { field: 'name', headerName: 'Name', cellRenderer: this.nameRenderer },
-      { field: 'importfiles', headerName: 'Files', flex: 0.5, valueGetter: ({ data }: { data: Dataset }) => data.importfiles.length },
+      { field: 'name', headerName: this._transloco.translate('Name'), cellRenderer: this.nameRenderer },
+      {
+        field: 'importfiles',
+        headerName: this._transloco.translate('Files'),
+        flex: 0.5,
+        valueGetter: ({ data }: { data: Dataset }) => data.importfiles.length,
+      },
       {
         field: 'updated_at',
-        headerName: 'Updated At',
+        headerName: this._transloco.translate('Updated At'),
         flex: 0.5,
         minWidth: 180,
         valueFormatter: ({ value }: { value: string }) => (value ? new Date(value).toLocaleString() : ''),
         comparator: (a: string, b: string) => this.toTimestamp(a) - this.toTimestamp(b),
       },
-      { field: 'last_modified_by', headerName: 'Last Modified By' },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionsRenderer, flex: 1 },
+      { field: 'last_modified_by', headerName: this._transloco.translate('Last Modified By') },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionsRenderer, flex: 1 },
     ]
   }
 
@@ -128,28 +134,41 @@ export class DatasetsComponent implements OnDestroy, OnInit {
     return Number.isNaN(time) ? 0 : time
   }
 
-  nameRenderer({ value }: { value: string }) {
+  nameRenderer = ({ value }: { value: string }) => {
     return `
-      <div class="text-primary dark:text-primary-300 cursor-pointer" title="Dataset Detail" data-action="detail">
+      <button type="button" class="block w-full text-left text-primary dark:text-primary-300 cursor-pointer" title="${escapeHtml(this._transloco.translate('Dataset Detail'))}" data-action="detail">
         ${escapeHtml(value)}
-        <span class="material-icons text-secondary text-sm">open_in_new</span>
-      </div>
+        <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
+      </button>
     `
   }
 
-  actionsRenderer() {
+  actionsRenderer = () => {
+    const addDataFilesTitle = escapeHtml(this._transloco.translate('Add Data Files'))
+    const dataFiles = escapeHtml(this._transloco.translate('Data Files'))
+    const addMeterDataTitle = escapeHtml(this._transloco.translate('Add Meter Data'))
+    const meterData = escapeHtml(this._transloco.translate('Meter Data'))
+    const renameTitle = escapeHtml(this._transloco.translate('Rename Dataset'))
+    const deleteTitle = escapeHtml(this._transloco.translate('Delete Dataset'))
+
+    // Buttons so assistive technology can find and activate the actions; activating one dispatches a click, which
+    // reaches onCellClicked like a mouse click
     return `
       <div class="flex gap-2 align-center">
-      <span class="inline-flex items-center gap-1 cursor-pointer border rounded-full bg-primary text-white h-8 mt-1 px-3 hover:bg-primary-800" title="Add Data Files" data-action="addDataFiles">
-        <span class="material-icons text-base">add</span>
-        <span class="text-sm">Data Files</span>
-      </span>
-      <span class="inline-flex items-center gap-1 cursor-pointer border rounded-full h-8 mt-1 px-3 hover:bg-gray-400" title="Add Meter Data" data-action="addMeterData">
-        <span class="material-icons text-base">add</span>
-        <span class="text-sm">Meter Data</span>
-      </span>
-      <span class="material-icons cursor-pointer text-cyan-600 my-auto" title="Rename Dataset" data-action="rename">edit</span>
-      <span class="material-icons cursor-pointer text-red-500 my-auto" title="Delete Dataset" data-action="delete">delete</span>
+      <button type="button" class="inline-flex items-center gap-1 cursor-pointer border rounded-full bg-primary text-white h-8 mt-1 px-3 hover:bg-primary-800" title="${addDataFilesTitle}" aria-label="${addDataFilesTitle}" data-action="addDataFiles">
+        <span class="material-icons text-base" aria-hidden="true">add</span>
+        <span class="text-sm">${dataFiles}</span>
+      </button>
+      <button type="button" class="inline-flex items-center gap-1 cursor-pointer border rounded-full h-8 mt-1 px-3 hover:bg-gray-400" title="${addMeterDataTitle}" aria-label="${addMeterDataTitle}" data-action="addMeterData">
+        <span class="material-icons text-base" aria-hidden="true">add</span>
+        <span class="text-sm">${meterData}</span>
+      </button>
+      <button type="button" class="flex cursor-pointer text-cyan-600 my-auto" title="${renameTitle}" aria-label="${renameTitle}" data-action="rename">
+        <span class="material-icons" aria-hidden="true">edit</span>
+      </button>
+      <button type="button" class="flex cursor-pointer text-red-500 my-auto" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
+        <span class="material-icons" aria-hidden="true">delete</span>
+      </button>
       </div>
     `
   }
@@ -198,7 +217,7 @@ export class DatasetsComponent implements OnDestroy, OnInit {
   deleteDataset(dataset: Dataset) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Dataset', instance: dataset.name },
+      data: { model: this._transloco.translate('Dataset'), instance: dataset.name },
     })
 
     dialogRef

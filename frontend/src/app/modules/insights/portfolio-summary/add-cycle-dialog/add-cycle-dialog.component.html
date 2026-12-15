@@ -1,5 +1,9 @@
 <div *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="title" titleIcon="fa-solid:rotate"></seed-modal-header>
+  <seed-modal-header
+    [close]="close.bind(this)"
+    [title]="isEditing ? t('Edit Cycle') : t('Add Cycle')"
+    titleIcon="fa-solid:rotate"
+  ></seed-modal-header>
 
   <mat-dialog-content>
     <p class="mb-4 text-sm text-secondary">
@@ -46,7 +50,7 @@
   <mat-dialog-actions align="end">
     <button (click)="close()" mat-button>{{ t('Cancel') }}</button>
     <button [disabled]="!selectedCycle || isSaving" (click)="submit()" color="primary" mat-flat-button>
-      {{ isSaving ? t('Saving\u2026') : isEditing ? t('Save') : t('Add Cycle') }}
+      {{ isSaving ? t('Saving…') : isEditing ? t('Save') : t('Add Cycle') }}
     </button>
   </mat-dialog-actions>
 </div>

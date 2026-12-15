@@ -32,7 +32,10 @@ describe('AuditTemplateImportModalComponent', () => {
   }
 
   beforeEach(() => {
-    batchGetCitySubmissionXml = vi.fn().mockName('batchGetCitySubmissionXml').mockReturnValue(of({ progress_key: 'k' }))
+    batchGetCitySubmissionXml = vi
+      .fn()
+      .mockName('batchGetCitySubmissionXml')
+      .mockReturnValue(of({ progress_key: 'k' }))
   })
 
   it('imports every property with no default cycle unless one is chosen, then shows the results', () => {

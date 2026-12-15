@@ -1,6 +1,7 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
+import { TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
 import { UserService } from '@seed/api'
@@ -17,6 +18,7 @@ import { MaterialImports } from '@seed/materials'
 export class ProfileInfoComponent implements OnInit, OnDestroy {
   private _userService = inject(UserService)
   private _changeDetectorRef = inject(ChangeDetectorRef)
+  private _transloco = inject(TranslocoService)
 
   alert: Alert
   showAlert = false
@@ -64,14 +66,14 @@ export class ProfileInfoComponent implements OnInit, OnDestroy {
           console.error('Error:', error)
           this.alert = {
             type: 'error',
-            message: 'Update User Unsuccessful...',
+            message: this._transloco.translate('Update User Unsuccessful...'),
           }
           this.showAlert = true
         },
         complete: () => {
           this.alert = {
             type: 'success',
-            message: 'Changes saved!',
+            message: this._transloco.translate('Changes saved!'),
           }
           this.showAlert = true
         },

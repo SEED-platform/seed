@@ -2,7 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Label, Organization } from '@seed/api'
 import { LabelService, OrganizationService } from '@seed/api'
@@ -14,13 +14,14 @@ import { FormModalComponent } from './modal'
   selector: 'seed-organizations-labels',
   templateUrl: './labels.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, LabelComponent, PageComponent, TableContainerComponent, MaterialImports],
+  imports: [LabelComponent, MaterialImports, PageComponent, TableContainerComponent, TranslocoDirective],
 })
 export class LabelsComponent implements OnInit, OnDestroy {
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _organizationService = inject(OrganizationService)
   private _labelService = inject(LabelService)
   private _dialog = inject(MatDialog)
+  private _transloco = inject(TranslocoService)
   labels: Label[]
   organization: Organization
   labelsDataSource = new MatTableDataSource<Label>([])
@@ -75,7 +76,7 @@ export class LabelsComponent implements OnInit, OnDestroy {
   delete(label: Label) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Label', instance: label.name },
+      data: { model: this._transloco.translate('Label'), instance: label.name },
     })
 
     dialogRef

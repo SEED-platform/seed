@@ -14,17 +14,17 @@
     <div class="table-scroll">
       <table class="mat-elevation-z8 w-full bg-transparent" [dataSource]="derivedColumnDataSource" [trackBy]="trackByFn" mat-table matSort>
         <ng-container matColumnDef="name">
-          <th *matHeaderCellDef mat-header-cell>Name</th>
+          <th *matHeaderCellDef mat-header-cell>{{ t('Name') }}</th>
           <td *matCellDef="let dc" mat-cell>{{ dc.name }}</td>
         </ng-container>
 
         <ng-container matColumnDef="expression">
-          <th *matHeaderCellDef mat-header-cell>Expression</th>
+          <th *matHeaderCellDef mat-header-cell>{{ t('Expression') }}</th>
           <td *matCellDef="let dc" mat-cell>{{ dc.expression }}</td>
         </ng-container>
 
         <ng-container matColumnDef="actions">
-          <th class="pr-24 text-right select-none" *matHeaderCellDef mat-header-cell>Actions</th>
+          <th class="pr-24 text-right select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
           <td class="w-50 text-right" *matCellDef="let dc" mat-cell>
             <button
               class="mr-2"

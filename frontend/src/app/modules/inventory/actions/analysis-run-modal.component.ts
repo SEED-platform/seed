@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { RouterModule } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { AnalysisConfig, AnalysisCreateData, AnalysisServiceType, CurrentUser, Cycle } from '@seed/api'
 import { AnalysisService, ConfigService, CycleService, UserService } from '@seed/api'
@@ -25,6 +26,7 @@ import { BetterConfigComponent, BurConfigComponent, HvacConfigComponent, SimpleC
     ReactiveFormsModule,
     RouterModule,
     SimpleConfigComponent,
+    TranslocoDirective,
   ],
 })
 export class AnalysisRunModalComponent implements OnInit, OnDestroy {
@@ -41,15 +43,16 @@ export class AnalysisRunModalComponent implements OnInit, OnDestroy {
   configInvalid = true
   runningAnalysis = false
 
+  // Product names (BETTER, BSyncr) are displayed untranslated
   serviceTypes = [
-    { value: 'CO2', display: 'Average Annual CO2' },
-    { value: 'BETTER', display: 'BETTER' },
-    { value: 'BSyncr', display: 'BSyncr' },
-    { value: 'Building Upgrade Recommendation', display: 'Building Upgrade Recommendation' },
-    { value: 'Element Statistics', display: 'Element Statistics' },
-    { value: 'EEEJ', display: 'Energy Equity & Environmental Justice (EEEJ)' },
-    { value: 'EUI', display: 'EUI' },
-    { value: 'HVAC Metrics', display: 'HVAC Metrics' },
+    { value: 'CO2', display: 'Average Annual CO2', translate: true },
+    { value: 'BETTER', display: 'BETTER', translate: false },
+    { value: 'BSyncr', display: 'BSyncr', translate: false },
+    { value: 'Building Upgrade Recommendation', display: 'Building Upgrade Recommendation', translate: true },
+    { value: 'Element Statistics', display: 'Element Statistics', translate: true },
+    { value: 'EEEJ', display: 'Energy Equity & Environmental Justice (EEEJ)', translate: true },
+    { value: 'EUI', display: 'EUI', translate: true },
+    { value: 'HVAC Metrics', display: 'HVAC Metrics', translate: true },
   ]
 
   existingNames: string[] = []

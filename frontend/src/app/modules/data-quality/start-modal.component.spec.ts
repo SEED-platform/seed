@@ -5,12 +5,16 @@ import type { ProgressResponse } from '@seed/api'
 import { DataQualityService } from '@seed/api'
 import { UploaderService } from '@seed/services/uploader/uploader.service'
 import type { CheckProgressLoopParams } from '@seed/services/uploader/uploader.types'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { DQCResultsModalComponent } from './results-modal.component'
 import { DQCStartModalComponent } from './start-modal.component'
 
 describe('DQCStartModalComponent', () => {
   it('forwards the goal ID and uses the completed run ID to load results', async () => {
-    const startCheck = vi.fn().mockName('startDataQualityCheckForOrg').mockReturnValue(of({ progress_key: 'progress' }))
+    const startCheck = vi
+      .fn()
+      .mockName('startDataQualityCheckForOrg')
+      .mockReturnValue(of({ progress_key: 'progress' }))
     const progressResponse: ProgressResponse = {
       func_name: 'check_data',
       message: null,
@@ -24,12 +28,15 @@ describe('DQCStartModalComponent', () => {
       unique_id: 81203,
     }
     const openDialog = vi.fn().mockName('open')
-    const checkProgressLoop = vi.fn().mockName('checkProgressLoop').mockImplementation((params: CheckProgressLoopParams) => {
-      params.successFn?.(progressResponse)
-      return EMPTY
-    })
+    const checkProgressLoop = vi
+      .fn()
+      .mockName('checkProgressLoop')
+      .mockImplementation((params: CheckProgressLoopParams) => {
+        params.successFn?.(progressResponse)
+        return EMPTY
+      })
     await TestBed.configureTestingModule({
-      imports: [DQCStartModalComponent],
+      imports: [DQCStartModalComponent, getTranslocoTestingModule()],
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: { orgId: 1, type: 'properties', viewIds: [], goalId: 42 } },
         { provide: MatDialog, useValue: { open: openDialog } },

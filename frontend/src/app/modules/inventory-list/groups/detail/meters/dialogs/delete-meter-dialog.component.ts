@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { GroupsService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 
@@ -17,7 +18,7 @@ export type DeleteMeterDialogData = {
   selector: 'seed-delete-meter-dialog',
   templateUrl: './delete-meter-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports],
+  imports: [MaterialImports, TranslocoDirective],
 })
 export class DeleteMeterDialogComponent {
   private _data = inject(MAT_DIALOG_DATA) as DeleteMeterDialogData
