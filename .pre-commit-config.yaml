@@ -46,12 +46,12 @@ repos:
         files: ^backend/seed/static/seed/partials/.*\.html$
         types: [html]
   - repo: https://github.com/astral-sh/ty-pre-commit
-    rev: v1.0.0
+    rev: v1.4.0
     hooks:
       - id: ty
         args: [--locked, --directory, backend]
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.7
     hooks:
       - id: ruff-check
         args: [--fix, --exit-non-zero-on-fix, --output-format=full]

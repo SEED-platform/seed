@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog'
 import { Router } from '@angular/router'
 import type { CellValueChangedEvent, GridApi, SelectionChangedEvent } from 'ag-grid-community'
 import { BehaviorSubject, of, ReplaySubject } from 'rxjs'
+import type { Mock } from 'vitest'
 import type {
   Column,
   CycleGoal,
@@ -124,21 +125,21 @@ describe('PortfolioSummaryComponent', () => {
   let goalsSubject: BehaviorSubject<Goal[]>
   let columnsSubject: BehaviorSubject<Column[]>
 
-  let getPortfolioSummarySpy: jasmine.Spy
-  let getWeightedEUIsSpy: jasmine.Spy
-  let getCycleGoalsSpy: jasmine.Spy
-  let getPropertiesSpy: jasmine.Spy
-  let getPropertyViewIdsSpy: jasmine.Spy
-  let deleteCycleGoalSpy: jasmine.Spy
-  let editGoalSpy: jasmine.Spy
-  let updateGoalNoteSpy: jasmine.Spy
-  let updateHistoricalNoteSpy: jasmine.Spy
-  let listByCycleGoalSpy: jasmine.Spy
-  let verifyTokenSpy: jasmine.Spy
-  let getLoginUrlSpy: jasmine.Spy
-  let alertSpy: jasmine.Spy
-  let dialogOpenSpy: jasmine.Spy
-  let routerNavigateSpy: jasmine.Spy
+  let getPortfolioSummarySpy: Mock
+  let getWeightedEUIsSpy: Mock
+  let getCycleGoalsSpy: Mock
+  let getPropertiesSpy: Mock
+  let getPropertyViewIdsSpy: Mock
+  let deleteCycleGoalSpy: Mock
+  let editGoalSpy: Mock
+  let updateGoalNoteSpy: Mock
+  let updateHistoricalNoteSpy: Mock
+  let listByCycleGoalSpy: Mock
+  let verifyTokenSpy: Mock
+  let getLoginUrlSpy: Mock
+  let alertSpy: Mock
+  let dialogOpenSpy: Mock
+  let routerNavigateSpy: Mock
 
   beforeEach(async () => {
     orgSubject = new ReplaySubject<Organization>(1)
@@ -146,21 +147,21 @@ describe('PortfolioSummaryComponent', () => {
     goalsSubject = new BehaviorSubject<Goal[]>([])
     columnsSubject = new BehaviorSubject<Column[]>([])
 
-    getPortfolioSummarySpy = jasmine.createSpy('getPortfolioSummary').and.returnValue(of(mockPortfolioSummary))
-    getWeightedEUIsSpy = jasmine.createSpy('getWeightedEUIs').and.returnValue(of({ status: 'success', results: mockWeightedEUIs }))
-    getCycleGoalsSpy = jasmine.createSpy('getCycleGoals').and.returnValue(of([mockCycleGoal, mockOlderCycleGoal]))
-    getPropertiesSpy = jasmine.createSpy('getProperties').and.returnValue(of(mockPropertiesResponse))
-    getPropertyViewIdsSpy = jasmine.createSpy('getPropertyViewIds').and.returnValue(of([201]))
-    deleteCycleGoalSpy = jasmine.createSpy('deleteCycleGoal').and.returnValue(of({}))
-    editGoalSpy = jasmine.createSpy('editGoal').and.returnValue(of({ ...mockGoal }))
-    updateGoalNoteSpy = jasmine.createSpy('updateGoalNote').and.returnValue(of({}))
-    updateHistoricalNoteSpy = jasmine.createSpy('updateHistoricalNote').and.returnValue(of({}))
-    listByCycleGoalSpy = jasmine.createSpy('listByCycleGoal').and.returnValue(of([]))
-    verifyTokenSpy = jasmine.createSpy('verifyToken').and.returnValue(of({ valid: true }))
-    getLoginUrlSpy = jasmine.createSpy('getLoginUrl').and.returnValue(of({ url: 'http://sf.example.com' }))
-    alertSpy = jasmine.createSpy('alert')
-    dialogOpenSpy = jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(null) })
-    routerNavigateSpy = jasmine.createSpy('navigate').and.returnValue(Promise.resolve(true))
+    getPortfolioSummarySpy = vi.fn().mockName('getPortfolioSummary').mockReturnValue(of(mockPortfolioSummary))
+    getWeightedEUIsSpy = vi.fn().mockName('getWeightedEUIs').mockReturnValue(of({ status: 'success', results: mockWeightedEUIs }))
+    getCycleGoalsSpy = vi.fn().mockName('getCycleGoals').mockReturnValue(of([mockCycleGoal, mockOlderCycleGoal]))
+    getPropertiesSpy = vi.fn().mockName('getProperties').mockReturnValue(of(mockPropertiesResponse))
+    getPropertyViewIdsSpy = vi.fn().mockName('getPropertyViewIds').mockReturnValue(of([201]))
+    deleteCycleGoalSpy = vi.fn().mockName('deleteCycleGoal').mockReturnValue(of({}))
+    editGoalSpy = vi.fn().mockName('editGoal').mockReturnValue(of({ ...mockGoal }))
+    updateGoalNoteSpy = vi.fn().mockName('updateGoalNote').mockReturnValue(of({}))
+    updateHistoricalNoteSpy = vi.fn().mockName('updateHistoricalNote').mockReturnValue(of({}))
+    listByCycleGoalSpy = vi.fn().mockName('listByCycleGoal').mockReturnValue(of([]))
+    verifyTokenSpy = vi.fn().mockName('verifyToken').mockReturnValue(of({ valid: true }))
+    getLoginUrlSpy = vi.fn().mockName('getLoginUrl').mockReturnValue(of({ url: 'http://sf.example.com' }))
+    alertSpy = vi.fn().mockName('alert')
+    dialogOpenSpy = vi.fn().mockName('open').mockReturnValue({ afterClosed: () => of(null) })
+    routerNavigateSpy = vi.fn().mockName('navigate').mockResolvedValue(true)
 
     await TestBed.configureTestingModule({
       imports: [PortfolioSummaryComponent],
@@ -182,7 +183,7 @@ describe('PortfolioSummaryComponent', () => {
             editGoal: editGoalSpy,
             updateGoalNote: updateGoalNoteSpy,
             updateHistoricalNote: updateHistoricalNoteSpy,
-            bulkUpdateGoalNotes: jasmine.createSpy('bulkUpdateGoalNotes').and.returnValue(of({})),
+            bulkUpdateGoalNotes: vi.fn().mockName('bulkUpdateGoalNotes').mockReturnValue(of({})),
           },
         },
         { provide: ColumnService, useValue: { propertyColumns$: columnsSubject.asObservable() } },
@@ -197,7 +198,7 @@ describe('PortfolioSummaryComponent', () => {
         { provide: UserService, useValue: { currentUser$: of({ org_user_id: 99 }) } },
         { provide: MatDialog, useValue: { open: dialogOpenSpy } },
         { provide: Router, useValue: { navigate: routerNavigateSpy } },
-        { provide: SnackBarService, useValue: { success: jasmine.createSpy('success'), alert: alertSpy } },
+        { provide: SnackBarService, useValue: { success: vi.fn().mockName('success'), alert: alertSpy } },
         { provide: DeploymentConfigService, useValue: { config$: deploymentConfigSubject.asObservable() } },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
       ],
@@ -230,19 +231,19 @@ describe('PortfolioSummaryComponent', () => {
       deploymentConfigSubject.next({ integrations: { salesforce: false, better: true } })
       orgSubject.next(mockOrganization)
       expect(verifyTokenSpy).not.toHaveBeenCalled()
-      expect(component.isLoggedIntoBbSalesforce).toBeFalse()
+      expect(component.isLoggedIntoBbSalesforce).toBe(false)
     })
 
     it('should set isLoggedIntoBbSalesforce true when token is valid', () => {
-      verifyTokenSpy.and.returnValue(of({ valid: true }))
+      verifyTokenSpy.mockReturnValue(of({ valid: true }))
       orgSubject.next(mockOrganization)
-      expect(component.isLoggedIntoBbSalesforce).toBeTrue()
+      expect(component.isLoggedIntoBbSalesforce).toBe(true)
     })
 
     it('should set isLoggedIntoBbSalesforce false when token is invalid', () => {
-      verifyTokenSpy.and.returnValue(of({ valid: false }))
+      verifyTokenSpy.mockReturnValue(of({ valid: false }))
       orgSubject.next(mockOrganization)
-      expect(component.isLoggedIntoBbSalesforce).toBeFalse()
+      expect(component.isLoggedIntoBbSalesforce).toBe(false)
     })
 
     it('should store the current organization', () => {
@@ -257,7 +258,7 @@ describe('PortfolioSummaryComponent', () => {
     it('should show why instead of redirecting when there is no login URL', () => {
       orgSubject.next(mockOrganization)
       const reason = 'Portfolio Salesforce Connection is not properly configured.'
-      getLoginUrlSpy.and.returnValue(of({ status: 'error', valid: false, response: reason }))
+      getLoginUrlSpy.mockReturnValue(of({ status: 'error', valid: false, response: reason }))
 
       component.loginToSalesforce()
 
@@ -338,8 +339,8 @@ describe('PortfolioSummaryComponent', () => {
     beforeEach(() => {
       orgSubject.next(mockOrganization)
       goalsSubject.next([mockGoal])
-      getPropertiesSpy.calls.reset()
-      getPortfolioSummarySpy.calls.reset()
+      getPropertiesSpy.mockClear()
+      getPortfolioSummarySpy.mockClear()
     })
 
     it('should set currentCycleGoal', () => {
@@ -376,7 +377,7 @@ describe('PortfolioSummaryComponent', () => {
         { id: 4, propertyview: 202, statuslabel: 10, goal: 1, name: 'Goal label', color: 'red', show_in_list: true },
         { id: 5, propertyview: 202, statuslabel: 12, goal: null, name: 'Unattached label', color: 'green', show_in_list: true },
       ]
-      listByCycleGoalSpy.and.returnValue(of(labels))
+      listByCycleGoalSpy.mockReturnValue(of(labels))
 
       component.selectCycleGoal(mockCycleGoal)
 
@@ -394,15 +395,15 @@ describe('PortfolioSummaryComponent', () => {
     beforeEach(() => {
       orgSubject.next(mockOrganization)
       goalsSubject.next([mockGoal])
-      dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) })
-      getPortfolioSummarySpy.calls.reset()
-      getPropertiesSpy.calls.reset()
+      dialogOpenSpy.mockReturnValue({ afterClosed: () => of(true) })
+      getPortfolioSummarySpy.mockClear()
+      getPropertiesSpy.mockClear()
     })
 
     it('passes the selected goal and refreshes summary and properties after checks', () => {
       component.runDataQualityChecks()
 
-      const dialogConfig = dialogOpenSpy.calls.mostRecent().args[1] as { data: { goalId: number } }
+      const dialogConfig = vi.mocked(dialogOpenSpy).mock.lastCall[1] as { data: { goalId: number } }
       expect(dialogConfig.data.goalId).toBe(mockGoal.id)
       expect(getPortfolioSummarySpy).toHaveBeenCalledWith(mockGoal.id, mockCycleGoal.id, mockOrganization.id)
       expect(getPropertiesSpy).toHaveBeenCalledWith(mockGoal.id, mockCycleGoal.id, mockOrganization.id, 1)
@@ -416,7 +417,7 @@ describe('PortfolioSummaryComponent', () => {
       orgSubject.next(mockOrganization)
       goalsSubject.next([mockGoal])
       component.propertiesPagination = mockPagination // num_pages: 3
-      getPropertiesSpy.calls.reset()
+      getPropertiesSpy.mockClear()
     })
 
     it('should load the requested page', () => {
@@ -457,7 +458,7 @@ describe('PortfolioSummaryComponent', () => {
 
     it('should remove the deleted cycle from currentGoal.cycle_goals', () => {
       component.openDeleteCycleGoal()
-      expect(component.currentGoal?.cycle_goals.some((cg) => cg.id === 10)).toBeFalse()
+      expect(component.currentGoal?.cycle_goals.some((cg) => cg.id === 10)).toBe(false)
     })
 
     it('should select the next remaining cycle after deletion', () => {
@@ -487,13 +488,13 @@ describe('PortfolioSummaryComponent', () => {
   describe('setEditingPartnerNote', () => {
     it('should enable the form when editing starts', () => {
       component.setEditingPartnerNote(true)
-      expect(component.partnerNoteForm.enabled).toBeTrue()
+      expect(component.partnerNoteForm.enabled).toBe(true)
     })
 
     it('should disable the form when editing ends', () => {
       component.partnerNoteForm.enable()
       component.setEditingPartnerNote(false)
-      expect(component.partnerNoteForm.enabled).toBeFalse()
+      expect(component.partnerNoteForm.enabled).toBe(false)
     })
   })
 
@@ -510,7 +511,7 @@ describe('PortfolioSummaryComponent', () => {
     })
 
     it('should update currentGoal.partner_note after save', () => {
-      editGoalSpy.and.returnValue(of({ ...mockGoal, partner_note: 'Updated note' }))
+      editGoalSpy.mockReturnValue(of({ ...mockGoal, partner_note: 'Updated note' }))
       component.savePartnerNote()
       expect(component.currentGoal?.partner_note).toBe('Updated note')
     })
@@ -518,7 +519,7 @@ describe('PortfolioSummaryComponent', () => {
     it('should disable the form after a successful save', () => {
       component.partnerNoteForm.enable()
       component.savePartnerNote()
-      expect(component.partnerNoteForm.enabled).toBeFalse()
+      expect(component.partnerNoteForm.enabled).toBe(false)
     })
 
     it('should do nothing when currentGoal is null', () => {
@@ -571,7 +572,7 @@ describe('PortfolioSummaryComponent', () => {
     it('should pass the current goal, cycle goal and organization to the dialog', () => {
       component.currentCycleGoal = mockCycleGoal
       component.reviewAndSyncToSalesforce()
-      const dialogData = (dialogOpenSpy.calls.mostRecent().args[1] as { data: { goal: Goal; currentCycleGoal: CycleGoal } }).data
+      const dialogData = (vi.mocked(dialogOpenSpy).mock.lastCall[1] as { data: { goal: Goal; currentCycleGoal: CycleGoal } }).data
       expect(dialogData.goal.id).toBe(1)
       expect(dialogData.currentCycleGoal.id).toBe(10)
     })
@@ -603,9 +604,9 @@ describe('PortfolioSummaryComponent', () => {
 
   describe('selectAllProperties / selectNoProperties', () => {
     const mockGridApi = {
-      deselectAll: jasmine.createSpy('deselectAll'),
-      getSelectedRows: jasmine.createSpy('getSelectedRows').and.returnValue([mockGoalProperty]),
-      forEachNode: jasmine.createSpy('forEachNode'),
+      deselectAll: vi.fn().mockName('deselectAll'),
+      getSelectedRows: vi.fn().mockName('getSelectedRows').mockReturnValue([mockGoalProperty]),
+      forEachNode: vi.fn().mockName('forEachNode'),
     }
 
     beforeEach(() => {
@@ -618,7 +619,7 @@ describe('PortfolioSummaryComponent', () => {
     })
 
     it('selectAllProperties should load all goal properties, not only the current page', () => {
-      getPropertyViewIdsSpy.and.returnValue(of([201, 202]))
+      getPropertyViewIdsSpy.mockReturnValue(of([201, 202]))
       component.selectAllProperties()
       expect(getPropertyViewIdsSpy).toHaveBeenCalledWith(mockGoal.id, mockCycleGoal.id, mockOrganization.id)
       expect(component.selectedPropertyViewIds).toEqual([201, 202])
@@ -638,7 +639,7 @@ describe('PortfolioSummaryComponent', () => {
     it('preserves selections from other pages when a row changes on this page', () => {
       component.selectedPropertyViewIds = [101]
       component.goalProperties = [{ ...mockGoalProperty, baseline_view_id: 201 }]
-      mockGridApi.getSelectedRows.and.returnValue([{ ...mockGoalProperty, baseline_view_id: 201 }])
+      mockGridApi.getSelectedRows.mockReturnValue([{ ...mockGoalProperty, baseline_view_id: 201 }])
 
       component.onPropertySelectionChanged({ source: 'checkboxSelected' } as SelectionChangedEvent)
 
@@ -646,8 +647,8 @@ describe('PortfolioSummaryComponent', () => {
     })
 
     it('treats the grid header select-all as a request to select across all pages', () => {
-      getPropertyViewIdsSpy.and.returnValue(of([201, 202]))
-      mockGridApi.getSelectedRows.and.returnValue([mockGoalProperty])
+      getPropertyViewIdsSpy.mockReturnValue(of([201, 202]))
+      mockGridApi.getSelectedRows.mockReturnValue([mockGoalProperty])
 
       component.onPropertySelectionChanged({ source: 'uiSelectAll' } as SelectionChangedEvent)
 
@@ -757,11 +758,11 @@ describe('PortfolioSummaryComponent', () => {
   describe('exportTable', () => {
     beforeEach(() => {
       // Keeps the download's deferred URL revoke from running after the spies are gone
-      jasmine.clock().install()
+      vi.useFakeTimers()
     })
 
     afterEach(() => {
-      jasmine.clock().uninstall()
+      vi.useRealTimers()
     })
 
     it('should not throw when goalSummaryData is empty', () => {
@@ -772,7 +773,7 @@ describe('PortfolioSummaryComponent', () => {
     })
 
     it('should not create a download when goalSummaryData is empty', () => {
-      const createElementSpy = spyOn(document, 'createElement').and.callThrough()
+      const createElementSpy = vi.spyOn(document, 'createElement')
       component.goalSummaryData = []
       component.exportTable()
       // createElement for <a> should NOT be called when data is empty
@@ -780,10 +781,10 @@ describe('PortfolioSummaryComponent', () => {
     })
 
     it('should trigger a download when data is present', () => {
-      const mockAnchor = { href: '', download: '', click: jasmine.createSpy('click') }
-      spyOn(document, 'createElement').and.returnValue(mockAnchor as unknown as HTMLElement)
-      spyOn(URL, 'createObjectURL').and.returnValue('blob:test')
-      spyOn(URL, 'revokeObjectURL')
+      const mockAnchor = { href: '', download: '', click: vi.fn().mockName('click') }
+      vi.spyOn(document, 'createElement').mockReturnValue(mockAnchor as unknown as HTMLElement)
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+      vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
       component.goalSummaryData = mockWeightedEUIs
       component.exportTable()
       expect(mockAnchor.click).toHaveBeenCalled()
@@ -791,12 +792,16 @@ describe('PortfolioSummaryComponent', () => {
     })
 
     it('should keep the columns and escape commas and quotes in cycle names', async () => {
-      spyOn(document, 'createElement').and.returnValue({ href: '', download: '', click: jasmine.createSpy('click') } as unknown as HTMLElement)
-      const createObjectURL = spyOn(URL, 'createObjectURL').and.returnValue('blob:test')
-      spyOn(URL, 'revokeObjectURL')
+      vi.spyOn(document, 'createElement').mockReturnValue({
+        href: '',
+        download: '',
+        click: vi.fn().mockName('click'),
+      } as unknown as HTMLElement)
+      const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+      vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
       component.goalSummaryData = [{ ...mockWeightedEUIs[1], 'Cycle Name': 'FY2024 "Q4", final' }]
       component.exportTable()
-      const [blob] = createObjectURL.calls.mostRecent().args as [Blob]
+      const [blob] = vi.mocked(createObjectURL).mock.lastCall as [Blob]
       expect(await blob.text()).toBe(
         ['"Cycle Name","Baseline?","EUI","Goal","Annual % Imp","Cumulative % Imp"', '"FY2024 ""Q4"", final","No","88.00","80","12","12"'].join('\n'),
       )
@@ -808,7 +813,7 @@ describe('PortfolioSummaryComponent', () => {
   describe('ngOnDestroy', () => {
     it('should complete the unsubscribeAll subject', () => {
       const ctx = component as unknown as { _unsubscribeAll$: { complete: () => void } }
-      const completeSpy = spyOn(ctx._unsubscribeAll$, 'complete')
+      const completeSpy = vi.spyOn(ctx._unsubscribeAll$, 'complete').mockReturnValue(undefined)
       component.ngOnDestroy()
       expect(completeSpy).toHaveBeenCalled()
     })

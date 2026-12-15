@@ -8,7 +8,7 @@ import { DocumentsGridComponent } from './documents-grid.component'
 
 describe('DocumentsGridComponent', () => {
   it('downloads documents with the media service', async () => {
-    const download = jasmine.createSpy('download').and.returnValue(of(undefined))
+    const download = vi.fn().mockName('download').mockReturnValue(of(undefined))
     await TestBed.configureTestingModule({
       imports: [DocumentsGridComponent],
       providers: [
@@ -27,6 +27,6 @@ describe('DocumentsGridComponent', () => {
     const data = { id: 4, file: '/api/v3/media/inventory_documents/plan_ab12.pdf', filename: 'plan.pdf' }
     component.onCellClicked({ colDef: { field: 'actions' }, data, event: { target } } as unknown as CellClickedEvent)
 
-    expect(download).toHaveBeenCalledOnceWith('/api/v3/media/inventory_documents/plan_ab12.pdf', 'plan.pdf')
+    expect(download).toHaveBeenCalledExactlyOnceWith('/api/v3/media/inventory_documents/plan_ab12.pdf', 'plan.pdf')
   })
 })

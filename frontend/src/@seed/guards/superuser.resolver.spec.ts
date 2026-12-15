@@ -17,7 +17,7 @@ describe('superuserResolver', () => {
   }
 
   it('lets a superuser in', async () => {
-    expect(await firstValueFrom(resolver(of({ is_superuser: true })))).toBeTrue()
+    expect(await firstValueFrom(resolver(of({ is_superuser: true })))).toBe(true)
   })
 
   it('sends anyone else to the page it is given', async () => {
@@ -35,6 +35,6 @@ describe('superuserResolver', () => {
     expect(resolved).toBeUndefined()
 
     currentUser$.next({ is_superuser: true })
-    expect(resolved).toBeTrue()
+    expect(resolved).toBe(true)
   })
 })

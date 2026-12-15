@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import type { RowClassParams } from 'ag-grid-community'
 import { BehaviorSubject, of, ReplaySubject } from 'rxjs'
+import type { Mock } from 'vitest'
 import type { Column, FacilitiesPlan, FacilitiesPlanRun, FacilitiesPlanRunProperty, SerializedColumn } from '@seed/api'
 import { ColumnService, FacilitiesPlanRunService, FacilitiesPlanService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
@@ -132,8 +133,8 @@ describe('FacilitiesPlanComponent', () => {
   let facilitiesPlans$: BehaviorSubject<FacilitiesPlan[]>
   let facilitiesPlanRuns$: BehaviorSubject<FacilitiesPlanRun[]>
 
-  let getPropertiesSpy: jasmine.Spy
-  let runSpy: jasmine.Spy
+  let getPropertiesSpy: Mock
+  let runSpy: Mock
 
   beforeEach(async () => {
     orgId$ = new ReplaySubject<number>(1)
@@ -141,31 +142,31 @@ describe('FacilitiesPlanComponent', () => {
     facilitiesPlans$ = new BehaviorSubject([mockPlan])
     facilitiesPlanRuns$ = new BehaviorSubject([] as FacilitiesPlanRun[])
 
-    getPropertiesSpy = jasmine.createSpy('getProperties').and.returnValue(of(mockPropertiesResponse))
-    runSpy = jasmine.createSpy('run').and.returnValue(of({ status: 'success' }))
+    getPropertiesSpy = vi.fn().mockName('getProperties').mockReturnValue(of(mockPropertiesResponse))
+    runSpy = vi.fn().mockName('run').mockReturnValue(of({ status: 'success' }))
 
     await TestBed.configureTestingModule({
       imports: [FacilitiesPlanComponent],
       providers: [
         {
           provide: FacilitiesPlanService,
-          useValue: { facilitiesPlans$: facilitiesPlans$.asObservable(), list: jasmine.createSpy('list') },
+          useValue: { facilitiesPlans$: facilitiesPlans$.asObservable(), list: vi.fn().mockName('list') },
         },
         {
           provide: FacilitiesPlanRunService,
           useValue: {
             facilitiesPlanRuns$: facilitiesPlanRuns$.asObservable(),
-            list: jasmine.createSpy('list'),
+            list: vi.fn().mockName('list'),
             getProperties: getPropertiesSpy,
             run: runSpy,
-            export: jasmine.createSpy('export').and.returnValue(of(new Blob())),
-            getAllIds: jasmine.createSpy('getAllIds').and.returnValue(of({ ids: [] })),
+            export: vi.fn().mockName('export').mockReturnValue(of(new Blob())),
+            getAllIds: vi.fn().mockName('getAllIds').mockReturnValue(of({ ids: [] })),
           },
         },
         { provide: UserService, useValue: { currentOrganizationId$: orgId$.asObservable() } },
         { provide: ColumnService, useValue: { propertyColumns$: new BehaviorSubject<Column[]>([]).asObservable() } },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
-        { provide: MatDialog, useValue: { open: jasmine.createSpy('open').and.returnValue({ afterClosed: () => of(null) }) } },
+        { provide: MatDialog, useValue: { open: vi.fn().mockName('open').mockReturnValue({ afterClosed: () => of(null) }) } },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
@@ -266,19 +267,19 @@ describe('FacilitiesPlanComponent', () => {
 
     it('should NOT set isLoading during data load (only calculatePlan should trigger it)', () => {
       // isLoading starts false, and _refreshGrid should not flip it
-      expect(component.isLoading).toBeFalse()
+      expect(component.isLoading).toBe(false)
     })
 
     it('should set isLoading true while calculatePlan is running', () => {
       // Override run spy to not complete immediately so we can inspect mid-flight state
-      runSpy.and.returnValue(new BehaviorSubject(null).asObservable())
+      runSpy.mockReturnValue(new BehaviorSubject(null).asObservable())
       component.calculatePlan()
-      expect(component.isLoading).toBeTrue()
+      expect(component.isLoading).toBe(true)
     })
 
     it('should call getProperties again when calculatePlan completes', () => {
-      getPropertiesSpy.calls.reset()
-      runSpy.and.returnValue(of({ status: 'success' }))
+      getPropertiesSpy.mockClear()
+      runSpy.mockReturnValue(of({ status: 'success' }))
       component.calculatePlan()
       expect(getPropertiesSpy).toHaveBeenCalledTimes(1)
     })
@@ -295,44 +296,44 @@ describe('FacilitiesPlanComponent', () => {
 
     it('should return false when currentRun is null', () => {
       component.currentRun = null
-      expect(rule()(makeParams(50))).toBeFalse()
+      expect(rule()(makeParams(50))).toBe(false)
     })
 
     it('should return false when run has not been calculated (run_at is null)', () => {
       component.currentRun = mockRun // run_at: null
-      expect(rule()(makeParams(50))).toBeFalse()
+      expect(rule()(makeParams(50))).toBe(false)
     })
 
     it('should return false when running_percentage is null', () => {
       component.currentRun = mockRunAfterCalculate
-      expect(rule()(makeParams(null))).toBeFalse()
+      expect(rule()(makeParams(null))).toBe(false)
     })
 
     it('should return false when running_percentage is undefined', () => {
       component.currentRun = mockRunAfterCalculate
-      expect(rule()(makeParams(undefined))).toBeFalse()
+      expect(rule()(makeParams(undefined))).toBe(false)
     })
 
     it('should return true when running_percentage is within the plan threshold', () => {
       component.currentRun = mockRunAfterCalculate // run_at set
       // running_percentage(40) <= energy_running_sum_percentage(80) → in plan
-      expect(rule()(makeParams(40))).toBeTrue()
+      expect(rule()(makeParams(40))).toBe(true)
     })
 
     it('should return true when running_percentage equals the threshold exactly', () => {
       component.currentRun = mockRunAfterCalculate
-      expect(rule()(makeParams(80))).toBeTrue()
+      expect(rule()(makeParams(80))).toBe(true)
     })
 
     it('should return false when running_percentage exceeds the plan threshold', () => {
       component.currentRun = mockRunAfterCalculate
       // running_percentage(90) > energy_running_sum_percentage(80) → outside plan
-      expect(rule()(makeParams(90))).toBeFalse()
+      expect(rule()(makeParams(90))).toBe(false)
     })
 
     it('should return false when the plan is not found', () => {
       component.currentRun = { ...mockRunAfterCalculate, facilities_plan: 999 } // no plan with id 999
-      expect(rule()(makeParams(40))).toBeFalse()
+      expect(rule()(makeParams(40))).toBe(false)
     })
   })
 

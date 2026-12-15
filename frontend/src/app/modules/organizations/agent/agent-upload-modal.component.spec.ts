@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { NEVER, Subject, throwError } from 'rxjs'
+import type { Mock, MockedObject } from 'vitest'
 import type { AgentDefaultKnowledge, AgentKnowledgeSource } from '@seed/api'
 import { AgentService } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -23,30 +24,30 @@ const defaults: AgentDefaultKnowledge[] = [
 describe('isAgentUploadFile', () => {
   it('accepts the files the agent reads, whatever the case', () => {
     for (const name of ['trm.pdf', 'notes.TXT', 'guide.md', 'measures.json', 'measures.CSV']) {
-      expect(isAgentUploadFile(name)).withContext(name).toBeTrue()
+      expect(isAgentUploadFile(name), name).toBe(true)
     }
   })
 
   it('rejects other files', () => {
     for (const name of ['setup.exe', 'sheet.xlsx', 'pdf', 'trm.pdf.zip']) {
-      expect(isAgentUploadFile(name)).withContext(name).toBeFalse()
+      expect(isAgentUploadFile(name), name).toBe(false)
     }
   })
 })
 
 describe('AgentUploadModalComponent', () => {
   let component: AgentUploadModalComponent
-  let agentService: jasmine.SpyObj<AgentService>
-  let dialogRef: jasmine.SpyObj<MatDialogRef<AgentUploadModalComponent>>
+  let agentService: MockedObject<AgentService>
+  let dialogRef: MockedObject<MatDialogRef<AgentUploadModalComponent>>
   let upload$: Subject<HttpEvent<AgentKnowledgeSource>>
 
   const pdf = new File(['content'], 'trm.pdf', { type: 'application/pdf' })
 
   beforeEach(() => {
     upload$ = new Subject<HttpEvent<AgentKnowledgeSource>>()
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['uploadKnowledge'])
-    agentService.uploadKnowledge.and.returnValue(upload$)
-    dialogRef = jasmine.createSpyObj<MatDialogRef<AgentUploadModalComponent>>('MatDialogRef', ['close'])
+    agentService = { uploadKnowledge: vi.fn().mockName('AgentService.uploadKnowledge') } as unknown as MockedObject<AgentService>
+    agentService.uploadKnowledge.mockReturnValue(upload$)
+    dialogRef = { close: vi.fn().mockName('MatDialogRef.close') } as unknown as MockedObject<MatDialogRef<AgentUploadModalComponent>>
     TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
       providers: [
@@ -80,19 +81,19 @@ describe('AgentUploadModalComponent', () => {
     component.form.setValue({ kind: 'trm', name: '  My TRM  ' })
 
     component.upload()
-    expect(agentService.uploadKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, file: pdf, kind: 'trm', name: 'My TRM' })
-    expect(component.uploading()).toBeTrue()
-    expect(component.form.disabled).toBeTrue()
+    expect(agentService.uploadKnowledge).toHaveBeenCalledExactlyOnceWith({ orgId: 1, file: pdf, kind: 'trm', name: 'My TRM' })
+    expect(component.uploading()).toBe(true)
+    expect(component.form.disabled).toBe(true)
 
     upload$.next({ type: HttpEventType.UploadProgress, loaded: 25, total: 100 })
     expect(component.progress()).toBe(25)
-    expect(component.processing()).toBeFalse()
+    expect(component.processing()).toBe(false)
 
     upload$.next({ type: HttpEventType.UploadProgress, loaded: 100, total: 100 })
-    expect(component.processing()).toBeTrue()
+    expect(component.processing()).toBe(true)
 
     upload$.next(new HttpResponse({ status: 201, body: created }))
-    expect(dialogRef.close).toHaveBeenCalledOnceWith(created)
+    expect(dialogRef.close).toHaveBeenCalledExactlyOnceWith(created)
   })
 
   it("doesn't upload again while uploading", () => {
@@ -111,8 +112,8 @@ describe('AgentUploadModalComponent', () => {
     upload$.error(new HttpErrorResponse({ status: 400, error: { status: 'error', message: 'The file has no text' } }))
 
     expect(component.error()).toBe('The file has no text')
-    expect(component.uploading()).toBeFalse()
-    expect(component.form.enabled).toBeTrue()
+    expect(component.uploading()).toBe(false)
+    expect(component.form.enabled).toBe(true)
     expect(dialogRef.close).not.toHaveBeenCalled()
   })
 
@@ -128,21 +129,21 @@ describe('AgentUploadModalComponent', () => {
   it('cancels an upload by closing', () => {
     component.selectFile(fileList(pdf))
     component.upload()
-    expect(upload$.observed).toBeTrue()
+    expect(upload$.observed).toBe(true)
 
     component.close()
 
-    expect(upload$.observed).toBeFalse()
-    expect(dialogRef.close).toHaveBeenCalledOnceWith()
+    expect(upload$.observed).toBe(false)
+    expect(dialogRef.close).toHaveBeenCalledExactlyOnceWith()
   })
 })
 
 describe('AgentUploadModalComponent adding documents', () => {
   let fixture: ComponentFixture<AgentUploadModalComponent>
   let component: AgentUploadModalComponent
-  let agentService: jasmine.SpyObj<AgentService>
-  let dialogRef: jasmine.SpyObj<MatDialogRef<AgentUploadModalComponent>>
-  let changed: jasmine.Spy
+  let agentService: MockedObject<AgentService>
+  let dialogRef: MockedObject<MatDialogRef<AgentUploadModalComponent>>
+  let changed: Mock
 
   const element = () => fixture.nativeElement as HTMLElement
   const text = () => element().textContent.replace(/\s+/g, ' ')
@@ -174,11 +175,16 @@ describe('AgentUploadModalComponent adding documents', () => {
   }
 
   beforeEach(() => {
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['addDefaultKnowledge', 'uploadKnowledge'])
+    agentService = {
+      addDefaultKnowledge: vi.fn().mockName('AgentService.addDefaultKnowledge'),
+      uploadKnowledge: vi.fn().mockName('AgentService.uploadKnowledge'),
+    } as unknown as MockedObject<AgentService>
     // The dialog's header waits for it to open
-    dialogRef = jasmine.createSpyObj<MatDialogRef<AgentUploadModalComponent>>('MatDialogRef', ['close', 'afterOpened'])
-    dialogRef.afterOpened.and.returnValue(NEVER)
-    changed = jasmine.createSpy('changed')
+    dialogRef = {
+      close: vi.fn().mockName('MatDialogRef.close'),
+      afterOpened: vi.fn().mockName('MatDialogRef.afterOpened').mockReturnValue(NEVER),
+    } as unknown as MockedObject<MatDialogRef<AgentUploadModalComponent>>
+    changed = vi.fn().mockName('changed')
   })
 
   it('says what adding does, and then offers the default documents or an upload of your own', async () => {
@@ -187,7 +193,10 @@ describe('AgentUploadModalComponent adding documents', () => {
     expect(element().querySelector('h2').textContent).toContain('Add documents')
     expect(text()).toContain('Documents you add become the reference library of this organization')
     expect(text()).toContain('copied into this organization only')
-    expect([...element().querySelectorAll('h3')].map((heading) => heading.textContent.trim())).toEqual(['Default documents', 'Upload your own'])
+    expect([...element().querySelectorAll('h3')].map((heading) => heading.textContent.trim())).toEqual([
+      'Default documents',
+      'Upload your own',
+    ])
   })
 
   it('lists each default document with its kind and description, and whether it is added', async () => {
@@ -198,21 +207,21 @@ describe('AgentUploadModalComponent adding documents', () => {
     expect(text()).toContain('Measures of the TKBL.')
     expect(text()).toContain('New York technical reference manual.')
     expect(labelled('Add ESTCP TKBL').textContent.trim()).toBe('Add')
-    expect(labelled('Add ESTCP TKBL').disabled).toBeFalse()
+    expect(labelled('Add ESTCP TKBL').disabled).toBe(false)
     expect(labelled('NYS TRM v13 is added').textContent.trim()).toBe('Added')
-    expect(labelled('NYS TRM v13 is added').disabled).toBeTrue()
+    expect(labelled('NYS TRM v13 is added').disabled).toBe(true)
   })
 
   it('adds a default document, which then shows as added, and tells the page, leaving the dialog open for more', async () => {
     const added = new Subject<{ queued: AgentKnowledgeSource[]; skipped: string[] }>()
-    agentService.addDefaultKnowledge.and.returnValue(added)
+    agentService.addDefaultKnowledge.mockReturnValue(added)
     await open()
 
     labelled('Add ESTCP TKBL').click()
     fixture.detectChanges()
-    expect(agentService.addDefaultKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, keys: ['tkbl'] })
+    expect(agentService.addDefaultKnowledge).toHaveBeenCalledExactlyOnceWith({ orgId: 1, keys: ['tkbl'] })
     // Not twice while it is added
-    expect(labelled('Add ESTCP TKBL').disabled).toBeTrue()
+    expect(labelled('Add ESTCP TKBL').disabled).toBe(true)
     expect(changed).not.toHaveBeenCalled()
 
     added.next({ queued: [], skipped: [] })
@@ -225,14 +234,14 @@ describe('AgentUploadModalComponent adding documents', () => {
   })
 
   it('leaves a default document that could not be added, which the service reports, to try again', async () => {
-    agentService.addDefaultKnowledge.and.returnValue(throwError(() => new Error('Error adding reference data')))
+    agentService.addDefaultKnowledge.mockReturnValue(throwError(() => new Error('Error adding reference data')))
     await open()
 
     labelled('Add ESTCP TKBL').click()
     fixture.detectChanges()
 
     expect(changed).not.toHaveBeenCalled()
-    expect(labelled('Add ESTCP TKBL').disabled).toBeFalse()
+    expect(labelled('Add ESTCP TKBL').disabled).toBe(false)
   })
 
   it('offers no default documents when the organization has none, only the upload', async () => {
@@ -251,6 +260,6 @@ describe('AgentUploadModalComponent adding documents', () => {
       ['trm', 'TRM'],
       ['other', 'Other'],
     ])
-    expect([...element().querySelectorAll('button')].find((item) => item.textContent.trim() === 'Upload').disabled).toBeTrue()
+    expect([...element().querySelectorAll('button')].find((item) => item.textContent.trim() === 'Upload').disabled).toBe(true)
   })
 })

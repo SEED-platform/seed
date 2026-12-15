@@ -11,7 +11,9 @@ import {
   toAgentAdminTotals,
 } from './agent-admin.utils'
 
-const organization = (overrides: Partial<AgentAdminOrganization> & Pick<AgentAdminOrganization, 'id' | 'name'>): AgentAdminOrganization => ({
+const organization = (
+  overrides: Partial<AgentAdminOrganization> & Pick<AgentAdminOrganization, 'id' | 'name'>,
+): AgentAdminOrganization => ({
   parent_org_id: null,
   agent_enabled: true,
   agent_admin_disabled: false,
@@ -60,7 +62,7 @@ describe('toAgentAdminRow', () => {
       tokens: 0,
     })
 
-    expect(toAgentAdminRow(empty)).toEqual(jasmine.objectContaining({ enabled: false, embeddedFraction: null }))
+    expect(toAgentAdminRow(empty)).toEqual(expect.objectContaining({ enabled: false, embeddedFraction: null }))
   })
 })
 
@@ -164,7 +166,7 @@ describe('agentTokenUserLabel', () => {
 
   it('is the system for work without a user or an email', () => {
     expect(agentTokenUserLabel({ user_id: null, name: null, email: null })).toEqual({ system: true, name: '', email: null })
-    expect(agentTokenUserLabel({ user_id: null, name: null, email: 'gone@example.com' }).system).toBeFalse()
+    expect(agentTokenUserLabel({ user_id: null, name: null, email: 'gone@example.com' }).system).toBe(false)
     expect(agentTokenUserLabel({ user_id: 3, name: null, email: null })).toEqual({ system: false, name: '#3', email: null })
   })
 })

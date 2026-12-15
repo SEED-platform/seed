@@ -54,12 +54,12 @@ describe('AgentMessageComponent sources', () => {
 
   it("opens a reference's excerpt from its citation", () => {
     const citation = [...element().querySelectorAll<HTMLButtonElement>('button[aria-label]')].find((button) => button.textContent.trim() === '[3]')
-    expect(component.isExpanded(3)).toBeFalse()
+    expect(component.isExpanded(3)).toBe(false)
 
     citation.click()
     fixture.detectChanges()
 
-    expect(component.isExpanded(3)).toBeTrue()
+    expect(component.isExpanded(3)).toBe(true)
     expect(header(3).getAttribute('aria-expanded')).toBe('true')
     expect(element().textContent).toContain('Savings of a high-efficiency boiler.')
   })

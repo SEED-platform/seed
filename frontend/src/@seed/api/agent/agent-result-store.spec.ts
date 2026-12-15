@@ -53,13 +53,16 @@ describe('agent result store', () => {
     for (const stored of ['not json', '{"cycleId":2}', '{"cycleId":2,"viewIds":["a"],"shown":{},"before":{}}', 'null', '[1,2]']) {
       sessionStorage.setItem('agent_result_3', stored)
 
-      expect(recallAgentResult(3)).withContext(stored).toBeNull()
+      expect(recallAgentResult(3), stored).toBeNull()
     }
   })
 
   it('does nothing when the browser will not store', () => {
-    spyOn(Storage.prototype, 'setItem').and.throwError('blocked')
-    spyOn(Storage.prototype, 'getItem').and.throwError('blocked')
+    const blocked = () => {
+      throw new Error('blocked')
+    }
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
 
     expect(() => {
       rememberAgentResult(3, result)

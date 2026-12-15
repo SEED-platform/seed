@@ -70,7 +70,7 @@ describe('HistoryGridComponent', () => {
 
     const valueColumns = component.columnDefs.filter(({ field }) => field === 'state' || field === 'import.csv')
     expect(valueColumns.length).toBe(2)
-    expect(valueColumns.every(({ cellDataType }) => cellDataType === false)).toBeTrue()
+    expect(valueColumns.every(({ cellDataType }) => cellDataType === false)).toBe(true)
   })
 
   it("shows extra data and derived columns' values", () => {
@@ -79,7 +79,7 @@ describe('HistoryGridComponent', () => {
 
     expect(component.rowData.map(({ state }) => state)).toEqual(['Store', -3])
     expect(component.rowData[1]['import.csv']).toBe(4)
-    expect(component.rowData[1].changed).toBeTrue()
+    expect(component.rowData[1].changed).toBe(true)
   })
 
   it('identifies derived columns by ID when different tables have the same column name', () => {

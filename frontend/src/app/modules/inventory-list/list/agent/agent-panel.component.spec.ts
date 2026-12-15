@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { By } from '@angular/platform-browser'
 import { Subject } from 'rxjs'
+import type { MockedObject } from 'vitest'
 import type { AgentEvent, AgentResult } from '@seed/api'
 import { AgentService } from '@seed/api'
 import { AgentChatComponent } from '@seed/components'
@@ -25,7 +26,7 @@ const result: AgentResult = {
 describe('AgentPanelComponent', () => {
   let fixture: ComponentFixture<AgentPanelComponent>
   let component: AgentPanelComponent
-  let agentService: jasmine.SpyObj<AgentService>
+  let agentService: MockedObject<AgentService>
   let answer: Subject<AgentEvent>
 
   const element = () => fixture.nativeElement as HTMLElement
@@ -43,10 +44,14 @@ describe('AgentPanelComponent', () => {
 
   beforeEach(async () => {
     answer = new Subject<AgentEvent>()
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['askInventory'])
-    agentService.askInventory.and.returnValue(answer)
+    agentService = { askInventory: vi.fn().mockName('AgentService.askInventory') } as unknown as MockedObject<AgentService>
+    agentService.askInventory.mockReturnValue(answer)
     await TestBed.configureTestingModule({
-      imports: [AgentPanelComponent, MatIconTestingModule, getTranslocoTestingModule({ '{{count}} of {{total}} properties match': '{{count}} of {{total}} properties match', Close: 'Close' })],
+      imports: [
+        AgentPanelComponent,
+        MatIconTestingModule,
+        getTranslocoTestingModule({ '{{count}} of {{total}} properties match': '{{count}} of {{total}} properties match', Close: 'Close' }),
+      ],
       providers: [{ provide: AgentService, useValue: agentService }],
     }).compileComponents()
 
@@ -61,7 +66,7 @@ describe('AgentPanelComponent', () => {
     const history = [{ role: 'user' as const, content: 'Earlier' }]
     component.ask({ question: 'Which are large?', history }).subscribe()
 
-    expect(agentService.askInventory).toHaveBeenCalledOnceWith({ orgId: 1, cycleId: 5, question: 'Which are large?', history })
+    expect(agentService.askInventory).toHaveBeenCalledExactlyOnceWith({ orgId: 1, cycleId: 5, question: 'Which are large?', history })
   })
 
   it('offers example questions', () => {
@@ -138,7 +143,7 @@ describe('AgentPanelComponent', () => {
       expect(element().textContent).toContain('Mentions of “boiler” or “boilers” in elements, recorded measures or documents')
       button('Apply to grid').click()
 
-      expect(applied[0]).toEqual(jasmine.objectContaining({ exact: false, filter_model: {}, view_ids: [1, 2, 3] }))
+      expect(applied[0]).toEqual(expect.objectContaining({ exact: false, filter_model: {}, view_ids: [1, 2, 3] }))
     })
 
     it('is not there without evidence, or for a result that has none', () => {
@@ -185,7 +190,7 @@ describe('AgentPanelComponent', () => {
   it("can't apply the result of another cycle than the grid shows", () => {
     askAndAnswer({ cycle_id: 4 })
 
-    expect(button('Apply to grid').disabled).toBeTrue()
+    expect(button('Apply to grid').disabled).toBe(true)
     expect(element().textContent).toContain('This result is for a different cycle')
   })
 

@@ -62,8 +62,8 @@ describe('toAdminOrganizationRow', () => {
 describe('orgNameExists', () => {
   it('matches existing names case-insensitively, ignoring surrounding spaces', () => {
     const orgs = [{ name: 'City of Example' }]
-    expect(orgNameExists(orgs, '  city of example ')).toBeTrue()
-    expect(orgNameExists(orgs, 'City of Elsewhere')).toBeFalse()
+    expect(orgNameExists(orgs, '  city of example ')).toBe(true)
+    expect(orgNameExists(orgs, 'City of Elsewhere')).toBe(false)
   })
 })
 

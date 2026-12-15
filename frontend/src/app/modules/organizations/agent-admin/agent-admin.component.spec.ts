@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { provideRouter } from '@angular/router'
 import { NEVER, of, Subject, throwError } from 'rxjs'
+import type { MockedObject } from 'vitest'
 import type { AgentAdminOrganization, AgentAdminUsage, AgentTokenSpent, AgentTokenUsage } from '@seed/api'
 import { AgentService } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -105,7 +106,7 @@ const tokenUsage: AgentTokenUsage = {
 describe('AgentAdminComponent', () => {
   let fixture: ComponentFixture<AgentAdminComponent>
   let component: AgentAdminComponent
-  let agentService: jasmine.SpyObj<AgentService>
+  let agentService: MockedObject<AgentService>
 
   const element = () => fixture.nativeElement as HTMLElement
   const rowNames = () => [...element().querySelectorAll('tr[mat-row] td:first-child')].map((cell) => cell.textContent.trim())
@@ -123,12 +124,17 @@ describe('AgentAdminComponent', () => {
   }
 
   beforeEach(async () => {
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminUsage', 'getTokenUsage', 'getAdminConfig', 'setBudget'])
+    agentService = {
+      getAdminUsage: vi.fn().mockName('AgentService.getAdminUsage'),
+      getTokenUsage: vi.fn().mockName('AgentService.getTokenUsage'),
+      getAdminConfig: vi.fn().mockName('AgentService.getAdminConfig'),
+      setBudget: vi.fn().mockName('AgentService.setBudget'),
+    } as unknown as MockedObject<AgentService>
     // The server panel's specs are its own
-    agentService.getAdminConfig.and.returnValue(NEVER)
-    agentService.getAdminUsage.and.returnValue(of(usage))
+    agentService.getAdminConfig.mockReturnValue(NEVER)
+    agentService.getAdminUsage.mockReturnValue(of(usage))
     // The size table's specs don't need the tokens, which stay loading
-    agentService.getTokenUsage.and.returnValue(NEVER)
+    agentService.getTokenUsage.mockReturnValue(NEVER)
     await TestBed.configureTestingModule({
       imports: [
         AgentAdminComponent,
@@ -158,18 +164,18 @@ describe('AgentAdminComponent', () => {
     expect(element().textContent).toContain('85,000 of 100,000')
     expect(element().textContent).toContain('no limit')
 
-    agentService.setBudget.and.returnValue(of({}))
-    agentService.getAdminUsage.calls.reset()
-    const open = spyOn(MatDialog.prototype, 'open').and.returnValue({ afterClosed: () => of(250_000) } as MatDialogRef<unknown>)
+    agentService.setBudget.mockReturnValue(of({}))
+    agentService.getAdminUsage.mockClear()
+    const open = vi.spyOn(MatDialog.prototype, 'open').mockReturnValue({ afterClosed: () => of(250_000) } as MatDialogRef<unknown>)
     component.editBudget(component.rows()[1])
 
     expect(open).toHaveBeenCalled()
-    expect(agentService.setBudget).toHaveBeenCalledOnceWith({ organizationId: 3, budget: 250_000 })
+    expect(agentService.setBudget).toHaveBeenCalledExactlyOnceWith({ organizationId: 3, budget: 250_000 })
   })
 
   it('leaves the budget when the dialog is cancelled', () => {
     create()
-    spyOn(MatDialog.prototype, 'open').and.returnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>)
+    vi.spyOn(MatDialog.prototype, 'open').mockReturnValue({ afterClosed: () => of(undefined) } as MatDialogRef<unknown>)
     component.editBudget(component.rows()[0])
     expect(agentService.setBudget).not.toHaveBeenCalled()
   })
@@ -180,7 +186,7 @@ describe('AgentAdminComponent', () => {
     expect(footer()).toContain('Total (3 organizations)')
     expect(footer()).toContain('1,286,567')
     expect(footer()).toContain('80%')
-    expect(component.totals()).toEqual(jasmine.objectContaining({ libraryTokens: 1_283_567, documentTokens: 3000, tokens: 1_286_567 }))
+    expect(component.totals()).toEqual(expect.objectContaining({ libraryTokens: 1_283_567, documentTokens: 3000, tokens: 1_286_567 }))
   })
 
   it('sorts by a column, which a second click reverses', () => {
@@ -197,13 +203,13 @@ describe('AgentAdminComponent', () => {
   })
 
   it('says when the usage could not be loaded, and loads it again when asked', () => {
-    agentService.getAdminUsage.and.returnValue(throwError(() => new Error('Forbidden')))
+    agentService.getAdminUsage.mockReturnValue(throwError(() => new Error('Forbidden')))
     create()
 
     expect(element().textContent).toContain('The agent usage could not be loaded.')
     expect(element().querySelector('tr[mat-row]')).toBeNull()
 
-    agentService.getAdminUsage.and.returnValue(of(usage))
+    agentService.getAdminUsage.mockReturnValue(of(usage))
     const retry = [...element().querySelectorAll('button')].find((button) => button.textContent.trim() === 'Retry')
     retry.click()
     fixture.detectChanges()
@@ -213,7 +219,7 @@ describe('AgentAdminComponent', () => {
   })
 
   it('says when there are no organizations', () => {
-    agentService.getAdminUsage.and.returnValue(of({ ...usage, organizations: [], embedding_model: null }))
+    agentService.getAdminUsage.mockReturnValue(of({ ...usage, organizations: [], embedding_model: null }))
     create()
 
     expect(element().textContent).toContain('No organizations found.')
@@ -223,7 +229,8 @@ describe('AgentAdminComponent', () => {
   describe('token usage', () => {
     const ESTIMATE = 'were estimated from text length because the model server did not report tokens'
     const section = () => element().querySelector('section[aria-labelledby="agent-token-usage-heading"]')
-    const table = (name: 'organizations' | 'users' | 'features') => element().querySelector(`table[aria-labelledby="agent-token-${name}-heading"]`)
+    const table = (name: 'organizations' | 'users' | 'features') =>
+      element().querySelector(`table[aria-labelledby="agent-token-${name}-heading"]`)
     const rows = (name: 'organizations' | 'users' | 'features') => [...table(name).querySelectorAll('tr[mat-row]')]
     const text = (node: Element) => node.textContent.replace(/\s+/g, ' ').trim()
     const cells = (row: Element) => [...row.querySelectorAll('td')].map(text).join(' ')
@@ -245,17 +252,17 @@ describe('AgentAdminComponent', () => {
     }
 
     beforeEach(() => {
-      agentService.getTokenUsage.and.returnValue(of(tokenUsage))
+      agentService.getTokenUsage.mockReturnValue(of(tokenUsage))
     })
 
     it('shows the tokens in total, by organization, by user and by kind of request, an organization without use too', () => {
       create()
 
-      expect(agentService.getTokenUsage).toHaveBeenCalledOnceWith(30)
+      expect(agentService.getTokenUsage).toHaveBeenCalledExactlyOnceWith(30)
       expect(text(section().querySelector('dl'))).toMatch(/Total tokens\s*≈ 1,234,567/)
       expect(rows('organizations').map(cells)).toEqual([
-        jasmine.stringMatching(/^Busy 2 12 1,000,000 200,000 34,567 ≈ 1,234,567 2026-04-\d\d \d\d:\d\d$/),
-        jasmine.stringMatching(/^Quiet\s*Agent: Off 0 0 0 0 0 0 —None$/),
+        expect.stringMatching(/^Busy 2 12 1,000,000 200,000 34,567 ≈ 1,234,567 2026-04-\d\d \d\d:\d\d$/),
+        expect.stringMatching(/^Quiet\s*Agent: Off 0 0 0 0 0 0 —None$/),
       ])
       expect(rows('users').map((row) => [...row.querySelectorAll('td:nth-child(2) div')].map(text))).toEqual([
         ['Ada Lovelace', 'ada@example.com'],
@@ -277,7 +284,7 @@ describe('AgentAdminComponent', () => {
       expect(rows('organizations')[0].querySelector('[role="img"]').getAttribute('aria-label')).toBe(`2 of 12 requests ${ESTIMATE}`)
       expect(section().textContent).toContain('≈ = some tokens are estimated')
 
-      agentService.getTokenUsage.and.returnValue(of({ ...tokenUsage, totals: { ...tokenUsage.totals, estimated_requests: 0 } }))
+      agentService.getTokenUsage.mockReturnValue(of({ ...tokenUsage, totals: { ...tokenUsage.totals, estimated_requests: 0 } }))
       component.loadTokens()
       fixture.detectChanges()
       expect(section().textContent).not.toContain('≈ = some tokens are estimated')
@@ -309,17 +316,19 @@ describe('AgentAdminComponent', () => {
       expect(agentService.getTokenUsage).toHaveBeenCalledWith(null)
 
       await choose('Last 7 days')
-      expect(agentService.getTokenUsage.calls.allArgs()).toEqual([[30], [null], [7]])
+      expect(agentService.getTokenUsage.mock.calls).toEqual([[30], [null], [7]])
     })
 
     it('ignores the slower answer for the period before', () => {
       const slow$ = new Subject<AgentTokenUsage>()
-      agentService.getTokenUsage.and.returnValues(slow$, of({ ...tokenUsage, totals: spent(), organizations: [], users: [], features: [] }))
+      agentService.getTokenUsage
+        .mockReturnValueOnce(slow$)
+        .mockReturnValueOnce(of({ ...tokenUsage, totals: spent(), organizations: [], users: [], features: [] }))
       create()
 
       component.onPeriodChange('all-time')
       fixture.detectChanges()
-      expect(slow$.observed).toBeFalse()
+      expect(slow$.observed).toBe(false)
 
       slow$.next(tokenUsage)
       fixture.detectChanges()
@@ -329,13 +338,13 @@ describe('AgentAdminComponent', () => {
     })
 
     it('says when the tokens could not be loaded and loads them again when asked, with the sizes still shown', () => {
-      agentService.getTokenUsage.and.returnValue(throwError(() => new Error('Not found')))
+      agentService.getTokenUsage.mockReturnValue(throwError(() => new Error('Not found')))
       create()
 
       expect(section().querySelector('[role="alert"]').textContent).toContain('The token usage could not be loaded.')
       expect(rowNames()).toEqual(['Large', 'Medium', 'Small'])
 
-      agentService.getTokenUsage.and.returnValue(of(tokenUsage))
+      agentService.getTokenUsage.mockReturnValue(of(tokenUsage))
       const retry = [...section().querySelectorAll('button')].find((button) => button.textContent.trim() === 'Retry')
       retry.click()
       fixture.detectChanges()

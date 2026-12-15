@@ -3,23 +3,24 @@ import cspellESLintPluginRecommended from '@cspell/eslint-plugin/recommended'
 import eslint from '@eslint/js'
 import stylistic from '@stylistic/eslint-plugin'
 import angular from 'angular-eslint'
-import github from 'eslint-plugin-github'
-import importPlugin from 'eslint-plugin-import'
+import { defineConfig } from 'eslint/config'
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
+import { importX } from 'eslint-plugin-import-x'
 // import perfectionist from 'eslint-plugin-perfectionist'
 import unusedImports from 'eslint-plugin-unused-imports'
 import tseslint from 'typescript-eslint'
 
-export default tseslint.config(
+export default defineConfig(
   cspellESLintPluginRecommended,
   {
     files: ['**/*.ts', '**/*.mts'],
     extends: [
       eslint.configs.recommended,
-      ...tseslint.configs.strictTypeChecked,
-      ...tseslint.configs.stylisticTypeChecked,
-      ...angular.configs.tsRecommended,
-      importPlugin.flatConfigs.recommended,
-      importPlugin.flatConfigs.typescript,
+      tseslint.configs.strictTypeChecked,
+      tseslint.configs.stylisticTypeChecked,
+      angular.configs.tsRecommended,
+      importX.flatConfigs.recommended,
+      importX.flatConfigs.typescript,
       stylistic.configs.customize({
         arrowParens: true,
         braceStyle: '1tbs',
@@ -37,14 +38,12 @@ export default tseslint.config(
       },
     },
     plugins: {
-      github,
       'unused-imports': unusedImports,
     },
     settings: {
-      'import/resolver': {
-        typescript: true,
-        node: true,
-      },
+      'import-x/resolver-next': [
+        createTypeScriptImportResolver({ project: import.meta.dirname }),
+      ],
     },
     processor: angular.processInlineTemplates,
     rules: {
@@ -108,16 +107,13 @@ export default tseslint.config(
       '@typescript-eslint/restrict-template-expressions': ['error', {
         allowNumber: true,
       }],
-      'github/array-foreach': 'error',
-      'import/no-deprecated': 'error',
-      'import/no-empty-named-blocks': 'error',
-      'import/no-extraneous-dependencies': 'error',
-      'import/no-mutable-exports': 'error',
-      'import/no-unused-modules': 'error',
-      'import/no-useless-path-segments': ['error', {
+      'import-x/no-empty-named-blocks': 'error',
+      'import-x/no-extraneous-dependencies': 'error',
+      'import-x/no-mutable-exports': 'error',
+      'import-x/no-useless-path-segments': ['error', {
         noUselessIndex: true,
       }],
-      'import/order': ['error', {
+      'import-x/order': ['error', {
         alphabetize: {
           order: 'asc',
           orderImportKind: 'asc',
@@ -134,12 +130,16 @@ export default tseslint.config(
         ],
         'newlines-between': 'never',
       }],
+      'no-restricted-syntax': ['error', {
+        selector: "CallExpression[callee.property.name='forEach']",
+        message: 'Prefer for...of instead of Array.forEach',
+      }],
       'no-sequences': ['error', {
         allowInParentheses: false,
       }],
       'object-shorthand': 'error',
       'prefer-template': 'error',
-      'semi-style': ['error', 'first'],
+      '@stylistic/semi-style': ['error', 'first'],
       'sort-imports': ['error', {
         ignoreCase: true,
         ignoreDeclarationSort: true,
@@ -155,7 +155,6 @@ export default tseslint.config(
       // Material, CDK, forms, and ag-grid APIs document (e.g., `dialog.open(Component, { data })`).
       '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
       'camelcase': 'off',
-      'import/no-cycle': 'off',
     },
   },
   {
@@ -193,8 +192,8 @@ export default tseslint.config(
   {
     files: ['**/*.html'],
     extends: [
-      ...angular.configs.templateRecommended,
-      ...angular.configs.templateAccessibility,
+      angular.configs.templateRecommended,
+      angular.configs.templateAccessibility,
     ],
     rules: {
       '@angular-eslint/template/prefer-control-flow': 'error',

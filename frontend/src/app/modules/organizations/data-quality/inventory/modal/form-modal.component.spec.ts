@@ -9,8 +9,8 @@ const column = (overrides: Partial<Column>): Column => ({ derived_column: null, 
 
 describe('FormModalComponent (data quality inventory rule)', () => {
   const setup = async (rule: Rule | null = null) => {
-    const postRule = jasmine.createSpy('postRule').and.returnValue(of({}))
-    const putRule = jasmine.createSpy('putRule').and.returnValue(of({}))
+    const postRule = vi.fn().mockName('postRule').mockReturnValue(of({}))
+    const putRule = vi.fn().mockName('putRule').mockReturnValue(of({}))
     const columns = [
       column({ column_name: 'site_eui', display_name: 'Site EUI' }),
       column({ column_name: 'EUI Target Dif', display_name: 'EUI Target Dif', derived_column: 7 }),
@@ -23,7 +23,7 @@ describe('FormModalComponent (data quality inventory rule)', () => {
           provide: MAT_DIALOG_DATA,
           useValue: { rule, orgId: 1, columns$: of(columns), tableName: 'PropertyState', currentRules: [] },
         },
-        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: MatDialogRef, useValue: { close: vi.fn().mockName('close') } },
         { provide: DataQualityService, useValue: { postRule, putRule } },
         { provide: LabelService, useValue: { labels$: of([]) } },
       ],
@@ -45,8 +45,8 @@ describe('FormModalComponent (data quality inventory rule)', () => {
     const { component, postRule } = await setup()
     component.form.patchValue({ field: 'EUI Target Dif', condition: 'range', data_type: 0, max: 0, severity: 2, status_label: 3 })
     component.onSubmit()
-    const { rule } = postRule.calls.mostRecent().args[0] as { rule: Rule }
-    expect(rule.for_derived_column).toBeTrue()
+    const { rule } = vi.mocked(postRule).mock.lastCall[0] as { rule: Rule }
+    expect(rule.for_derived_column).toBe(true)
   })
 
   it('clears the flag when an existing derived rule is moved to a regular column', async () => {
@@ -54,7 +54,7 @@ describe('FormModalComponent (data quality inventory rule)', () => {
     const { component, putRule } = await setup(existing)
     component.form.patchValue({ field: 'site_eui' })
     component.onSubmit()
-    const { rule } = putRule.calls.mostRecent().args[0] as { rule: Rule }
-    expect(rule.for_derived_column).toBeFalse()
+    const { rule } = vi.mocked(putRule).mock.lastCall[0] as { rule: Rule }
+    expect(rule.for_derived_column).toBe(false)
   })
 })

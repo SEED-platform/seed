@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output
 import { Router } from '@angular/router'
 import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { CellClickedEvent, CellKeyDownEvent, ColDef, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
+import type { CellClickedEvent, CellKeyDownEvent, ColDef, ColumnState, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
 import { map } from 'rxjs'
 import type { CurrentUser, Label, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
@@ -17,6 +17,20 @@ import { InventoryLabelHeaderComponent } from './label-header.component'
 
 const SHORTCUT_COLUMN_WIDTH = 34
 const SHORTCUT_COLUMN_PADDING = { paddingLeft: '0', paddingRight: '0' }
+
+// The shortcut columns the server sorts by (as `sorts` of the inventory request), with their headings
+export const SORTABLE_SHORTCUT_COLUMNS: Record<string, string> = {
+  merged_indicator: 'Merged',
+  meters_exist_indicator: 'Meters',
+  notes_count: 'Notes',
+  groups_indicator: 'Groups',
+}
+
+// Whether the grid sorts by a shortcut column, as tax lots have no meters to sort by
+export const isSortableShortcut = (field: string, type: InventoryType): boolean => {
+  if (field === 'meters_exist_indicator') return type === 'properties'
+  return Object.hasOwn(SORTABLE_SHORTCUT_COLUMNS, field)
+}
 
 type ShortcutAction = 'detail' | 'notes' | 'meters'
 
@@ -65,7 +79,8 @@ export const serverFilterColDef = (filterType?: string): ServerFilterColDef => {
   return structuredClone(SERVER_FILTERS[type])
 }
 
-type ApiColumnContext = { filterType?: string }
+// The API's column context: its filter type, and whether it's a derived column (see `CellHeaderMenuComponent`)
+type ApiColumnContext = { filterType?: string; derived?: boolean }
 
 @Component({
   selector: 'seed-inventory-grid',
@@ -255,10 +270,16 @@ export class InventoryGridComponent implements OnChanges {
   getShortcutColumns(): ColDef[] {
     const shortcutColumns = [
       this.buildInfoCell(),
-      this.buildShortcutColumn('merged_indicator', 'Merged', SHORTCUT_COLUMN_WIDTH, 'merge'),
-      this.buildShortcutColumn('meters_exist_indicator', 'Meters', SHORTCUT_COLUMN_WIDTH, 'bolt', 'meters'),
-      this.buildShortcutColumn('notes_count', 'Notes', SHORTCUT_COLUMN_WIDTH, 'mode_comment', 'notes'),
-      this.buildShortcutColumn('groups_indicator', 'Groups', SHORTCUT_COLUMN_WIDTH, 'workspaces'),
+      this.buildShortcutColumn('merged_indicator', SORTABLE_SHORTCUT_COLUMNS.merged_indicator, SHORTCUT_COLUMN_WIDTH, 'merge'),
+      this.buildShortcutColumn(
+        'meters_exist_indicator',
+        SORTABLE_SHORTCUT_COLUMNS.meters_exist_indicator,
+        SHORTCUT_COLUMN_WIDTH,
+        'bolt',
+        'meters',
+      ),
+      this.buildShortcutColumn('notes_count', SORTABLE_SHORTCUT_COLUMNS.notes_count, SHORTCUT_COLUMN_WIDTH, 'mode_comment', 'notes'),
+      this.buildShortcutColumn('groups_indicator', SORTABLE_SHORTCUT_COLUMNS.groups_indicator, SHORTCUT_COLUMN_WIDTH, 'workspaces'),
       this.buildLabelsCell(),
     ]
     // Pin shortcuts so user-pinned columns land after them in the pinned area. Their renderers show their values, which
@@ -283,7 +304,7 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   buildShortcutColumn(field: string, headerName: string, maxWidth: number, icon: string, action: string = null): ColDef {
-    return {
+    const column: ColDef = {
       field,
       headerName,
       headerTooltip: headerName,
@@ -299,6 +320,16 @@ export class InventoryGridComponent implements OnChanges {
       cellClass: 'overflow-hidden',
       cellRenderer: ({ value }) => this.actionRenderer({ value, icon, action, label: headerName }),
     }
+    if (!isSortableShortcut(field, this.type)) return column
+
+    // The records that have it first, then last, and then as they were
+    column.sortable = true
+    column.sortingOrder = ['desc', 'asc', null]
+    /*
+     * The saved sort (e.g., after a reload), or none: the grid keeps a column's sort when its new def has none, and
+     * these columns are the same for every organization's settings
+     */
+    return { ...column, ...this._savedSort(field) }
   }
 
   buildInfoCell() {
@@ -341,6 +372,10 @@ export class InventoryGridComponent implements OnChanges {
       field: 'labels',
       headerName: 'Labels',
       width: SHORTCUT_COLUMN_WIDTH,
+      // The collapsed width must be the minimum: ag-grid ignores a resize below the minimum, which defaults to 36, so the
+      // column would stay open when it is collapsed. It is also left out of auto-sizing, which would size it to its icon.
+      minWidth: SHORTCUT_COLUMN_WIDTH,
+      suppressAutoSize: true,
       filter: false,
       sortable: false,
       suppressMovable: true,
@@ -390,15 +425,17 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   /*
-   * ascending sorts formatted as 'column_id'
-   * descending sorts formatted as '-column_id'
+   * The sorts in the order they apply (e.g., as a multi-sort added them), rather than the columns' order:
+   * ascending sorts formatted as 'column_id', and descending sorts as '-column_id'
    */
   getSorts() {
-    const sorts = this.gridApi
+    // As the grid orders them, with any that have no index (e.g., restored ones) last, in the columns' order
+    const order = ({ sortIndex }: ColumnState) => sortIndex ?? Number.MAX_SAFE_INTEGER
+    return this.gridApi
       .getColumnState()
       .filter((col) => col.sort)
+      .sort((a, b) => order(a) - order(b))
       .map((col) => `${col.sort === 'desc' ? '-' : ''}${col.colId}`)
-    return sorts
   }
 
   onFilterSortChange() {
@@ -414,6 +451,14 @@ export class InventoryGridComponent implements OnChanges {
   getShownLabels(labelIds: number[]): Label[] {
     if (!labelIds?.length) return []
     return labelIds.map((id) => this.labelMap[id]).filter((label) => label?.show_in_list)
+  }
+
+  // The user's saved sort of a shortcut column, which the settings save as the field or its negative, in their order
+  private _savedSort(field: string): Pick<ColDef, 'sort' | 'sortIndex'> {
+    const sorts = this.userSettings?.sorts?.[this.type] ?? []
+    const sortIndex = sorts.findIndex((sort) => sort.replace(/^-/, '') === field)
+    if (sortIndex === -1) return { sort: null, sortIndex: null }
+    return { sort: sorts[sortIndex].startsWith('-') ? 'desc' : 'asc', sortIndex }
   }
 
   private _syncSelectedRows(): void {

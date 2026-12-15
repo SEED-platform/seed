@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import type { Observable } from 'rxjs'
 import { Subject } from 'rxjs'
+import type { Mock } from 'vitest'
 import type { AgentEvent } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { AgentChatRequest } from './agent-chat.component'
@@ -61,8 +62,8 @@ describe('AgentChatComponent', () => {
       ['user', 'What boiler?'],
       ['assistant', ''],
     ])
-    expect(component.streaming()).toBeTrue()
-    expect(component.question.disabled).toBeTrue()
+    expect(component.streaming()).toBe(true)
+    expect(component.question.disabled).toBe(true)
     expect(component.question.value).toBe('')
 
     emit({ type: 'status', text: 'Searching: boiler' })
@@ -75,8 +76,8 @@ describe('AgentChatComponent', () => {
     expect(component.statusText()).toBe('')
 
     emit({ type: 'done' })
-    expect(component.streaming()).toBeFalse()
-    expect(component.question.enabled).toBeTrue()
+    expect(component.streaming()).toBe(false)
+    expect(component.question.enabled).toBe(true)
   })
 
   it('shows an error event in the conversation', () => {
@@ -85,7 +86,7 @@ describe('AgentChatComponent', () => {
 
     expect(component.messages()[1].error).toBe('The language model is not reachable')
     expect(text()).toContain('The language model is not reachable')
-    expect(component.streaming()).toBeFalse()
+    expect(component.streaming()).toBe(false)
   })
 
   it('sends only non-empty questions, one at a time', () => {
@@ -107,7 +108,7 @@ describe('AgentChatComponent', () => {
     const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
     textarea.dispatchEvent(enter)
     expect(requests.map(({ question }) => question)).toEqual(['Hello?'])
-    expect(enter.defaultPrevented).toBeTrue()
+    expect(enter.defaultPrevented).toBe(true)
   })
 
   it('sends the answered questions as history, the latest few', () => {
@@ -139,14 +140,14 @@ describe('AgentChatComponent', () => {
   it('stops an answer, keeping its text, and cancels the request', () => {
     component.send('Long one')
     emit({ type: 'token', text: 'Partial' })
-    expect(answers.at(-1).observed).toBeTrue()
+    expect(answers.at(-1).observed).toBe(true)
 
     component.stop()
     fixture.detectChanges()
 
-    expect(answers.at(-1).observed).toBeFalse()
-    expect(component.streaming()).toBeFalse()
-    expect(component.messages()[1]).toEqual(jasmine.objectContaining({ text: 'Partial', stopped: true, done: true }))
+    expect(answers.at(-1).observed).toBe(false)
+    expect(component.streaming()).toBe(false)
+    expect(component.messages()[1]).toEqual(expect.objectContaining({ text: 'Partial', stopped: true, done: true }))
     expect(text()).toContain('Stopped')
   })
 
@@ -157,15 +158,15 @@ describe('AgentChatComponent', () => {
       component.send('Second')
       emit({ type: 'token', text: 'Partial' })
       const inFlight = answers.at(-1)
-      expect(inFlight.observed).toBeTrue()
+      expect(inFlight.observed).toBe(true)
 
       component.reset()
       fixture.detectChanges()
 
-      expect(inFlight.observed).toBeFalse()
+      expect(inFlight.observed).toBe(false)
       expect(component.messages()).toEqual([])
-      expect(component.streaming()).toBeFalse()
-      expect(component.question.enabled).toBeTrue()
+      expect(component.streaming()).toBe(false)
+      expect(component.question.enabled).toBe(true)
 
       component.send('Third')
       expect(requests.at(-1)).toEqual({ question: 'Third', history: [] })
@@ -191,7 +192,7 @@ describe('AgentChatComponent', () => {
       fixture.detectChanges()
 
       expect(component.messages().map(({ text: content }) => content)).toEqual(['Second', ''])
-      expect(component.streaming()).toBeTrue()
+      expect(component.streaming()).toBe(true)
     })
   })
 
@@ -218,18 +219,21 @@ describe('AgentChatComponent', () => {
 
   describe('actions', () => {
     const REPORT = 'Recommend energy efficiency measures'
-    let advise: jasmine.Spy<(request: AgentChatRequest) => Subject<AgentEvent>>
+    let advise: Mock<(request: AgentChatRequest) => Subject<AgentEvent>>
     let reports: Subject<AgentEvent>[]
 
     const actionButton = () => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === REPORT)
 
     beforeEach(() => {
       reports = []
-      advise = jasmine.createSpy('advise').and.callFake(() => {
-        const stream = new Subject<AgentEvent>()
-        reports.push(stream)
-        return stream
-      })
+      advise = vi
+        .fn<(request: AgentChatRequest) => Subject<AgentEvent>>()
+        .mockName('advise')
+        .mockImplementation(() => {
+          const stream = new Subject<AgentEvent>()
+          reports.push(stream)
+          return stream
+        })
       fixture.componentRef.setInput('actions', [{ label: REPORT, ask: advise }])
       fixture.detectChanges()
     })
@@ -240,7 +244,7 @@ describe('AgentChatComponent', () => {
 
       // Not the chat's own request
       expect(requests).toEqual([])
-      expect(advise).toHaveBeenCalledOnceWith({ question: REPORT, history: [] })
+      expect(advise).toHaveBeenCalledExactlyOnceWith({ question: REPORT, history: [] })
       expect(component.messages().map(({ role, text: content }) => [role, content])).toEqual([
         ['user', REPORT],
         ['assistant', ''],
@@ -254,23 +258,23 @@ describe('AgentChatComponent', () => {
     })
 
     it('is disabled while an answer streams, like Send, and then enabled again', () => {
-      expect(actionButton().disabled).toBeFalse()
+      expect(actionButton().disabled).toBe(false)
 
       component.send('A question')
       fixture.detectChanges()
-      expect(actionButton().disabled).toBeTrue()
+      expect(actionButton().disabled).toBe(true)
       component.runAction({ action: { label: REPORT, ask: advise }, text: REPORT })
       expect(advise).not.toHaveBeenCalled()
 
       emit({ type: 'done' })
-      expect(actionButton().disabled).toBeFalse()
+      expect(actionButton().disabled).toBe(false)
     })
 
     it('is disabled when the agent is not available', () => {
       fixture.componentRef.setInput('disabled', true)
       fixture.detectChanges()
 
-      expect(actionButton().disabled).toBeTrue()
+      expect(actionButton().disabled).toBe(true)
     })
 
     it("shows the report's error", () => {
@@ -279,7 +283,7 @@ describe('AgentChatComponent', () => {
       fixture.detectChanges()
 
       expect(component.messages()[1].error).toBe('The agent is not available')
-      expect(component.streaming()).toBeFalse()
+      expect(component.streaming()).toBe(false)
     })
   })
 
@@ -289,7 +293,7 @@ describe('AgentChatComponent', () => {
     component.send('Hello')
 
     expect(requests).toEqual([])
-    expect(component.canSend()).toBeFalse()
+    expect(component.canSend()).toBe(false)
   })
 })
 

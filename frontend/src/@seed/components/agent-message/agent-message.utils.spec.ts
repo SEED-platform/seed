@@ -135,7 +135,7 @@ describe('createAgentTextParser', () => {
   it('gives the same blocks as parsing the whole text, at every point while the answer streams', () => {
     const parse = createAgentTextParser()
     for (let length = 0; length <= answer.length; length++) {
-      expect(parse(answer.slice(0, length))).withContext(`after ${length} characters`).toEqual(parseAgentText(answer.slice(0, length)))
+      expect(parse(answer.slice(0, length)), `after ${length} characters`).toEqual(parseAgentText(answer.slice(0, length)))
     }
   })
 

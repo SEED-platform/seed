@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core'
-import { MockApiHandler } from '@seed/mock-api/index'
+import { MockApiHandler } from '@seed/mock-api'
 import type { MockApiMethods } from './mock-api.types'
 
 @Injectable({ providedIn: 'root' })

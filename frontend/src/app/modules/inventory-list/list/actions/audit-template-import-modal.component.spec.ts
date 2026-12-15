@@ -3,18 +3,19 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { of, throwError } from 'rxjs'
+import type { Mock } from 'vitest'
 import type { Cycle, Organization, ProgressResponse } from '@seed/api'
 import { AuditTemplateService } from '@seed/api'
 import { UploaderService } from '@seed/services'
 import { AuditTemplateImportModalComponent } from './audit-template-import-modal.component'
 
 describe('AuditTemplateImportModalComponent', () => {
-  let batchGetCitySubmissionXml: jasmine.Spy
+  let batchGetCitySubmissionXml: Mock
   let progress$: Observable<ProgressResponse | null>
-  let close: jasmine.Spy
+  let close: Mock
 
   const create = (viewIds: number[] = []) => {
-    close = jasmine.createSpy('close')
+    close = vi.fn().mockName('close')
     TestBed.configureTestingModule({
       providers: [
         {
@@ -31,7 +32,7 @@ describe('AuditTemplateImportModalComponent', () => {
   }
 
   beforeEach(() => {
-    batchGetCitySubmissionXml = jasmine.createSpy('batchGetCitySubmissionXml').and.returnValue(of({ progress_key: 'k' }))
+    batchGetCitySubmissionXml = vi.fn().mockName('batchGetCitySubmissionXml').mockReturnValue(of({ progress_key: 'k' }))
   })
 
   it('imports every property with no default cycle unless one is chosen, then shows the results', () => {
@@ -41,7 +42,7 @@ describe('AuditTemplateImportModalComponent', () => {
 
     component.onSubmit()
 
-    expect(batchGetCitySubmissionXml).toHaveBeenCalledOnceWith(1, [], null)
+    expect(batchGetCitySubmissionXml).toHaveBeenCalledExactlyOnceWith(1, [], null)
     expect(component.step).toBe('results')
     expect(component.result).toEqual(result)
     expect(component.errorMessage).toBe('')
@@ -54,13 +55,13 @@ describe('AuditTemplateImportModalComponent', () => {
 
     component.onSubmit()
 
-    expect(batchGetCitySubmissionXml).toHaveBeenCalledOnceWith(1, [5], 3)
+    expect(batchGetCitySubmissionXml).toHaveBeenCalledExactlyOnceWith(1, [5], 3)
     expect(component.step).toBe('results')
     expect(component.errorMessage).toBe('Invalid Audit Template credentials')
   })
 
   it('shows a general error when the import cannot be started', () => {
-    batchGetCitySubmissionXml.and.returnValue(throwError(() => new Error('400')))
+    batchGetCitySubmissionXml.mockReturnValue(throwError(() => new Error('400')))
     const component = create()
 
     component.onSubmit()
@@ -75,6 +76,6 @@ describe('AuditTemplateImportModalComponent', () => {
     component.onSubmit()
     component.close()
 
-    expect(close).toHaveBeenCalledOnceWith(true)
+    expect(close).toHaveBeenCalledExactlyOnceWith(true)
   })
 })

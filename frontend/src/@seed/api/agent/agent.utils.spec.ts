@@ -105,7 +105,7 @@ describe('applyAgentEvent', () => {
 
     expect(turn.text).toBe('The boiler [1].')
     expect(turn.status).toBe('')
-    expect(turn.done).toBeFalse()
+    expect(turn.done).toBe(false)
   })
 
   it('keeps sources and the result without its event type', () => {
@@ -115,7 +115,7 @@ describe('applyAgentEvent', () => {
 
     expect(turn.sources).toEqual(sources)
     expect(turn.result).toEqual({ ...result, evidence: [] })
-    expect(turn.done).toBeTrue()
+    expect(turn.done).toBe(true)
   })
 
   it('keeps the evidence of a result, of why properties matched', () => {
@@ -131,7 +131,7 @@ describe('applyAgentEvent', () => {
     const { view_ids: _viewIds, filter_model: _filterModel, interpretation: _interpretation, ...partial } = resultEvent
     const turn = apply([partial as AgentEvent])
 
-    expect(turn.result).toEqual(jasmine.objectContaining({ view_ids: [], filter_model: {}, interpretation: [], evidence: [], count: 2 }))
+    expect(turn.result).toEqual(expect.objectContaining({ view_ids: [], filter_model: {}, interpretation: [], evidence: [], count: 2 }))
   })
 
   it('ends an answer with an error, keeping its text', () => {
@@ -140,7 +140,7 @@ describe('applyAgentEvent', () => {
       { type: 'error', message: 'The model stopped' },
     ])
 
-    expect(turn).toEqual(jasmine.objectContaining({ text: 'Partial', error: 'The model stopped', done: true }))
+    expect(turn).toEqual(expect.objectContaining({ text: 'Partial', error: 'The model stopped', done: true }))
   })
 
   it('leaves the answer as it is for the advisor findings, which come with the report', () => {
@@ -157,7 +157,7 @@ describe('applyAgentEvent', () => {
 
     expect(parseAgentEventLine(JSON.stringify(advisor))).toEqual(advisor)
     expect(apply([{ type: 'token', text: 'Report' }, advisor, { type: 'done' }])).toEqual(
-      jasmine.objectContaining({ text: 'Report', done: true, error: null }),
+      expect.objectContaining({ text: 'Report', done: true, error: null }),
     )
   })
 
@@ -174,9 +174,9 @@ describe('agentHasPendingSources', () => {
   }
 
   it('is whether a source is still being indexed', () => {
-    expect(agentHasPendingSources(config())).toBeFalse()
-    expect(agentHasPendingSources(config('indexed', 'failed'))).toBeFalse()
-    expect(agentHasPendingSources(config('indexed', 'pending'))).toBeTrue()
+    expect(agentHasPendingSources(config())).toBe(false)
+    expect(agentHasPendingSources(config('indexed', 'failed'))).toBe(false)
+    expect(agentHasPendingSources(config('indexed', 'pending'))).toBe(true)
   })
 })
 
@@ -189,34 +189,34 @@ describe('agentIsIndexing', () => {
   it('is while a source is pending', () => {
     const pending = config(source(1, { status: 'pending' }))
 
-    expect(agentIsIndexing({ previous: null, current: pending })).toBeTrue()
-    expect(agentIsIndexing({ previous: pending, current: pending })).toBeTrue()
+    expect(agentIsIndexing({ previous: null, current: pending })).toBe(true)
+    expect(agentIsIndexing({ previous: pending, current: pending })).toBe(true)
   })
 
   it('is while the contexts of a source are being embedded, which only a later check shows', () => {
     const embedded = (count: number) => config(source(1, { embedded_contexts: count }))
 
-    expect(agentIsIndexing({ previous: embedded(20), current: embedded(60) })).toBeTrue()
-    expect(agentIsIndexing({ previous: embedded(60), current: embedded(60) })).toBeFalse()
+    expect(agentIsIndexing({ previous: embedded(20), current: embedded(60) })).toBe(true)
+    expect(agentIsIndexing({ previous: embedded(60), current: embedded(60) })).toBe(false)
     // Not before a check to compare with, unless some contexts are not embedded
-    expect(agentIsIndexing({ previous: null, current: embedded(60) })).toBeTrue()
-    expect(agentIsIndexing({ previous: null, current: embedded(100) })).toBeFalse()
+    expect(agentIsIndexing({ previous: null, current: embedded(60) })).toBe(true)
+    expect(agentIsIndexing({ previous: null, current: embedded(100) })).toBe(false)
   })
 
   it('is once more when a source finishes, or a new one is there', () => {
     const pending = config(source(1, { status: 'pending', contexts: 0, embedded_contexts: 0 }))
 
-    expect(agentIsIndexing({ previous: pending, current: config(source(1)) })).toBeTrue()
-    expect(agentIsIndexing({ previous: config(source(1)), current: config(source(1), source(2)) })).toBeTrue()
+    expect(agentIsIndexing({ previous: pending, current: config(source(1)) })).toBe(true)
+    expect(agentIsIndexing({ previous: config(source(1)), current: config(source(1), source(2)) })).toBe(true)
   })
 
   it('is not when nothing changed, or a source went away or failed', () => {
     const failed = config(source(1, { status: 'failed', contexts: 0, embedded_contexts: 0 }))
 
-    expect(agentIsIndexing({ previous: config(source(1), source(2)), current: config(source(1)) })).toBeFalse()
-    expect(agentIsIndexing({ previous: failed, current: failed })).toBeFalse()
-    expect(agentIsIndexing({ previous: null, current: failed })).toBeFalse()
-    expect(agentIsIndexing({ previous: null, current: config() })).toBeFalse()
+    expect(agentIsIndexing({ previous: config(source(1), source(2)), current: config(source(1)) })).toBe(false)
+    expect(agentIsIndexing({ previous: failed, current: failed })).toBe(false)
+    expect(agentIsIndexing({ previous: null, current: failed })).toBe(false)
+    expect(agentIsIndexing({ previous: null, current: config() })).toBe(false)
   })
 })
 
@@ -249,11 +249,11 @@ describe('agentErrorMessage', () => {
 describe('agentFeatureOn', () => {
   it('is on when the agent is, unless the owner switched that part off', () => {
     const features = { property_questions: true, inventory_questions: false, efficiency_advice: true }
-    expect(agentFeatureOn({ enabled: true, features }, 'property_questions')).toBeTrue()
-    expect(agentFeatureOn({ enabled: true, features }, 'inventory_questions')).toBeFalse()
+    expect(agentFeatureOn({ enabled: true, features }, 'property_questions')).toBe(true)
+    expect(agentFeatureOn({ enabled: true, features }, 'inventory_questions')).toBe(false)
     // An older server says nothing of features, so all are on
-    expect(agentFeatureOn({ enabled: true }, 'inventory_questions')).toBeTrue()
-    expect(agentFeatureOn({ enabled: false, features }, 'property_questions')).toBeFalse()
-    expect(agentFeatureOn(undefined, 'property_questions')).toBeFalse()
+    expect(agentFeatureOn({ enabled: true }, 'inventory_questions')).toBe(true)
+    expect(agentFeatureOn({ enabled: false, features }, 'property_questions')).toBe(false)
+    expect(agentFeatureOn(undefined, 'property_questions')).toBe(false)
   })
 })

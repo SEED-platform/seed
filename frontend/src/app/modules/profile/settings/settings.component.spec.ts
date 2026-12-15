@@ -2,6 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, of, throwError } from 'rxjs'
+import type { Mock } from 'vitest'
 import type { CurrentUser, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
@@ -14,8 +15,8 @@ describe('ProfileSettingsComponent', () => {
   let currentUser: CurrentUser
   let scheme$: BehaviorSubject<'dark' | 'light'>
   let configChanges: { scheme: 'auto' | 'dark' | 'light' }[]
-  let updateOrganizationUser: jasmine.Spy
-  let showSuccess: jasmine.Spy
+  let updateOrganizationUser: Mock
+  let showSuccess: Mock
 
   beforeEach(async () => {
     currentUser = {
@@ -26,12 +27,15 @@ describe('ProfileSettingsComponent', () => {
     } as CurrentUser
     scheme$ = new BehaviorSubject<'dark' | 'light'>('light')
     configChanges = []
-    updateOrganizationUser = jasmine
-      .createSpy('updateOrganizationUser')
-      .and.callFake((_orgUserId: number, _orgId: number, settings: OrganizationUserSettings): Observable<OrganizationUserResponse> => {
-        return of({ data: { settings }, status: 'success' } as OrganizationUserResponse)
-      })
-    showSuccess = jasmine.createSpy('success')
+    updateOrganizationUser = vi
+      .fn()
+      .mockName('updateOrganizationUser')
+      .mockImplementation(
+        (_orgUserId: number, _orgId: number, settings: OrganizationUserSettings): Observable<OrganizationUserResponse> => {
+          return of({ data: { settings }, status: 'success' } as OrganizationUserResponse)
+        },
+      )
+    showSuccess = vi.fn().mockName('success')
 
     await TestBed.configureTestingModule({
       imports: [ProfileSettingsComponent],
@@ -67,20 +71,20 @@ describe('ProfileSettingsComponent', () => {
     component.setScheme('dark')
 
     expect(configChanges).toEqual([{ scheme: 'dark' }])
-    expect(updateOrganizationUser).toHaveBeenCalledOnceWith(3, 2, { colorScheme: 'dark' })
+    expect(updateOrganizationUser).toHaveBeenCalledExactlyOnceWith(3, 2, { colorScheme: 'dark' })
     expect(currentUser.settings.colorScheme).toBe('dark')
-    expect(showSuccess).toHaveBeenCalledOnceWith('Changes Saved')
-    expect(component.saving).toBeFalse()
+    expect(showSuccess).toHaveBeenCalledExactlyOnceWith('Changes Saved')
+    expect(component.saving).toBe(false)
   })
 
   it('restores the previous scheme when persistence fails', () => {
-    updateOrganizationUser.and.returnValue(throwError(() => new Error('Save failed')))
+    updateOrganizationUser.mockReturnValue(throwError(() => new Error('Save failed')))
 
     component.setScheme('dark')
 
     expect(configChanges).toEqual([{ scheme: 'dark' }, { scheme: 'light' }])
     expect(currentUser.settings.colorScheme).toBe('light')
-    expect(component.saving).toBeFalse()
+    expect(component.saving).toBe(false)
   })
 
   it('does not save an already-persisted scheme again', () => {

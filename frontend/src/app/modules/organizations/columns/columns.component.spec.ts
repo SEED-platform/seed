@@ -18,14 +18,14 @@ describe('ColumnsComponent', () => {
   it('falls back to the section title when no child route matches', () => {
     const component = setup('/organizations/columns')
     expect(component.pageTitle).toBe('Columns')
-    expect(component.useTabs).toBeFalse()
+    expect(component.useTabs).toBe(false)
     expect(component.helpComponent).toBeNull()
   })
 
   it('uses the matching child page info', () => {
     const component = setup('/organizations/columns/geocoding/taxlots')
     expect(component.pageTitle).toBe('Geocoding')
-    expect(component.useTabs).toBeTrue()
+    expect(component.useTabs).toBe(true)
     expect(component.helpComponent).toBe(ColumnGeocodingHelpComponent)
   })
 })

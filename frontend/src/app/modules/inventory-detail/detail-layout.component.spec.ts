@@ -41,7 +41,13 @@ describe('DetailLayoutComponent navigation', () => {
   })
 
   it('does not link to the agent for tax lots', () => {
-    expect(titles(menu({ type: 'taxlots', agentEnabled: true }))).toEqual(['Detail', 'Column Detail Profiles', 'Cross Cycles', 'Notes', 'UBIDs'])
+    expect(titles(menu({ type: 'taxlots', agentEnabled: true }))).toEqual([
+      'Detail',
+      'Column Detail Profiles',
+      'Cross Cycles',
+      'Notes',
+      'UBIDs',
+    ])
   })
 })
 
@@ -66,7 +72,7 @@ describe('DetailLayoutComponent links follow the record', () => {
   })
 
   it('targets the record of the route', () => {
-    expect(links(layout.detailNavigationMenu).every((link) => link.startsWith('/properties/7/'))).toBeTrue()
+    expect(links(layout.detailNavigationMenu).every((link) => link.startsWith('/properties/7/'))).toBe(true)
     expect(links(layout.detailNavigationMenu)).toContain('/properties/7/agent')
   })
 
@@ -78,10 +84,10 @@ describe('DetailLayoutComponent links follow the record', () => {
 
     const after = layout.detailNavigationMenu
     expect(after).not.toBe(before)
-    expect(after[0].children.some((item) => beforeItems.includes(item))).toBeFalse()
+    expect(after[0].children.some((item) => beforeItems.includes(item))).toBe(false)
     // Every link, including the agent's and the others'
     expect(links(after).length).toBe(links(before).length)
-    expect(links(after).every((link) => link.startsWith('/properties/8/'))).toBeTrue()
+    expect(links(after).every((link) => link.startsWith('/properties/8/'))).toBe(true)
     expect(links(after)).toContain('/properties/8/agent')
     expect(layout.viewId).toBe(8)
   })

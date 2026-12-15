@@ -4,6 +4,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute, convertToParamMap } from '@angular/router'
 import { BehaviorSubject, defer, of, throwError } from 'rxjs'
+import type { Mock, MockedObject } from 'vitest'
 import type { AnalysesMessage, Analysis, AnalysisView, View } from '@seed/api'
 import { AnalysisService, CycleService, MediaService, OrganizationService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
@@ -32,12 +33,12 @@ const testView: View = {
 
 describe('AnalysisViewComponent', () => {
   let fixture: ComponentFixture<AnalysisViewComponent>
-  let mediaService: jasmine.SpyObj<MediaService>
+  let mediaService: MockedObject<MediaService>
   let analysis$: BehaviorSubject<Analysis>
   let messages$: BehaviorSubject<AnalysesMessage[]>
   let view$: BehaviorSubject<View>
   let originalView$: BehaviorSubject<number>
-  let getAnalysisView: jasmine.Spy
+  let getAnalysisView: Mock
 
   const createComponent = async (initialAnalysis: Analysis = testAnalysis) => {
     analysis$ = new BehaviorSubject<Analysis>(initialAnalysis)
@@ -45,7 +46,7 @@ describe('AnalysisViewComponent', () => {
     view$ = new BehaviorSubject<View>(null)
     originalView$ = new BehaviorSubject<number>(null)
     // Like the service, update the shared streams when the request is made
-    getAnalysisView = jasmine.createSpy('getAnalysisView').and.callFake(() =>
+    getAnalysisView = vi.fn().mockName('getAnalysisView').mockImplementation(() =>
       defer(() => {
         view$.next(testView)
         originalView$.next(5)
@@ -58,8 +59,8 @@ describe('AnalysisViewComponent', () => {
       messages$,
       view$,
       originalView$,
-      getAnalysis: jasmine.createSpy('getAnalysis'),
-      getMessages: jasmine.createSpy('getMessages'),
+      getAnalysis: vi.fn().mockName('getAnalysis'),
+      getMessages: vi.fn().mockName('getMessages'),
       getAnalysisView,
     }
 
@@ -86,10 +87,14 @@ describe('AnalysisViewComponent', () => {
   const getReport = () => (fixture.nativeElement as HTMLElement).querySelector('iframe').srcdoc
 
   beforeEach(() => {
-    mediaService = jasmine.createSpyObj<MediaService>('MediaService', ['download', 'getDataUrl', 'getText'])
-    mediaService.download.and.returnValue(of(undefined))
-    mediaService.getDataUrl.and.returnValue(of(IMAGE_DATA_URL))
-    mediaService.getText.and.returnValue(of('<p>Report</p>'))
+    mediaService = {
+      download: vi.fn().mockName('MediaService.download'),
+      getDataUrl: vi.fn().mockName('MediaService.getDataUrl'),
+      getText: vi.fn().mockName('MediaService.getText'),
+    } as unknown as MockedObject<MediaService>
+    mediaService.download.mockReturnValue(of(undefined))
+    mediaService.getDataUrl.mockReturnValue(of(IMAGE_DATA_URL))
+    mediaService.getText.mockReturnValue(of('<p>Report</p>'))
   })
 
   afterEach(() => {
@@ -99,7 +104,7 @@ describe('AnalysisViewComponent', () => {
   it('fetches the HTML report and shows it in a sandbox without same-origin access', async () => {
     await createComponent()
 
-    expect(mediaService.getText).toHaveBeenCalledOnceWith(REPORT_URL)
+    expect(mediaService.getText).toHaveBeenCalledExactlyOnceWith(REPORT_URL)
     const iframe = (fixture.nativeElement as HTMLElement).querySelector('iframe')
     expect(iframe.srcdoc).toBe(`${SRCDOC_BASE}<p>Report</p>`)
     expect(iframe.getAttribute('src')).toBeNull()
@@ -115,7 +120,7 @@ describe('AnalysisViewComponent', () => {
       '<html lang="en"><head><meta charset="utf-8"><title>Report</title></head>',
       '<body><a href="#savings">Savings</a><h2 id="savings">Savings</h2></body></html>',
     ].join('\n')
-    mediaService.getText.and.returnValue(of(report))
+    mediaService.getText.mockReturnValue(of(report))
     await createComponent()
 
     const srcdoc = getReport()
@@ -127,7 +132,7 @@ describe('AnalysisViewComponent', () => {
   })
 
   it('adds the base after the doctype of a report without a head', async () => {
-    mediaService.getText.and.returnValue(of('<!doctype html><header>Report</header>'))
+    mediaService.getText.mockReturnValue(of('<!doctype html><header>Report</header>'))
     await createComponent()
 
     const srcdoc = getReport()
@@ -140,7 +145,7 @@ describe('AnalysisViewComponent', () => {
   it('fetches images and shows them as data: URLs', async () => {
     await createComponent()
 
-    expect(mediaService.getDataUrl).toHaveBeenCalledOnceWith(IMAGE_URL)
+    expect(mediaService.getDataUrl).toHaveBeenCalledExactlyOnceWith(IMAGE_URL)
     const img = (fixture.nativeElement as HTMLElement).querySelector('img')
     expect(img.getAttribute('src')).toBe(IMAGE_DATA_URL)
   })
@@ -158,7 +163,7 @@ describe('AnalysisViewComponent', () => {
   })
 
   it('shows the other files when one fails to load', async () => {
-    mediaService.getText.and.returnValue(throwError(() => new Error('Error fetching file')))
+    mediaService.getText.mockReturnValue(throwError(() => new Error('Error fetching file')))
     await createComponent()
 
     const element = fixture.nativeElement as HTMLElement
@@ -171,7 +176,7 @@ describe('AnalysisViewComponent', () => {
 
     fixture.componentInstance.downloadOutputFile()
 
-    expect(mediaService.download).toHaveBeenCalledOnceWith(REPORT_URL)
+    expect(mediaService.download).toHaveBeenCalledExactlyOnceWith(REPORT_URL)
   })
 
   it('waits for its own analysis in the shared analysis stream', async () => {
@@ -209,7 +214,7 @@ describe('AnalysisViewComponent', () => {
     expect(component.propertyViewId).toBe(5)
     expect(component.cycle).toEqual({ id: 1, name: '2024' })
     component.downloadOutputFile()
-    expect(mediaService.download).toHaveBeenCalledOnceWith(REPORT_URL)
+    expect(mediaService.download).toHaveBeenCalledExactlyOnceWith(REPORT_URL)
     expect(mediaService.getText).not.toHaveBeenCalledWith(otherReportUrl)
   })
 })

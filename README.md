@@ -1,6 +1,6 @@
 ## Standard Energy Efficiency Data (SEED) Platform™
 
-[![Build Status][build-img]][build-url] [![Coverage Status][coveralls-img]][coveralls-url]
+[![Build Status][build-img]][build-url] [![Coverage Status][coveralls-img]][coveralls-url] [![Latest Release][release-img]][release-url] [![Docker Pulls][docker-img]][docker-url] [![Python Version][python-img]][python-url]
 
 The SEED Platform is a web-based application that helps organizations easily
 manage data on the energy performance of large groups of buildings. Users can
@@ -12,8 +12,8 @@ to implement programs, and to target investment activity.
 
 The SEED application is written in Python/Django. The front end includes the
 legacy AngularJS application and a newer Angular application. The back-end
-database is PostgreSQL with PostGIS; Docker development currently uses the
-repository's configured TimescaleDB/Postgres image.
+database is PostgreSQL with the PostGIS and TimescaleDB extensions (the Docker
+Compose files use the `timescale/timescaledb-ha` image).
 
 The repository holds both projects:
 
@@ -31,7 +31,7 @@ documentation link in the sidebar.
 
 ### Installation
 
-- Production on Amazon Web Service: See [Installation Notes][production-aws-url]
+- Production (Docker Compose, Kubernetes, or a Linux server, for example on AWS): See the [Deployment Guide][production-url]
 - Development on macOS or Windows: [Installation Notes][development-local]
 - Development using Docker: [Installation Notes][development-docker]
 
@@ -120,7 +120,7 @@ remain accessible. Audit Template is independent of the Salesforce and BETTER fl
 
 ### Developer Resources
 
-- Source code documentation is on the [SEED website][code-documentation] and there are links to [older versions][code-documentations-links] as needed.
+- Source code documentation is on the [SEED website][code-documentation] and there are links to [older versions][code-documentation-links] as needed.
 - Several notes regarding Django and AngularJS integration: See [Developer Resources][developer-resources]
 
 #### Testing
@@ -135,10 +135,16 @@ See the information in the [LICENSE.md](LICENSE.md) file.
 [code-documentation-links]: https://seed-platform.org/developer_resources/
 [development-docker]: https://github.com/SEED-platform/seed/blob/develop/docs/source/setup_docker.rst
 [development-local]: https://github.com/SEED-platform/seed/blob/develop/docs/source/setup_osx.rst
-[production-aws-url]: https://github.com/seed-platform/seed/wiki/Installation
+[production-url]: https://github.com/SEED-platform/seed/blob/develop/docs/source/deployment.rst
 [developer-resources]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst
 [developer-testing-notes]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst#testing
-[build-img]: https://github.com/SEED-platform/seed/workflows/CI/badge.svg?branch=develop
-[build-url]: https://github.com/SEED-platform/seed/actions?query=branch%3Adevelop
-[coveralls-img]: https://coveralls.io/repos/github/SEED-platform/seed/badge.svg?branch=HEAD
-[coveralls-url]: https://coveralls.io/github/SEED-platform/seed?branch=HEAD
+[build-img]: https://github.com/SEED-platform/seed/actions/workflows/ci.yml/badge.svg?branch=develop
+[build-url]: https://github.com/SEED-platform/seed/actions/workflows/ci.yml?query=branch%3Adevelop
+[coveralls-img]: https://img.shields.io/coverallsCoverage/github/SEED-platform/seed?branch=develop
+[coveralls-url]: https://coveralls.io/github/SEED-platform/seed?branch=develop
+[release-img]: https://img.shields.io/github/v/release/SEED-platform/seed
+[release-url]: https://github.com/SEED-platform/seed/releases/latest
+[docker-img]: https://img.shields.io/docker/pulls/seedplatform/seed
+[docker-url]: https://hub.docker.com/r/seedplatform/seed
+[python-img]: https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FSEED-platform%2Fseed%2Fdevelop%2Fbackend%2Fpyproject.toml
+[python-url]: https://github.com/SEED-platform/seed/blob/develop/backend/pyproject.toml

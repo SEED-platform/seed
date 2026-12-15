@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { provideRouter } from '@angular/router'
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs'
+import type { MockedObject, MockInstance } from 'vitest'
 import type { AgentConfig, AgentDefaultKnowledge, AgentKnowledgeSource, AgentReading, AgentStatus } from '@seed/api'
 import { AgentService, UserService } from '@seed/api'
 import { ConfirmationService } from '@seed/services'
@@ -103,10 +104,10 @@ const healthy: AgentStatus = {
 describe('AgentConfigComponent', () => {
   let fixture: ComponentFixture<AgentConfigComponent>
   let component: AgentConfigComponent
-  let agentService: jasmine.SpyObj<AgentService>
-  let confirmationService: jasmine.SpyObj<ConfirmationService>
-  let openDialog: jasmine.Spy<MatDialog['open']>
-  let snackBar: jasmine.SpyObj<SnackBarService>
+  let agentService: MockedObject<AgentService>
+  let confirmationService: MockedObject<ConfirmationService>
+  let openDialog: MockInstance<MatDialog['open']>
+  let snackBar: MockedObject<SnackBarService>
   let auth$: BehaviorSubject<{ requires_owner: boolean }>
   // What the server says about the agent, which the page fetches fresh when it opens
   let serverStatus: AgentStatus
@@ -127,7 +128,7 @@ describe('AgentConfigComponent', () => {
   const open = ({ owner = true, config = makeConfig(), status = healthy } = {}) => {
     auth$.next({ requires_owner: owner })
     serverStatus = status
-    agentService.getConfig.and.returnValue(of(config))
+    agentService.getConfig.mockReturnValue(of(config))
     fixture = TestBed.createComponent(AgentConfigComponent)
     component = fixture.componentInstance
     fixture.detectChanges()
@@ -138,20 +139,27 @@ describe('AgentConfigComponent', () => {
     auth$ = new BehaviorSubject({ requires_owner: true })
     serverStatus = healthy
     const status$ = new BehaviorSubject<AgentStatus>(healthy)
-    agentService = jasmine.createSpyObj<AgentService>(
-      'AgentService',
-      ['getConfig', 'getStatus', 'updateConfig', 'addDefaultKnowledge', 'reindexKnowledge', 'deleteKnowledge', 'readDocuments', 'readDocument', 'readLibrary'],
-      { status$: status$.asObservable() },
-    )
+    agentService = {
+      getConfig: vi.fn().mockName('AgentService.getConfig'),
+      getStatus: vi.fn().mockName('AgentService.getStatus'),
+      updateConfig: vi.fn().mockName('AgentService.updateConfig'),
+      addDefaultKnowledge: vi.fn().mockName('AgentService.addDefaultKnowledge'),
+      reindexKnowledge: vi.fn().mockName('AgentService.reindexKnowledge'),
+      deleteKnowledge: vi.fn().mockName('AgentService.deleteKnowledge'),
+      readDocuments: vi.fn().mockName('AgentService.readDocuments'),
+      readDocument: vi.fn().mockName('AgentService.readDocument'),
+      readLibrary: vi.fn().mockName('AgentService.readLibrary'),
+      status$: status$.asObservable(),
+    } as unknown as MockedObject<AgentService>
     // As the service does: the status is the latest fetched
-    agentService.getStatus.and.callFake(() => {
+    agentService.getStatus.mockImplementation(() => {
       status$.next(serverStatus)
       return of(serverStatus)
     })
-    confirmationService = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['open'])
+    confirmationService = { open: vi.fn().mockName('ConfirmationService.open') } as unknown as MockedObject<ConfirmationService>
     // The dialog's module provides the service, which a provider here wouldn't replace
-    openDialog = spyOn(MatDialog.prototype, 'open')
-    snackBar = jasmine.createSpyObj<SnackBarService>('SnackBarService', ['success'])
+    openDialog = vi.spyOn(MatDialog.prototype, 'open').mockReturnValue(undefined)
+    snackBar = { success: vi.fn().mockName('SnackBarService.success') } as unknown as MockedObject<SnackBarService>
     const translations = Object.fromEntries(
       [
         DELETE_MESSAGE,
@@ -178,7 +186,7 @@ describe('AgentConfigComponent', () => {
   it("shows the organization's settings, usage, and reference library", fakeAsync(() => {
     open({ config: makeConfig({ sources: [source(1, { name: 'NYS TRM v13' }), source(2, { status: 'failed', error: 'No text found' })] }) })
 
-    expect(agentService.getConfig).toHaveBeenCalledOnceWith(1)
+    expect(agentService.getConfig).toHaveBeenCalledExactlyOnceWith(1)
     expect(text()).toContain('never shared with other organizations')
     expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('true')
     expect(text()).toContain('NYS TRM v13')
@@ -200,7 +208,7 @@ describe('AgentConfigComponent', () => {
   it('fetches the status of the agent when it opens, which is not what it had before', fakeAsync(() => {
     open()
 
-    expect(agentService.getStatus).toHaveBeenCalledOnceWith(1)
+    expect(agentService.getStatus).toHaveBeenCalledExactlyOnceWith(1)
   }))
 
   it('explains how to add documents when there are none', fakeAsync(() => {
@@ -215,46 +223,46 @@ describe('AgentConfigComponent', () => {
     it('saves a change at once, and shows what the server saved', fakeAsync(() => {
       open()
       const saved = new Subject<AgentConfig>()
-      agentService.updateConfig.and.returnValue(saved)
+      agentService.updateConfig.mockReturnValue(saved)
 
       component.setEnabled(false)
       fixture.detectChanges()
 
-      expect(agentService.updateConfig).toHaveBeenCalledOnceWith({ orgId: 1, enabled: false })
-      expect(component.config().agent.enabled).toBeFalse()
+      expect(agentService.updateConfig).toHaveBeenCalledExactlyOnceWith({ orgId: 1, enabled: false })
+      expect(component.config().agent.enabled).toBe(false)
       expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('false')
-      expect(toggle('Agent enabled').disabled).toBeTrue()
+      expect(toggle('Agent enabled').disabled).toBe(true)
 
       saved.next(makeConfig({ enabled: false }))
       saved.complete()
       fixture.detectChanges()
-      expect(component.saving()).toBeFalse()
-      expect(toggle('Agent enabled').disabled).toBeFalse()
+      expect(component.saving()).toBe(false)
+      expect(toggle('Agent enabled').disabled).toBe(false)
     }))
 
     it('saves whether to use the reference library', fakeAsync(() => {
       open()
-      agentService.updateConfig.and.returnValue(of(makeConfig()))
+      agentService.updateConfig.mockReturnValue(of(makeConfig()))
 
       component.setUseReferenceLibrary(false)
 
-      expect(agentService.updateConfig).toHaveBeenCalledOnceWith({ orgId: 1, useReferenceLibrary: false })
+      expect(agentService.updateConfig).toHaveBeenCalledExactlyOnceWith({ orgId: 1, useReferenceLibrary: false })
     }))
 
     it('switches one feature for the members, which needs the agent on', fakeAsync(() => {
       open()
       const config = makeConfig()
-      agentService.updateConfig.and.returnValue(of({ ...config, agent: { ...config.agent, inventory_questions: false } }))
+      agentService.updateConfig.mockReturnValue(of({ ...config, agent: { ...config.agent, inventory_questions: false } }))
 
       toggle('Questions about the inventory').click()
       fixture.detectChanges()
 
-      expect(agentService.updateConfig).toHaveBeenCalledOnceWith({ orgId: 1, features: { inventory_questions: false } })
-      expect(component.config().agent.inventory_questions).toBeFalse()
-      expect(component.config().agent.property_questions).toBeTrue()
+      expect(agentService.updateConfig).toHaveBeenCalledExactlyOnceWith({ orgId: 1, features: { inventory_questions: false } })
+      expect(component.config().agent.inventory_questions).toBe(false)
+      expect(component.config().agent.property_questions).toBe(true)
 
       open({ config: makeConfig({ enabled: false }) })
-      expect(toggle('Efficiency measure advice').disabled).toBeTrue()
+      expect(toggle('Efficiency measure advice').disabled).toBe(true)
     }))
 
     it('shows the model the server uses, which only its administrator can change', fakeAsync(() => {
@@ -269,25 +277,25 @@ describe('AgentConfigComponent', () => {
 
     it('restores the setting when it cannot be saved', fakeAsync(() => {
       open()
-      agentService.updateConfig.and.returnValue(throwError(() => new Error('Forbidden')))
+      agentService.updateConfig.mockReturnValue(throwError(() => new Error('Forbidden')))
 
       component.setEnabled(false)
       fixture.detectChanges()
 
-      expect(component.config().agent.enabled).toBeTrue()
+      expect(component.config().agent.enabled).toBe(true)
       expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('true')
     }))
 
     it("can't be changed by someone who isn't an owner", fakeAsync(() => {
       open({ owner: false, config: makeConfig({ sources: [source(1)] }) })
 
-      expect(toggle('Agent enabled').disabled).toBeTrue()
-      expect(toggle('Use the reference library in answers').disabled).toBeTrue()
+      expect(toggle('Agent enabled').disabled).toBe(true)
+      expect(toggle('Use the reference library in answers').disabled).toBe(true)
       expect(text()).toContain('Only organization owners can change these settings.')
       expect(toggle('Agent enabled').getAttribute('aria-describedby')).toContain('agent-owner-note')
-      expect(labelled('Reindex Source 1').disabled).toBeTrue()
-      expect(labelled('Delete Source 1').disabled).toBeTrue()
-      expect(button('Add documents').disabled).toBeTrue()
+      expect(labelled('Reindex Source 1').disabled).toBe(true)
+      expect(labelled('Delete Source 1').disabled).toBe(true)
+      expect(button('Add documents').disabled).toBe(true)
       expect(button('Add documents').getAttribute('aria-describedby')).toBe('agent-owner-note')
 
       component.setEnabled(false)
@@ -305,7 +313,7 @@ describe('AgentConfigComponent', () => {
       const buttons = [...element().querySelectorAll('button')].filter((item) => item.textContent.trim() === 'Add documents')
 
       expect(buttons.length).toBe(1)
-      expect(buttons[0].disabled).toBeFalse()
+      expect(buttons[0].disabled).toBe(false)
       expect(position(element().querySelector('table'), buttons[0])).toBeTruthy()
       expect(text()).toContain('Documents you add become the reference library of this organization.')
       expect(text()).toContain('no other organization can see or use them')
@@ -331,12 +339,12 @@ describe('AgentConfigComponent', () => {
 
     it('opens the dialog with the default documents, which loads the library again as they are added', fakeAsync(() => {
       open({ config: makeConfig({ sources: [source(1, { embedded_contexts: 100 })] }) })
-      openDialog.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
+      openDialog.mockReturnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
 
       button('Add documents').click()
       tick(0)
 
-      const [dialogComponent, { data }] = openDialog.calls.mostRecent().args as [unknown, { data: AgentUploadModalData }]
+      const [dialogComponent, { data }] = openDialog.mock.lastCall as unknown as [unknown, { data: AgentUploadModalData }]
       expect(dialogComponent).toBe(AgentUploadModalComponent)
       expect(data.orgId).toBe(1)
       expect(data.defaults).toEqual(defaults)
@@ -353,24 +361,24 @@ describe('AgentConfigComponent', () => {
   describe('sources', () => {
     it('asks before deleting a source, and deletes it when confirmed', fakeAsync(() => {
       open({ config: makeConfig({ sources: [source(1, { name: '<b>Evil</b> TRM' })] }) })
-      confirmationService.open.and.returnValue({ afterClosed: () => of('confirmed') } as ReturnType<ConfirmationService['open']>)
-      agentService.deleteKnowledge.and.returnValue(of(null))
+      confirmationService.open.mockReturnValue({ afterClosed: () => of('confirmed') } as ReturnType<ConfirmationService['open']>)
+      agentService.deleteKnowledge.mockReturnValue(of(null))
 
       labelled('Delete <b>Evil</b> TRM').click()
       tick(0)
 
       // The dialog shows its message as HTML, so the name is escaped
-      const { message } = confirmationService.open.calls.mostRecent().args[0]
+      const { message } = confirmationService.open.mock.lastCall[0]
       expect(message).toContain('&lt;b&gt;Evil&lt;/b&gt; TRM')
       expect(message).not.toContain('<b>')
-      expect(agentService.deleteKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, sourceId: 1 })
+      expect(agentService.deleteKnowledge).toHaveBeenCalledExactlyOnceWith({ orgId: 1, sourceId: 1 })
       expect(agentService.getConfig).toHaveBeenCalledTimes(2)
       component.ngOnDestroy()
     }))
 
     it("doesn't delete a source when the user cancels", fakeAsync(() => {
       open({ config: makeConfig({ sources: [source(1)] }) })
-      confirmationService.open.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<ConfirmationService['open']>)
+      confirmationService.open.mockReturnValue({ afterClosed: () => of(undefined) } as ReturnType<ConfirmationService['open']>)
 
       labelled('Delete Source 1').click()
       tick(0)
@@ -382,20 +390,20 @@ describe('AgentConfigComponent', () => {
 
     it('reindexes a source that is not being indexed', fakeAsync(() => {
       open({ config: makeConfig({ sources: [source(1), source(2, { status: 'pending' })] }) })
-      agentService.reindexKnowledge.and.returnValue(of(source(1, { status: 'pending' })))
+      agentService.reindexKnowledge.mockReturnValue(of(source(1, { status: 'pending' })))
 
-      expect(labelled('Reindex Source 2').disabled).toBeTrue()
+      expect(labelled('Reindex Source 2').disabled).toBe(true)
       labelled('Reindex Source 1').click()
       component.ngOnDestroy()
 
-      expect(agentService.reindexKnowledge).toHaveBeenCalledOnceWith({ orgId: 1, sourceId: 1 })
+      expect(agentService.reindexKnowledge).toHaveBeenCalledExactlyOnceWith({ orgId: 1, sourceId: 1 })
     }))
   })
 
   describe('indexing', () => {
     // Opens the page, which gets one of these (the last again) each time it checks
     const start = (...configs: AgentConfig[]) => {
-      agentService.getConfig.and.callFake(() => of(configs[Math.min(agentService.getConfig.calls.count(), configs.length) - 1]))
+      agentService.getConfig.mockImplementation(() => of(configs[Math.min(agentService.getConfig.mock.calls.length, configs.length) - 1]))
       auth$.next({ requires_owner: true })
       fixture = TestBed.createComponent(AgentConfigComponent)
       component = fixture.componentInstance
@@ -403,7 +411,7 @@ describe('AgentConfigComponent', () => {
       settle()
     }
     const embedding = (embedded: number) => makeConfig({ sources: [source(1, { contexts: 2542, embedded_contexts: embedded })] })
-    const checks = () => agentService.getConfig.calls.count()
+    const checks = () => agentService.getConfig.mock.calls.length
 
     it('checks again every few seconds while a source is pending, and once more when it finishes', fakeAsync(() => {
       const pending = makeConfig({ sources: [source(1, { status: 'pending', contexts: 0, tokens: 0, embedded_contexts: 0 })] })
@@ -466,14 +474,16 @@ describe('AgentConfigComponent', () => {
     }))
 
     describe('after a change to the library', () => {
-      const pending = makeConfig({ sources: [source(1, { embedded_contexts: 100 }), source(2, { status: 'pending', contexts: 0, embedded_contexts: 0 })] })
+      const pending = makeConfig({
+        sources: [source(1, { embedded_contexts: 100 }), source(2, { status: 'pending', contexts: 0, embedded_contexts: 0 })],
+      })
 
       // The page has stopped checking, until the action; then it checks as the library indexes
       const expectRestart = (act: () => void) => {
         start(makeConfig({ sources: [source(1, { embedded_contexts: 100 })] }))
         tick(60_000)
         expect(checks()).toBe(1)
-        agentService.getConfig.and.callFake(() => of(pending))
+        agentService.getConfig.mockImplementation(() => of(pending))
 
         act()
         tick(0)
@@ -486,30 +496,30 @@ describe('AgentConfigComponent', () => {
 
       it('starts checking again when default documents are added', fakeAsync(() => {
         expectRestart(() => {
-          openDialog.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
+          openDialog.mockReturnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
           button('Add documents').click()
-          const { data } = openDialog.calls.mostRecent().args[1] as { data: AgentUploadModalData }
+          const { data } = openDialog.mock.lastCall[1] as { data: AgentUploadModalData }
           data.changed()
         })
       }))
 
       it('starts checking again when a file is uploaded', fakeAsync(() => {
         expectRestart(() => {
-          openDialog.and.returnValue({ afterClosed: () => of(source(2, { status: 'pending' })) } as ReturnType<MatDialog['open']>)
+          openDialog.mockReturnValue({ afterClosed: () => of(source(2, { status: 'pending' })) } as ReturnType<MatDialog['open']>)
           component.openAddDocuments()
         })
       }))
 
       it('starts checking again when a source is reindexed', fakeAsync(() => {
         expectRestart(() => {
-          agentService.reindexKnowledge.and.returnValue(of(source(1, { status: 'pending' })))
+          agentService.reindexKnowledge.mockReturnValue(of(source(1, { status: 'pending' })))
           labelled('Reindex Source 1').click()
         })
       }))
     })
 
     it('stops checking when the page closes', fakeAsync(() => {
-      agentService.getConfig.and.returnValue(of(makeConfig({ sources: [source(1, { status: 'pending' })] })))
+      agentService.getConfig.mockReturnValue(of(makeConfig({ sources: [source(1, { status: 'pending' })] })))
       fixture = TestBed.createComponent(AgentConfigComponent)
       component = fixture.componentInstance
       fixture.detectChanges()
@@ -524,7 +534,7 @@ describe('AgentConfigComponent', () => {
     }))
 
     it('offers to try again when the library cannot be loaded', fakeAsync(() => {
-      agentService.getConfig.and.returnValue(throwError(() => new Error('Server error')))
+      agentService.getConfig.mockReturnValue(throwError(() => new Error('Server error')))
       fixture = TestBed.createComponent(AgentConfigComponent)
       component = fixture.componentInstance
       fixture.detectChanges()
@@ -532,7 +542,7 @@ describe('AgentConfigComponent', () => {
 
       expect(text()).toContain('The agent settings could not be loaded.')
 
-      agentService.getConfig.and.returnValue(of(makeConfig()))
+      agentService.getConfig.mockReturnValue(of(makeConfig()))
       button('Retry').click()
       settle()
 
@@ -544,12 +554,12 @@ describe('AgentConfigComponent', () => {
   describe('uploading', () => {
     it('loads the library again when a file was uploaded, with a message that it is indexing', fakeAsync(() => {
       open({ config: makeConfig({ sources: [source(1)] }) })
-      openDialog.and.returnValue({ afterClosed: () => of(source(2, { status: 'pending' })) } as ReturnType<MatDialog['open']>)
+      openDialog.mockReturnValue({ afterClosed: () => of(source(2, { status: 'pending' })) } as ReturnType<MatDialog['open']>)
 
       component.openAddDocuments()
       tick(0)
 
-      expect(openDialog).toHaveBeenCalledOnceWith(AgentUploadModalComponent, jasmine.objectContaining({ width: '44rem' }))
+      expect(openDialog).toHaveBeenCalledExactlyOnceWith(AgentUploadModalComponent, expect.objectContaining({ width: '44rem' }))
       expect(snackBar.success).toHaveBeenCalled()
       expect(agentService.getConfig).toHaveBeenCalledTimes(2)
       component.ngOnDestroy()
@@ -557,7 +567,7 @@ describe('AgentConfigComponent', () => {
 
     it('does nothing when the dialog closes without a file', fakeAsync(() => {
       open()
-      openDialog.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
+      openDialog.mockReturnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>)
 
       component.openAddDocuments()
       tick(0)
@@ -569,7 +579,8 @@ describe('AgentConfigComponent', () => {
 
   describe('when the agent is not set up', () => {
     const notice = (heading: string) => element().querySelector(`section[aria-label="${heading}"]`)
-    const steps = (heading: string) => [...notice(heading).querySelectorAll('ol > li')].map((item) => item.textContent.replace(/\s+/g, ' ').trim())
+    const steps = (heading: string) =>
+      [...notice(heading).querySelectorAll('ol > li')].map((item) => item.textContent.replace(/\s+/g, ' ').trim())
     const SERVER_OFF = 'The SEED Agent is not set up on this server'
     const NO_MODEL_SERVER = 'The SEED Agent cannot reach its model server'
     const serverOff: AgentStatus = { enabled: false, server_enabled: false, llm: null, message: '' }
@@ -626,10 +637,12 @@ describe('AgentConfigComponent', () => {
       expect(notice(NO_MODEL_SERVER).querySelector('ol code').textContent).toBe('SEED_AGENT_LLM_URL')
       expect(notice(SERVER_OFF)).toBeNull()
       // Above the settings
-      expect(notice(NO_MODEL_SERVER).compareDocumentPosition(element().querySelector('mat-slide-toggle')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(
+        notice(NO_MODEL_SERVER).compareDocumentPosition(element().querySelector('mat-slide-toggle')) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
       expect(toggle('Agent enabled')).toBeTruthy()
       expect(element().querySelector('table')).toBeTruthy()
-      expect(button('Add documents').disabled).toBeFalse()
+      expect(button('Add documents').disabled).toBe(false)
     }))
 
     it('says the model server cannot be reached when there is none, as the status of a server without its settings', fakeAsync(() => {
@@ -667,15 +680,15 @@ describe('AgentConfigComponent', () => {
 
     it('reads one failed document again, and fetches the settings again', fakeAsync(() => {
       open({ config: makeConfig({ reading }) })
-      agentService.readDocument.and.returnValue(of({ queued: 1 }))
-      agentService.getConfig.calls.reset()
+      agentService.readDocument.mockReturnValue(of({ queued: 1 }))
+      agentService.getConfig.mockClear()
 
       labelled('Read audit.pdf again').click()
       settle()
 
-      expect(agentService.readDocument).toHaveBeenCalledOnceWith({ orgId: 1, documentId: 41, source: 'document' })
+      expect(agentService.readDocument).toHaveBeenCalledExactlyOnceWith({ orgId: 1, documentId: 41, source: 'document' })
       // The BuildingSync file with the same id is a separate request
-      expect(labelled('Read audit.xml again').disabled).toBeFalse()
+      expect(labelled('Read audit.xml again').disabled).toBe(false)
       labelled('Read audit.xml again').click()
       settle()
       expect(agentService.readDocument).toHaveBeenCalledWith({ orgId: 1, documentId: 41, source: 'building_file' })
@@ -684,34 +697,34 @@ describe('AgentConfigComponent', () => {
 
     it('reads what is unread at once, and asks before reading everything again', fakeAsync(() => {
       open({ config: makeConfig({ reading, sources: [source(1)] }) })
-      agentService.readDocuments.and.returnValue(of({ queued: 3 }))
-      agentService.readLibrary.and.returnValue(of({ queued: 1 }))
+      agentService.readDocuments.mockReturnValue(of({ queued: 3 }))
+      agentService.readLibrary.mockReturnValue(of({ queued: 1 }))
 
       button('Read unread and failed documents').click()
       settle()
       expect(confirmationService.open).not.toHaveBeenCalled()
-      expect(agentService.readDocuments).toHaveBeenCalledOnceWith({ orgId: 1, mode: 'pending' })
+      expect(agentService.readDocuments).toHaveBeenCalledExactlyOnceWith({ orgId: 1, mode: 'pending' })
 
-      confirmationService.open.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<ConfirmationService['open']>)
+      confirmationService.open.mockReturnValue({ afterClosed: () => of(undefined) } as ReturnType<ConfirmationService['open']>)
       button('Read all documents again').click()
       settle()
       expect(agentService.readDocuments).toHaveBeenCalledTimes(1)
 
-      confirmationService.open.and.returnValue({ afterClosed: () => of('confirmed') } as ReturnType<ConfirmationService['open']>)
+      confirmationService.open.mockReturnValue({ afterClosed: () => of('confirmed') } as ReturnType<ConfirmationService['open']>)
       button('Read all documents again').click()
       button('Read the whole library again').click()
       settle()
       expect(agentService.readDocuments).toHaveBeenCalledWith({ orgId: 1, mode: 'all' })
-      expect(agentService.readLibrary).toHaveBeenCalledOnceWith({ orgId: 1, mode: 'all' })
+      expect(agentService.readLibrary).toHaveBeenCalledExactlyOnceWith({ orgId: 1, mode: 'all' })
     }))
 
     it('lets only owners start reading', fakeAsync(() => {
       open({ owner: false, config: makeConfig({ reading, sources: [source(1)] }) })
 
-      expect(button('Read unread and failed documents').disabled).toBeTrue()
-      expect(button('Read all documents again').disabled).toBeTrue()
-      expect(button('Read the whole library again').disabled).toBeTrue()
-      expect(labelled('Read audit.pdf again').disabled).toBeTrue()
+      expect(button('Read unread and failed documents').disabled).toBe(true)
+      expect(button('Read all documents again').disabled).toBe(true)
+      expect(button('Read the whole library again').disabled).toBe(true)
+      expect(labelled('Read audit.pdf again').disabled).toBe(true)
     }))
   })
 
@@ -720,6 +733,6 @@ describe('AgentConfigComponent', () => {
 
     expect(text()).toContain('A SEED administrator switched the agent off for this organization.')
     expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('false')
-    expect(toggle('Agent enabled').disabled).toBeTrue()
+    expect(toggle('Agent enabled').disabled).toBe(true)
   }))
 })

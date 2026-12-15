@@ -2,6 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { of } from 'rxjs'
+import type { MockedObject } from 'vitest'
 import type { AgentAdminConfig } from '@seed/api'
 import { AgentService } from '@seed/api'
 import { ConfirmationService } from '@seed/services'
@@ -20,8 +21,8 @@ const config: AgentAdminConfig = {
 
 describe('AgentServerComponent', () => {
   let fixture: ComponentFixture<AgentServerComponent>
-  let agentService: jasmine.SpyObj<AgentService>
-  let confirmationService: jasmine.SpyObj<ConfirmationService>
+  let agentService: MockedObject<AgentService>
+  let confirmationService: MockedObject<ConfirmationService>
 
   const element = () => fixture.nativeElement as HTMLElement
   // The component's text with a space between its elements, as a reader hears it (cells of a table have no whitespace between)
@@ -34,9 +35,12 @@ describe('AgentServerComponent', () => {
   const button = (label: string) => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === label)
 
   beforeEach(async () => {
-    agentService = jasmine.createSpyObj<AgentService>('AgentService', ['getAdminConfig', 'testConnection', 'adminRead'])
-    agentService.getAdminConfig.and.returnValue(of(config))
-    confirmationService = jasmine.createSpyObj<ConfirmationService>('ConfirmationService', ['open'])
+    agentService = {
+      getAdminConfig: vi.fn().mockName('AgentService.getAdminConfig').mockReturnValue(of(config)),
+      testConnection: vi.fn().mockName('AgentService.testConnection'),
+      adminRead: vi.fn().mockName('AgentService.adminRead'),
+    } as unknown as MockedObject<AgentService>
+    confirmationService = { open: vi.fn().mockName('ConfirmationService.open') } as unknown as MockedObject<ConfirmationService>
     await TestBed.configureTestingModule({
       imports: [AgentServerComponent, MatIconTestingModule, getTranslocoTestingModule()],
       providers: [
@@ -57,7 +61,7 @@ describe('AgentServerComponent', () => {
   })
 
   it('shows each step of a connection test', () => {
-    agentService.testConnection.and.returnValue(
+    agentService.testConnection.mockReturnValue(
       of([
         { step: 'configuration', ok: true, seconds: 0, detail: 'local model server' },
         { step: 'models', ok: false, seconds: 3, detail: 'Cannot reach the model server.' },
@@ -72,13 +76,13 @@ describe('AgentServerComponent', () => {
   })
 
   it('reads what is unread at once, and asks before reading everything again', () => {
-    agentService.adminRead.and.returnValue(of({ documents: 2, knowledge: 1 }))
-    confirmationService.open.and.returnValue({ afterClosed: () => of(undefined) } as ReturnType<ConfirmationService['open']>)
+    agentService.adminRead.mockReturnValue(of({ documents: 2, knowledge: 1 }))
+    confirmationService.open.mockReturnValue({ afterClosed: () => of(undefined) } as ReturnType<ConfirmationService['open']>)
 
     button('Read unread and failed files').click()
     button('Read everything again').click()
 
-    expect(agentService.adminRead).toHaveBeenCalledOnceWith({ mode: 'pending' })
+    expect(agentService.adminRead).toHaveBeenCalledExactlyOnceWith({ mode: 'pending' })
     expect(confirmationService.open).toHaveBeenCalledTimes(1)
   })
 })

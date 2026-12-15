@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { of } from 'rxjs'
+import type { MockedObject } from 'vitest'
 import { InventoryService } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { documentExtension, DocumentUploadModalComponent } from './document-upload.component'
@@ -19,16 +20,18 @@ describe('documentExtension', () => {
 
 describe('DocumentUploadModalComponent', () => {
   let component: DocumentUploadModalComponent
-  let inventoryService: jasmine.SpyObj<InventoryService>
-  let dialogRef: jasmine.SpyObj<MatDialogRef<DocumentUploadModalComponent>>
+  let inventoryService: MockedObject<InventoryService>
+  let dialogRef: MockedObject<MatDialogRef<DocumentUploadModalComponent>>
 
   const docx = new File(['PK'], 'feasibility.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
   const drawing = new File(['0'], 'plan.dxf', { type: '' })
 
   beforeEach(() => {
-    inventoryService = jasmine.createSpyObj<InventoryService>('InventoryService', ['uploadPropertyDocument'])
-    inventoryService.uploadPropertyDocument.and.returnValue(of({}))
-    dialogRef = jasmine.createSpyObj<MatDialogRef<DocumentUploadModalComponent>>('MatDialogRef', ['close'])
+    inventoryService = {
+      uploadPropertyDocument: vi.fn().mockName('InventoryService.uploadPropertyDocument'),
+    } as unknown as MockedObject<InventoryService>
+    inventoryService.uploadPropertyDocument.mockReturnValue(of({}))
+    dialogRef = { close: vi.fn().mockName('MatDialogRef.close') } as unknown as MockedObject<MatDialogRef<DocumentUploadModalComponent>>
     TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
       providers: [
@@ -47,7 +50,7 @@ describe('DocumentUploadModalComponent', () => {
 
     component.onUpload()
 
-    expect(inventoryService.uploadPropertyDocument).toHaveBeenCalledOnceWith(1, 7, docx, 'DOCX', 'Feasibility report')
+    expect(inventoryService.uploadPropertyDocument).toHaveBeenCalledExactlyOnceWith(1, 7, docx, 'DOCX', 'Feasibility report')
     expect(dialogRef.close).toHaveBeenCalled()
   })
 

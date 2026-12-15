@@ -22,6 +22,10 @@ exclude_lines =
     if __name__ == .__main__.:
 
 [run]
+# Also measure the worker processes of `manage.py test --parallel`. Each process
+# writes its own data file, so run `coverage combine` before reporting.
+concurrency = multiprocessing, thread
+parallel = true
 omit =
     *config*
     *django-*

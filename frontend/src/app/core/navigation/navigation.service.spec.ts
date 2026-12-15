@@ -38,11 +38,11 @@ describe('NavigationService organization pages', () => {
     configure(false)
     const hidden = organizationItem('organizations/agent-admin')
     expect(hidden.title).toBe('Agent Admin')
-    expect(hidden.hidden(hidden)).toBeTrue()
+    expect(hidden.hidden(hidden)).toBe(true)
 
     TestBed.resetTestingModule()
     configure(true)
     const shown = organizationItem('organizations/agent-admin')
-    expect(shown.hidden(shown)).toBeFalse()
+    expect(shown.hidden(shown)).toBe(false)
   })
 })

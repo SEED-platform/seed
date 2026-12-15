@@ -24,24 +24,32 @@ from seed.lib.superperms.orgs.models import Organization
 from seed.models import (
     DATA_STATE_MAPPING,
     VIEW_DETAIL,
+    VIEW_LIST_PROPERTY,
     VIEW_LIST_TAXLOT,
     Column,
     ColumnMappingProfile,
     DerivedColumn,
+    InventoryGroupMapping,
+    Meter,
     Property,
+    PropertyAuditLog,
     PropertyState,
     PropertyView,
     StatusLabel,
     TaxLot,
+    TaxLotAuditLog,
     TaxLotProperty,
     TaxLotState,
     TaxLotView,
 )
+from seed.models.auditlog import AUDIT_USER_EDIT
 from seed.serializers.columns import ColumnSerializer
 from seed.test_helpers.fake import (
     FakeColumnFactory,
     FakeColumnListProfileFactory,
     FakeCycleFactory,
+    FakeInventoryGroupFactory,
+    FakeNoteFactory,
     FakePropertyFactory,
     FakePropertyStateFactory,
     FakePropertyViewFactory,
@@ -124,6 +132,24 @@ class TaxLotPropertyViewTests(DataMappingBaseTestCase):
         self.assertEqual(list(column_defs[0].keys()), ["field", "headerName", "context"])
         self.assertEqual(list(column_defs[-1].keys()), ["field", "headerName", "sortable", "context"])
         self.assertIn(column_defs[0]["context"]["filterType"], {"text", "number", "date", "boolean"})
+
+    def test_inventory_filter_column_defs_mark_derived_columns(self):
+        """The grid shows an icon in derived columns' headers"""
+        derived_column = DerivedColumn.objects.create(
+            name="Half EUI", expression="$a / 2", organization=self.org, inventory_type=DerivedColumn.PROPERTY_TYPE
+        )
+        derived_name = ColumnSerializer(derived_column.column).data["name"]
+        url = (
+            reverse("api:v4:tax_lot_properties-filter")
+            + f"?inventory_type=property&cycle_id={self.cycle.pk}&organization_id={self.org.pk}&page=1&per_page=10"
+        )
+
+        column_defs = self.client.post(url, content_type="application/json").json()["column_defs"]
+
+        derived = [c["field"] for c in column_defs if c.get("context", {}).get("derived")]
+        self.assertEqual(derived, [derived_name])
+        # and still with its filter type
+        self.assertEqual(next(c for c in column_defs if c["field"] == derived_name)["context"]["filterType"], "number")
 
     def test_inventory_filter_column_defs_use_only_organization_profiles(self):
         url = (
@@ -1168,6 +1194,109 @@ class RelatedTests(AccessLevelBaseTestCase):
     def test_related_sort_is_ignored(self):
         # Related columns aren't sortable, and PropertyState has no jurisdiction_tax_lot_id
         self.assertEqual(self.get_property_results(sorts=[f"-{self.jtlid_name}"]), ["pm-1a", "pm-1b", "pm-2", "pm-3"])
+
+
+class IndicatorSortTests(AccessLevelBaseTestCase):
+    """The grid's shortcut columns (merged, meters, notes, and groups) sort the records that have them first or last"""
+
+    def setUp(self):
+        super().setUp()
+        self.cycle = FakeCycleFactory(organization=self.org, user=self.root_owner_user).get_cycle(
+            start=datetime(2001, 1, 1), end=datetime(2002, 1, 1)
+        )
+        notes = FakeNoteFactory(organization=self.org, user=self.root_owner_user)
+        groups = FakeInventoryGroupFactory(organization=self.org)
+        property_group = groups.get_inventory_group(inventory_type=VIEW_LIST_PROPERTY, name="Properties")
+        taxlot_group = groups.get_inventory_group(inventory_type=VIEW_LIST_TAXLOT, name="Tax lots")
+
+        # In the order they were made: nothing, two notes, a meter and a group, merged, and one note
+        property_view_factory = FakePropertyViewFactory(organization=self.org)
+        self.a, self.b, self.c, self.d, self.e = (
+            property_view_factory.get_property_view(cycle=self.cycle, pm_property_id=f"pm-{name}") for name in "abcde"
+        )
+        notes.get_note(property_view=self.b)
+        notes.get_note(property_view=self.b)
+        notes.get_note(property_view=self.e)
+        Meter.objects.create(property=self.c.property, source=Meter.PORTFOLIO_MANAGER, source_id="meter", type=Meter.ELECTRICITY_GRID)
+        InventoryGroupMapping.objects.create(property=self.c.property, group=property_group)
+        # Only a merge counts as merged
+        PropertyAuditLog.objects.create(
+            organization=self.org, state=self.a.state, view=self.a, name="Manual Edit", record_type=AUDIT_USER_EDIT
+        )
+        PropertyAuditLog.objects.create(
+            organization=self.org, state=self.d.state, view=self.d, name="Manual Match", record_type=AUDIT_USER_EDIT
+        )
+
+        # Of tax lots: nothing, a note and a group, and merged
+        taxlot_view_factory = FakeTaxLotViewFactory(organization=self.org)
+        self.x, self.y, self.z = (
+            taxlot_view_factory.get_taxlot_view(cycle=self.cycle, jurisdiction_tax_lot_id=f"jt-{name}") for name in "xyz"
+        )
+        notes.get_note(taxlot_view=self.y)
+        InventoryGroupMapping.objects.create(taxlot=self.y.taxlot, group=taxlot_group)
+        TaxLotAuditLog.objects.create(
+            organization=self.org, state=self.z.state, view=self.z, name="System Match", record_type=AUDIT_USER_EDIT
+        )
+
+    def view_ids(self, inventory_type, sorts, **query):
+        query_string = {
+            "cycle": self.cycle.id,
+            "inventory_type": inventory_type,
+            "include_related": False,
+            "organization_id": self.org.id,
+            **query,
+        }
+        url = reverse("api:v4:tax_lot_properties-filter") + "?" + urlencode(query_string)
+        response = self.client.post(url, data={"sorts": sorts}, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        results = response.json()["results"]
+        if query.get("ids_only"):
+            return results
+        key = "property_view_id" if inventory_type == "property" else "taxlot_view_id"
+        return [result[key] for result in results]
+
+    def test_properties_with_an_indicator_are_first_when_descending_and_last_when_ascending(self):
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        self.assertEqual(self.view_ids("property", ["-merged_indicator"]), [d, a, b, c, e])
+        self.assertEqual(self.view_ids("property", ["merged_indicator"]), [a, b, c, e, d])
+        for sort in ("meters_exist_indicator", "groups_indicator"):
+            with self.subTest(sort=sort):
+                self.assertEqual(self.view_ids("property", [f"-{sort}"]), [c, a, b, d, e])
+                self.assertEqual(self.view_ids("property", [sort]), [a, b, d, e, c])
+
+    def test_properties_with_more_notes_come_before_those_with_fewer(self):
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        self.assertEqual(self.view_ids("property", ["-notes_count"]), [b, e, a, c, d])
+        self.assertEqual(self.view_ids("property", ["notes_count"]), [a, c, d, e, b])
+
+    def test_tax_lots_sort_by_their_indicators_and_have_no_meters(self):
+        x, y, z = (view.id for view in (self.x, self.y, self.z))
+        self.assertEqual(self.view_ids("taxlot", ["-notes_count"]), [y, x, z])
+        self.assertEqual(self.view_ids("taxlot", ["-groups_indicator"]), [y, x, z])
+        self.assertEqual(self.view_ids("taxlot", ["-merged_indicator"]), [z, x, y])
+        # Ignored, like an unknown column's
+        self.assertEqual(self.view_ids("taxlot", ["-meters_exist_indicator"]), [x, y, z])
+
+    def test_indicators_sort_with_columns_and_each_other(self):
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        pm_property_id = ColumnSerializer(
+            Column.objects.get(organization=self.org, table_name="PropertyState", column_name="pm_property_id")
+        ).data["name"]
+        self.assertEqual(self.view_ids("property", ["-groups_indicator", f"-{pm_property_id}"]), [c, e, d, b, a])
+        self.assertEqual(self.view_ids("property", ["-notes_count", "merged_indicator"]), [b, e, a, c, d])
+
+    def test_view_ids_only_have_the_same_order(self):
+        # e.g., the grid's "select all"
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        self.assertEqual(self.view_ids("property", ["-notes_count", "merged_indicator"], ids_only=True), [b, e, a, c, d])
+
+    def test_records_that_tie_keep_their_order_from_page_to_page(self):
+        a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))
+        # Including every record, without sorts
+        for sorts, order in ((["-merged_indicator"], [d, a, b, c, e]), ([], [a, b, c, d, e])):
+            with self.subTest(sorts=sorts):
+                pages = [self.view_ids("property", sorts, page=page, per_page=2) for page in (1, 2, 3)]
+                self.assertEqual(pages, [order[:2], order[2:4], order[4:]])
 
 
 class RoundHalfEvenTests(TestCase):

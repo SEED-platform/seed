@@ -4,6 +4,7 @@ import type { TestRequest } from '@angular/common/http/testing'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
 import { firstValueFrom, lastValueFrom, of, throwError } from 'rxjs'
+import type { MockedObject } from 'vitest'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -21,13 +22,13 @@ const line = (event: AgentEvent) => `${JSON.stringify(event)}\n`
 describe('AgentService', () => {
   let service: AgentService
   let http: HttpTestingController
-  let snackBar: jasmine.SpyObj<SnackBarService>
-  let errorService: jasmine.SpyObj<ErrorService>
+  let snackBar: MockedObject<SnackBarService>
+  let errorService: MockedObject<ErrorService>
 
   beforeEach(() => {
-    snackBar = jasmine.createSpyObj<SnackBarService>('SnackBarService', ['success'])
-    errorService = jasmine.createSpyObj<ErrorService>('ErrorService', ['handleError'])
-    errorService.handleError.and.callFake((_error, message) => throwError(() => new Error(message)))
+    snackBar = { success: vi.fn().mockName('SnackBarService.success') } as unknown as MockedObject<SnackBarService>
+    errorService = { handleError: vi.fn().mockName('ErrorService.handleError') } as unknown as MockedObject<ErrorService>
+    errorService.handleError.mockImplementation((_error, message) => throwError(() => new Error(message)))
     TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
       providers: [
@@ -75,7 +76,7 @@ describe('AgentService', () => {
     it('keeps whether the server has the agent on at all, which is not the same as the organization having it on', async () => {
       http.expectOne(STATUS_URL).flush({ enabled: false, server_enabled: false, llm: null, message: '' })
 
-      expect(await firstValueFrom(service.status$)).toEqual(jasmine.objectContaining({ enabled: false, server_enabled: false }))
+      expect(await firstValueFrom(service.status$)).toEqual(expect.objectContaining({ enabled: false, server_enabled: false }))
     })
 
     it('fetches the status again when asked, which is the status from then on', async () => {
@@ -85,7 +86,7 @@ describe('AgentService', () => {
       http.expectOne(STATUS_URL).flush({ enabled: true, server_enabled: true })
       await fresh
 
-      expect(await firstValueFrom(service.status$)).toEqual(jasmine.objectContaining({ enabled: true, server_enabled: true }))
+      expect(await firstValueFrom(service.status$)).toEqual(expect.objectContaining({ enabled: true, server_enabled: true }))
     })
 
     it('is off, without reporting an error, when the status is unavailable', async () => {
@@ -239,7 +240,7 @@ describe('AgentService', () => {
 
       expect(events.map((event) => event.type)).toEqual(['status', 'advisor', 'token', 'done'])
       expect(events[1]).toEqual(advisor)
-      expect(completed()).toBeTrue()
+      expect(completed()).toBe(true)
     })
 
     it('emits each event as its line arrives, even when a line is split across chunks', () => {
@@ -257,7 +258,7 @@ describe('AgentService', () => {
 
       req.flush(first + second + third)
       expect(events.map((event) => event.type)).toEqual(['status', 'token', 'done'])
-      expect(completed()).toBeTrue()
+      expect(completed()).toBe(true)
     })
 
     it('parses a last line without a newline when the response ends', () => {
@@ -276,7 +277,7 @@ describe('AgentService', () => {
       http.expectOne(ASK_URL).flush(JSON.stringify({ status: 'error', message: 'Viewer role required' }), { status: 403, statusText: 'Forbidden' })
 
       expect(events).toEqual([{ type: 'error', message: 'Viewer role required' }])
-      expect(completed()).toBeTrue()
+      expect(completed()).toBe(true)
     })
 
     it('shows an error event for a failed response without a message', () => {
@@ -310,7 +311,7 @@ describe('AgentService', () => {
 
       subscription.unsubscribe()
 
-      expect(req.cancelled).toBeTrue()
+      expect(req.cancelled).toBe(true)
       expect(events).toEqual([])
     })
   })
@@ -352,7 +353,7 @@ describe('AgentService', () => {
       const result = firstValueFrom(service.updateConfig({ orgId: 1, enabled: true }))
       http.expectOne('/api/v4/agent/config/?organization_id=1').flush({ message: 'Owners only' }, { status: 403, statusText: 'Forbidden' })
 
-      await expectAsync(result).toBeRejectedWithError('Error saving agent settings')
+      await expect(result).rejects.toThrow(new Error('Error saving agent settings'))
       expect(errorService.handleError).toHaveBeenCalled()
     })
 
@@ -364,7 +365,7 @@ describe('AgentService', () => {
       req.flush({ queued: [source], skipped: [] }, { status: 202, statusText: 'Accepted' })
 
       expect(await result).toEqual({ queued: [source], skipped: [] })
-      expect(snackBar.success).toHaveBeenCalledOnceWith('Indexing started')
+      expect(snackBar.success).toHaveBeenCalledExactlyOnceWith('Indexing started')
     })
 
     it('says when the default libraries were already added', async () => {
@@ -372,7 +373,7 @@ describe('AgentService', () => {
       http.expectOne('/api/v4/agent/knowledge/defaults/?organization_id=1').flush({ queued: [], skipped: ['tkbl'] }, { status: 202, statusText: 'Accepted' })
       await result
 
-      expect(snackBar.success).toHaveBeenCalledOnceWith('Already added')
+      expect(snackBar.success).toHaveBeenCalledExactlyOnceWith('Already added')
     })
 
     it('uploads a file as a form with its kind, and its name if it has one', async () => {
@@ -387,8 +388,8 @@ describe('AgentService', () => {
       expect((form.get('file') as File).name).toBe('trm.pdf')
       expect(form.get('kind')).toBe('trm')
       expect(form.get('name')).toBe('My TRM')
-      expect((unnamed.request.body as FormData).has('name')).toBeFalse()
-      expect(named.request.reportUploadProgress).toBeTrue()
+      expect((unnamed.request.body as FormData).has('name')).toBe(false)
+      expect(named.request.reportUploadProgress).toBe(true)
 
       unnamed.event({ type: HttpEventType.UploadProgress, loaded: 4, total: 8 })
       unnamed.flush(source, { status: 201, statusText: 'Created' })
@@ -407,7 +408,7 @@ describe('AgentService', () => {
         .expectOne('/api/v4/agent/knowledge/upload/?organization_id=1')
         .flush({ status: 'error', message: 'Unsupported file type' }, { status: 400, statusText: 'Bad Request' })
 
-      await expectAsync(result).toBeRejected()
+      await expect(result).rejects.toBeDefined()
       expect(errorService.handleError).not.toHaveBeenCalled()
     })
 
@@ -448,7 +449,7 @@ describe('AgentService', () => {
       const result = firstValueFrom(service.getTokenUsage(7))
       http.expectOne('/api/v4/agent/admin/token_usage/?days=7').flush({}, { status: 404, statusText: 'Not Found' })
 
-      await expectAsync(result).toBeRejectedWithError('Error fetching agent token usage')
+      await expect(result).rejects.toThrow(new Error('Error fetching agent token usage'))
       expect(errorService.handleError).toHaveBeenCalled()
     })
   })

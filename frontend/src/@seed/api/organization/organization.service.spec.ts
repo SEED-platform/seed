@@ -41,8 +41,8 @@ describe('OrganizationService uploads', () => {
 
     const request = http.expectOne('/api/v3/organizations/7/access_levels/importer/')
     expect(request.request.method).toBe('PUT')
-    expect(request.request.reportUploadProgress).toBeTrue()
-    expect(request.request.reportDownloadProgress).toBeFalse()
+    expect(request.request.reportUploadProgress).toBe(true)
+    expect(request.request.reportDownloadProgress).toBe(false)
 
     const body: unknown = request.request.body
     expect(body).toBeInstanceOf(FormData)
