@@ -14,7 +14,6 @@ from datetime import datetime
 
 from dateutil.relativedelta import relativedelta
 from django.db.models import QuerySet
-from django.db.models.functions import ExtractMonth, ExtractYear
 from django.utils import timezone
 
 from seed.models import Cycle, MeterReading
@@ -96,6 +95,7 @@ class Period:
     label: str
     other_year: bool = False
     adjusted: str = ""  # how a cycle that isn't a year was read, e.g. "its first year"
+    whole_months: str = ""  # the months a cycle that doesn't begin and end on month starts was read as, e.g. "July 2023 to June 2024"
 
 
 @dataclass
@@ -110,6 +110,30 @@ def cycle_window(cycle: Cycle) -> tuple[datetime, datetime, str]:
     start, end, read_as = cycle.year_window()
     how = {Cycle.FIRST_YEAR: "its first year", Cycle.CALENDAR_YEAR: f"the calendar year it begins in, {start.year}"}
     return start, end, how.get(read_as, "")
+
+
+def nearest_month_start(moment: datetime) -> datetime:
+    """The first instant of the calendar month that starts nearest to the moment (the earlier one when equally near)"""
+    first = moment.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    after = first + relativedelta(months=1)
+    return first if moment - first <= after - moment else after
+
+
+def whole_month_window(start: datetime, end: datetime) -> tuple[datetime, datetime, str]:
+    """
+    The window with each end moved to the nearest month start, as only whole months are measured: a year from July 15 would
+    otherwise leave out both Julys. With how it was read, if that changes the months, or an empty string.
+    """
+    first, after = nearest_month_start(start), nearest_month_start(end)
+    every_month = METRICS["annual_energy"]
+    months = [slot[0] for slot in month_slots(every_month, first, after)]
+    if months == [slot[0] for slot in month_slots(every_month, start, end)] or not months:
+        return start, end, ""
+    return first, after, f"{month_label(months[0])} to {month_label(months[-1])}"
+
+
+def month_label(first: datetime) -> str:
+    return f"{MONTH_NAMES[first.month - 1]} {first.year}"
 
 
 def month_slots(metric: Metric, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
@@ -149,15 +173,12 @@ def measure(metric: Metric, properties: Collection[int] | QuerySet, period: Peri
 
 def other_periods(metric: Metric, properties: Collection[int] | QuerySet, start: datetime, end: datetime) -> Iterator[Period]:
     """The years with readings in the metric's months, closest to the cycle first (the earlier of two equally close)"""
-    years = set(
-        MeterReading.objects.filter(meter__property_id__in=properties)
-        .energy_use()
-        .annotate(month=ExtractMonth("start_time"), year=ExtractYear("start_time"))
-        .filter(month__in=metric.months)
-        .values_list("year", flat=True)
-        .distinct()
-    )
-    shifts = sorted({year - start.year for year in years} - {0}, key=lambda shift: (abs(shift), shift))
+    readings = MeterReading.objects.filter(meter__property_id__in=properties).energy_use()
+    # A reading counts for each month it covers, not just the one it starts in (an annual bill covers the summer)
+    covered = readings.covered_months(timezone.get_current_timezone(), months=metric.months)
+    # How many years each covered month is from the window's, which the window shifts by to cover it
+    offsets = {((month.year - start.year) * 12 + month.month - start.month) // 12 for month in covered}
+    shifts = sorted(offsets - {0}, key=lambda shift: (abs(shift), shift))
     for shift in shifts[:MAX_OTHER_YEARS]:
         first, after = start + relativedelta(years=shift), end + relativedelta(years=shift)
         slots = month_slots(metric, first, after)
@@ -170,7 +191,8 @@ def other_periods(metric: Metric, properties: Collection[int] | QuerySet, start:
 def metric_data(metric: Metric, properties: Collection[int] | QuerySet, cycle: Cycle) -> MetricData | None:
     """The metric's values for the cycle, or if no building has readings for its months then for the closest year that has them"""
     start, end, adjusted = cycle_window(cycle)
-    data = measure(metric, properties, Period(start, end, cycle.name, adjusted=adjusted))
+    start, end, whole_months = whole_month_window(start, end)
+    data = measure(metric, properties, Period(start, end, cycle.name, adjusted=adjusted, whole_months=whole_months))
     if data.values:
         return data
     for period in other_periods(metric, properties, start, end):

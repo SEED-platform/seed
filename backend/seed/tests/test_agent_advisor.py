@@ -179,6 +179,22 @@ class AdvisorWorkflowTests(AdvisorTestCase):
         self.assertIn("## Data that would sharpen this", text)
         self.assertIn("- Energy meter data", text)
 
+    def test_credentials_stored_with_the_building_are_masked_in_the_prompt(self):
+        self.add_element(
+            self.root_view,
+            "D3030",
+            description="Chiller 1 password = hunter2hunter2",
+            remaining_service_life=2,
+            installation_date=date(2004, 6, 1),
+        )
+
+        _, llm = self.advise()
+
+        prompt = llm.stream_calls[0][1]["content"]
+        self.assertIn("Chiller 1", prompt)
+        self.assertIn("[REDACTED]", prompt)
+        self.assertNotIn("hunter2hunter2", prompt)
+
     def test_the_assumed_systems_are_flagged_to_the_user_and_the_model(self):
         events, llm = self.advise()
 

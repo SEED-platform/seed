@@ -21,7 +21,7 @@ from seed.agent.documents import STATUS_INDEXED, STATUS_UNSUPPORTED, UnreadableD
 from seed.agent.property_agent import PropertyAgent
 from seed.agent.search import evidence, mentioning
 from seed.agent.tasks import index_agent_building_file
-from seed.models import BuildingFile, OrganizationAgent, PropertyView
+from seed.models import BuildingFile, OrganizationAgent, PropertyState, PropertyView
 from seed.test_helpers.fake import FakePropertyViewFactory
 from seed.tests.test_agent import FakeLLM
 from seed.tests.test_agent_admin import AgentAdminTestCase
@@ -86,6 +86,17 @@ class BuildingFileTests(AgentAdminTestCase):
         copy = state.building_files.get()
         self.assertEqual(view.state, state)
         self.assertNotEqual(copy.pk, building_file.pk)
+        self.assertEqual(self.queued(), {(index_agent_building_file, copy.pk)})
+
+    def test_a_merged_copy_is_queued_for_reading_too(self):
+        original = self.attach(self.root_view)
+        merged = self.add_view("Merged Tower", self.org.root)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            PropertyState.merge_relationships(merged.state, self.other_view.state, self.root_view.state)
+
+        copy = merged.state.building_files.get()
+        self.assertNotEqual(copy.pk, original.pk)
         self.assertEqual(self.queued(), {(index_agent_building_file, copy.pk)})
 
     def test_nothing_is_queued_when_the_agent_is_off(self):

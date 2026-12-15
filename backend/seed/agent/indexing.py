@@ -6,6 +6,7 @@ Queues the reading of documents, BuildingSync files and reference files (one, an
 the reindex buttons and from `manage.py agent_index`.
 """
 
+import logging
 from collections.abc import Callable, Iterable
 
 from django.db import transaction
@@ -15,6 +16,8 @@ from django.utils import timezone
 from seed.agent import tasks
 from seed.agent.status import stuck_after
 from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
+
+logger = logging.getLogger(__name__)
 
 PENDING = "pending"  # never read, failed, or stuck
 ALL = "all"
@@ -115,33 +118,39 @@ def sources_to_read(mode: str = PENDING, *, organization=None):
     return sources.filter(_unread()) if mode == PENDING else sources
 
 
+def _start(model, ids: list[int], task, run: Callable | None) -> int:
+    """
+    Mark the items as asked for and start the task for each; returns how many started. The agent is optional, so a task that
+    can't be started (e.g., the broker is down) is logged and its item un-marked, to be read when next asked, rather than
+    failing the upload or import that asked.
+    """
+    model.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
+    started = 0
+    for pk in ids:
+        try:
+            (run or tasks.run_in_background)(task, pk)
+        except Exception:
+            logger.exception("SEED Agent could not queue %s for %s %s", task.name, model.__name__, pk)
+            model.objects.filter(pk=pk).update(index_requested_at=None)
+        else:
+            started += 1
+    return started
+
+
 def queue_documents(document_ids: Iterable[int], run: Callable | None = None) -> int:
     """Have the agent read the documents (with `run(task, id)`, by default in the background); returns how many"""
-    ids = list(document_ids)
-    InventoryDocument.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
-    for document_id in ids:
-        (run or tasks.run_in_background)(tasks.index_inventory_document, document_id)
-    return len(ids)
+    return _start(InventoryDocument, list(document_ids), tasks.index_inventory_document, run)
 
 
 def queue_building_files(building_file_ids: Iterable[int], run: Callable | None = None) -> int:
     """Have the agent read the BuildingSync and HPXML files; returns how many"""
-    ids = list(building_file_ids)
-    BuildingFile.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
-    for building_file_id in ids:
-        (run or tasks.run_in_background)(tasks.index_agent_building_file, building_file_id)
-    return len(ids)
+    return _start(BuildingFile, list(building_file_ids), tasks.index_agent_building_file, run)
 
 
 def queue_sources(source_ids: Iterable[int], run: Callable | None = None) -> int:
     """Have the agent read the reference files (with `run(task, id)`, by default in the background); returns how many"""
-    ids = list(
-        AgentKnowledgeSource.objects.filter(_agent_on("organization__"), pk__in=list(source_ids)).values_list("pk", flat=True)
-    )
-    AgentKnowledgeSource.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
-    for source_id in ids:
-        (run or tasks.run_in_background)(tasks.index_knowledge_source, source_id)
-    return len(ids)
+    ids = list(AgentKnowledgeSource.objects.filter(_agent_on("organization__"), pk__in=list(source_ids)).values_list("pk", flat=True))
+    return _start(AgentKnowledgeSource, ids, tasks.index_knowledge_source, run)
 
 
 def queue_pending(organization) -> int:

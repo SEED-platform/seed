@@ -70,6 +70,19 @@ class OwnerReadingTests(AgentAdminTestCase):
         self.drawing = self.document(self.root_view.property, "plan.dxf", file_type=InventoryDocument.DXF)
         self.login_as_root_owner()
 
+    def test_a_broker_outage_does_not_fail_the_request_and_leaves_the_documents_to_read_again(self):
+        self.queue.side_effect = OSError("broker down")
+
+        with self.assertLogs("seed.agent.indexing", level="ERROR") as logs:
+            response = self.post("reindex-documents")
+
+        self.assertEqual((response.status_code, response.json()), (202, {"queued": 0}))
+        self.assertEqual(len(logs.records), 3)
+        self.assertFalse(InventoryDocument.objects.filter(index_requested_at__isnull=False).exists())
+
+        self.queue.side_effect = None
+        self.assertEqual(self.post("reindex-documents").json(), {"queued": 3})
+
     def test_an_owner_reads_the_unread_documents_or_all_of_them(self):
         response = self.post("reindex-documents")
         self.assertEqual((response.status_code, response.json()), (202, {"queued": 3}))

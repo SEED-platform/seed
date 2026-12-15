@@ -1,5 +1,5 @@
-import type { ElementRef, OnDestroy, OnInit } from '@angular/core'
-import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, Input, ViewChild, ViewEncapsulation } from '@angular/core'
+import type { OnDestroy, OnInit } from '@angular/core'
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, Injector, Input, ViewChild, ViewEncapsulation } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
 import type { ColDef, ColumnState, GridApi } from 'ag-grid-community'
 import { isEqual } from 'lodash-es'
@@ -165,7 +165,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   @ViewChild('grid') gridComponent: InventoryGridComponent
   @ViewChild(FilterGroupSelectorComponent) filterGroupSelector: FilterGroupSelectorComponent
   @ViewChild(AgentPanelComponent) agentPanel: AgentPanelComponent
-  @ViewChild('agentButton') agentButton: ElementRef<HTMLButtonElement>
+  @ViewChild('agentButton', { read: ElementRef }) agentButton: ElementRef<HTMLButtonElement>
   private _groupPropertyIds: number[] | null = null
   private _loadId = 0
   private _selectAllRequestId = 0
@@ -472,6 +472,11 @@ export class InventoryComponent implements OnDestroy, OnInit {
 
   get accessLevelsShown(): boolean {
     return !this.userSettings?.hideAccessLevels
+  }
+
+  // Whether an agent result is on the grid, which the user can clear whether or not the panel still has its conversation
+  get agentResultShown(): boolean {
+    return this._agentResult !== null
   }
 
   onToggleAccessLevelInstances() {

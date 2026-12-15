@@ -33,6 +33,7 @@ from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.metrics import ENERGY_USE, METRICS, MONTH_NUMBERS, SEASONS, Metric, MetricData, metric_data, months_metric
 from seed.agent.property_agent import clean_history
+from seed.agent.redact import redact
 from seed.agent.search import MIN_TERM_CHARS, Evidence, clean_terms, evidence, mentioning
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
 from seed.models import Cycle, PropertyView, StatusLabel
@@ -512,6 +513,10 @@ class OrgAgent:
             notes.append(f"{metric.season.capitalize()} was read as {metric.span}.")
         if data.period.adjusted:
             notes.append(f"{cycle.name} is not a year long, so I used {data.period.adjusted}.")
+        if data.period.whole_months:
+            notes.append(
+                f"{cycle.name} does not begin and end on the first of a month, so I read whole months: {data.period.whole_months}."
+            )
         if data.period.other_year:
             notes.append(
                 f"No building has meter readings for every month of {metric.span} in {cycle.name}, so I used {data.period.label}, "
@@ -644,10 +649,9 @@ class OrgAgent:
         }
 
     def summary_messages(self, question: str, facts: dict) -> list[dict]:
-        return [
-            {"role": "system", "content": SUMMARY_SYSTEM},
-            {"role": "user", "content": f"Question: {question}\n\nFacts:\n{json.dumps(facts, default=str)}"},
-        ]
+        # The facts hold stored names, column values and evidence, which may include credentials a remote server must not get
+        prompt = redact(f"Question: {question}\n\nFacts:\n{json.dumps(facts, default=str)}")
+        return [{"role": "system", "content": SUMMARY_SYSTEM}, {"role": "user", "content": prompt}]
 
     @staticmethod
     def fallback_summary(facts: dict) -> str:

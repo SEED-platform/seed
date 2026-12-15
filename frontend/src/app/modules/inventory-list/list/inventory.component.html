@@ -67,19 +67,29 @@
       }
 
       <!-- Agent -->
-      @if (agentEnabled && type === 'properties' && !groupId) {
-        <button
-          class="ml-auto self-end"
-          #agentButton
-          [attr.aria-controls]="'inventory-agent-panel'"
-          [attr.aria-expanded]="agentPanelOpen"
-          (click)="toggleAgentPanel()"
-          mat-stroked-button
-          type="button"
-        >
-          <mat-icon svgIcon="fa-solid:wand-magic-sparkles"></mat-icon>
-          {{ t('Ask the agent') }}
-        </button>
+      @if (type === 'properties' && !groupId && (agentEnabled || agentResultShown)) {
+        <div class="ml-auto flex items-center gap-2 self-end">
+          <!-- A result is also on the grid after coming back to the list, when the panel has no conversation to clear it from -->
+          @if (agentResultShown) {
+            <button (click)="onAgentCleared()" mat-stroked-button type="button">
+              <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
+              {{ t('Clear agent result') }}
+            </button>
+          }
+          @if (agentEnabled) {
+            <button
+              #agentButton
+              [attr.aria-controls]="'inventory-agent-panel'"
+              [attr.aria-expanded]="agentPanelOpen"
+              (click)="toggleAgentPanel()"
+              mat-stroked-button
+              type="button"
+            >
+              <mat-icon svgIcon="fa-solid:wand-magic-sparkles"></mat-icon>
+              {{ t('Ask the agent') }}
+            </button>
+          }
+        </div>
       }
     </div>
 

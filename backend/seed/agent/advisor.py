@@ -16,6 +16,7 @@ from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.measures import Measure, candidate_measures
 from seed.agent.metering import UsageMeter
 from seed.agent.property_agent import gather_sources, property_record_text, source_events, sources_block
+from seed.agent.redact import redact
 from seed.agent.retrieval import Passage
 from seed.models import Element, PropertyView
 from seed.models.property_measures import PropertyMeasure
@@ -276,12 +277,14 @@ def build_messages(
     if profile.assumed_systems:
         components += f" {assumed_note}"
     recorded = "\n".join(f"- {item}" for item in profile.recorded_measures) or "None."
-    user = (
+    # What is stored about the building (not only the passages and record, which sources_block masks) may hold credentials
+    data = redact(
         sources_block(record, passages) + f"\n\nBuilding components recorded in SEED:\n{components}"
         f"\n\nMeasures already recorded for this property:\n{recorded}"
         f"\n\nCandidate measures (ESTCP TKBL, BuildingSync EEMs):\n{measures_block(profile, measures)}"
-        f"\n\nMissing building data: {', '.join(profile.missing) or 'none'}" + (DETAIL_REQUEST if detail else SUMMARY_REQUEST)
+        f"\n\nMissing building data: {', '.join(profile.missing) or 'none'}"
     )
+    user = data + (DETAIL_REQUEST if detail else SUMMARY_REQUEST)
     template = ADVISOR_DETAIL_SYSTEM if detail else ADVISOR_SYSTEM
     system = template.format(today=datetime.now().astimezone().strftime("%A %Y-%m-%d"))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]

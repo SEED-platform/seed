@@ -37,11 +37,12 @@ from seed.lib.superperms.orgs.models import ROLE_VIEWER
 from seed.models import (
     AgentKnowledgeChunk,
     AgentKnowledgeSource,
+    BuildingFile,
     InventoryDocument,
     OrganizationAgent,
     User,
 )
-from seed.test_helpers.fake import FakePropertyViewFactory
+from seed.test_helpers.fake import FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.test_agent import FakeLLM
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.utils.organizations import create_organization, create_suborganization
@@ -340,6 +341,26 @@ class KnowledgeIndexingTests(TestCase):
         self.assertEqual((other["contexts"], other["tokens"], other["agent_enabled"]), (0, 0, True))
         self.assertEqual(usage["totals"]["organizations"], len(usage["organizations"]))
         self.assertNotIn("secret", json.dumps(usage))
+
+    def test_admin_usage_counts_building_files_as_documents_only_on_a_current_view(self):
+        factory = FakePropertyViewFactory(organization=self.org)
+        view = factory.get_property_view()
+        for name, file_type in (("a.xml", BuildingFile.BUILDINGSYNC), ("b.xml", BuildingFile.HPXML)):
+            BuildingFile.objects.create(
+                file=SimpleUploadedFile(name, b"<x/>"), filename=name, file_type=file_type, property_state=view.state
+            )
+        # on a state no view shows
+        orphan = FakePropertyStateFactory(organization=self.org).get_property_state()
+        BuildingFile.objects.create(
+            file=SimpleUploadedFile("c.xml", b"<x/>"), filename="c.xml", file_type=BuildingFile.BUILDINGSYNC, property_state=orphan
+        )
+
+        usage = admin_usage()
+
+        row = next(row for row in usage["organizations"] if row["id"] == self.org.id)
+        self.assertEqual(row["documents"]["documents"], 2)
+        self.assertEqual(usage["totals"]["documents"], 2)
+        self.assertEqual(row["documents"]["documents"], config_summary(self.org, self.org.root)["documents"]["documents"])
 
 
 @override_settings(SEED_AGENT_ENABLED=True)

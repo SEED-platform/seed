@@ -25,9 +25,10 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from seed.agent.documents import index_document
+from seed.agent.indexing import queue_pending, queue_sources
 from seed.agent.llm import AgentLLM, AgentLLMError, LLMConfig
 from seed.agent.org_agent import SUMMARY_SYSTEM, scoped_views
-from seed.agent.tasks import index_inventory_document
+from seed.agent.tasks import index_inventory_document, index_knowledge_source
 from seed.lib.superperms.orgs.models import ROLE_OWNER
 from seed.models import AgentKnowledgeSource, Cycle, InventoryDocument, OrganizationAgent, Property, User
 from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
@@ -193,6 +194,27 @@ class OptedOutTests(IsolationTestCase):
         with mock.patch("seed.agent.tasks.run_in_background") as queue:
             document = self.upload()
         queue.assert_called_once_with(index_inventory_document, document.pk)
+
+    def test_reference_files_of_an_organization_that_is_off_are_not_marked_as_being_read(self):
+        source = AgentKnowledgeSource.objects.create(
+            organization=self.org,
+            name="Manual",
+            kind=AgentKnowledgeSource.TRM,
+            filename="manual.md",
+            file=SimpleUploadedFile("manual.md", b"Boilers need tune ups."),
+        )
+        self.switch_off()
+        with mock.patch("seed.agent.tasks.run_in_background") as queue:
+            self.assertEqual(queue_sources([source.pk]), 0)
+        queue.assert_not_called()
+        source.refresh_from_db()
+        # so that it still counts as unread, and switching the agent on reads it
+        self.assertIsNone(source.index_requested_at)
+
+        OrganizationAgent.objects.filter(organization=self.org).update(enabled=True)
+        with mock.patch("seed.agent.tasks.run_in_background") as queue:
+            self.assertEqual(queue_pending(self.org), 1)
+        queue.assert_called_once_with(index_knowledge_source, source.pk)
 
     def test_the_reading_task_does_not_read_for_an_organization_that_is_off(self):
         self.switch_off()

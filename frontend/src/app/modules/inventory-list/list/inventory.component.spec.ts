@@ -942,6 +942,18 @@ describe('InventoryComponent agent result', () => {
       expect(comeBack().filters).toEqual(filterModel)
     })
 
+    it('can still be cleared after coming back to the list, when the panel has no conversation to clear it from', () => {
+      component.onAgentApplied(agentResult({ exact: true }))
+
+      const returned = comeBack({ refreshInventory$: new Subject<number | null>() })
+      expect(returned.agentResultShown).toBe(true)
+      returned.onAgentCleared()
+
+      expect(returned.agentResultShown).toBe(false)
+      expect(returned.filters).toEqual(previousFilters)
+      expect(comeBack().agentResultShown).toBe(false)
+    })
+
     it('forgets the records when the cycle changes', () => {
       component.onAgentApplied(agentResult({ exact: false }))
       Object.assign(component, { cycles: [{ id: 3 }], cycleId$: new Subject<number>(), _fetchAppliedLabels: () => undefined })

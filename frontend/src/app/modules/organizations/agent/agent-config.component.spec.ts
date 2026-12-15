@@ -653,8 +653,10 @@ describe('AgentConfigComponent', () => {
     }))
 
     it('says nothing else is wrong when the model server is reachable, or the organization turned the agent off', fakeAsync(() => {
-      open({ status: { ...healthy, enabled: false }, config: makeConfig({ enabled: false }) })
+      // The status of an organization that switched it off has no model server to report on, which is not an outage
+      open({ status: { ...healthy, enabled: false, llm: null }, config: makeConfig({ enabled: false }) })
 
+      expect(notice(NO_MODEL_SERVER)).toBeNull()
       expect(element().querySelector('section[aria-label^="The SEED Agent"]')).toBeNull()
       expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('false')
     }))

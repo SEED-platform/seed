@@ -791,6 +791,11 @@ class PropertyState(models.Model):
 
             merged_state.building_files.add(new_bf)
 
+        if building_files:
+            # The copies hold what the originals did: have them read once this commit makes the merged state a current view's
+            from seed.agent.indexing import read_new_building_files
+
+            read_new_building_files(state2.organization, states=[merged_state])
         for new_sim in simulations:
             new_sim.pk = None
             new_sim.property_state = merged_state

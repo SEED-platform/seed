@@ -324,6 +324,34 @@ class MeterReadingQuerySet(models.QuerySet):
             cursor.execute(sql, [*params, name, name, name, name, *bound_params])
             return cursor.fetchall()
 
+    def covered_months(self, zone, *, months=None) -> list:
+        """
+        The first days of the calendar months (in `zone`) that a reading covers any part of, in one query; with `months` (1-12),
+        only those calendar months. A reading counts for each month it spans, not only the one it starts in.
+        """
+        readings = self.filter(end_time__gt=F("start_time")).exclude(reading=None)
+        inner, params = readings.values("start_time", "end_time").query.sql_with_params()
+        name = str(zone)
+
+        bounds, bound_params = "", []
+        if months is not None:
+            bounds += " AND EXTRACT(MONTH FROM m.local_first)::int = ANY(%s::int[])"
+            bound_params.append(sorted({int(month) for month in months}))
+        sql = f"""
+            SELECT DISTINCT m.local_first::date
+            FROM ({inner}) r
+            CROSS JOIN LATERAL (
+                SELECT g.local_first, g.local_first AT TIME ZONE %s AS first, (g.local_first + interval '1 month') AT TIME ZONE %s AS after
+                FROM generate_series(date_trunc('month', r.start_time AT TIME ZONE %s), r.end_time AT TIME ZONE %s, interval '1 month')
+                    AS g(local_first)
+            ) m
+            WHERE LEAST(r.end_time, m.after) > GREATEST(r.start_time, m.first){bounds}
+            ORDER BY 1
+        """  # noqa: S608 (the only text put in is SEED's own query and fixed SQL)
+        with connections[self.db].cursor() as cursor:
+            cursor.execute(sql, [*params, name, name, name, name, *bound_params])
+            return [row[0] for row in cursor.fetchall()]
+
 
 class MeterReading(models.Model):
     """

@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from seed.agent.documents import STATUS_FAILED, STATUS_INDEXED, STATUS_UNSUPPORTED, chunk_text, document_status, index_document
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LLMConfig, hashed_embeddings, host_policy
-from seed.agent.metrics import METRICS, cycle_window, metric_data, month_span
+from seed.agent.metrics import METRICS, cycle_window, metric_data, month_span, months_metric
 from seed.agent.org_agent import (
     Field,
     OrgAgent,
@@ -530,6 +530,16 @@ class OrgAgentTests(AccessLevelBaseTestCase):
         self.assertEqual([row["name"] for row in facts["top_matches"]], ["Delta Center", "Gamma Hall"])
         self.assertEqual(facts["ranges_among_matches"]["Site EUI"], {"min": 120.0, "median": 160.0, "max": 200.0, "unit": "kBtu/ft²/year"})
 
+    def test_the_summary_prompt_masks_credentials_stored_with_a_building(self):
+        self.add_view("Vault password = hunter2hunter2", 300, 5000, "Office")
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": self.eui_id, "op": ">", "value": 250}]})])
+        self.ask(None, llm=llm)
+
+        prompt = llm.stream_calls[0][-1]["content"]
+        self.assertIn("Vault", prompt)
+        self.assertIn("[REDACTED]", prompt)
+        self.assertNotIn("hunter2hunter2", prompt)
+
     def test_relative_words_become_numbers(self):
         _, by_type = self.ask({"conditions": [{"field": self.eui_id, "op": "top_percent", "value": 25}]})
         result = by_type["result"][0]
@@ -737,6 +747,46 @@ class OrgAgentTests(AccessLevelBaseTestCase):
         facts = self.facts_of(llm)
         self.assertEqual(facts["meter_readings"]["Summer energy use"]["period"], "2023")
         self.assertFalse(any("closest year" in item for item in facts["assumptions"]))
+
+    def measured(self, metric, name, cycle):
+        """The metric's data for the building in the cycle"""
+        data = metric_data(metric, [self.views[name].property_id], cycle)
+        if data is None:
+            raise AssertionError(f"no readings for {name}")
+        return data
+
+    def test_a_year_is_found_from_the_months_a_reading_covers_not_the_one_it_starts_in(self):
+        # an annual bill from January starts outside the summer, but covers it
+        later = Cycle.objects.create(organization=self.org, name="2024", start=date(2024, 1, 1), end=date(2024, 12, 31))
+        self.add_readings("Alpha Tower", [(local(2023, 1), local(2024, 1), 365_000)])
+
+        data = self.measured(METRICS["summer_energy"], "Alpha Tower", later)
+
+        self.assertEqual((data.period.label, data.period.other_year), ("June-August 2023", True))
+        self.assertEqual(data.values[self.views["Alpha Tower"].property_id], pytest.approx(92_000))
+
+    def test_a_cycle_that_does_not_begin_on_a_month_is_read_as_whole_months(self):
+        # a year from July 15 holds no whole July, so the months nearest its dates are read: July 2023 to June 2024
+        mid_year = Cycle.objects.create(organization=self.org, name="Mid-year", start=date(2023, 7, 15), end=date(2024, 7, 14))
+        self.add_readings("Alpha Tower", [*monthly(2023, {7: 700, 8: 800}), *monthly(2024, {6: 600, 7: 99999})])
+
+        data = self.measured(months_metric([7]), "Alpha Tower", mid_year)
+
+        self.assertEqual(data.values[self.views["Alpha Tower"].property_id], pytest.approx(700))
+        self.assertEqual((data.period.whole_months, data.period.other_year), ("July 2023 to June 2024", False))
+
+        for view in self.views.values():
+            view.cycle = mid_year
+            view.save()
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": "summer_energy", "op": ">", "value": 0}]})])
+        list(OrgAgent(llm).ask(self.org, self.org.root, mid_year, "Which buildings have large summer energy use?"))
+        note = "Mid-year does not begin and end on the first of a month, so I read whole months: July 2023 to June 2024."
+        self.assertIn(note, self.facts_of(llm)["assumptions"])
+
+    def test_a_cycle_that_begins_on_a_month_needs_no_note_about_whole_months(self):
+        self.add_readings("Alpha Tower", monthly(2023, {6: 500, 7: 500, 8: 500}))
+
+        self.assertEqual(self.measured(METRICS["summer_energy"], "Alpha Tower", self.cycle).period.whole_months, "")
 
     def test_a_cycle_that_is_not_a_year_long_is_read_as_a_year_and_the_answer_says_so(self):
         # a compliance cycle of one month: summer is that calendar year's
