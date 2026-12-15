@@ -25,6 +25,7 @@ export class CycleService {
     this._userService.currentOrganizationId$
       .pipe(
         tap((orgId) => {
+          this.orgId = orgId
           this.getCycles(orgId)
         }),
       )
@@ -40,7 +41,8 @@ export class CycleService {
     return this._httpClient.get<CyclesResponse>(url).pipe(
       map(({ cycles }) => cycles),
       tap((cycles) => {
-        this._cycles.next(cycles)
+        // Ignore a late response for an organization that is no longer current
+        if (orgId === this.orgId) this._cycles.next(cycles)
       }),
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error fetching cycles'))
