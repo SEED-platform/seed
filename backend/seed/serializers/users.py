@@ -15,7 +15,7 @@ from seed.views.main import _get_default_org as get_default_org_for_user
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("first_name", "last_name", "email", "username", "api_key", "is_superuser", "id", "pk")
+        fields = ("first_name", "last_name", "email", "username", "api_key", "is_superuser", "id", "pk", "color_scheme")
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
@@ -41,6 +41,13 @@ class UserSerializer(serializers.ModelSerializer):
             ret[k] = v
 
         return ret
+
+
+class UserColorSchemeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("color_scheme",)
+        extra_kwargs = {"color_scheme": {"required": True}}
 
 
 class UserUpdateSerializer(serializers.ModelSerializer):

@@ -123,10 +123,10 @@
 
   <!-- Loading or content -->
   <div class="relative flex min-h-0 flex-auto flex-col">
-    @if (loading) {
+    @if (loading()) {
       <div class="absolute inset-0 animate-pulse bg-gray-300 dark:bg-gray-700"></div>
     }
-    <div class="flex min-h-0 flex-auto flex-col" [class.opacity-0]="loading" [class.pointer-events-none]="loading">
+    <div class="flex min-h-0 flex-auto flex-col" [class.opacity-0]="loading()" [class.pointer-events-none]="loading()">
       <ng-content></ng-content>
     </div>
   </div>

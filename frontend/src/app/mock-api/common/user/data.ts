@@ -9,6 +9,7 @@ export const user: CurrentUser = {
   is_superuser: true,
   id: 1,
   pk: 1,
+  color_scheme: 'auto',
   two_factor_method: 'disabled',
   org_id: 1,
   org_name: 'NLR',

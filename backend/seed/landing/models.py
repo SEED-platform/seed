@@ -29,6 +29,12 @@ except ImportError:
     sha1 = sha.sha
 
 
+class ColorScheme(models.TextChoices):
+    AUTO = "auto"  # follows the user's device
+    DARK = "dark"
+    LIGHT = "light"
+
+
 class SEEDUser(AbstractBaseUser, PermissionsMixin):
     """
     An abstract base class implementing a fully featured User model with
@@ -57,6 +63,7 @@ class SEEDUser(AbstractBaseUser, PermissionsMixin):
     default_organization = models.ForeignKey(Organization, on_delete=models.SET_NULL, blank=True, null=True, related_name="default_users")
     api_key = models.CharField(_("api key"), max_length=128, blank=True, default="", db_index=True)
     prompt_2fa = models.BooleanField(default=True)
+    color_scheme = models.CharField(max_length=5, choices=ColorScheme.choices, default=ColorScheme.AUTO)
 
     objects = UserManager()
 

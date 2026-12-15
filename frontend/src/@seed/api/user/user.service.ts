@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import { catchError, distinctUntilChanged, map, ReplaySubject, switchMap, take, tap } from 'rxjs'
+import { catchError, distinctUntilChanged, map, ReplaySubject, switchMap, take, tap, withLatestFrom } from 'rxjs'
 import type {
   Action,
   CreateUserRequest,
@@ -18,6 +18,7 @@ import type {
   UserBrief,
   UserUpdateRequest,
 } from '@seed/api'
+import type { Scheme } from '@seed/services'
 import { ErrorService } from '@seed/services'
 import { type OrganizationUserSettings } from '../organization'
 
@@ -97,6 +98,20 @@ export class UserService {
    */
   updateUser(userId: number, params: UserUpdateRequest): Observable<CurrentUser> {
     return this._httpClient.put<CurrentUser>(`/api/v3/users/${userId}/`, params).pipe(
+      tap((user) => {
+        this._currentUser.next(user)
+      }),
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error updating user'))
+      }),
+    )
+  }
+
+  updateColorScheme(colorScheme: Scheme): Observable<CurrentUser> {
+    const url = '/api/v4/users/current/color_scheme/'
+    return this._httpClient.put<Pick<CurrentUser, 'color_scheme'>>(url, { color_scheme: colorScheme }).pipe(
+      withLatestFrom(this.currentUser$),
+      map(([{ color_scheme }, user]) => ({ ...user, color_scheme })),
       tap((user) => {
         this._currentUser.next(user)
       }),
