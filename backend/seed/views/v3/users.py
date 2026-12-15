@@ -733,7 +733,8 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         else:
             return content
         user.default_organization_id = self.get_organization(request)
-        user.save()
+        # Save only this field so that other changes made to the user at the same time aren't undone
+        user.save(update_fields=["default_organization"])
 
         ou = OrganizationUser.objects.get(user=user, organization_id=user.default_organization_id)
         return {

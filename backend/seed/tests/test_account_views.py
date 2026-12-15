@@ -922,6 +922,32 @@ class AccountsViewTests(TestCase):
         other_user.refresh_from_db()
         self.assertEqual(other_user.color_scheme, "auto")
 
+    def test_color_scheme_and_default_organization_changes_do_not_undo_each_other(self):
+        other_org, _, _ = create_organization(self.user, "other org")
+        color_scheme_url = reverse_lazy("api:v4:users-color-scheme")
+        organization_url = f"{reverse_lazy('api:v3:user-default-organization', args=[self.user.pk])}?organization_id={other_org.pk}"
+        save = User.save
+
+        # the other change is made after the request loads the user, but before it saves them
+        for url, data, simultaneous_change in (
+            (color_scheme_url, {"color_scheme": "dark"}, {"default_organization": other_org}),
+            (organization_url, {}, {"color_scheme": "dark"}),
+        ):
+            with self.subTest(simultaneous_change=simultaneous_change):
+                User.objects.filter(pk=self.user.pk).update(color_scheme="auto", default_organization=self.org)
+
+                def save_after_change(user, *args, change=simultaneous_change, **kwargs):
+                    User.objects.filter(pk=user.pk).update(**change)
+                    save(user, *args, **kwargs)
+
+                with mock.patch.object(User, "save", autospec=True, side_effect=save_after_change) as mock_save:
+                    resp = self.client.put(url, json.dumps(data), content_type="application/json")
+
+                self.assertEqual(resp.status_code, 200)
+                mock_save.assert_called_once()
+                self.user.refresh_from_db()
+                self.assertEqual((self.user.color_scheme, self.user.default_organization), ("dark", other_org))
+
     def test_set_color_scheme_validation(self):
         url = reverse_lazy("api:v4:users-color-scheme")
         for data in (

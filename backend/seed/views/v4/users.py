@@ -30,5 +30,7 @@ class UserViewSet(viewsets.ViewSet):
         serializer = UserColorSchemeSerializer(request.user, data=request.data)
         if not serializer.is_valid():
             return JsonResponse({"status": "error", "message": serializer.errors}, status=400)
-        serializer.save()
+        # Save only this field so that other changes made to the user at the same time aren't undone
+        request.user.color_scheme = serializer.validated_data["color_scheme"]
+        request.user.save(update_fields=["color_scheme"])
         return JsonResponse(serializer.data)
