@@ -7,9 +7,11 @@ import base64
 import contextlib
 import json
 from datetime import date
+from importlib import import_module
 from unittest import mock
 
 import pytest
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import update_session_auth_hash
 from django.test import TestCase, override_settings
@@ -813,6 +815,7 @@ class AccountsViewTests(TestCase):
             "org_role": initial_org_user_role,
             "pk": self.user.pk,
             "id": self.user.pk,
+            "color_scheme": "auto",
             "two_factor_method": "disabled",
             "is_superuser": self.user.is_superuser,
             "org_user_id": org_user_id,
@@ -877,6 +880,7 @@ class AccountsViewTests(TestCase):
             "org_role": initial_org_user_role,
             "pk": self.user.pk,
             "id": self.user.pk,
+            "color_scheme": "auto",
             "two_factor_method": "disabled",
             "is_superuser": self.user.is_superuser,
             "org_user_id": org_user_id,
@@ -894,6 +898,80 @@ class AccountsViewTests(TestCase):
         )
         profile["api_key"] = User.objects.get(pk=self.user.pk).api_key
         self.assertEqual(json.loads(resp.content), profile)
+
+    def test_color_scheme_applies_to_all_of_a_users_organizations(self):
+        other_org, _, _ = create_organization(self.user, "other org")
+        other_user = User.objects.create_user(username="other@demo.com", email="other@demo.com", password="test_pass")
+        org_users = OrganizationUser.objects.filter(user=self.user).order_by("pk")
+        settings = list(org_users.values_list("settings", flat=True))
+        current_url = reverse_lazy("api:v3:user-current")
+        self.assertEqual(self.client.get(current_url).json()["color_scheme"], "auto")
+
+        resp = self.client.put(
+            reverse_lazy("api:v4:users-color-scheme"), json.dumps({"color_scheme": "dark"}), content_type="application/json"
+        )
+        self.assertEqual((resp.status_code, resp.json()), (200, {"color_scheme": "dark"}))
+
+        for org in (self.org, other_org):
+            User.objects.filter(pk=self.user.pk).update(default_organization=org)
+            current_user = self.client.get(current_url).json()
+            self.assertEqual((current_user["org_id"], current_user["color_scheme"]), (org.pk, "dark"))
+
+        # it isn't saved with any organization, and nobody else's changes
+        self.assertEqual(list(org_users.values_list("settings", flat=True)), settings)
+        other_user.refresh_from_db()
+        self.assertEqual(other_user.color_scheme, "auto")
+
+    def test_set_color_scheme_validation(self):
+        url = reverse_lazy("api:v4:users-color-scheme")
+        for data in (
+            {"color_scheme": "sepia"},
+            {"color_scheme": ""},
+            {"color_scheme": None},
+            {"color_scheme": ["dark"]},
+            {"colorScheme": "dark"},
+            {},
+        ):
+            with self.subTest(data=data):
+                resp = self.client.put(url, json.dumps(data), content_type="application/json")
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(list(resp.json()["message"]), ["color_scheme"])
+
+        # nothing else about the user can be changed
+        resp = self.client.put(
+            url, json.dumps({"color_scheme": "light", "is_superuser": True, "username": "new@demo.com"}), content_type="application/json"
+        )
+        self.assertEqual((resp.status_code, resp.json()), (200, {"color_scheme": "light"}))
+        user = User.objects.get(pk=self.user.pk)
+        self.assertEqual((user.color_scheme, user.is_superuser, user.username), ("light", False, "test_user@demo.com"))
+
+        self.client.logout()
+        resp = self.client.put(url, json.dumps({"color_scheme": "dark"}), content_type="application/json")
+        self.assertEqual(resp.status_code, 403)
+        user.refresh_from_db()
+        self.assertEqual(user.color_scheme, "light")
+
+    def test_migration_removes_color_schemes_from_organization_settings(self):
+        org_user = OrganizationUser.objects.get(user=self.user, organization=self.org)
+        migration = import_module("seed.lib.superperms.orgs.migrations.0049_remove_color_scheme_settings")
+
+        for before, after in (
+            (
+                {"colorScheme": "dark", "cycleId": 1, "insights": {"colorScheme": "kept"}},
+                {"cycleId": 1, "insights": {"colorScheme": "kept"}},
+            ),
+            ({"colorScheme": None}, {}),
+            ({"cycleId": 1}, {"cycleId": 1}),
+            ({}, {}),
+            (None, None),
+            (["colorScheme"], ["colorScheme"]),
+            ("colorScheme", "colorScheme"),
+        ):
+            with self.subTest(before=before):
+                OrganizationUser.objects.filter(pk=org_user.pk).update(settings=before)
+                migration.remove_color_scheme_settings(apps, None)
+                org_user.refresh_from_db()
+                self.assertEqual(org_user.settings, after)
 
     def test_other_user_ids_get_the_same_response_whether_or_not_they_exist(self):
         other = User.objects.create_user(username="other@demo.com", email="other@demo.com", password="other_pass")

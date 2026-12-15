@@ -2,10 +2,10 @@ import { OverlayContainer } from '@angular/cdk/overlay'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, DOCUMENT, inject, isDevMode, Renderer2, ViewEncapsulation } from '@angular/core'
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router'
-import { combineLatest, filter, map, Subject, takeUntil } from 'rxjs'
+import { filter, Subject, takeUntil } from 'rxjs'
 import { UserService, VersionService } from '@seed/api'
-import type { Scheme, SEEDConfig } from '@seed/services'
-import { ConfigService, MediaWatcherService, PlatformService } from '@seed/services'
+import type { SEEDConfig } from '@seed/services'
+import { ConfigService, PlatformService } from '@seed/services'
 import { DevSettingsComponent } from './common/dev-settings/dev-settings.component'
 import { EmptyLayoutComponent } from './layouts/empty/empty.component'
 import { LandingLayoutComponent } from './layouts/landing/landing.component'
@@ -23,7 +23,6 @@ export class LayoutComponent implements OnInit, OnDestroy {
   private _route = inject(ActivatedRoute)
   private _configService = inject(ConfigService)
   private _document = inject(DOCUMENT)
-  private _mediaWatcherService = inject(MediaWatcherService)
   private _overlayContainer = inject(OverlayContainer)
   private _platformService = inject(PlatformService)
   private _renderer = inject(Renderer2)
@@ -33,48 +32,20 @@ export class LayoutComponent implements OnInit, OnDestroy {
 
   config: SEEDConfig
   layout: string
-  scheme: Scheme
+  scheme: 'dark' | 'light'
   theme: string
   isDevMode = isDevMode()
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   ngOnInit(): void {
-    this._userService.currentUser$.pipe(takeUntil(this._unsubscribeAll$)).subscribe(({ settings }) => {
-      const { colorScheme } = settings
-      this._configService.config = { scheme: colorScheme === 'dark' || colorScheme === 'light' ? colorScheme : 'auto' }
+    this._userService.currentUser$.pipe(takeUntil(this._unsubscribeAll$)).subscribe(({ color_scheme }) => {
+      this._configService.config = { scheme: color_scheme }
     })
 
-    // Set the theme and scheme based on the configuration
-    combineLatest([
-      this._configService.config$,
-      this._mediaWatcherService.onMediaQueryChange$(['(prefers-color-scheme: dark)', '(prefers-color-scheme: light)']),
-    ])
-      .pipe(
-        takeUntil(this._unsubscribeAll$),
-        map(([config, mql]) => {
-          const options = {
-            scheme: config.scheme,
-            theme: config.theme,
-          }
-
-          // If the scheme is set to 'auto'...
-          if (config.scheme === 'auto') {
-            // Decide the scheme using the media query
-            options.scheme = mql.breakpoints['(prefers-color-scheme: dark)'] ? 'dark' : 'light'
-          }
-
-          return options
-        }),
-      )
-      .subscribe((options) => {
-        // Store the options
-        this.scheme = options.scheme
-        this.theme = options.theme
-
-        // Update the scheme and theme
-        this._updateScheme()
-        this._updateTheme()
-      })
+    this._configService.scheme$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((scheme) => {
+      this.scheme = scheme
+      this._updateScheme()
+    })
 
     this._versionService.version$.pipe(takeUntil(this._unsubscribeAll$)).subscribe(({ version }) => {
       // Set the app version
@@ -85,6 +56,10 @@ export class LayoutComponent implements OnInit, OnDestroy {
     this._configService.config$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((config: SEEDConfig) => {
       // Store the config
       this.config = config
+
+      // Update the theme
+      this.theme = config.theme
+      this._updateTheme()
 
       // Update the layout
       this._updateLayout()
