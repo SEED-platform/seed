@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject } from 'rxjs'
 import type { ProgressResponse } from '@seed/api'
@@ -13,6 +14,7 @@ export class ColumnService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
   private _userService = inject(UserService)
+  private _transloco = inject(TranslocoService)
 
   private _propertyColumns = new ReplaySubject<Column[]>(1)
   private _taxLotColumns = new ReplaySubject<Column[]>(1)
@@ -46,7 +48,7 @@ export class ColumnService {
       }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching columns')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching columns'))
       }),
     )
   }
@@ -66,7 +68,7 @@ export class ColumnService {
       // }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching columns')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching columns'))
       }),
     )
   }
@@ -75,7 +77,7 @@ export class ColumnService {
     const url = '/api/v3/columns/update_multiple/'
     return this._httpClient.post<ProgressResponse>(url, { organization_id, table_name, changes }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating columns')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating columns'))
       }),
     )
   }
@@ -84,7 +86,7 @@ export class ColumnService {
     const url = `/api/v3/columns/${column.id}/?organization_id=${column.organization_id}`
     return this._httpClient.delete<ProgressResponse>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting column')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting column'))
       }),
     )
   }
@@ -93,7 +95,7 @@ export class ColumnService {
     const url = `/api/v3/columns/${columnId}/rename/`
     return this._httpClient.post<RenameColumnResponse>(url, { organization_id: orgId, new_column_name: newColumnName, overwrite }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error renaming column')
+        return this._errorService.handleError(error, this._transloco.translate('Error renaming column'))
       }),
     )
   }
@@ -103,7 +105,7 @@ export class ColumnService {
       .post<CreateColumnResponse>('/api/v3/columns/', { organization_id: orgId, column_name: columnName, table_name: tableName })
       .pipe(
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error creating column')
+          return this._errorService.handleError(error, this._transloco.translate('Error creating column'))
         }),
       )
   }

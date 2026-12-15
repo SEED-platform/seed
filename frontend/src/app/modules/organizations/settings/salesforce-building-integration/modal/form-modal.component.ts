@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { Column, SalesforceMapping } from '@seed/api'
 import { ColumnService, SalesforceService } from '@seed/api'
@@ -12,7 +13,7 @@ import { naturalSort } from '@seed/utils'
   selector: 'seed-salesforce-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _columnService = inject(ColumnService)

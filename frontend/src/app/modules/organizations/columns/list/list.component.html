@@ -61,4 +61,6 @@
     </table>
   </div>
 </seed-page-table-container>
-<mat-paginator [pageSizeOptions]="[10, 20]" showFirstLastButtons aria-label="Select page"> </mat-paginator>
+<ng-container *transloco="let t">
+  <mat-paginator [attr.aria-label]="t('Select page')" [pageSizeOptions]="[10, 20]" showFirstLastButtons> </mat-paginator>
+</ng-container>

@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -22,6 +23,7 @@ export class SalesforceService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
 
   private _config = new ReplaySubject<SalesforceConfig>(1)
@@ -50,7 +52,7 @@ export class SalesforceService {
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching Salesforce config')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching Salesforce config'))
       }),
     )
   }
@@ -63,7 +65,7 @@ export class SalesforceService {
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching Salesforce mappings')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching Salesforce mappings'))
       }),
     )
   }
@@ -76,7 +78,7 @@ export class SalesforceService {
         return response.salesforce_config
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating Salesforce config')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating Salesforce config'))
       }),
     )
   }
@@ -85,12 +87,12 @@ export class SalesforceService {
     const url = `/api/v3/salesforce_configs/${config.id}/?organization_id=${organizationId}`
     return this._httpClient.put<SalesforceConfigResponse>(url, { ...config }).pipe(
       map((response) => {
-        this._snackBar.success(message || 'Salesforce configuration updated')
+        this._snackBar.success(message || this._transloco.translate('Salesforce configuration updated'))
         this._config.next(response.salesforce_config)
         return response.salesforce_config
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating Salesforce config')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating Salesforce config'))
       }),
     )
   }
@@ -99,11 +101,14 @@ export class SalesforceService {
     const url = `/api/v3/salesforce_configs/salesforce_connection/?organization_id=${organizationId}`
     return this._httpClient.post<SalesforceConnectionTestResponse>(url, { salesforce_config: config }).pipe(
       map((response) => {
-        this._snackBar.success('Salesforce Connection: Success')
+        this._snackBar.success(this._transloco.translate('Salesforce Connection: Success'))
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Salesforce Connection Error: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Salesforce Connection Error: {{message}}', { message: error.message }),
+        )
       }),
     )
   }
@@ -112,11 +117,11 @@ export class SalesforceService {
     const url = `/api/v3/salesforce_mappings/?organization_id=${organizationId}`
     return this._httpClient.post<SalesforceMappingResponse>(url, { ...mapping }).pipe(
       map((response) => {
-        this._snackBar.success('Salesforce Mapping Created')
+        this._snackBar.success(this._transloco.translate('Salesforce Mapping Created'))
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating Salesforce mapping')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating Salesforce mapping'))
       }),
     )
   }
@@ -125,11 +130,11 @@ export class SalesforceService {
     const url = `/api/v3/salesforce_mappings/${mapping.id}/?organization_id=${organizationId}`
     return this._httpClient.put<SalesforceMappingResponse>(url, { ...mapping }).pipe(
       map((response) => {
-        this._snackBar.success('Salesforce Mapping Updated')
+        this._snackBar.success(this._transloco.translate('Salesforce Mapping Updated'))
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating Salesforce mapping')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating Salesforce mapping'))
       }),
     )
   }
@@ -138,11 +143,14 @@ export class SalesforceService {
     const url = `/api/v3/salesforce_mappings/${mapping.id}/?organization_id=${mapping.organization_id}`
     return this._httpClient.delete<SalesforceMappingDeleteResponse>(url).pipe(
       map((response) => {
-        this._snackBar.success('Salesforce Mapping Removed')
+        this._snackBar.success(this._transloco.translate('Salesforce Mapping Removed'))
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Salesforce Mapping could not be removed: ${error.message}`)
+        return this._errorService.handleError(
+          error,
+          this._transloco.translate('Salesforce Mapping could not be removed: {{message}}', { message: error.message }),
+        )
       }),
     )
   }

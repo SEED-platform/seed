@@ -6,6 +6,7 @@ import type { Mock } from 'vitest'
 import type { Dataset } from '@seed/api'
 import { CycleService, DatasetService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { DatasetsComponent } from './datasets.component'
 
 describe('DatasetsComponent', () => {
@@ -20,7 +21,7 @@ describe('DatasetsComponent', () => {
     datasetsLoadError$ = new BehaviorSubject(false)
     list = vi.fn().mockName('list').mockReturnValue(listResponse$)
     await TestBed.configureTestingModule({
-      imports: [DatasetsComponent],
+      imports: [DatasetsComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },

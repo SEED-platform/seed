@@ -1,6 +1,7 @@
 import type { HttpErrorResponse, HttpResponse } from '@angular/common/http'
 import { HttpClient, HttpContext } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, map, tap } from 'rxjs'
 import { ErrorService, SKIP_LOADING } from '@seed/services'
@@ -14,6 +15,7 @@ export class FacilitiesPlanService {
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
   private _userService = inject(UserService)
+  private _transloco = inject(TranslocoService)
   private _facilitiesPlans = new BehaviorSubject<FacilitiesPlan[]>([])
 
   facilitiesPlans$ = this._facilitiesPlans.asObservable()
@@ -35,7 +37,9 @@ export class FacilitiesPlanService {
         tap((plans) => {
           this._facilitiesPlans.next(plans)
         }),
-        catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error fetching Facilities Plans')),
+        catchError((error: HttpErrorResponse) =>
+          this._errorService.handleError(error, this._transloco.translate('Error fetching Facilities Plans')),
+        ),
       )
       .subscribe()
   }
@@ -45,9 +49,11 @@ export class FacilitiesPlanService {
     return this._httpClient.post<FacilitiesPlanResponse>(url, { ...data, organization: this.orgId }).pipe(
       tap(() => {
         this.list()
-        this._snackBar.success('Facilities Plan created')
+        this._snackBar.success(this._transloco.translate('Facilities Plan created'))
       }),
-      catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error creating Facilities Plan')),
+      catchError((error: HttpErrorResponse) =>
+        this._errorService.handleError(error, this._transloco.translate('Error creating Facilities Plan')),
+      ),
     )
   }
 
@@ -56,9 +62,11 @@ export class FacilitiesPlanService {
     return this._httpClient.put<FacilitiesPlanResponse>(url, { ...data, organization: this.orgId }).pipe(
       tap(() => {
         this.list()
-        this._snackBar.success('Facilities Plan updated')
+        this._snackBar.success(this._transloco.translate('Facilities Plan updated'))
       }),
-      catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error updating Facilities Plan')),
+      catchError((error: HttpErrorResponse) =>
+        this._errorService.handleError(error, this._transloco.translate('Error updating Facilities Plan')),
+      ),
     )
   }
 
@@ -67,9 +75,11 @@ export class FacilitiesPlanService {
     return this._httpClient.delete<HttpResponse<null>>(url).pipe(
       tap(() => {
         this.list()
-        this._snackBar.success('Facilities Plan deleted')
+        this._snackBar.success(this._transloco.translate('Facilities Plan deleted'))
       }),
-      catchError((error: HttpErrorResponse) => this._errorService.handleError(error, 'Error deleting Facilities Plan')),
+      catchError((error: HttpErrorResponse) =>
+        this._errorService.handleError(error, this._transloco.translate('Error deleting Facilities Plan')),
+      ),
     )
   }
 }

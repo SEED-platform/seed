@@ -20,6 +20,7 @@ from django.template import Context, Template, loader
 from django.urls import reverse_lazy
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from django.utils.translation import gettext as _
 
 from seed.audit_template.audit_template import AuditTemplate
 from seed.data_importer.tasks import hash_state_object
@@ -65,7 +66,7 @@ def invite_new_user_to_seed(domain, email_address, token, user_pk, first_name):
 
     context = {"email": email_address, "domain": domain, "protocol": settings.PROTOCOL, "first_name": first_name, "signup_url": signup_url}
 
-    subject = "New SEED account"
+    subject = _("New SEED account")
     email_body = loader.render_to_string("seed/account_create_email.html", context)
     send_mail(subject, email_body, settings.SERVER_EMAIL, [email_address])
     try:
@@ -140,7 +141,7 @@ def invite_to_organization(domain, new_user, requested_by, new_org):
         "requested_by": requested_by,
     }
 
-    subject = "Your SEED account has been added to an organization"
+    subject = _("Your SEED account has been added to an organization")
     email_body = loader.render_to_string("seed/account_org_added.html", context)
     send_mail(subject, email_body, settings.SERVER_EMAIL, [new_user.email])
     try:
@@ -159,7 +160,7 @@ def send_salesforce_error_log(org_pk, errors):
     if sf_conf.logging_email:
         context = {"organization_name": org.name, "errors": errors}
 
-        subject = "Salesforce Automatic Update Errors"
+        subject = _("Salesforce Automatic Update Errors")
         email_body = loader.render_to_string("seed/salesforce_update_errors.html", context)
         send_mail(subject, email_body, settings.SERVER_EMAIL, [sf_conf.logging_email])
 
@@ -237,7 +238,10 @@ def _finish_delete_column(column_id, prog_key):
     column.delete()
 
     progress_data = ProgressData.from_key(prog_key)
-    return progress_data.finish_with_success(f"Removed {column.column_name} from {progress_data.data['total_records']} records")
+    return progress_data.finish_with_success(
+        _("Removed %(column_name)s from %(count)s records")
+        % {"column_name": column.column_name, "count": progress_data.data["total_records"]}
+    )
 
 
 @shared_task
@@ -274,7 +278,7 @@ def delete_organization_cycle(cycle_pk, organization_pk, prog_key=None, chunk_si
 
     has_inventory = PropertyView.objects.filter(cycle_id=cycle_pk).exists() or TaxLotView.objects.filter(cycle_id=cycle_pk).exists()
     if has_inventory:
-        progress_data.finish_with_error("All PropertyView and TaxLotViews linked to the Cycle must be removed")
+        progress_data.finish_with_error(_("All PropertyView and TaxLotViews linked to the Cycle must be removed"))
         return progress_data.result()
 
     property_state_ids = PropertyState.objects.filter(import_file__cycle_id=cycle_pk).values_list("id", flat=True)
@@ -300,7 +304,7 @@ def _finish_delete_cycle(cycle_id, prog_key):
     cycle.delete()
 
     progress_data = ProgressData.from_key(prog_key)
-    return progress_data.finish_with_success(f"Removed {cycle.name}")
+    return progress_data.finish_with_success(_("Removed %(cycle_name)s") % {"cycle_name": cycle.name})
 
 
 @shared_task
@@ -415,10 +419,11 @@ def _rehash_state_chunk(chunk_ids, table_name, prog_key):
 def _finish_update_multiple_columns(changes, prog_key):
     progress_data = ProgressData.from_key(prog_key)
     if progress_data.data["total_records"] == len(changes):
-        return progress_data.finish_with_success(f"Updated {len(changes.keys())} columns.")
+        return progress_data.finish_with_success(_("Updated %(count)s columns.") % {"count": len(changes.keys())})
     else:
         return progress_data.finish_with_success(
-            f"Updated {len(changes.keys())} columns.  Rebuilt {progress_data.data['total_records']} records"
+            _("Updated %(count)s columns. Rebuilt %(records)s records")
+            % {"count": len(changes.keys()), "records": progress_data.data["total_records"]}
         )
 
 
@@ -554,7 +559,7 @@ def set_update_to_now(property_view_ids, taxlot_view_ids, progress_key):
                 view.taxlot.save()
 
             if batch_size > 0 and idx % batch_size == 0:
-                progress_data.step(f"Refreshing ({idx}/{id_count})")
+                progress_data.step(_("Refreshing (%(current)s/%(total)s)") % {"current": idx, "total": id_count})
 
     progress_data.finish_with_success()
     return progress_data.result()["progress"]
@@ -624,7 +629,7 @@ def _finish_copy_property_to_cycle(property_view_ids, progress_key, org_id, acce
     )
 
     progress_data = ProgressData.from_key(progress_key)
-    progress_data.finish_with_success("Updated Derived Data")
+    progress_data.finish_with_success(_("Updated Derived Data"))
 
 
 @shared_task
@@ -713,7 +718,7 @@ def _finish_update_state_derived_data(progress_key, derived_column_ids):
     Column.objects.filter(derived_column__in=derived_columns).update(is_updating=False)
 
     progress_data = ProgressData.from_key(progress_key)
-    progress_data.finish_with_success("Updated Derived Data")
+    progress_data.finish_with_success(_("Updated Derived Data"))
 
 
 @shared_task

@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, map, of, take, tap, throwError } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -35,6 +36,7 @@ export class InventoryService {
   private _userService = inject(UserService)
   private _snackBar = inject(SnackBarService)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private _properties = new BehaviorSubject<unknown>([])
   private _columnListProfiles = new BehaviorSubject<unknown>([])
   private _view = new BehaviorSubject<ViewResponse>(null)
@@ -56,7 +58,7 @@ export class InventoryService {
         this._properties.next(response)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching properties')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching properties'))
       }),
     )
   }
@@ -67,7 +69,7 @@ export class InventoryService {
     return this._httpClient.get<{ status: string; data: number }>(url, { params }).pipe(
       map((response) => response.data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching record count')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching record count'))
       }),
     )
   }
@@ -86,7 +88,7 @@ export class InventoryService {
         this._columnListProfiles.next(profiles)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching column list profiles')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching column list profiles'))
       }),
     )
   }
@@ -97,7 +99,7 @@ export class InventoryService {
     return this._httpClient.get<ProfileResponse>(url, { params }).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching column list profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching column list profile'))
       }),
     )
   }
@@ -113,7 +115,7 @@ export class InventoryService {
     return this._httpClient.put<ProfileResponse>(url, data).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating column list profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating column list profile'))
       }),
     )
   }
@@ -122,11 +124,11 @@ export class InventoryService {
     const url = `/api/v3/column_list_profiles/?organization_id=${orgId}`
     return this._httpClient.post<ProfileResponse>(url, data).pipe(
       tap(() => {
-        this._snackBar.success('Profile created successfully')
+        this._snackBar.success(this._transloco.translate('Profile created successfully'))
       }),
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating column list profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating column list profile'))
       }),
     )
   }
@@ -135,11 +137,11 @@ export class InventoryService {
     const url = `/api/v3/column_list_profiles/${id}/?organization_id=${orgId}`
     return this._httpClient.put<ProfileResponse>(url, data).pipe(
       tap(() => {
-        this._snackBar.success('Profile updated successfully')
+        this._snackBar.success(this._transloco.translate('Profile updated successfully'))
       }),
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating column list profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating column list profile'))
       }),
     )
   }
@@ -153,7 +155,7 @@ export class InventoryService {
         if (error.status === 0) {
           return of(null)
         }
-        return this._errorService.handleError(error, 'Error deleting column list profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting column list profile'))
       }),
     )
   }
@@ -164,10 +166,10 @@ export class InventoryService {
     const options = { params: { organization_id: orgId }, body: data }
     return this._httpClient.delete(url, options).pipe(
       tap(() => {
-        this._snackBar.success('Property states deleted')
+        this._snackBar.success(this._transloco.translate('Property states deleted'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting property states')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting property states'))
       }),
     )
   }
@@ -178,10 +180,10 @@ export class InventoryService {
     const options = { params: { organization_id: orgId }, body: data }
     return this._httpClient.delete(url, options).pipe(
       tap(() => {
-        this._snackBar.success('Tax lot states deleted')
+        this._snackBar.success(this._transloco.translate('Tax lot states deleted'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting tax lot states')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting tax lot states'))
       }),
     )
   }
@@ -201,7 +203,7 @@ export class InventoryService {
         this._view.next(view)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching property')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching property'))
       }),
     )
   }
@@ -214,7 +216,7 @@ export class InventoryService {
         this._view.next(view)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching property')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching property'))
       }),
     )
   }
@@ -232,7 +234,7 @@ export class InventoryService {
     return this._httpClient.get<GenericViewsResponse>(url, { params }).pipe(
       map(({ property_views }) => property_views),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching property')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching property'))
       }),
     )
   }
@@ -243,7 +245,7 @@ export class InventoryService {
     return this._httpClient.get<GenericViewsResponse>(url, { params }).pipe(
       map(({ taxlot_views }) => taxlot_views),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching taxlot')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching taxlot'))
       }),
     )
   }
@@ -266,11 +268,16 @@ export class InventoryService {
     const url = `/api/v3/properties/${viewId}/?organization_id=${orgId}`
     return this._httpClient.put<UpdateInventoryResponse>(url, { state }).pipe(
       tap((response) => {
-        this._snackBar.success(`Success! - ${response.match_link_count} Linked. ${response.match_merged_count} Merged`)
+        this._snackBar.success(
+          this._transloco.translate('Success! - {{linkCount}} Linked. {{mergedCount}} Merged', {
+            linkCount: response.match_link_count,
+            mergedCount: response.match_merged_count,
+          }),
+        )
       }),
       catchError((error: HttpErrorResponse) => {
         // errors tend to be non human readable
-        this._snackBar.alert('Error updating property. Check data types and try again')
+        this._snackBar.alert(this._transloco.translate('Error updating property. Check data types and try again'))
         return throwError(() => error)
       }),
     )
@@ -280,11 +287,16 @@ export class InventoryService {
     const url = `/api/v3/taxlots/${viewId}/?organization_id=${orgId}`
     return this._httpClient.put<UpdateInventoryResponse>(url, { state }).pipe(
       tap((response) => {
-        this._snackBar.success(`Success! - ${response.match_link_count} Linked. ${response.match_merged_count} Merged`)
+        this._snackBar.success(
+          this._transloco.translate('Success! - {{linkCount}} Linked. {{mergedCount}} Merged', {
+            linkCount: response.match_link_count,
+            mergedCount: response.match_merged_count,
+          }),
+        )
       }),
       catchError((error: HttpErrorResponse) => {
         // errors tend to be non human readable
-        this._snackBar.alert('Error updating taxlot. Check data types and try again')
+        this._snackBar.alert(this._transloco.translate('Error updating taxlot. Check data types and try again'))
         return throwError(() => error)
       }),
     )
@@ -307,7 +319,11 @@ export class InventoryService {
         view_id: (r.property_view_id ?? r.taxlot_view_id ?? r.view_id ?? null) as number | null,
       })),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error creating ${inventoryType === 'taxlots' ? 'tax lot' : 'property'}`)
+        const message
+          = inventoryType === 'taxlots'
+            ? this._transloco.translate('Error creating tax lot')
+            : this._transloco.translate('Error creating property')
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -327,10 +343,10 @@ export class InventoryService {
     formData.append('category', category)
     return this._httpClient.put<unknown>(url, formData).pipe(
       tap(() => {
-        this._snackBar.success('Document uploaded successfully')
+        this._snackBar.success(this._transloco.translate('Document uploaded successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error Uploading Document')
+        return this._errorService.handleError(error, this._transloco.translate('Error Uploading Document'))
       }),
     )
   }
@@ -339,10 +355,10 @@ export class InventoryService {
     const url = `/api/v3/properties/${viewId}/delete_inventory_document/?organization_id=${orgId}&file_id=${file_id}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Document deleted successfully')
+        this._snackBar.success(this._transloco.translate('Document deleted successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting Document')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting Document'))
       }),
     )
   }
@@ -365,7 +381,11 @@ export class InventoryService {
       //   return response
       // }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching ${inventoryType}`)
+        const message
+          = inventoryType === 'taxlots'
+            ? this._transloco.translate('Error fetching taxlots')
+            : this._transloco.translate('Error fetching properties')
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -375,10 +395,10 @@ export class InventoryService {
     const data = { property_view_ids: viewIds, access_level_instance_id: aliId }
     return this._httpClient.post(url, data).pipe(
       tap(() => {
-        this._snackBar.success('Properties moved successfully')
+        this._snackBar.success(this._transloco.translate('Properties moved successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error moving properties')
+        return this._errorService.handleError(error, this._transloco.translate('Error moving properties'))
       }),
     )
   }
@@ -392,7 +412,7 @@ export class InventoryService {
     }
     return this._httpClient.post<ProgressResponse>(url, data).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating derived data')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating derived data'))
       }),
     )
   }
@@ -401,7 +421,7 @@ export class InventoryService {
     const url = `/api/v3/properties/copy_to_cycle/?organization_id=${orgId}`
     return this._httpClient.post<ProgressResponse>(url, { cycle_id: cycleId, view_ids: viewIds, column_ids: columnIds }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error copying inventory to cycle')
+        return this._errorService.handleError(error, this._transloco.translate('Error copying inventory to cycle'))
       }),
     )
   }
@@ -411,7 +431,7 @@ export class InventoryService {
     return this._httpClient.post<ProgressResponse>(url, data).pipe(
       take(1),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error starting export')
+        return this._errorService.handleError(error, this._transloco.translate('Error starting export'))
       }),
     )
   }
@@ -421,7 +441,7 @@ export class InventoryService {
     return this._httpClient.get<ProgressResponse>(url).pipe(
       take(1),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error starting metadata refresh')
+        return this._errorService.handleError(error, this._transloco.translate('Error starting metadata refresh'))
       }),
     )
   }
@@ -437,7 +457,7 @@ export class InventoryService {
     return this._httpClient.post<ProgressResponse>(url, data).pipe(
       take(1),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error refreshing metadata')
+        return this._errorService.handleError(error, this._transloco.translate('Error refreshing metadata'))
       }),
     )
   }
@@ -446,7 +466,7 @@ export class InventoryService {
     const url = `/api/v3/properties/meters_exist/?organization_id=${orgId}`
     return this._httpClient.post<boolean>(url, { property_view_ids: propertyViewIds }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error checking if meters exist for properties')
+        return this._errorService.handleError(error, this._transloco.translate('Error checking if meters exist for properties'))
       }),
     )
   }
@@ -456,7 +476,7 @@ export class InventoryService {
     return this._httpClient.post(url, { filename, property_view_ids: viewIds }, { responseType: 'arraybuffer' }).pipe(
       map((response) => new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error exporting to CTS')
+        return this._errorService.handleError(error, this._transloco.translate('Error exporting to CTS'))
       }),
     )
   }
@@ -466,7 +486,7 @@ export class InventoryService {
     return this._httpClient.post(url, { filename, property_view_ids: viewIds }, { responseType: 'arraybuffer' }).pipe(
       map((response) => new Blob([response], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error exporting to CTS')
+        return this._errorService.handleError(error, this._transloco.translate('Error exporting to CTS'))
       }),
     )
   }
@@ -475,7 +495,7 @@ export class InventoryService {
     const url = `/api/v3/properties/batch_update/?organization_id=${orgId}`
     return this._httpClient.put(url, { property_view_ids: propertyViewIds, values_by_column_id: valuesByColumnId }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating properties')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating properties'))
       }),
     )
   }
@@ -484,7 +504,7 @@ export class InventoryService {
     const url = `/api/v3/properties/update_salesforce/?organization_id=${orgId}`
     return this._httpClient.post<{ status: string; message: string }>(url, { property_view_ids: propertyViewIds }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating Salesforce')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating Salesforce'))
       }),
     )
   }
@@ -493,7 +513,7 @@ export class InventoryService {
     const url = `/api/v3/properties/${viewId}/building_sync/`
     return this._httpClient.get(url, { params: { organization_id: orgId, profile_id: profileId }, responseType: 'text' }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error downloading BuildingSync file')
+        return this._errorService.handleError(error, this._transloco.translate('Error downloading BuildingSync file'))
       }),
     )
   }
@@ -505,7 +525,7 @@ export class InventoryService {
     formData.append('file_type', '1')
     return this._httpClient.put<{ status: string; message?: string }>(url, formData).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating property with BuildingSync')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating property with BuildingSync'))
       }),
     )
   }
@@ -514,7 +534,7 @@ export class InventoryService {
     const url = `/api/v3/${type}/${viewId}/match_merge_link/?organization_id=${orgId}`
     return this._httpClient.post<{ view_id: number }>(url, {}).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error matching, merging, and linking')
+        return this._errorService.handleError(error, this._transloco.translate('Error matching, merging, and linking'))
       }),
     )
   }
@@ -525,7 +545,7 @@ export class InventoryService {
       = type === 'properties' ? this._httpClient.put<{ view_id: number }>(url, {}) : this._httpClient.post<{ view_id: number }>(url, {})
     return request$.pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error unmerging inventory')
+        return this._errorService.handleError(error, this._transloco.translate('Error unmerging inventory'))
       }),
     )
   }
@@ -534,7 +554,7 @@ export class InventoryService {
     const url = `/api/v3/portfolio_manager/${pmPropertyId}/download/?organization_id=${orgId}`
     return this._httpClient.post(url, { username, password }, { responseType: 'arraybuffer' }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error downloading from ESPM')
+        return this._errorService.handleError(error, this._transloco.translate('Error downloading from ESPM'))
       }),
     )
   }
@@ -552,7 +572,7 @@ export class InventoryService {
     formData.append('file', file, filename ?? (file instanceof File ? file.name : `espm_${Date.now()}.xlsx`))
     return this._httpClient.put<{ success: boolean; message?: string }>(url, formData).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating with ESPM data')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating with ESPM data'))
       }),
     )
   }

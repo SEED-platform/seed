@@ -2,7 +2,7 @@
   <div class="flex flex-col items-center p-6 sm:p-10">
     <div class="flex w-full max-w-4xl flex-col">
       <div class="mt-2 text-4xl leading-tight font-extrabold tracking-tight sm:text-7xl">{{ t('Frequently Asked Questions') }}</div>
-      @for (faqCategory of faq; track $index) {
+      @for (faqCategory of faq$ | async; track $index) {
         <div class="mt-12 text-3xl leading-tight font-bold tracking-tight sm:mt-16">
           {{ faqCategory.category }}
         </div>

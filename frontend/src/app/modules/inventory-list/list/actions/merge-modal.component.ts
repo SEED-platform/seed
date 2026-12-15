@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
@@ -26,6 +27,7 @@ export class MergeModalComponent implements OnInit, OnDestroy {
   private _matchingService = inject(MatchingService)
   private _mappableColumnService = inject(MappableColumnService)
   private _inventoryService = inject(InventoryService)
+  private _transloco = inject(TranslocoService)
   private _unsubscribeAll$ = new Subject<void>()
   colDefs: ColDef[] = []
   columns: Column[] = []
@@ -101,7 +103,14 @@ export class MergeModalComponent implements OnInit, OnDestroy {
   setGrid() {
     this.preData = this.inventory.results as State[]
     this.gridHeight = Math.min(this.preData.length * 35 + 43, 500)
-    const dragRow: ColDef = { field: 'Drag', rowDrag: true, resizable: false, width: 70, pinned: 'left' }
+    const dragRow: ColDef = {
+      field: 'Drag',
+      headerName: this._transloco.translate('Drag'),
+      rowDrag: true,
+      resizable: false,
+      width: 70,
+      pinned: 'left',
+    }
     this.colDefs = [dragRow, ...this.inventory.column_defs]
     this.postData = [this.preData[0]]
   }
@@ -117,20 +126,24 @@ export class MergeModalComponent implements OnInit, OnDestroy {
 
   onSubmit() {
     this.status = 'confirm'
-    this.title = 'Are you sure you want to continue?'
+    this.title = 'CONTINUE_QUESTION'
   }
 
   onConfirm() {
     const { orgId, type } = this.data
     const viewIds = this.getOrderedViewIds()
-    const singularType = type === 'taxlots' ? 'tax lot' : 'property'
+    const isTaxLot = type === 'taxlots'
     this._matchingService
       .mergeInventory(orgId, viewIds, type)
       .pipe(
         tap(({ match_link_count, match_merged_count }) => {
           this.results = [
-            `Resulting ${singularType} has ${match_link_count} cross cycle links`,
-            `${match_merged_count} subsequent ${type} merged`,
+            isTaxLot
+              ? this._transloco.translate('Resulting tax lot has {{count}} cross cycle links', { count: match_link_count })
+              : this._transloco.translate('Resulting property has {{count}} cross cycle links', { count: match_link_count }),
+            isTaxLot
+              ? this._transloco.translate('{{count}} subsequent taxlots merged', { count: match_merged_count })
+              : this._transloco.translate('{{count}} subsequent properties merged', { count: match_merged_count }),
           ]
           this.status = 'complete'
           this.title = 'Merge Complete'

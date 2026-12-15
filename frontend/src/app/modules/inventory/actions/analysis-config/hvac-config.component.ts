@@ -1,6 +1,7 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { Column } from '@seed/api'
 import { ColumnService } from '@seed/api'
@@ -11,7 +12,7 @@ import { naturalSort } from '@seed/utils'
   selector: 'seed-hvac-config',
   templateUrl: './hvac-config.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class HvacConfigComponent implements OnInit, OnDestroy {
   @Input() orgId: number

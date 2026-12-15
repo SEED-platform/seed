@@ -9,7 +9,7 @@ import { provideAnimations } from '@angular/platform-browser/animations'
 import type { RouterStateSnapshot } from '@angular/router'
 import { provideRouter, TitleStrategy, UrlSerializer, withInMemoryScrolling, withRouterConfig } from '@angular/router'
 import { provideTransloco, TranslocoService } from '@jsverse/transloco'
-import { catchError, firstValueFrom, of, tap } from 'rxjs'
+import { catchError, combineLatest, firstValueFrom, of, tap } from 'rxjs'
 import { provideSEED } from '@seed'
 import { ConfigService } from '@seed/api'
 import { LowerCaseUrlSerializer } from '@seed/routing/url.serializer'
@@ -21,10 +21,12 @@ import { TranslocoHttpLoader } from './core/transloco/transloco.http-loader'
 @Injectable({ providedIn: 'root' })
 export class TemplatePageTitleStrategy extends TitleStrategy {
   private _title = inject(Title)
+  private _transloco = inject(TranslocoService)
 
+  // Route titles are English translation keys
   override updateTitle(routerState: RouterStateSnapshot) {
     const title = this.buildTitle(routerState)
-    this._title.setTitle(`${title ? `${title} - ` : ''}SEED Platform™`)
+    this._title.setTitle(`${title ? `${this._transloco.translate(title)} - ` : ''}SEED Platform™`)
   }
 }
 
@@ -86,12 +88,14 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAppInitializer(() => {
       const splashLogo = inject(DOCUMENT).querySelector<HTMLImageElement>('seed-splash-screen img')
+      const translocoService = inject(TranslocoService)
+      // selectTranslate waits for the language file, which another initializer is loading
       return firstValueFrom(
-        inject(ConfigService).config$.pipe(
-          tap(({ branding }) => {
+        combineLatest([inject(ConfigService).config$, translocoService.selectTranslate<string>('SEED Platform logo')]).pipe(
+          tap(([{ branding }, logoAlt]) => {
             if (!splashLogo) return
             splashLogo.src = branding.logo_url || 'images/logo.svg'
-            splashLogo.alt = branding.logo_url ? '' : 'SEED Platform logo'
+            splashLogo.alt = branding.logo_url ? '' : logoAlt
             splashLogo.hidden = false
           }),
           catchError(() => {

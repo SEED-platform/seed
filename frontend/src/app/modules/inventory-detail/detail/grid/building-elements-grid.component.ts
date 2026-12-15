@@ -1,6 +1,7 @@
 import { AsyncPipe } from '@angular/common'
 import type { OnChanges, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridReadyEvent, ITooltipParams } from 'ag-grid-community'
 import { forkJoin, map } from 'rxjs'
@@ -13,13 +14,14 @@ import { ConfigService } from '@seed/services'
   selector: 'seed-inventory-detail-building-elements-grid',
   templateUrl: './building-elements-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AsyncPipe, MaterialImports],
+  imports: [AgGridAngular, AsyncPipe, MaterialImports, TranslocoDirective],
 })
 export class BuildingElementsGridComponent implements OnChanges {
   @Input() orgId: number
   @Input() propertyId: number
   private _configService = inject(ConfigService)
   private _elementService = inject(PropertyElementService)
+  private _transloco = inject(TranslocoService)
   private _uniformatService = inject(UniformatService)
 
   columnDefs: ColDef[] = []
@@ -58,28 +60,28 @@ export class BuildingElementsGridComponent implements OnChanges {
     this.columnDefs = [
       {
         field: 'code',
-        headerName: 'Uniformat Category',
+        headerName: this._transloco.translate('Uniformat Category'),
         flex: 2,
         valueGetter: ({ data }: { data: PropertyElement }) => uniformat[data?.code]?.category ?? data?.code,
         tooltipValueGetter: ({ data }: ITooltipParams<PropertyElement>) => `${this.buildHierarchy(data?.code, uniformat)} (${data?.code})`,
       },
-      { field: 'description', headerName: 'Description', flex: 2 },
-      { field: 'installation_date', headerName: 'Installation Date', flex: 1 },
+      { field: 'description', headerName: this._transloco.translate('Description'), flex: 2 },
+      { field: 'installation_date', headerName: this._transloco.translate('Installation Date'), flex: 1 },
       {
         field: 'condition_index',
-        headerName: 'Condition Index',
+        headerName: this._transloco.translate('Condition Index'),
         flex: 1,
         valueFormatter: ({ value }: { value: number | null }) => (value != null ? value.toFixed(2) : ''),
       },
       {
         field: 'remaining_service_life',
-        headerName: 'Remaining Service Life',
+        headerName: this._transloco.translate('Remaining Service Life'),
         flex: 1,
         valueFormatter: ({ value }: { value: number | null }) => (value != null ? value.toFixed(2) : ''),
       },
       {
         field: 'replacement_cost',
-        headerName: 'Replacement Cost',
+        headerName: this._transloco.translate('Replacement Cost'),
         flex: 1,
         valueFormatter: ({ value }: { value: number | null }) => (value != null ? `$${Math.round(value).toLocaleString()}` : ''),
       },

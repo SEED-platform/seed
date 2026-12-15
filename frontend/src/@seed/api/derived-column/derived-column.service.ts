@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import { catchError, map, type Observable, ReplaySubject, switchMap, tap } from 'rxjs'
 import { ErrorService } from '@seed/services/error/error.service'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -13,6 +14,7 @@ export class DerivedColumnService {
   private _organizationService = inject(OrganizationService)
   private _snackBar = inject(SnackBarService)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private _derivedColumns = new ReplaySubject<DerivedColumn[]>()
 
   orgId: number
@@ -33,7 +35,7 @@ export class DerivedColumnService {
         this._derivedColumns.next(derived_columns)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching derived columns')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching derived columns'))
       }),
     )
   }
@@ -42,10 +44,10 @@ export class DerivedColumnService {
     const url = `/api/v3/derived_columns/?organization_id=${orgId}`
     return this._httpClient.post<DerivedColumnResponse>(url, data).pipe(
       tap(({ derived_column }) => {
-        this._snackBar.success(`Derived column ${derived_column.name} created`)
+        this._snackBar.success(this._transloco.translate('Derived column {{name}} created', { name: derived_column.name }))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating derived column')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating derived column'))
       }),
     )
   }
@@ -54,10 +56,10 @@ export class DerivedColumnService {
     const url = `/api/v3/derived_columns/${id}/?organization_id=${orgId}`
     return this._httpClient.put<DerivedColumnResponse>(url, data).pipe(
       tap(({ derived_column }) => {
-        this._snackBar.success(`Derived column ${derived_column.name} updated`)
+        this._snackBar.success(this._transloco.translate('Derived column {{name}} updated', { name: derived_column.name }))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating derived column')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating derived column'))
       }),
     )
   }
@@ -66,10 +68,10 @@ export class DerivedColumnService {
     const url = `/api/v3/derived_columns/${id}/?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Derived column deleted')
+        this._snackBar.success(this._transloco.translate('Derived column deleted'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting derived column')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting derived column'))
       }),
     )
   }

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, CellValueChangedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, finalize, forkJoin, map, of, Subject, switchMap, take, tap } from 'rxjs'
@@ -17,12 +18,13 @@ import type { InventoryType, InventoryTypeSingular, ViewResponse } from '../inve
   selector: 'seed-ubid-modal',
   templateUrl: './ubid-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class UbidModalComponent implements OnInit, OnDestroy {
   private _configService = inject(ConfigService)
   private _dialogRef = inject(MatDialogRef<UbidModalComponent>)
   private _inventoryService = inject(InventoryService)
+  private _transloco = inject(TranslocoService)
   private _ubidService = inject(UbidService)
   private _unsubscribeAll$ = new Subject<void>()
 
@@ -81,21 +83,21 @@ export class UbidModalComponent implements OnInit, OnDestroy {
     this.colDefs = [
       {
         field: 'ubid',
-        headerName: 'UBID',
+        headerName: this._transloco.translate('UBID'),
         flex: 1,
         editable: true,
         cellRenderer: this.ubidRenderer,
       },
       {
         field: 'preferred',
-        headerName: 'Preferred',
+        headerName: this._transloco.translate('Preferred'),
         flex: 0.5,
         editable: true,
         onCellValueChanged: this.onPreferredChange,
       },
       {
         field: 'delete',
-        headerName: 'Delete',
+        headerName: this._transloco.translate('Delete'),
         flex: 0.5,
         cellRenderer: this.deleteRenderer,
       },
@@ -131,9 +133,12 @@ export class UbidModalComponent implements OnInit, OnDestroy {
   }
 
   deleteRenderer = () => {
+    const title = escapeHtml(this._transloco.translate('Delete'))
     return `
       <div class="mt-2">
-        <span class="material-icons cursor-pointer text-secondary" title="Delete" data-action="delete">clear</span>
+        <button type="button" class="inline-flex" title="${title}" aria-label="${title}" data-action="delete">
+          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
+        </button>
       </div>
     `
   }
@@ -201,7 +206,7 @@ export class UbidModalComponent implements OnInit, OnDestroy {
 
     if (duplicateUbidStrings.size) {
       for (const ubid of duplicateUbidStrings) {
-        this.errMessages.push(`UBID ${ubid} already exists`)
+        this.errMessages.push(this._transloco.translate('UBID {{ubid}} already exists', { ubid }))
       }
       return of(false)
     }
@@ -214,7 +219,7 @@ export class UbidModalComponent implements OnInit, OnDestroy {
       tap((response) => {
         for (const [index, validity] of response.entries()) {
           if (!validity) {
-            this.errMessages.push(`UBID ${ubidsToValidate[index]} is invalid`)
+            this.errMessages.push(this._transloco.translate('UBID {{ubid}} is invalid', { ubid: ubidsToValidate[index] }))
           }
         }
       }),

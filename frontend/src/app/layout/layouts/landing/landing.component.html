@@ -39,7 +39,7 @@
                   @if (config.branding.login_heading) {
                     <div class="text-4xl leading-tight wrap-break-word lg:text-5xl">{{ config.branding.login_heading }}</div>
                   } @else {
-                    <div>Welcome to</div>
+                    <div>{{ t('Welcome to') }}</div>
                     <div>SEED Platform™</div>
                   }
                 </div>
@@ -57,7 +57,10 @@
             <div class="mx-auto w-full max-w-80 sm:mx-0 sm:w-80">
               <div class="pointer-events-none mx-auto w-40 select-none">
                 @if (config$ | async; as config) {
-                  <img [src]="config.branding.logo_url || 'images/logo.svg'" [alt]="config.branding.logo_url ? '' : 'SEED Platform logo'" />
+                  <img
+                    [src]="config.branding.logo_url || 'images/logo.svg'"
+                    [alt]="config.branding.logo_url ? '' : t('SEED Platform logo')"
+                  />
                 }
               </div>
               @if (config$ | async; as config) {

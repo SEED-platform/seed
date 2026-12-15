@@ -16,7 +16,11 @@ class StubLeafComponent {}
 const stubRoutes = (routes: Routes, lazyChildren: Record<string, Routes> = {}): Routes =>
   routes.map(({ component, loadChildren, resolve: _resolve, canDeactivate: _canDeactivate, ...route }) => {
     if (loadChildren) {
-      return { ...route, component: StubParentComponent, children: lazyChildren[route.path] ?? [{ path: '**', component: StubLeafComponent }] }
+      return {
+        ...route,
+        component: StubParentComponent,
+        children: lazyChildren[route.path] ?? [{ path: '**', component: StubLeafComponent }],
+      }
     }
     return component ? { ...route, component: StubLeafComponent } : route
   })

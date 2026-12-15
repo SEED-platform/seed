@@ -2,6 +2,7 @@ import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import type { MatStepper } from '@angular/material/stepper'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, switchMap } from 'rxjs'
 import { AuditTemplateService } from '@seed/api'
 import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
@@ -13,7 +14,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-audit-template-export-modal',
   templateUrl: './audit-template-export-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent],
+  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class AuditTemplateExportModalComponent implements OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -21,6 +22,7 @@ export class AuditTemplateExportModalComponent implements OnDestroy {
   private _auditTemplateService = inject(AuditTemplateService)
   private _uploaderService = inject(UploaderService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   data = inject(MAT_DIALOG_DATA) as { orgId: number; viewIds: number[] }
@@ -35,7 +37,7 @@ export class AuditTemplateExportModalComponent implements OnDestroy {
           this._uploaderService.checkProgressLoop({
             progressKey: progress_key,
             successFn: () => {
-              this._snackBar.success('Properties exported to Audit Template successfully.')
+              this._snackBar.success(this._transloco.translate('Properties exported to Audit Template successfully.'))
               this.close(true)
             },
             progressBarObj: this.progressBarObj,

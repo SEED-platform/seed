@@ -1,10 +1,26 @@
 import type { ElementRef, OnDestroy, OnInit } from '@angular/core'
 import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, Input, ViewChild, ViewEncapsulation } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
-import type { ColDef, GridApi } from 'ag-grid-community'
+import type { ColDef, ColumnState, GridApi } from 'ag-grid-community'
 import { isEqual } from 'lodash-es'
 import type { Observable } from 'rxjs'
-import { BehaviorSubject, catchError, combineLatest, defer, filter, finalize, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
+import {
+  BehaviorSubject,
+  catchError,
+  combineLatest,
+  concatMap,
+  defer,
+  EMPTY,
+  filter,
+  finalize,
+  map,
+  of,
+  Subject,
+  switchMap,
+  take,
+  takeUntil,
+  tap,
+} from 'rxjs'
 import type { AgentResult, Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings, StoredAgentResult } from '@seed/api'
 import {
   agentFeatureOn,
@@ -34,6 +50,7 @@ import type {
 } from 'app/modules/inventory'
 import { AgentPanelComponent } from './agent'
 import {
+  AccessLevelsToggleComponent,
   ActionsComponent,
   ConfigSelectorComponent,
   FilterGroupSelectorComponent,
@@ -115,6 +132,7 @@ export function updatePageSelection(selectedViewIds: number[], pageViewIds: numb
   host: { class: 'flex flex-col flex-auto min-h-0' },
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    AccessLevelsToggleComponent,
     ActionsComponent,
     AgentPanelComponent,
     ConfigSelectorComponent,
@@ -139,6 +157,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _labelService = inject(LabelService)
   private _userService = inject(UserService)
+  private readonly _accessLevelsToggled$ = new Subject<CurrentUser>()
   private readonly _unsubscribeAll$ = new Subject<void>()
   readonly tabs: InventoryType[] = ['properties', 'taxlots']
   readonly type = this._resolveType()
@@ -148,6 +167,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   @ViewChild(AgentPanelComponent) agentPanel: AgentPanelComponent
   @ViewChild('agentButton') agentButton: ElementRef<HTMLButtonElement>
   private _groupPropertyIds: number[] | null = null
+  private _loadId = 0
   private _selectAllRequestId = 0
   // The agent result on the grid, kept for the browser tab and never saved with the user's settings
   private _agentResult: StoredAgentResult | null = null
@@ -186,6 +206,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   selectedViewIds: number[] = []
   selectedStateIds: number[] = []
   taxlotProfiles: Profile[]
+  // The app's copy (`currentUser.settings`) once loaded, so that changes are kept for the next page
   userSettings: OrganizationUserSettings = {}
 
   /*
@@ -200,6 +221,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
       this.agentEnabled = agentFeatureOn(status, 'inventory_questions')
     })
     this.initPage()
+    this.saveToggledAccessLevels()
   }
 
   initPage() {
@@ -207,9 +229,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
       .pipe(
         switchMap((orgId) => {
           this._invalidateSelectAllRequest()
-          // An agent result is for an organization's records
-          this.agentViewIds = null
-          this._agentResult = null
+          this._clearPreviousOrganization()
           return this.getDependencies(orgId)
         }),
         map((results) => this.setDependencies(results)),
@@ -218,8 +238,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
           this._fetchAppliedLabels()
         }),
         switchMap(() => this.loadInventory()),
+        // Only after the first load, since the streams last until the page is left
+        filter((_, index) => index === 0),
         tap(() => {
-          this.setPins()
           this.initStreams()
         }),
         takeUntil(this._unsubscribeAll$),
@@ -245,8 +266,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
       .pipe(
         filter(Boolean),
         takeUntil(this._unsubscribeAll$),
-        switchMap((id) => this.getProfile(id)),
-        switchMap(() => this.refreshInventory()),
+        switchMap((id) => this.refreshInventory(id)),
       )
       .subscribe()
 
@@ -255,13 +275,6 @@ export class InventoryComponent implements OnDestroy, OnInit {
         filter(Boolean),
         takeUntil(this._unsubscribeAll$),
         switchMap(() => this.refreshInventory()),
-      )
-      .subscribe()
-
-    this._organizationService.orgUserSettings$
-      .pipe(
-        takeUntil(this._unsubscribeAll$),
-        tap((settings) => (this.userSettings = settings)),
       )
       .subscribe()
 
@@ -294,7 +307,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
       switchMap(() => this.updateOrgUserSettings()),
       switchMap(() => this.loadInventory()),
     )
-    return this._withLoadingOverlay(refresh$)
+    // The error is already shown, and would otherwise end the stream that refreshes, e.g., for the next page or filter
+    return this._withLoadingOverlay(refresh$).pipe(catchError(() => EMPTY))
   }
 
   /*
@@ -307,7 +321,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
 
     return combineLatest([
       columns$,
-      this._userService.currentUser$,
+      // A switch emits the new organization's user first, whose settings the previous organization's profile isn't for
+      this._userService.currentUser$.pipe(filter((user) => user.org_id === org_id)),
       this._cycleService.cycles$,
       this._labelService.labels$,
       this._inventoryService.getColumnListProfiles('List View Profile', 'properties', true),
@@ -376,6 +391,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
    * returns a null observable to track completion
    */
   loadInventory(): Observable<null> {
+    const loadId = ++this._loadId
     this.validateCycleId()
     // org change can lead to a mismatch
     if (!this.cycleId || this.orgId !== this.cycle.organization) {
@@ -400,11 +416,15 @@ export class InventoryComponent implements OnDestroy, OnInit {
 
         return this._inventoryService.getAgInventory(params.toString(), this._inventoryFilterData()).pipe(
           tap(({ pagination, results, column_defs }: AgFilterResponse) => {
+            // A slower, older load, e.g., of the cycle before the one chosen during it
+            if (loadId !== this._loadId) return
+
             const fields = new Set(this.columnDefs.map(({ field }) => field))
             this.pagination = pagination
             this.inventory = results
             this.columnDefs = this.applyProfileColumns(column_defs)
             this.rowData = results
+            this.setPins()
             if (!fields.size || this.columnDefs.some(({ field }) => !fields.has(field))) this.setFilterSorts()
           }),
           map(() => null),
@@ -445,8 +465,28 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.gridApi = gridApi
   }
 
+  // The levels below the organization's root, which the list shows as columns
+  get accessLevelColumnNames(): string[] {
+    return this.accessLevelNames.slice(1)
+  }
+
+  get accessLevelsShown(): boolean {
+    return !this.userSettings?.hideAccessLevels
+  }
+
   onToggleAccessLevelInstances() {
-    this.gridComponent?.toggleAccessLevelInstances()
+    // The organization's settings haven't loaded yet, e.g., after switching
+    if (this.currentUser?.org_id !== this.orgId) return
+
+    const hide = this.accessLevelsShown
+    this.userSettings.hideAccessLevels = hide
+    this.gridComponent?.showAccessLevelColumns(!hide)
+    this._accessLevelsToggled$.next(this.currentUser)
+  }
+
+  // One save at a time, so that the last of several quick choices is saved last, even after switching organizations or leaving
+  saveToggledAccessLevels() {
+    this._accessLevelsToggled$.pipe(concatMap((user) => this.updateOrgUserSettings(user).pipe(catchError(() => EMPTY)))).subscribe()
   }
 
   onSelectionChanged() {
@@ -488,6 +528,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
 
   onProfileChange(id: number) {
     this._invalidateSelectAllRequest()
+    // Before its details load, so that another change's refresh meanwhile doesn't load the previous profile
+    this.profileId = id
+    this.userSettings.profile.list[this.type] = id
     this.profileId$.next(id)
   }
 
@@ -503,8 +546,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycleId$.next(id)
   }
 
-  updateOrgUserSettings(): Observable<OrganizationUserResponse> {
-    return this._organizationService.updateOrganizationUser(this.orgUserId, this.orgId, this.userSettings)
+  updateOrgUserSettings({ org_id, org_user_id, settings } = this.currentUser): Observable<OrganizationUserResponse> {
+    return this._organizationService.updateOrganizationUser(org_user_id, org_id, settings)
   }
 
   onPageChange(page: number) {
@@ -513,10 +556,11 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.refreshInventory$.next(null)
   }
 
+  // Even when there are none, to clear a previous organization's filter on an access level of the same name
   setFilters() {
-    if (Object.keys(this.filters).length === 0) return
-
-    this.gridApi.setFilterModel(savedFilterModel({ filters: this.filters, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }))
+    this.gridApi.setFilterModel(
+      savedFilterModel({ filters: this.filters, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }),
+    )
   }
 
   /*
@@ -535,24 +579,30 @@ export class InventoryComponent implements OnDestroy, OnInit {
     }
   }
 
+  /*
+   * Saved pins are the grid's column state, rather than on the column defs, whose pins (i.e., the profile's) resetting the
+   * grid restores. As initial pins, the profile's don't replace the saved ones on each load.
+   */
   setPins() {
-    if (!this.userSettings.pins) return
+    const { left = [], right = [] } = this.userSettings.pins?.[this.type] ?? {}
+    const state: ColumnState[] = [
+      ...left.map((colId) => ({ colId, pinned: 'left' as const })),
+      ...right.map((colId) => ({ colId, pinned: 'right' as const })),
+    ]
+    if (!state.length) return
 
-    const { left, right } = this.userSettings.pins[this.type] || {}
-
-    for (const col of left) {
-      const colDef = this.columnDefs.find((c) => c.field === col)
-      if (colDef) {
-        colDef.pinned = 'left'
-      }
+    const savedPins = new Set([...left, ...right])
+    for (const colDef of this.columnDefs.filter(({ field }) => savedPins.has(field))) {
+      colDef.initialPinned = colDef.pinned
+      delete colDef.pinned
     }
-
-    for (const col of right) {
-      const colDef = this.columnDefs.find((c) => c.field === col)
-      if (colDef) {
-        colDef.pinned = 'right'
-      }
-    }
+    // The grid gets this load's columns on the next render
+    afterNextRender(
+      () => {
+        this.gridApi.applyColumnState({ state })
+      },
+      { injector: this._injector },
+    )
   }
 
   get sorts() {
@@ -571,19 +621,19 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this._invalidateSelectAllRequest()
     // Sync filter group's query_dict into userSettings so loadInventory uses consistent filters
     if (fg?.query_dict) {
-      this.userSettings = {
-        ...this.userSettings,
+      this._replaceSettings({
         filters: { ...this.userSettings.filters, [this.type]: fg.query_dict as Record<string, Record<string, unknown>> },
-      }
+      })
       // The grid shows those it can, e.g., not the legacy UI's
-      this.gridApi?.setFilterModel(savedFilterModel({ filters: fg.query_dict, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }))
+      this.gridApi?.setFilterModel(
+        savedFilterModel({ filters: fg.query_dict, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }),
+      )
     } else {
       // When deselecting a filter group, preserve whatever filters the grid currently has (and the saved ones it can't show)
       const currentGridFilters = this._withHiddenFilters(this.gridApi?.getFilterModel() ?? {})
-      this.userSettings = {
-        ...this.userSettings,
+      this._replaceSettings({
         filters: { ...this.userSettings.filters, [this.type]: currentGridFilters as Record<string, Record<string, unknown>> },
-      }
+      })
     }
     this.page = 1
     // Don't call loadInventory here — labelSelectionsChanged always fires right after
@@ -594,8 +644,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this._invalidateSelectAllRequest()
     this.labelSelections = selections
     this.page = 1
-    // Create new userSettings reference to trigger OnChanges in FilterSortChipsComponent
-    this.userSettings = { ...this.userSettings }
+    this._replaceSettings()
     this.loadInventory().pipe(take(1)).subscribe()
   }
 
@@ -642,11 +691,10 @@ export class InventoryComponent implements OnDestroy, OnInit {
       return
     }
     const { shown, viewIds, cycleId } = this._agentResult
-    this.userSettings = {
-      ...this.userSettings,
+    this._replaceSettings({
       filters: { ...this.userSettings?.filters, properties: structuredClone(shown.filters) },
       sorts: { ...this.userSettings?.sorts, properties: [...shown.sorts] },
-    }
+    })
     this.agentViewIds = cycleId === this.cycleId ? viewIds : null
   }
 
@@ -683,8 +731,10 @@ export class InventoryComponent implements OnDestroy, OnInit {
 
     this._invalidateSelectAllRequest()
     this.page = 1
-    this.userSettings.filters[this.type] = filters
-    this.userSettings.sorts[this.type] = sorts
+    this._replaceSettings({
+      filters: { ...this.userSettings.filters, [this.type]: filters },
+      sorts: { ...this.userSettings.sorts, [this.type]: sorts },
+    })
     // Changes to an agent result stay with it, for the tab, until "Clear"
     if (this._agentResult) {
       this._agentResult.shown = structuredClone({ filters, sorts })
@@ -694,6 +744,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   }
 
   ngOnDestroy(): void {
+    this._accessLevelsToggled$.complete()
     this._unsubscribeAll$.next()
     this._unsubscribeAll$.complete()
   }
@@ -714,13 +765,11 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this._invalidateSelectAllRequest()
     this._setAgentViewIds(agentViewIds)
     this.page = 1
-    this.userSettings = {
-      ...this.userSettings,
+    // The list reads the user's settings from the app's copy of the user when it is shown again, which this keeps too
+    this._replaceSettings({
       filters: { ...this.userSettings.filters, [this.type]: structuredClone(filters) },
       sorts: { ...this.userSettings.sorts, [this.type]: sorts },
-    }
-    // The list reads the user's settings from the app's copy of the user when it is shown again, so they are kept there too
-    if (this.currentUser) this.currentUser.settings = this.userSettings
+    })
 
     if (this.gridApi) {
       this.gridApi.setFilterModel(savedFilterModel({ filters, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }))
@@ -754,6 +803,32 @@ export class InventoryComponent implements OnDestroy, OnInit {
 
   private _rememberAgentResult(): void {
     if (this.type === 'properties' && this.orgUserId) rememberAgentResult(this.orgUserId, this._agentResult)
+  }
+
+  // A new object, so that FilterSortChipsComponent's OnChanges runs. It is also the app's copy, which other pages use.
+  private _replaceSettings(changes: Partial<OrganizationUserSettings> = {}): void {
+    this.userSettings = { ...this.userSettings, ...changes }
+    this.currentUser.settings = this.userSettings
+  }
+
+  // What was chosen in the previous organization's list, and the rows and labels to choose from until the new ones load
+  private _clearPreviousOrganization(): void {
+    this._loadId++
+    // An agent result is for an organization's records
+    this.agentViewIds = null
+    this._agentResult = null
+    this.cycleId$.next(null)
+    this.profileId$.next(null)
+    this.page = 1
+    this.labelSelections = { andLabels: [], orLabels: [], excludeLabels: [] }
+    this.labels = []
+    this.filterGroupSelector?.reset()
+    this.selectedViewIds = []
+    this.selectedStateIds = []
+    this.inventory = []
+    this.pagination = undefined
+    // Not before the first load, when the grid shows that it's loading
+    if (this.rowData) this.rowData = []
   }
 
   private _invalidateSelectAllRequest(): void {

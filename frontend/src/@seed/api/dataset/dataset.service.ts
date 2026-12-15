@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, EMPTY, map, ReplaySubject, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -14,6 +15,7 @@ export class DatasetService {
   private _userService = inject(UserService)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _datasetCount = new ReplaySubject<number>(1)
   private _datasets = new ReplaySubject<Dataset[]>(1)
   private _datasetsLoadError = new BehaviorSubject<boolean>(false)
@@ -41,20 +43,18 @@ export class DatasetService {
     const requestId = ++this._datasetListRequestId
     const url = `/api/v3/datasets/?organization_id=${organizationId}`
     this._datasetsLoadError.next(false)
-    return this._httpClient
-      .get<ListDatasetsResponse>(url)
-      .pipe(
-        map(({ datasets }) => datasets),
-        tap((datasets) => {
-          if (requestId !== this._datasetListRequestId) return
-          this._datasetsLoadError.next(false)
-          this._datasets.next(datasets)
-        }),
-        catchError(() => {
-          if (requestId === this._datasetListRequestId) this._datasetsLoadError.next(true)
-          return EMPTY
-        }),
-      )
+    return this._httpClient.get<ListDatasetsResponse>(url).pipe(
+      map(({ datasets }) => datasets),
+      tap((datasets) => {
+        if (requestId !== this._datasetListRequestId) return
+        this._datasetsLoadError.next(false)
+        this._datasets.next(datasets)
+      }),
+      catchError(() => {
+        if (requestId === this._datasetListRequestId) this._datasetsLoadError.next(true)
+        return EMPTY
+      }),
+    )
   }
 
   get(orgId: number, datasetId: number): Observable<Dataset> {
@@ -62,7 +62,7 @@ export class DatasetService {
     return this._httpClient.get<DatasetResponse>(url).pipe(
       map(({ dataset }) => dataset),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching dataset')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching dataset'))
       }),
     )
   }
@@ -79,7 +79,7 @@ export class DatasetService {
         // this._snackBar.success('Dataset created successfully')
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating dataset count')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating dataset count'))
       }),
     )
   }
@@ -93,10 +93,10 @@ export class DatasetService {
       tap(() => {
         this.countDatasets(orgId)
         this.list(orgId).subscribe()
-        this._snackBar.success('Dataset updated successfully')
+        this._snackBar.success(this._transloco.translate('Dataset updated successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating dataset')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating dataset'))
       }),
     )
   }
@@ -107,10 +107,10 @@ export class DatasetService {
       tap(() => {
         this.countDatasets(orgId)
         this.list(orgId).subscribe()
-        this._snackBar.success('Dataset deleted successfully')
+        this._snackBar.success(this._transloco.translate('Dataset deleted successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting dataset')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting dataset'))
       }),
     )
   }
@@ -124,7 +124,7 @@ export class DatasetService {
           this._datasetCount.next(datasetsCount)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching dataset count')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching dataset count'))
         }),
       )
       .subscribe()
@@ -134,10 +134,10 @@ export class DatasetService {
     const url = `/api/v3/import_files/${fileId}/?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('File deleted successfully')
+        this._snackBar.success(this._transloco.translate('File deleted successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting file')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting file'))
       }),
     )
   }
@@ -147,7 +147,7 @@ export class DatasetService {
     return this._httpClient.get<ImportFileResponse>(url).pipe(
       map(({ import_file }) => import_file),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching import file')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching import file'))
       }),
     )
   }
@@ -157,7 +157,7 @@ export class DatasetService {
     return this._httpClient.get<{ status: string; data: boolean }>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error checking meters tab existence')
+        return this._errorService.handleError(error, this._transloco.translate('Error checking meters tab existence'))
       }),
     )
   }
@@ -168,7 +168,7 @@ export class DatasetService {
     return this._httpClient.post<{ import_file_id: number }>(url, data).pipe(
       map(({ import_file_id }) => import_file_id),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error reusing file for meter data')
+        return this._errorService.handleError(error, this._transloco.translate('Error reusing file for meter data'))
       }),
     )
   }

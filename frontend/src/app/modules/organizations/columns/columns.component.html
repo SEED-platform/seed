@@ -4,8 +4,8 @@
       <seed-vertical-navigation [inner]="true" [navigation]="columnsNavigationMenu" [opened]="true" mode="side" name="columnsNavigation">
         <!-- Navigation header hook -->
         <ng-container verticalNavigationContentHeader>
-          <div class="static mt-[24px] flex p-4 pl-6">
-            <h3 class="text-sm font-semibold tracking-wider text-primary-400 uppercase">Columns</h3>
+          <div class="static mt-[24px] flex p-4 pl-6" *transloco="let t">
+            <h3 class="text-sm font-semibold tracking-wider text-primary-400 uppercase">{{ t('Columns') }}</h3>
           </div>
         </ng-container>
       </seed-vertical-navigation>
@@ -53,7 +53,7 @@
             {{ t('Help') }}<mat-icon class="mx-2 icon-size-3 text-current" svgIcon="fa-solid:chevron-right"></mat-icon
             >{{ t('No Help Available Yet') }}
           </h2>
-          <p>Available Help Text will appear in this space.</p>
+          <p>{{ t('Available Help Text will appear in this space.') }}</p>
         </div>
       }
       @if (helpComponent) {

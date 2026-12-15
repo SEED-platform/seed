@@ -14,7 +14,14 @@ import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { DIFFERENCE_CELL_STYLE, escapeHtml, naturalSort, valuesDiffer } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
-import type { InventoryType, Profile, ProfileColumn, State, ValueGetterParamsData, ViewResponse } from 'app/modules/inventory/inventory.types'
+import type {
+  InventoryType,
+  Profile,
+  ProfileColumn,
+  State,
+  ValueGetterParamsData,
+  ViewResponse,
+} from 'app/modules/inventory/inventory.types'
 import { EditStateModalComponent } from '../modal/edit-state.component'
 
 ModuleRegistry.registerModules([AllCommunityModule])
@@ -110,9 +117,9 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
 
   setColumnDefs() {
     this.columnDefs = [
-      { field: 'field', headerName: 'Field', pinned: true, cellRenderer: this.fieldRenderer },
+      { field: 'field', headerName: this._transloco.translate('Field'), pinned: true, cellRenderer: this.fieldRenderer },
       // The values' types vary by row, so don't let AG Grid infer one from the first row (e.g., 'Invalid Number' for text)
-      { field: 'state', headerName: 'Main', cellDataType: false },
+      { field: 'state', headerName: this._transloco.translate('Main'), cellDataType: false },
       { field: 'derived_column', hide: true },
       { field: 'is_extra_data', hide: true },
     ]
@@ -206,7 +213,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
       .pipe(
         tap((updatedFields: Record<string, unknown>) => {
           if (this.updatedFieldsEmpty(updatedFields)) {
-            this._snackBar.info('No changes detected')
+            this._snackBar.info(this._transloco.translate('No changes detected'))
           } else if (updatedFields) {
             this.saveItem(updatedFields)
           }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { finalize, take, tap } from 'rxjs'
 import { InventoryReportService } from '@seed/api'
 import { ModalHeaderComponent } from '@seed/components'
@@ -10,7 +11,7 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-export-report-modal',
   templateUrl: './export-report-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule],
+  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class ExportReportModalComponent {
   private _dialogRef = inject(MatDialogRef<ExportReportModalComponent>)

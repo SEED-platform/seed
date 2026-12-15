@@ -47,7 +47,11 @@ describe('HistoryGridComponent', () => {
 
   it("shows a profile's fields in the profile's order", () => {
     component.currentProfile = {
-      columns: [profileColumn(2, 'address_line_1', 'Address Line 1', 3), profileColumn(1, 'site_eui', 'Site EUI', 1), profileColumn(3, 'format', 'Format', 2)],
+      columns: [
+        profileColumn(2, 'address_line_1', 'Address Line 1', 3),
+        profileColumn(1, 'site_eui', 'Site EUI', 1),
+        profileColumn(3, 'format', 'Format', 2),
+      ],
     } as Profile
     component.getHistory()
 

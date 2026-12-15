@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { ElementRef, OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Chart } from 'chart.js/auto'
 import { Flow, SankeyController } from 'chartjs-chart-sankey'
 import { catchError, filter, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
@@ -27,7 +28,7 @@ const SANKEY_COLORS: Record<string, string> = {
   selector: 'seed-group-dashboard',
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, PageComponent],
+  imports: [CommonModule, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class GroupDashboardComponent implements OnDestroy, OnInit {
   @ViewChild('sankeyCanvas') sankeyCanvas: ElementRef<HTMLCanvasElement>

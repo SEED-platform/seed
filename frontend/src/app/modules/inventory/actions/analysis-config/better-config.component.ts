@@ -1,6 +1,7 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { BenchmarkDataType, Cycle, SavingsTarget, SelectMetersType } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
@@ -10,7 +11,7 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-better-config',
   templateUrl: './better-config.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class BetterConfigComponent implements OnInit, OnDestroy {
   @Input() cycles: Cycle[]

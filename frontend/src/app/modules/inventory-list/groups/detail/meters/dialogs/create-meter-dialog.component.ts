@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, type OnInit } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { tap } from 'rxjs'
 import type { GroupSystem, InventoryGroup } from '@seed/api'
 import { GroupsService } from '@seed/api'
@@ -15,11 +16,12 @@ export type CreateMeterDialogData = {
   selector: 'seed-create-meter-dialog',
   templateUrl: './create-meter-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule],
+  imports: [MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class CreateMeterDialogComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<CreateMeterDialogComponent>)
   private _groupsService = inject(GroupsService)
+  private _transloco = inject(TranslocoService)
   data = inject<CreateMeterDialogData>(MAT_DIALOG_DATA)
 
   systems: GroupSystem[] = []
@@ -88,7 +90,7 @@ export class CreateMeterDialogComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.submitted = false
-        this.errorMessage = 'Failed to create meter'
+        this.errorMessage = this._transloco.translate('Failed to create meter')
         if (err !== null && typeof err === 'object') {
           const error = err as Record<string, unknown>
           if (error.error && typeof error.error === 'object') {

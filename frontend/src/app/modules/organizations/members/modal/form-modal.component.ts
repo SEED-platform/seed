@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { forkJoin, Subject, takeUntil, tap } from 'rxjs'
 import type { AccessLevelInstancesByDepth, AccessLevelsByDepth, CreateUserRequest, OrganizationUser, UserRole } from '@seed/api'
@@ -13,13 +14,14 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-organizations-members-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)
   private _organizationService = inject(OrganizationService)
   private _userService = inject(UserService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   data = inject(MAT_DIALOG_DATA) as { member: OrganizationUser | null; orgId: number }
 
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -112,7 +114,7 @@ export class FormModalComponent implements OnDestroy, OnInit {
       org_name: null,
     }
     this._userService.createUser(this.data.orgId, userDetails).subscribe(() => {
-      this._snackBar.success('User created')
+      this._snackBar.success(this._transloco.translate('User created'))
       this._dialogRef.close()
     })
   }
@@ -136,7 +138,7 @@ export class FormModalComponent implements OnDestroy, OnInit {
         .pipe(
           takeUntil(this._unsubscribeAll$),
           tap(() => {
-            this._snackBar.success('User updated')
+            this._snackBar.success(this._transloco.translate('User updated'))
             this._dialogRef.close()
           }),
         )

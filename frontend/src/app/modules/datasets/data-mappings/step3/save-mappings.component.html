@@ -1,74 +1,76 @@
-<div class="border-bottom mx-2 flex gap-4 rounded-lg">
-  <div class="font-bold text-secondary">Cycle:</div>
-  <div class="">{{ cycle?.name }}</div>
-</div>
-
-<mat-divider class="mt-4 mb-2"></mat-divider>
-<div class="flex items-center justify-between">
-  <div>
-    <button (click)="backToMapping.emit()" mat-stroked-button>Back to Mapping</button>
+<ng-container *transloco="let t">
+  <div class="border-bottom mx-2 flex gap-4 rounded-lg">
+    <div class="font-bold text-secondary">{{ t('Cycle:') }}</div>
+    <div class="">{{ cycle?.name }}</div>
   </div>
-  <div class="flex items-center gap-4">
-    <button
-      [disabled]="!dqcComplete"
-      [ngClass]="{ 'animate-pulse bg-gray-500': !dqcComplete }"
-      (click)="showDataQualityResults()"
-      mat-stroked-button
-    >
-      Data Quality Results
-    </button>
-    <button
-      [disabled]="loading"
-      [ngClass]="{ 'animate-pulse bg-gray-500': loading }"
-      (click)="saveData()"
-      color="primary"
-      mat-raised-button
-    >
-      Save Data
-    </button>
-  </div>
-</div>
-<mat-divider class="my-2"></mat-divider>
 
-@if (propertyResults.length) {
-  <div class="mb-4 ml-4 flex items-center gap-4 font-medium">
-    <mat-icon svgIcon="fa-solid:layer-group"></mat-icon>
-    <span>Properties</span>
-    <div class="vertical-divider"></div>
-    <div class="mx-3 my-2 flex gap-4">
-      <div class="h-5 w-10 rounded-sm border bg-primary/25"></div>
-      <div class="text-secondary italic">Access Level Info</div>
+  <mat-divider class="mt-4 mb-2"></mat-divider>
+  <div class="flex items-center justify-between">
+    <div>
+      <button (click)="backToMapping.emit()" mat-stroked-button>{{ t('Back to Mapping') }}</button>
+    </div>
+    <div class="flex items-center gap-4">
+      <button
+        [disabled]="!dqcComplete"
+        [ngClass]="{ 'animate-pulse bg-gray-500': !dqcComplete }"
+        (click)="showDataQualityResults()"
+        mat-stroked-button
+      >
+        {{ t('Data Quality Results') }}
+      </button>
+      <button
+        [disabled]="loading"
+        [ngClass]="{ 'animate-pulse bg-gray-500': loading }"
+        (click)="saveData()"
+        color="primary"
+        mat-raised-button
+      >
+        {{ t('Save Data') }}
+      </button>
     </div>
   </div>
+  <mat-divider class="my-2"></mat-divider>
 
-  <ag-grid-angular
-    [rowData]="propertyResults"
-    [columnDefs]="propertyDefs"
-    [theme]="gridTheme$ | async"
-    [pagination]="true"
-    [paginationPageSize]="20"
-    [domLayout]="'autoHeight'"
-  >
-  </ag-grid-angular>
-  <mat-divider class="my-5"></mat-divider>
-}
-@if (taxlotResults.length) {
-  <div class="mb-4 ml-4 flex items-center gap-4 font-medium">
-    <mat-icon svgIcon="fa-solid:layer-group"></mat-icon>
-    <span>Tax Lots</span>
-    <div class="vertical-divider"></div>
-    <div class="mx-3 my-2 flex gap-4">
-      <div class="h-5 w-10 rounded-sm border bg-primary/25"></div>
-      <div class="text-secondary italic">Access Level Info</div>
+  @if (propertyResults.length) {
+    <div class="mb-4 ml-4 flex items-center gap-4 font-medium">
+      <mat-icon svgIcon="fa-solid:layer-group"></mat-icon>
+      <span>{{ t('Properties') }}</span>
+      <div class="vertical-divider"></div>
+      <div class="mx-3 my-2 flex gap-4">
+        <div class="h-5 w-10 rounded-sm border bg-primary/25"></div>
+        <div class="text-secondary italic">{{ t('Access Level Info') }}</div>
+      </div>
     </div>
-  </div>
-  <ag-grid-angular
-    [rowData]="taxlotResults"
-    [columnDefs]="taxlotDefs"
-    [theme]="gridTheme$ | async"
-    [pagination]="true"
-    [paginationPageSize]="20"
-    [domLayout]="'autoHeight'"
-  >
-  </ag-grid-angular>
-}
+
+    <ag-grid-angular
+      [rowData]="propertyResults"
+      [columnDefs]="propertyDefs"
+      [theme]="gridTheme$ | async"
+      [pagination]="true"
+      [paginationPageSize]="20"
+      [domLayout]="'autoHeight'"
+    >
+    </ag-grid-angular>
+    <mat-divider class="my-5"></mat-divider>
+  }
+  @if (taxlotResults.length) {
+    <div class="mb-4 ml-4 flex items-center gap-4 font-medium">
+      <mat-icon svgIcon="fa-solid:layer-group"></mat-icon>
+      <span>{{ t('Tax Lots') }}</span>
+      <div class="vertical-divider"></div>
+      <div class="mx-3 my-2 flex gap-4">
+        <div class="h-5 w-10 rounded-sm border bg-primary/25"></div>
+        <div class="text-secondary italic">{{ t('Access Level Info') }}</div>
+      </div>
+    </div>
+    <ag-grid-angular
+      [rowData]="taxlotResults"
+      [columnDefs]="taxlotDefs"
+      [theme]="gridTheme$ | async"
+      [pagination]="true"
+      [paginationPageSize]="20"
+      [domLayout]="'autoHeight'"
+    >
+    </ag-grid-angular>
+  }
+</ng-container>

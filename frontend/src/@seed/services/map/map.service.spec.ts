@@ -20,10 +20,13 @@ describe('MapService', () => {
   })
 
   it('should cache string tract IDs before notifying the caller that status is ready', () => {
-    const statusReady = vi.fn().mockName('statusReady').mockImplementation(() => {
-      expect(service.isDisadvantaged('01001020100')).toBe(true)
-      expect(service.isDisadvantaged('01001020200')).toBe(false)
-    })
+    const statusReady = vi
+      .fn()
+      .mockName('statusReady')
+      .mockImplementation(() => {
+        expect(service.isDisadvantaged('01001020100')).toBe(true)
+        expect(service.isDisadvantaged('01001020200')).toBe(false)
+      })
     service.checkDisadvantagedStatus(['01001020100', '01001020200']).subscribe(statusReady)
 
     const request = http.expectOne('/api/v3/eeej/filter_disadvantaged_tracts/')

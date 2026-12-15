@@ -12,7 +12,7 @@
     </p>
 
     <div class="flex justify-center">
-      <img class="h-48 w-48" [src]="qrCodeImg" alt="QR Code" />
+      <img class="h-48 w-48" [src]="qrCodeImg" [alt]="t('QR Code')" />
     </div>
 
     <form class="flex flex-wrap items-end gap-4" [formGroup]="codeForm" (ngSubmit)="verify()">
@@ -20,7 +20,7 @@
         <mat-label>{{ t('Verification Code') }}</mat-label>
         <input matInput formControlName="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
         @if (codeForm.controls.code.hasError('required')) {
-          <mat-error>{{ t('Verification Code') }} {{ t('Required') }}</mat-error>
+          <mat-error>{{ t('Verification Code Required') }}</mat-error>
         } @else if (codeForm.controls.code.hasError('pattern')) {
           <mat-error>{{ t('Enter the 6-digit code from your authenticator app') }}</mat-error>
         } @else if (codeForm.controls.code.hasError('serverError')) {

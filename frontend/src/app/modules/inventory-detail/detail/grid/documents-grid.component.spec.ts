@@ -4,13 +4,14 @@ import type { CellClickedEvent } from 'ag-grid-community'
 import { of } from 'rxjs'
 import { InventoryService, MediaService } from '@seed/api'
 import { ConfigService } from '@seed/services'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { DocumentsGridComponent } from './documents-grid.component'
 
 describe('DocumentsGridComponent', () => {
   it('downloads documents with the media service', async () => {
     const download = vi.fn().mockName('download').mockReturnValue(of(undefined))
     await TestBed.configureTestingModule({
-      imports: [DocumentsGridComponent],
+      imports: [DocumentsGridComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
         { provide: InventoryService, useValue: {} },

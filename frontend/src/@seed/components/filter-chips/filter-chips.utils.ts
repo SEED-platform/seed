@@ -4,20 +4,27 @@ import type { AgFilter, FilterSortChip, FilterType } from 'app/modules/inventory
 
 type FilterArgs = { filter?: string | number; filterTo?: string | number }
 
-const FILTER_DESCRIPTIONS: Record<FilterType, (args: FilterArgs) => string> = {
-  contains: ({ filter }) => `contains ${filter}`,
-  notContains: ({ filter }) => `does not contain ${filter}`,
+/* Translates a key and fills its {{param}} placeholders, e.g. with TranslocoService.translate */
+export type FilterTranslateFn = (key: string, params?: Record<string, string | number>) => string
+
+// The default for callers that don't translate: the English key with its params filled in
+const fillParams: FilterTranslateFn = (key, params = {}) =>
+  key.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, name: string) => `${params[name] ?? ''}`)
+
+const FILTER_DESCRIPTIONS: Record<FilterType, (args: FilterArgs, translate: FilterTranslateFn) => string> = {
+  contains: ({ filter }, translate) => translate('contains {{value}}', { value: filter }),
+  notContains: ({ filter }, translate) => translate('does not contain {{value}}', { value: filter }),
   equals: ({ filter }) => `= ${filter}`,
   notEqual: ({ filter }) => `!= ${filter}`,
-  startsWith: ({ filter }) => `starts with ${filter}`,
-  endsWith: ({ filter }) => `ends with ${filter}`,
-  blank: () => 'is blank',
-  notBlank: () => 'is not blank',
+  startsWith: ({ filter }, translate) => translate('starts with {{value}}', { value: filter }),
+  endsWith: ({ filter }, translate) => translate('ends with {{value}}', { value: filter }),
+  blank: (_args, translate) => translate('is blank'),
+  notBlank: (_args, translate) => translate('is not blank'),
   greaterThan: ({ filter }) => `> ${filter}`,
   greaterThanOrEqual: ({ filter }) => `>= ${filter}`,
   lessThan: ({ filter }) => `< ${filter}`,
   lessThanOrEqual: ({ filter }) => `<= ${filter}`,
-  inRange: ({ filter, filterTo }) => `is between ${filter} and ${filterTo}`,
+  inRange: ({ filter, filterTo }, translate) => translate('is between {{from}} and {{to}}', { from: filter, to: filterTo }),
 }
 
 // The lookups the legacy UI's filters use
@@ -55,35 +62,38 @@ const toFilterArgs = (condition: AgFilter): FilterArgs => {
   }
 }
 
-const describeCondition = (condition: AgFilter): string => {
+const describeCondition = (condition: AgFilter, translate: FilterTranslateFn): string => {
   const describe = FILTER_DESCRIPTIONS[condition.type]
-  return describe ? describe(toFilterArgs(condition)) : (condition.type ?? '')
+  return describe ? describe(toFilterArgs(condition), translate) : (condition.type ?? '')
 }
 
-export const buildFilterDisplayName = (colDef: ColDef, filterModel: AgFilter): string => {
+export const buildFilterDisplayName = (colDef: ColDef, filterModel: AgFilter, translate: FilterTranslateFn = fillParams): string => {
   const { conditions, operator } = filterModel
   const header = colDef.headerName
 
   if (conditions?.length) {
-    const joiner = ` ${operator?.toLowerCase() ?? 'and'} `
-    return `${header} ${conditions.map(describeCondition).join(joiner)}`
+    const joiner = ` ${translate(operator === 'OR' ? 'or' : 'and')} `
+    return `${header} ${conditions.map((condition) => describeCondition(condition, translate)).join(joiner)}`
   }
 
-  return `${header} ${describeCondition(filterModel)}`
+  return `${header} ${describeCondition(filterModel, translate)}`
 }
 
 /*
  * Converts an ag-grid filter model (keyed by column id), which saved filters can mix with the legacy UI's, into removable
  * filter chips. `columns` is an optional fallback for the names of filtered columns that aren't in `columnDefs` (e.g., access levels).
+ * Pass `translate` (e.g., TranslocoService.translate) to translate the filter descriptions; they're in English otherwise.
  */
 export const buildFilterChips = ({
   filterModel,
   columnDefs,
   columns = [],
+  translate = fillParams,
 }: {
   filterModel: Record<string, unknown>;
   columnDefs: ColDef[];
   columns?: Column[];
+  translate?: FilterTranslateFn;
 }): FilterSortChip[] => {
   return Object.entries(filterModel ?? {}).map(([key, model]) => {
     const [columnName, filter] = toColumnFilter(key, model)
@@ -91,14 +101,14 @@ export const buildFilterChips = ({
     if (colDef) {
       return {
         field: colDef.field ?? columnName,
-        displayName: buildFilterDisplayName(colDef, filter),
+        displayName: buildFilterDisplayName(colDef, filter, translate),
         original: key,
       }
     }
     const column = columns.find((c) => c.name === columnName)
     return {
       field: columnName,
-      displayName: buildFilterDisplayName({ headerName: column?.display_name ?? columnName }, filter),
+      displayName: buildFilterDisplayName({ headerName: column?.display_name ?? columnName }, filter, translate),
       original: key,
     }
   })

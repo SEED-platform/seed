@@ -1,6 +1,7 @@
 <!-- Item wrapper -->
 <div
   class="seed-vertical-navigation-item-wrapper"
+  *transloco="let t"
   [class.seed-vertical-navigation-item-has-subtitle]="!!item().subtitle"
   [ngClass]="item().classes?.wrapper"
 >
@@ -18,7 +19,7 @@
         [preserveFragment]="item().preserveFragment ?? false"
         [queryParams]="item().queryParams ?? null"
         [queryParamsHandling]="item().queryParamsHandling ?? null"
-        [matTooltip]="item().tooltip || ''"
+        [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
       >
         <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
       </a>
@@ -32,7 +33,7 @@
         [queryParams]="item().queryParams ?? null"
         [queryParamsHandling]="item().queryParamsHandling ?? null"
         [routerLinkActiveOptions]="isActiveMatchOptions"
-        [matTooltip]="item().tooltip || ''"
+        [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
         routerLinkActive="seed-vertical-navigation-item-active"
       >
         <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
@@ -42,7 +43,12 @@
 
   <!-- Item with an external link -->
   @if (item().link && item().externalLink && !item().fn && !item().disabled) {
-    <a class="seed-vertical-navigation-item" [href]="item().link" [target]="item().target || '_self'" [matTooltip]="item().tooltip || ''">
+    <a
+      class="seed-vertical-navigation-item"
+      [href]="item().link"
+      [target]="item().target || '_self'"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
+    >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
     </a>
   }
@@ -52,7 +58,7 @@
     <div
       class="seed-vertical-navigation-item"
       [class.seed-vertical-navigation-item-active-forced]="item().active"
-      [matTooltip]="item().tooltip || ''"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
       (click)="item().fn(item())"
     >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
@@ -73,7 +79,7 @@
         [preserveFragment]="item().preserveFragment ?? false"
         [queryParams]="item().queryParams ?? null"
         [queryParamsHandling]="item().queryParamsHandling ?? null"
-        [matTooltip]="item().tooltip || ''"
+        [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
         (click)="item().fn(item())"
       >
         <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
@@ -88,7 +94,7 @@
         [queryParams]="item().queryParams ?? null"
         [queryParamsHandling]="item().queryParamsHandling ?? null"
         [routerLinkActiveOptions]="isActiveMatchOptions"
-        [matTooltip]="item().tooltip || ''"
+        [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
         (click)="item().fn(item())"
         routerLinkActive="seed-vertical-navigation-item-active"
       >
@@ -103,7 +109,7 @@
       class="seed-vertical-navigation-item"
       [href]="item().link"
       [target]="item().target || '_self'"
-      [matTooltip]="item().tooltip || ''"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
       (click)="item().fn(item())"
     >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
@@ -115,7 +121,7 @@
     <div
       class="seed-vertical-navigation-item"
       [class.seed-vertical-navigation-item-active-forced]="item().active"
-      [matTooltip]="item().tooltip || ''"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
     >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
     </div>
@@ -123,7 +129,10 @@
 
   <!-- Item is disabled -->
   @if (item().disabled) {
-    <div class="seed-vertical-navigation-item seed-vertical-navigation-item-disabled" [matTooltip]="item().tooltip || ''">
+    <div
+      class="seed-vertical-navigation-item seed-vertical-navigation-item-disabled"
+      [matTooltip]="item().tooltip ? t(item().tooltip) : ''"
+    >
       <ng-container *ngTemplateOutlet="itemTemplate"></ng-container>
     </div>
   }

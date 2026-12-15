@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import { BehaviorSubject, catchError, map, type Observable, of, take, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -33,6 +34,7 @@ export class GroupsService {
   private _httpClient = inject(HttpClient)
   private _organizationService = inject(OrganizationService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   groups$ = this._groups.asObservable()
 
@@ -48,7 +50,7 @@ export class GroupsService {
           return groups
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching groups')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching groups'))
         }),
       )
       .subscribe()
@@ -68,7 +70,7 @@ export class GroupsService {
           return groups
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching groups for inventory')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching groups for inventory'))
         }),
       )
       .subscribe()
@@ -79,7 +81,7 @@ export class GroupsService {
     return this._httpClient.get<InventoryGroup[]>(url).pipe(
       map((data) => (Array.isArray(data) ? data : [])),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching groups')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching groups'))
       }),
     )
   }
@@ -88,12 +90,12 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/?organization_id=${orgId}`
     return this._httpClient.post<InventoryGroupResponse>(url, data).pipe(
       map(({ data }) => {
-        this._snackBar.success('Group created successfully')
+        this._snackBar.success(this._transloco.translate('Group created successfully'))
         this.list(orgId)
         return data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating group')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating group'))
       }),
     )
   }
@@ -103,7 +105,7 @@ export class GroupsService {
     return this._httpClient.get<InventoryGroupResponse>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching group')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching group'))
       }),
     )
   }
@@ -112,12 +114,12 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${id}/?organization_id=${orgId}`
     return this._httpClient.put<InventoryGroupResponse>(url, data).pipe(
       map(({ data }) => {
-        this._snackBar.success('Group updated successfully')
+        this._snackBar.success(this._transloco.translate('Group updated successfully'))
         this.list(orgId)
         return data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating group')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating group'))
       }),
     )
   }
@@ -126,11 +128,11 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${id}/?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Group deleted successfully')
+        this._snackBar.success(this._transloco.translate('Group deleted successfully'))
         this.list(orgId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting group')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting group'))
       }),
     )
   }
@@ -154,7 +156,7 @@ export class GroupsService {
         this.list(orgId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating groups')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating groups'))
       }),
     )
   }
@@ -164,7 +166,7 @@ export class GroupsService {
     return this._httpClient.get<InventoryGroupResponse>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching group')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching group'))
       }),
     )
   }
@@ -174,7 +176,7 @@ export class GroupsService {
     return this._httpClient.get<GroupDashboardResponse>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching group dashboard')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching group dashboard'))
       }),
     )
   }
@@ -184,7 +186,7 @@ export class GroupsService {
     return this._httpClient.get<GroupSankeyResponse>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching sankey data')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching sankey data'))
       }),
     )
   }
@@ -194,7 +196,7 @@ export class GroupsService {
     return this._httpClient.get<GroupPropertiesResponse>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching group properties')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching group properties'))
       }),
     )
   }
@@ -204,7 +206,7 @@ export class GroupsService {
     return this._httpClient.get<GroupMetersResponse>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching group meters')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching group meters'))
       }),
     )
   }
@@ -214,7 +216,7 @@ export class GroupsService {
     return this._httpClient.post<GroupMeterUsageResponse>(url, { interval }).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching meter usage')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching meter usage'))
       }),
     )
   }
@@ -224,7 +226,7 @@ export class GroupsService {
     return this._httpClient.get<{ status: string; data: MeterReadingDetail[]; count: number }>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching meter readings')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching meter readings'))
       }),
     )
   }
@@ -241,10 +243,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/meters/?organization_id=${orgId}`
     return this._httpClient.post<GroupMeter>(url, meterData).pipe(
       tap(() => {
-        this._snackBar.success('Meter created successfully')
+        this._snackBar.success(this._transloco.translate('Meter created successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating meter')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating meter'))
       }),
     )
   }
@@ -255,7 +257,7 @@ export class GroupsService {
     return this._httpClient.get<SystemsByTypeResponse>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching systems')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching systems'))
       }),
     )
   }
@@ -264,10 +266,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/systems/?organization_id=${orgId}`
     return this._httpClient.post<GroupSystem>(url, systemData).pipe(
       tap(() => {
-        this._snackBar.success('System created successfully')
+        this._snackBar.success(this._transloco.translate('System created successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating system')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating system'))
       }),
     )
   }
@@ -276,10 +278,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/systems/${systemId}/?organization_id=${orgId}`
     return this._httpClient.put<GroupSystem>(url, systemData).pipe(
       tap(() => {
-        this._snackBar.success('System updated successfully')
+        this._snackBar.success(this._transloco.translate('System updated successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating system')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating system'))
       }),
     )
   }
@@ -288,10 +290,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/systems/${systemId}/?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('System deleted successfully')
+        this._snackBar.success(this._transloco.translate('System deleted successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting system')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting system'))
       }),
     )
   }
@@ -302,7 +304,7 @@ export class GroupsService {
     return this._httpClient.get<{ status: string; data: GroupService[] }>(url).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching services')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching services'))
       }),
     )
   }
@@ -311,10 +313,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/systems/${systemId}/services/?organization_id=${orgId}`
     return this._httpClient.post<GroupService>(url, serviceData).pipe(
       tap(() => {
-        this._snackBar.success('Service created successfully')
+        this._snackBar.success(this._transloco.translate('Service created successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating service')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating service'))
       }),
     )
   }
@@ -329,10 +331,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/systems/${systemId}/services/${serviceId}/?organization_id=${orgId}`
     return this._httpClient.put<GroupService>(url, serviceData).pipe(
       tap(() => {
-        this._snackBar.success('Service updated successfully')
+        this._snackBar.success(this._transloco.translate('Service updated successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating service')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating service'))
       }),
     )
   }
@@ -341,10 +343,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/systems/${systemId}/services/${serviceId}/?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Service deleted successfully')
+        this._snackBar.success(this._transloco.translate('Service deleted successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting service')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting service'))
       }),
     )
   }
@@ -353,7 +355,7 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/systems/${systemId}/services/${serviceId}/?organization_id=${orgId}`
     return this._httpClient.get<GroupServiceDetail>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching service detail')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching service detail'))
       }),
     )
   }
@@ -368,10 +370,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/systems/${systemId}/services/${serviceId}/create_meters/?organization_id=${orgId}`
     return this._httpClient.post(url, data).pipe(
       tap(() => {
-        this._snackBar.success('Meters created successfully')
+        this._snackBar.success(this._transloco.translate('Meters created successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating service meters')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating service meters'))
       }),
     )
   }
@@ -385,10 +387,10 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/meters/${meterId}/?organization_id=${orgId}`
     return this._httpClient.put(url, data).pipe(
       tap(() => {
-        this._snackBar.success('Meter updated successfully')
+        this._snackBar.success(this._transloco.translate('Meter updated successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating meter')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating meter'))
       }),
     )
   }
@@ -397,15 +399,15 @@ export class GroupsService {
     const url = `/api/v3/inventory_groups/${groupId}/meters/${meterId}/?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Meter deleted successfully')
+        this._snackBar.success(this._transloco.translate('Meter deleted successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
         // Dev proxy may fail to parse 204 No Content (status 0). The delete succeeds server-side.
         if (error.status === 0) {
-          this._snackBar.success('Meter deleted successfully')
+          this._snackBar.success(this._transloco.translate('Meter deleted successfully'))
           return of(null)
         }
-        return this._errorService.handleError(error, 'Error deleting meter')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting meter'))
       }),
     )
   }
@@ -414,7 +416,7 @@ export class GroupsService {
     const url = `/api/v3/import_files/${importFileId}/system_meter_upload/?organization_id=${orgId}`
     return this._httpClient.post<{ message: string }>(url, { meter_id: meterId }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error uploading meter readings')
+        return this._errorService.handleError(error, this._transloco.translate('Error uploading meter readings'))
       }),
     )
   }

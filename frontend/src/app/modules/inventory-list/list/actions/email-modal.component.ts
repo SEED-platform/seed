@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { RouterModule } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { finalize, Subject, take, tap } from 'rxjs'
 import type { EmailTemplate } from '@seed/api'
 import { PostOfficeService } from '@seed/api'
@@ -15,7 +16,7 @@ import type { InventoryType } from 'app/modules/inventory/inventory.types'
   selector: 'seed-email-modal',
   templateUrl: './email-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ModalHeaderComponent, RouterModule],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, RouterModule, TranslocoDirective],
 })
 export class EmailModalComponent implements OnInit, OnDestroy {
   private _dialogRef = inject(MatDialogRef<EmailModalComponent>)

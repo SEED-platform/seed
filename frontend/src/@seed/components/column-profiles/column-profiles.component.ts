@@ -3,7 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import type { MatSelectChange } from '@angular/material/select'
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridOptions, GridReadyEvent, ICellRendererParams, RowSelectedEvent } from 'ag-grid-community'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
@@ -18,11 +18,13 @@ import type { InventoryDisplayType, InventoryType, Profile, ProfileColumn, Profi
 
 type CellRendererParams = { value: string; data: ProfileColumn & { is_extra_data: boolean } }
 type ProfileColumnSettings = Pick<ProfileColumn, 'id'> & Partial<Pick<ProfileColumn, 'order' | 'pinned'>>
+// Gives each instance its own label id, so aria-labelledby stays unique if the component renders more than once
+let nextInstanceId = 0
 @Component({
   selector: 'seed-column-profiles',
   templateUrl: './column-profiles.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class ColumnProfilesComponent implements OnDestroy, OnInit {
   @Input() profileType: 'list' | 'detail'
@@ -45,6 +47,7 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
   orgId: number
   profiles: Profile[]
   profileLocation: 'List View Profile' | 'Detail View Profile'
+  readonly profileLabelId = `column-profiles-select-label-${nextInstanceId++}`
   updateCLP$ = new Subject<unknown>()
   updateOrgUserSettings$ = new Subject<void>()
   rowData: ProfileColumn[] = []
@@ -178,7 +181,7 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
       },
       { field: 'drag', headerName: '', rowDrag: true, width: 44, maxWidth: 44, sortable: false, filter: false, resizable: false },
       { field: 'column_name', hide: true },
-      { field: 'display_name', headerName: 'Column Name', cellRenderer: this.columnRenderer },
+      { field: 'display_name', headerName: this._translocoService.translate('Column Name'), cellRenderer: this.columnRenderer },
       { field: 'derived_column', hide: true },
       { field: 'is_extra_data', hide: true },
       { field: 'id', hide: true },
@@ -216,6 +219,9 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
     const icon = document.createElement('span')
     icon.className = `material-icons ml-1 mb-2 text-secondary ${textSize}`
     icon.textContent = iconName
+    // name the icon so screen readers announce its meaning instead of the ligature text
+    icon.setAttribute('role', 'img')
+    icon.setAttribute('aria-label', this._translocoService.translate(derived_column ? 'Derived Column' : 'Extra Data Column'))
     container.append(icon)
 
     return container
@@ -394,7 +400,7 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
   openDeleteModal() {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Column List Profile', instance: this.currentProfile.name },
+      data: { model: this._translocoService.translate('Column List Profile'), instance: this.currentProfile.name },
     })
 
     dialogRef

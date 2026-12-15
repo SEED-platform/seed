@@ -1,6 +1,6 @@
 import type { OrganizationUserSettings } from '../organization/organization.types'
 import type { StoredAgentResult } from './agent-result-store'
-import { recallAgentResult, rememberAgentResult, withAgentResult, withoutAgentResult } from './agent-result-store'
+import { recallAgentResult, rememberAgentResult, withoutAgentResult } from './agent-result-store'
 
 describe('agent result store', () => {
   const own = { filters: { city_2: { filterType: 'text', type: 'contains', filter: 'Denver' } }, sorts: ['city_2'] }
@@ -31,22 +31,17 @@ describe('agent result store', () => {
     expect(recallAgentResult(3)).toBeNull()
   })
 
-  it("saves the user's own filters and sorts while a result is shown, and shows the result's", () => {
+  it("saves the user's own filters and sorts while a result is shown", () => {
     rememberAgentResult(3, result)
 
     const saved = withoutAgentResult(3, settings)
     expect(saved.filters).toEqual({ properties: own.filters, taxlots: { a: 1 } })
     expect(saved.sorts).toEqual({ properties: own.sorts })
     expect(saved.cycleId).toBe(2)
-
-    const shown = withAgentResult(3, saved)
-    expect(shown.filters?.properties).toEqual(agent.filters)
-    expect(shown.sorts?.properties).toEqual(agent.sorts)
   })
 
   it('leaves the settings alone without a result', () => {
     expect(withoutAgentResult(3, settings)).toBe(settings)
-    expect(withAgentResult(3, settings)).toBe(settings)
   })
 
   it('ignores what it did not store', () => {

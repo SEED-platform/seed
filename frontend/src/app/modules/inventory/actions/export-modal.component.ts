@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import type { MatStepper } from '@angular/material/stepper'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, EMPTY, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { ProgressResponse } from '@seed/api'
 import { CacheService, InventoryService } from '@seed/api'
@@ -16,7 +17,7 @@ import type { InventoryExportData, InventoryType } from '../inventory.types'
   selector: 'seed-export-modal',
   templateUrl: './export-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class ExportModalComponent implements OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -24,6 +25,7 @@ export class ExportModalComponent implements OnDestroy {
   private _dialogRef = inject(MatDialogRef<ExportModalComponent>)
   private _inventoryService = inject(InventoryService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _uploaderService = inject(UploaderService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -100,7 +102,7 @@ export class ExportModalComponent implements OnDestroy {
     a.download = this.exportData.filename
     a.click()
     URL.revokeObjectURL(url)
-    this._snackBar.success(`Exported ${this.exportData.filename}`)
+    this._snackBar.success(this._transloco.translate('Exported {{filename}}', { filename: this.exportData.filename }))
   }
 
   formatFilename() {

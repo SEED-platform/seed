@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing'
 import { NEVER, of, throwError } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { UserService } from '../user'
 import { DatasetService } from './dataset.service'
 import type { ListDatasetsResponse } from './dataset.types'
@@ -15,6 +16,7 @@ describe('DatasetService', () => {
       .mockReturnValueOnce(throwError(() => new Error('500')))
       .mockReturnValueOnce(of({ datasets: [] } as ListDatasetsResponse))
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         { provide: HttpClient, useValue: { get } },
         { provide: ErrorService, useValue: {} },

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing'
 import { NEVER } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { rememberAgentResult } from '../agent/agent-result-store'
 import { InventoryService } from '../inventory'
 import { UserService } from '../user'
@@ -17,6 +18,7 @@ describe('OrganizationService uploads', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -74,6 +76,7 @@ describe('OrganizationService user settings', () => {
   beforeEach(() => {
     sessionStorage.clear()
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -92,10 +95,8 @@ describe('OrganizationService user settings', () => {
     sessionStorage.clear()
   })
 
-  it("never saves an inventory agent result's filters, from any page, and keeps showing them", () => {
+  it("never saves an inventory agent result's filters, from any page", () => {
     rememberAgentResult(3, { cycleId: 2, viewIds: null, shown: agent, before: own })
-    const shared: unknown[] = []
-    service.orgUserSettings$.subscribe((settings) => shared.push(settings))
 
     service.updateOrganizationUser(3, 1, { filters: { properties: agent.filters }, sorts: { properties: agent.sorts }, pins: {} }).subscribe()
 
@@ -103,7 +104,6 @@ describe('OrganizationService user settings', () => {
     const sent = (request.request.body as { settings: Record<string, unknown> }).settings
     expect(sent).toEqual({ filters: { properties: own.filters }, sorts: { properties: own.sorts }, pins: {} })
     request.flush({ data: { settings: sent } })
-    expect(shared).toEqual([{ filters: { properties: agent.filters }, sorts: { properties: agent.sorts }, pins: {} }])
   })
 
   it('saves the settings as they are without a result', () => {

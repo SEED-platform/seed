@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import { BehaviorSubject, catchError, take, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -16,6 +17,7 @@ export class SensorService {
   private _usage = new BehaviorSubject<SensorUsage>(null)
   private _sensors = new BehaviorSubject<Sensor[]>([])
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   dataLoggers$ = this._dataLoggers.asObservable()
   usage$ = this._usage.asObservable()
@@ -31,7 +33,7 @@ export class SensorService {
           this._dataLoggers.next(dataLoggers)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching data loggers')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching data loggers'))
         }),
       )
       .subscribe()
@@ -47,7 +49,7 @@ export class SensorService {
           this._sensors.next(sensors)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching sensors')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching sensors'))
         }),
       )
       .subscribe()
@@ -82,7 +84,7 @@ export class SensorService {
           this._usage.next(usage)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching sensor usage')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching sensor usage'))
         }),
       )
       .subscribe()
@@ -92,11 +94,11 @@ export class SensorService {
     const url = `/api/v3/properties/${viewId}/sensors/${sensorId}?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Sensor deleted successfully')
+        this._snackBar.success(this._transloco.translate('Sensor deleted successfully'))
         this.listSensors(orgId, viewId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting sensor')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting sensor'))
       }),
     )
   }
@@ -105,11 +107,11 @@ export class SensorService {
     const url = `/api/v3/data_loggers/${dataLoggerId}?organization_id=${orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Sensor deleted successfully')
+        this._snackBar.success(this._transloco.translate('Sensor deleted successfully'))
         this.listSensors(orgId, viewId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting sensor')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting sensor'))
       }),
     )
   }
@@ -118,11 +120,11 @@ export class SensorService {
     const url = `/api/v3/properties/${viewId}/sensors/${sensorId}/?organization_id=${orgId}`
     return this._httpClient.put<Sensor>(url, sensorData).pipe(
       tap(() => {
-        this._snackBar.success('Sensor updated successfully')
+        this._snackBar.success(this._transloco.translate('Sensor updated successfully'))
         this.listSensors(orgId, viewId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating sensor')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating sensor'))
       }),
     )
   }
@@ -131,11 +133,11 @@ export class SensorService {
     const url = `/api/v3/data_loggers/${dataLoggerId}/?organization_id=${orgId}`
     return this._httpClient.put<DataLogger>(url, dataLoggerData).pipe(
       tap(() => {
-        this._snackBar.success('Data Logger updated successfully')
+        this._snackBar.success(this._transloco.translate('Data Logger updated successfully'))
         this.listDataLoggers(orgId, viewId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating data logger')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating data logger'))
       }),
     )
   }
@@ -144,11 +146,11 @@ export class SensorService {
     const url = `/api/v3/data_loggers/?organization_id=${orgId}&property_view_id=${viewId}`
     return this._httpClient.post<DataLogger>(url, dataLoggerData).pipe(
       tap(() => {
-        this._snackBar.success('Data Logger created successfully')
+        this._snackBar.success(this._transloco.translate('Data Logger created successfully'))
         this.listDataLoggers(orgId, viewId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating data logger')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating data logger'))
       }),
     )
   }

@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable, Subscription } from 'rxjs'
 import { BehaviorSubject, catchError, interval, map, Subject, takeUntil, takeWhile, tap, withLatestFrom } from 'rxjs'
 import type { FullProgressResponse } from '@seed/api'
@@ -32,6 +33,7 @@ export class AnalysisService {
   private _userService = inject(UserService)
   private _snackBar = inject(SnackBarService)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private _analyses = new BehaviorSubject<Analysis[]>([])
   private _analysis = new BehaviorSubject<Analysis>(null)
   private _views = new BehaviorSubject<View[]>([])
@@ -78,7 +80,7 @@ export class AnalysisService {
           this._analyses.next(response.analyses)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching analyses')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching analyses'))
         }),
       )
       .subscribe()
@@ -95,7 +97,7 @@ export class AnalysisService {
           this._messages.next(response)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching analyses messages')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching analyses messages'))
         }),
       )
       .subscribe()
@@ -112,7 +114,7 @@ export class AnalysisService {
           this._analysis.next(analysis)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching analyses')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching analyses'))
         }),
       )
       .subscribe()
@@ -124,7 +126,7 @@ export class AnalysisService {
     return this._httpClient.get<PropertyAnalysesResponse>(url).pipe(
       map((response) => response.analyses),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching analyses for this property')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching analyses for this property'))
       }),
     )
   }
@@ -140,7 +142,7 @@ export class AnalysisService {
           this._originalViews.next(response.original_views)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching analyses')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching analyses'))
         }),
       )
       .subscribe()
@@ -155,7 +157,7 @@ export class AnalysisService {
         this._originalView.next(original_view)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching analysis view')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching analysis view'))
       }),
     )
   }
@@ -165,11 +167,11 @@ export class AnalysisService {
     const url = `/api/v3/analyses/${id}/?organization_id=${this.orgId}`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Analysis deleted successfully')
+        this._snackBar.success(this._transloco.translate('Analysis deleted successfully'))
         this.getAnalyses(orgId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting analysis')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting analysis'))
       }),
     )
   }
@@ -179,13 +181,13 @@ export class AnalysisService {
     return this._httpClient.post<FullProgressResponse>(url, data).pipe(
       tap((response) => {
         if (response.status === 'error') {
-          return this._errorService.handleError(response.errors as HttpErrorResponse, 'Error creating analysis')
+          return this._errorService.handleError(response.errors as HttpErrorResponse, this._transloco.translate('Error creating analysis'))
         }
-        this._snackBar.success('Running Analysis')
+        this._snackBar.success(this._transloco.translate('Running Analysis'))
         this.getAnalyses(orgId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating analysis')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating analysis'))
       }),
     )
   }
@@ -196,7 +198,7 @@ export class AnalysisService {
     return this._httpClient.get<UsedColumnsResponse>(url).pipe(
       map((response) => response.columns),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching used columns')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching used columns'))
       }),
     )
   }
@@ -205,7 +207,7 @@ export class AnalysisService {
     const url = `/api/v4/analyses/stats/?cycle_id=${cycleId}&organization_id=${orgId}`
     return this._httpClient.get<AnalysisSummary>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching analysis summary')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching analysis summary'))
       }),
     )
   }
@@ -215,11 +217,11 @@ export class AnalysisService {
     return this._httpClient.post<Analysis>(url, {}).pipe(
       tap((data) => {
         console.log('Analysis stopped:', data)
-        this._snackBar.success('Analysis stopped successfully')
+        this._snackBar.success(this._transloco.translate('Analysis stopped successfully'))
         this.getAnalyses(orgId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error stopping analysis')
+        return this._errorService.handleError(error, this._transloco.translate('Error stopping analysis'))
       }),
     )
   }
@@ -229,11 +231,11 @@ export class AnalysisService {
     return this._httpClient.post<Analysis>(url, {}).pipe(
       tap((data) => {
         console.log('Analysis started:', data)
-        this._snackBar.success('Analysis started')
+        this._snackBar.success(this._transloco.translate('Analysis started'))
         this.getAnalyses(orgId)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error starting analysis')
+        return this._errorService.handleError(error, this._transloco.translate('Error starting analysis'))
       }),
     )
   }
@@ -259,22 +261,19 @@ export class AnalysisService {
   }
 
   getAnalysisDescription(analysis: Analysis): string {
-    const descriptionMap: Record<AnalysisServiceType, string> = {
-      BETTER:
-        "The BETTER analysis leverages better.lbl.gov to calculate energy, cost, and GHG emission savings by comparing the property's change point model with a benchmarked model. The results include saving potential and a list of recommended high-level energy conservation measures.",
-      BSyncr:
-        'The BSyncr analysis leverages the Normalized Metered Energy Consumption (NMEC) analysis to calculate a change point model. The data are passed to the analysis using BuildingSync. The result of the analysis are the coefficients of the change point model.',
-      'Building Upgrade Recommendation':
-        'The Building Upgrade Recommendation analysis implements a workflow to identify buildings that may need a deep energy retrofit, equipment replaced or re-tuning based on building attributes such as energy use, year built, and square footage. If your organization contains elements, the Element Statistics Analysis should be run prior to running this analysis.',
-      CO2: "This analysis calculates the average annual CO2 emissions for the property's meter data. The analysis requires an eGRID Subregion to be defined in order to accurately determine the emission rates.",
-      EEEJ: "The EEEJ Analysis uses each property's address to identify the 2010 census tract. Based on census tract, disadvantaged community classification and energy burden information can be retrieved from the CEJST dataset. The number of affordable housing locations is retrieved from HUD datasets. Location is used to generate a link to view an EJScreen Report providing more demographic indicators.",
-      EUI: "The EUI analysis will sum the property's meter readings for the last twelve months to calculate the energy use per square footage per year. If there are missing meter readings, then the analysis will return a less that 100% coverage to alert the user that there is a missing meter reading.",
-      'Element Statistics':
-        "The Element Statistics analysis looks through a property's element data (if any) to count the number of elements of type 'D.D.C. Control Panel'. It also generates the aggregated (average) condition index values for scope 1 emission elements and saves those quantities to the property.",
+    // Translation keys: the existing ANALYSIS_DESCRIPTION_* keys (shared with the legacy app) hold the English descriptions
+    const descriptionKeys: Record<AnalysisServiceType, string> = {
+      BETTER: 'ANALYSIS_DESCRIPTION_BETTER',
+      BSyncr: 'ANALYSIS_DESCRIPTION_BSyncr',
+      'Building Upgrade Recommendation': 'ANALYSIS_DESCRIPTION_BuildingUpgradeRecommendation',
+      CO2: 'ANALYSIS_DESCRIPTION_CO2',
+      EEEJ: 'ANALYSIS_DESCRIPTION_EEEJ',
+      EUI: 'ANALYSIS_DESCRIPTION_EUI',
+      'Element Statistics': 'ANALYSIS_DESCRIPTION_ElementStatistics',
       'HVAC Metrics':
         'The HVAC Metrics analysis calculates HVAC-related metrics for the property based on floor area and available meter data.',
     }
-    return descriptionMap[analysis.service] ?? 'No description available for this analysis.'
+    return this._transloco.translate(descriptionKeys[analysis.service] ?? 'No description available for this analysis.')
   }
 
   getRunDuration({ data }: { data: Analysis }) {

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnChanges, OnDestroy, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { Subject, switchMap, take, tap } from 'rxjs'
@@ -17,7 +18,7 @@ import type { InventoryType } from 'app/modules/inventory'
   selector: 'seed-save-mappings',
   templateUrl: './save-mappings.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports],
+  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class SaveMappingsComponent implements OnChanges, OnDestroy {
   @Input() columns: Column[]
@@ -32,6 +33,7 @@ export class SaveMappingsComponent implements OnChanges, OnDestroy {
   private _configService = inject(ConfigService)
   private _dataQualityService = inject(DataQualityService)
   private _dialog = inject(MatDialog)
+  private _transloco = inject(TranslocoService)
   private _uploaderService = inject(UploaderService)
   private _unsubscribeAll$ = new Subject<void>()
   propertyDefs: ColDef[] = []
@@ -106,7 +108,11 @@ export class SaveMappingsComponent implements OnChanges, OnDestroy {
     ]
 
     // ALI columns
-    const aliErrorDef = { field: 'raw_access_level_instance_error', headerName: 'Access Level Error', cellClass: aliClass }
+    const aliErrorDef = {
+      field: 'raw_access_level_instance_error',
+      headerName: this._transloco.translate('Access Level Error'),
+      cellClass: aliClass,
+    }
     let aliColumnDefs = this.org.access_level_names.map((name) => ({ field: name, cellClass: aliClass }))
     aliColumnDefs = [aliErrorDef, ...aliColumnDefs]
 

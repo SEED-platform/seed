@@ -7,12 +7,13 @@ import type { Mock } from 'vitest'
 import type { Dataset, ImportFile } from '@seed/api'
 import { CycleService, DatasetService, MediaService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { DatasetComponent } from './dataset.component'
 
 describe('DatasetComponent', () => {
   const setup = async (get: Mock, cycles$ = of([{ id: 1, name: '2024' }])) => {
     await TestBed.configureTestingModule({
-      imports: [DatasetComponent],
+      imports: [DatasetComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { params: { id: 2 } } } },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
@@ -55,7 +56,11 @@ describe('DatasetComponent', () => {
   it('clears the inline error when a later cycle emission successfully reloads the dataset', async () => {
     const cycles$ = new BehaviorSubject([{ id: 1, name: '2024' }])
     const dataset = { id: 2, name: 'Dataset', importfiles: [] } as Dataset
-    const get = vi.fn().mockName('get').mockReturnValueOnce(throwError(() => new Error('500'))).mockReturnValueOnce(of(dataset))
+    const get = vi
+      .fn()
+      .mockName('get')
+      .mockReturnValueOnce(throwError(() => new Error('500')))
+      .mockReturnValueOnce(of(dataset))
     const fixture = await setup(get, cycles$)
     const component = fixture.componentInstance
 
@@ -90,7 +95,7 @@ describe('DatasetComponent', () => {
     const importFile = { id: 8, cycle: 1, file: '/seed/media/uploads/data_ab12.csv', uploaded_filename: 'data.csv' } as ImportFile
     const dataset = { id: 2, name: 'Dataset', importfiles: [importFile] } as Dataset
     await TestBed.configureTestingModule({
-      imports: [DatasetComponent],
+      imports: [DatasetComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { params: { id: 2 } } } },
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },

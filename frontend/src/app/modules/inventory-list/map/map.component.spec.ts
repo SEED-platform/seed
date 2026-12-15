@@ -8,6 +8,7 @@ import { MatCheckbox } from '@angular/material/checkbox'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { By } from '@angular/platform-browser'
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { Feature } from 'ol'
 import VectorLayer from 'ol/layer/Vector'
 import Map from 'ol/Map'
@@ -18,6 +19,7 @@ import { EMPTY } from 'rxjs'
 import { ColumnService, GroupsService, InventoryService, LabelService, OrganizationService, UserService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { MapService } from '@seed/services/map'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { MapComponent } from './map.component'
 
 describe('MapComponent', () => {
@@ -36,7 +38,7 @@ describe('MapComponent', () => {
       },
     )
     await TestBed.configureTestingModule({
-      imports: [MapComponent, MatIconTestingModule],
+      imports: [MapComponent, MatIconTestingModule, getTranslocoTestingModule()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -51,7 +53,7 @@ describe('MapComponent', () => {
       ],
     })
       .overrideComponent(MapComponent, {
-        set: { imports: [NgTemplateOutlet, MaterialImports], schemas: [NO_ERRORS_SCHEMA] },
+        set: { imports: [NgTemplateOutlet, MaterialImports, TranslocoDirective], schemas: [NO_ERRORS_SCHEMA] },
       })
       .compileComponents()
 
@@ -74,9 +76,12 @@ describe('MapComponent', () => {
       const layer = component.censusTractLayer
       const source = layer.getSource()
       const revision = layer.getRevision()
-      const onChange = vi.fn().mockName('onChange').mockImplementation(() => {
-        expect(component.highlightDACs).toBe(!initiallyHighlighted)
-      })
+      const onChange = vi
+        .fn()
+        .mockName('onChange')
+        .mockImplementation(() => {
+          expect(component.highlightDACs).toBe(!initiallyHighlighted)
+        })
       layer.on('change', onChange)
 
       component.toggleHighlightDACs()

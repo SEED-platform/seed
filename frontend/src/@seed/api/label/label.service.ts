@@ -1,6 +1,7 @@
 import type { HttpErrorResponse, HttpResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject, switchMap, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -17,6 +18,7 @@ export class LabelService {
   private _labels = new ReplaySubject<Label[]>(1)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   labels$ = this._labels.asObservable()
 
@@ -35,7 +37,7 @@ export class LabelService {
       }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching organization')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching organization'))
       }),
     )
   }
@@ -53,7 +55,8 @@ export class LabelService {
     const params = { organization_id: orgId, cycle_id: cycleId }
     return this._httpClient.post<Label[]>(url, data, { params }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching labels: ${error.message}`)
+        const message = this._transloco.translate('Error fetching labels: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -64,7 +67,8 @@ export class LabelService {
     const params = { organization_id: orgId, cycle_id: cycleId }
     return this._httpClient.post<Label[]>(url, data, { params }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching labels: ${error.message}`)
+        const message = this._transloco.translate('Error fetching labels: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -73,7 +77,8 @@ export class LabelService {
     const url = `/api/v3/labels/${id}/?organization_id=${orgId}`
     return this._httpClient.get<Label>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching label: ${error.message}`)
+        const message = this._transloco.translate('Error fetching label: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -82,10 +87,11 @@ export class LabelService {
     const url = `/api/v3/labels/?organization_id=${label.organization_id}`
     return this._httpClient.post<Label>(url, { ...label }).pipe(
       tap(() => {
-        this._snackBar.success('Label Created')
+        this._snackBar.success(this._transloco.translate('Label Created'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error creating label: ${error.message}`)
+        const message = this._transloco.translate('Error creating label: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -94,11 +100,12 @@ export class LabelService {
     const url = `/api/v3/labels/${label.id}/?organization_id=${label.organization_id}`
     return this._httpClient.put<Label>(url, { ...label }).pipe(
       map((response) => {
-        this._snackBar.success('Label Mapping Updated')
+        this._snackBar.success(this._transloco.translate('Label Mapping Updated'))
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error updating label: ${error.message}`)
+        const message = this._transloco.translate('Error updating label: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -107,11 +114,12 @@ export class LabelService {
     const url = `/api/v3/labels/${label.id}/?organization_id=${label.organization_id}`
     return this._httpClient.delete<HttpResponse<null>>(url).pipe(
       map((response) => {
-        this._snackBar.success('Label Deleted')
+        this._snackBar.success(this._transloco.translate('Label Deleted'))
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error deleting label: ${error.message}`)
+        const message = this._transloco.translate('Error deleting label: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -120,11 +128,14 @@ export class LabelService {
     const url = `/api/v3/labels/bulk_update/?organization_id=${organizationId}`
     return this._httpClient.put<HttpResponse<null>>(url, { data: { show_in_list }, label_ids: labels.map((l) => l.id) }).pipe(
       map((response) => {
-        this._snackBar.success(`All labels ${show_in_list ? 'shown' : 'hidden'}`)
+        this._snackBar.success(
+          show_in_list ? this._transloco.translate('All labels shown') : this._transloco.translate('All labels hidden'),
+        )
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error updating labels: ${error.message}`)
+        const message = this._transloco.translate('Error updating labels: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -141,11 +152,12 @@ export class LabelService {
     const data = { inventory_ids: viewIds, add_label_ids: addLabelIds, remove_label_ids: removeLabelIds }
     return this._httpClient.put<HttpResponse<null>>(url, data).pipe(
       map((response) => {
-        this._snackBar.success('Labels updated for inventory')
+        this._snackBar.success(this._transloco.translate('Labels updated for inventory'))
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error updating label inventory: ${error.message}`)
+        const message = this._transloco.translate('Error updating label inventory: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }
@@ -154,7 +166,8 @@ export class LabelService {
     const url = `/api/v3/property_view_labels/list_by_cycle_goal/?organization_id=${orgId}&goal_id=${goalId}&cycle_id=${cycleId}`
     return this._httpClient.get<PropertyViewLabel[]>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, `Error fetching labels: ${error.message}`)
+        const message = this._transloco.translate('Error fetching labels: {{message}}', { message: error.message })
+        return this._errorService.handleError(error, message)
       }),
     )
   }

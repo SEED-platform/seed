@@ -45,7 +45,13 @@ describe('InventoryGridComponent server-side filtering', () => {
   // Date-time strings, which AG Grid would otherwise give a time picker, and a number stored as text
   const rowData = [
     { property_view_id: 1, address_line_1_1: '1 Main St', gross_floor_area_2: 1000, year_ending_3: '2020-12-31T10:00:00', Building: 'A' },
-    { property_view_id: 2, address_line_1_1: '2 Oak Ave', gross_floor_area_2: '2,500', year_ending_3: '2021-12-31T10:00:00', Building: 'B' },
+    {
+      property_view_id: 2,
+      address_line_1_1: '2 Oak Ave',
+      gross_floor_area_2: '2,500',
+      year_ending_3: '2021-12-31T10:00:00',
+      Building: 'B',
+    },
     { property_view_id: 3, address_line_1_1: '3 Elm Rd', gross_floor_area_2: 4000, year_ending_3: '2022-12-31T10:00:00', Building: 'B' },
   ]
   // Each filter excludes every row, if the grid filtered them itself
@@ -77,7 +83,7 @@ describe('InventoryGridComponent server-side filtering', () => {
       providers: [
         provideRouter([]),
         { provide: ConfigService, useValue: { gridTheme$: of(themeQuartz), scheme$: of('light') } },
-        { provide: OrganizationService, useValue: {} },
+        { provide: OrganizationService, useValue: { updateOrganizationUser: () => of({}) } },
       ],
     }).compileComponents()
 
@@ -123,6 +129,91 @@ describe('InventoryGridComponent server-side filtering', () => {
     ])
   })
 
+  it('shows the access level columns unless the user hid them', () => {
+    const accessLevelColumn = () => component.gridApi.getColumn('Building')
+    expect(accessLevelColumn().isVisible()).toBe(true)
+    expect(component.getAccessLevelColumns().map(({ hide }) => hide)).toEqual([false])
+
+    component.userSettings = { hideAccessLevels: true }
+    expect(component.getAccessLevelColumns().map(({ hide }) => hide)).toEqual([true])
+
+    component.showAccessLevelColumns(false)
+    expect(accessLevelColumn().isVisible()).toBe(false)
+    component.showAccessLevelColumns(true)
+    expect(accessLevelColumn().isVisible()).toBe(true)
+  })
+
+  it("keeps the user's pins on new column defs, and resets them to the profile's", async () => {
+    const pinnedOf = (colId: string) => component.gridApi.getColumn(colId).getPinned()
+    // As the page moves the profile's pins of the columns that the user pinned
+    const columnDefs = apiColumnDefs.map((colDef, i) => (i < 2 ? { ...colDef, initialPinned: i === 0 ? ('left' as const) : null } : colDef))
+    component.gridApi.setColumnsPinned(['address_line_1_1', 'gross_floor_area_2'], 'right')
+    fixture.componentRef.setInput('columnDefs', columnDefs)
+    fixture.detectChanges()
+    await fixture.whenStable()
+    expect([pinnedOf('address_line_1_1'), pinnedOf('gross_floor_area_2')]).toEqual(['right', 'right'])
+
+    component.gridApi.resetColumnState()
+    expect([pinnedOf('address_line_1_1'), pinnedOf('gross_floor_area_2')]).toEqual(['left', null])
+  })
+
+  it('keeps the access level columns hidden when new rows arrive', async () => {
+    fixture.componentRef.setInput('userSettings', { hideAccessLevels: true })
+    component.showAccessLevelColumns(false)
+    expect(component.gridApi.getColumn('Building').isVisible()).toBe(false)
+
+    fixture.componentRef.setInput(
+      'rowData',
+      rowData.map((row) => ({ ...row })),
+    )
+    fixture.detectChanges()
+    await fixture.whenStable()
+
+    expect(component.gridApi.getColumn('Building').isVisible()).toBe(false)
+  })
+
+  describe('resetting the grid', () => {
+    const resetGrid = async () => {
+      // For the controls to get the grid's API
+      fixture.detectChanges()
+      ;(fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Reset Grid"]').click()
+      fixture.detectChanges()
+      await fixture.whenStable()
+    }
+
+    it.each([
+      { loaded: 'shown', hidden: false },
+      { loaded: 'hidden', hidden: true },
+    ])('keeps the choice to show or hide the access levels since they were loaded $loaded', async ({ hidden }) => {
+      const userSettings = { hideAccessLevels: hidden }
+      fixture.componentRef.setInput('userSettings', userSettings)
+      fixture.componentRef.setInput('columnDefs', [...apiColumnDefs])
+      fixture.detectChanges()
+
+      userSettings.hideAccessLevels = !hidden
+      component.showAccessLevelColumns(hidden)
+      await resetGrid()
+
+      expect(component.gridApi.getColumn('Building').isVisible()).toBe(hidden)
+    })
+
+    it("clears the user's pins and sorts, but not the pins of the profile or of the grid's own columns", async () => {
+      const pinnedColumns = () => component.gridApi.getDisplayedLeftColumns().map((column) => column.getColId())
+      const [address, ...others] = apiColumnDefs
+      fixture.componentRef.setInput('columnDefs', [{ ...address, pinned: 'left' }, ...others])
+      fixture.detectChanges()
+      const pinned = pinnedColumns()
+      expect(pinned).toEqual(expect.arrayContaining(['property_view_id', 'labels', 'Building', 'address_line_1_1']))
+
+      component.gridApi.setColumnsPinned(['gross_floor_area_2'], 'left')
+      component.gridApi.applyColumnState({ state: [{ colId: 'year_ending_3', sort: 'asc' }] })
+      await resetGrid()
+
+      expect(pinnedColumns()).toEqual(pinned)
+      expect(component.getSorts()).toEqual([])
+    })
+  })
+
   it('keeps every row the server returned, including after new rows arrive', async () => {
     component.gridApi.setFilterModel(excludingFilters)
     await fixture.whenStable()
@@ -132,7 +223,10 @@ describe('InventoryGridComponent server-side filtering', () => {
     expect(component.gridApi.getDisplayedRowCount()).toBe(rowData.length)
 
     // A new page rebuilds the column defs
-    fixture.componentRef.setInput('rowData', rowData.map((row) => ({ ...row })))
+    fixture.componentRef.setInput(
+      'rowData',
+      rowData.map((row) => ({ ...row })),
+    )
     fixture.detectChanges()
     await fixture.whenStable()
 
@@ -206,7 +300,10 @@ describe('InventoryGridComponent server-side filtering', () => {
       await fixture.whenStable()
     }
     const newRows = async () => {
-      fixture.componentRef.setInput('rowData', rowData.map((row) => ({ ...row })))
+      fixture.componentRef.setInput(
+        'rowData',
+        rowData.map((row) => ({ ...row })),
+      )
       fixture.detectChanges()
       await fixture.whenStable()
     }

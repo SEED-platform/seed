@@ -107,7 +107,6 @@ export class InventoryGridComponent implements OnChanges {
   @Output() gridReady = new EventEmitter<GridApi>()
   @Output() selectionChanged = new EventEmitter<null>()
   @Output() selectAllMatching = new EventEmitter<void>()
-  @Output() gridReset = new EventEmitter<null>()
   private _configService = inject(ConfigService)
   private _organizationService = inject(OrganizationService)
   private _router = inject(Router)
@@ -118,7 +117,6 @@ export class InventoryGridComponent implements OnChanges {
   darkMode: boolean
   // rowHeight trims ~3px off the top and bottom of the default 42px row so more records fit on screen
   gridTheme$ = this._configService.gridTheme$.pipe(map((theme) => theme.withParams({ cellHorizontalPadding: 8, rowHeight: 36 })))
-  showAccessLevelInstances = true
   labelsExpanded = false
 
   readonly gridContext = {
@@ -251,12 +249,13 @@ export class InventoryGridComponent implements OnChanges {
     }))
   }
 
-  toggleAccessLevelInstances() {
-    this.showAccessLevelInstances = !this.showAccessLevelInstances
-    if (this.gridApi) {
-      const names = (this.accessLevelNames ?? []).slice(1)
-      this.gridApi.setColumnsVisible(names, this.showAccessLevelInstances)
-    }
+  // The user's setting, which the page changes
+  get showAccessLevelInstances(): boolean {
+    return !this.userSettings?.hideAccessLevels
+  }
+
+  showAccessLevelColumns(show: boolean) {
+    this.gridApi?.setColumnsVisible((this.accessLevelNames ?? []).slice(1), show)
   }
 
   toggleLabels(): void {
@@ -295,7 +294,7 @@ export class InventoryGridComponent implements OnChanges {
       headerComponent: CellHeaderMenuComponent,
       headerComponentParams: {
         currentUser: this.currentUser,
-        // The page's settings which each save replaces
+        // The page's settings, which it can replace
         getUserSettings: () => this.userSettings,
         type: this.type,
       },
@@ -304,12 +303,13 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   buildShortcutColumn(field: string, headerName: string, maxWidth: number, icon: string, action: string = null): ColDef {
+    const heading = this._transloco.translate(headerName)
     const column: ColDef = {
       field,
-      headerName,
-      headerTooltip: headerName,
+      headerName: heading,
+      headerTooltip: heading,
       headerComponent: IconHeaderComponent,
-      headerComponentParams: { icon, tooltip: headerName },
+      headerComponentParams: { icon, tooltip: heading },
       width: maxWidth,
       maxWidth,
       cellStyle: SHORTCUT_COLUMN_PADDING,
@@ -334,12 +334,13 @@ export class InventoryGridComponent implements OnChanges {
 
   buildInfoCell() {
     const field = this.type === 'taxlots' ? 'taxlot_view_id' : 'property_view_id'
+    const heading = this._transloco.translate('Info')
     return {
       field,
-      headerName: 'Info',
-      headerTooltip: 'Info',
+      headerName: heading,
+      headerTooltip: heading,
       headerComponent: IconHeaderComponent,
-      headerComponentParams: { icon: 'info', tooltip: 'Info' },
+      headerComponentParams: { icon: 'info', tooltip: heading },
       filter: false,
       sortable: false,
       suppressMovable: true,
@@ -370,7 +371,7 @@ export class InventoryGridComponent implements OnChanges {
     return {
       colId: 'labels',
       field: 'labels',
-      headerName: 'Labels',
+      headerName: this._transloco.translate('Labels'),
       width: SHORTCUT_COLUMN_WIDTH,
       // The collapsed width must be the minimum: ag-grid ignores a resize below the minimum, which defaults to 36, so the
       // column would stay open when it is collapsed. It is also left out of auto-sizing, which would size it to its icon.

@@ -1,4 +1,4 @@
-<seed-page [config]="{ title: 'Custom Reports', titleIcon: 'fa-solid:chart-area' }">
+<seed-page *transloco="let t" [config]="{ title: 'Custom Reports', titleIcon: 'fa-solid:chart-area' }">
   @if (loading) {
     <mat-progress-bar mode="indeterminate"></mat-progress-bar>
   }
@@ -14,7 +14,7 @@
       <mat-expansion-panel-header>
         <mat-panel-title class="flex items-center gap-1 font-semibold">
           <mat-icon class="text-lg" [fontIcon]="showConfig ? 'expand_less' : 'expand_more'" />
-          Configuration
+          {{ t('Configuration') }}
         </mat-panel-title>
       </mat-expansion-panel-header>
       <div class="flex flex-col gap-4">
@@ -22,7 +22,7 @@
         <div class="flex gap-4">
           <!-- Report List -->
           <div class="border-hint flex min-w-48 flex-col gap-2 border-r pr-4">
-            <div class="font-semibold text-secondary">Custom Reports</div>
+            <div class="font-semibold text-secondary">{{ t('Custom Reports') }}</div>
 
             @if (selectedReport) {
               <div class="flex items-center gap-2 rounded-sm bg-primary-200 px-3 py-1.5 dark:bg-primary-700">
@@ -45,7 +45,7 @@
             @if (auth.requires_member) {
               <button [disabled]="editing" (click)="clickNewReport()" mat-flat-button color="primary">
                 <mat-icon fontIcon="add_circle_outline" />
-                New Custom Report
+                {{ t('New Custom Report') }}
               </button>
             }
           </div>
@@ -54,24 +54,27 @@
           @if (!selectedReport && !editing) {
             <div class="flex flex-1 flex-col gap-2 p-4">
               @if (customReports.length === 0) {
-                <div class="font-semibold">No Custom Reports Created</div>
+                <div class="font-semibold">{{ t('No Custom Reports Created') }}</div>
                 @if (auth.requires_member) {
                   <p class="text-secondary">
                     <mat-icon class="mr-1 text-base!" fontIcon="arrow_back" />
-                    Create a Custom Report to get started!
+                    {{ t('Create a Custom Report to get started!') }}
                   </p>
                 }
               } @else {
-                <div class="font-semibold">No Custom Reports Selected</div>
+                <div class="font-semibold">{{ t('No Custom Reports Selected') }}</div>
                 <p class="text-secondary">
                   <mat-icon class="mr-1 text-base!" fontIcon="arrow_back" />
-                  Select a Custom Report to get started!
+                  {{ t('Select a Custom Report to get started!') }}
                 </p>
               }
-              <div class="font-semibold">What is a Custom Report?</div>
+              <div class="font-semibold">{{ t('What is a Custom Report?') }}</div>
               <p class="text-secondary">
-                A Custom Report allows you to look at aggregated data across your inventories and cycles. This is useful to see how specific
-                metrics change over time.
+                {{
+                  t(
+                    'A Custom Report allows you to look at aggregated data across your inventories and cycles. This is useful to see how specific metrics change over time.'
+                  )
+                }}
               </p>
             </div>
           }
@@ -80,12 +83,20 @@
           @if (selectedReport || editing) {
             <!-- Name + Filter Groups column -->
             <div class="flex min-w-48 flex-col gap-2">
-              <div class="font-semibold text-secondary">Name</div>
+              <div class="font-semibold text-secondary">{{ t('Name') }}</div>
               <mat-form-field class="w-full" appearance="outline" subscriptSizing="dynamic">
-                <input [(ngModel)]="fields.name" [disabled]="!editing" matInput placeholder="Report name" />
+                <input
+                  [(ngModel)]="fields.name"
+                  [disabled]="!editing"
+                  [placeholder]="t('Report name')"
+                  [attr.aria-label]="t('Report name')"
+                  matInput
+                />
               </mat-form-field>
 
-              <div class="font-semibold text-secondary">Filter Groups <span class="text-xs font-normal text-hint">(optional)</span></div>
+              <div class="font-semibold text-secondary">
+                {{ t('Filter Groups') }} <span class="text-xs font-normal text-hint">{{ t('(optional)') }}</span>
+              </div>
               @if (editing) {
                 <div class="flex max-h-32 flex-col gap-1 overflow-y-auto">
                   @for (fg of filterGroups; track fg.id) {
@@ -99,7 +110,7 @@
                     </mat-checkbox>
                   }
                   @if (filterGroups.length === 0) {
-                    <div class="text-sm text-hint">No filter groups available. Data will include all properties.</div>
+                    <div class="text-sm text-hint">{{ t('No filter groups available. Data will include all properties.') }}</div>
                   }
                 </div>
               } @else if (hasFilterGroups) {
@@ -116,13 +127,13 @@
                   }
                 </div>
               } @else {
-                <div class="text-sm text-hint">None — data includes all properties.</div>
+                <div class="text-sm text-hint">{{ t('None — data includes all properties.') }}</div>
               }
             </div>
 
             <!-- Cycles column -->
             <div class="flex min-w-36 flex-col gap-2">
-              <div class="font-semibold text-secondary">Cycles</div>
+              <div class="font-semibold text-secondary">{{ t('Cycles') }}</div>
               @if (editing) {
                 <div class="flex max-h-48 flex-col gap-1 overflow-y-auto">
                   @for (cycle of cycles; track cycle.id) {
@@ -153,24 +164,24 @@
               @if (selectedCyclesCount === 0 || editing) {
                 <div class="text-sm text-secondary">
                   <mat-icon class="mr-1 text-sm!" fontIcon="arrow_upward" />
-                  Select one or more cycles to populate the horizontal axis.
+                  {{ t('Select one or more cycles to populate the horizontal axis.') }}
                 </div>
               }
             </div>
 
             <!-- Left Axis column -->
             <div class="flex min-w-48 flex-col gap-2">
-              <div class="font-semibold text-secondary">Left Axis</div>
+              <div class="font-semibold text-secondary">{{ t('Left Axis') }}</div>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Column</mat-label>
+                <mat-label>{{ t('Column') }}</mat-label>
                 <mat-select [(ngModel)]="firstAxisColumnId" [disabled]="!auth.requires_member">
-                  <mat-option [value]="null">-- None --</mat-option>
-                  <mat-optgroup label="Property Columns">
+                  <mat-option [value]="null">{{ t('-- None --') }}</mat-option>
+                  <mat-optgroup [label]="t('Property Columns')">
                     @for (col of filteredPropertyColumns; track col.id) {
                       <mat-option [value]="col.id">{{ col.display_name }} ({{ col.data_type }})</mat-option>
                     }
                   </mat-optgroup>
-                  <mat-optgroup label="Tax Lot Columns">
+                  <mat-optgroup [label]="t('Tax Lot Columns')">
                     @for (col of filteredTaxLotColumns; track col.id) {
                       <mat-option [value]="col.id">{{ col.display_name }} ({{ col.data_type }})</mat-option>
                     }
@@ -187,37 +198,37 @@
                       [class.dark:bg-primary-700]="hasAggregation('first_axis', agg.id)"
                       (click)="auth.requires_member && toggleAggregation('first_axis', agg.id)"
                     >
-                      {{ agg.name }}
+                      {{ t(agg.name) }}
                     </div>
                   }
                 </div>
               } @else {
                 <div class="text-sm text-secondary">
                   <mat-icon class="mr-1 text-sm!" fontIcon="arrow_upward" />
-                  Select a column to show data on this axis. Only numeric columns are listed.
+                  {{ t('Select a column to show data on this axis. Only numeric columns are listed.') }}
                 </div>
               }
               @if (sourceColumnByLocation.first_axis && firstAxisAggregations.length === 0) {
                 <div class="text-sm text-secondary">
                   <mat-icon class="mr-1 text-sm!" fontIcon="arrow_upward" />
-                  Select one or more aggregation methods.
+                  {{ t('Select one or more aggregation methods.') }}
                 </div>
               }
             </div>
 
             <!-- Right Axis column -->
             <div class="flex min-w-48 flex-col gap-2">
-              <div class="font-semibold text-secondary">Right Axis</div>
+              <div class="font-semibold text-secondary">{{ t('Right Axis') }}</div>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Column</mat-label>
+                <mat-label>{{ t('Column') }}</mat-label>
                 <mat-select [(ngModel)]="secondAxisColumnId" [disabled]="!auth.requires_member">
-                  <mat-option [value]="null">-- None --</mat-option>
-                  <mat-optgroup label="Property Columns">
+                  <mat-option [value]="null">{{ t('-- None --') }}</mat-option>
+                  <mat-optgroup [label]="t('Property Columns')">
                     @for (col of filteredPropertyColumnsSecond; track col.id) {
                       <mat-option [value]="col.id">{{ col.display_name }} ({{ col.data_type }})</mat-option>
                     }
                   </mat-optgroup>
-                  <mat-optgroup label="Tax Lot Columns">
+                  <mat-optgroup [label]="t('Tax Lot Columns')">
                     @for (col of filteredTaxLotColumnsSecond; track col.id) {
                       <mat-option [value]="col.id">{{ col.display_name }} ({{ col.data_type }})</mat-option>
                     }
@@ -234,20 +245,20 @@
                       [class.dark:bg-primary-700]="hasAggregation('second_axis', agg.id)"
                       (click)="auth.requires_member && toggleAggregation('second_axis', agg.id)"
                     >
-                      {{ agg.name }}
+                      {{ t(agg.name) }}
                     </div>
                   }
                 </div>
               } @else {
                 <div class="text-sm text-secondary">
                   <mat-icon class="mr-1 text-sm!" fontIcon="arrow_upward" />
-                  Select a column to show data on this axis. Only numeric columns are listed.
+                  {{ t('Select a column to show data on this axis. Only numeric columns are listed.') }}
                 </div>
               }
               @if (sourceColumnByLocation.second_axis && secondAxisAggregations.length === 0) {
                 <div class="text-sm text-secondary">
                   <mat-icon class="mr-1 text-sm!" fontIcon="arrow_upward" />
-                  Select one or more aggregation methods.
+                  {{ t('Select one or more aggregation methods.') }}
                 </div>
               }
             </div>
@@ -255,21 +266,16 @@
             <!-- Actions column -->
             @if (auth.requires_member) {
               <div class="flex min-w-32 flex-col gap-2">
-                <div class="font-semibold text-secondary">Actions</div>
+                <div class="font-semibold text-secondary">{{ t('Actions') }}</div>
 
                 @if (!editing && selectedReport) {
                   <div class="flex gap-1">
-                    <button
-                      [attr.aria-label]="'Edit report' | transloco"
-                      [matTooltip]="'Edit' | transloco"
-                      (click)="clickEdit()"
-                      mat-icon-button
-                    >
+                    <button [attr.aria-label]="t('Edit report')" [matTooltip]="t('Edit')" (click)="clickEdit()" mat-icon-button>
                       <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil" />
                     </button>
                     <button
-                      [attr.aria-label]="'Delete report' | transloco"
-                      [matTooltip]="'Delete' | transloco"
+                      [attr.aria-label]="t('Delete report')"
+                      [matTooltip]="t('Delete')"
                       (click)="clickDelete(selectedReport)"
                       mat-icon-button
                     >
@@ -287,12 +293,12 @@
                     </div>
                   }
                   <div class="flex gap-2">
-                    <button (click)="clickCancel()" mat-stroked-button>Cancel</button>
+                    <button (click)="clickCancel()" mat-stroked-button>{{ t('Cancel') }}</button>
                     <button
                       class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-primary px-4 text-sm text-white hover:bg-primary-800"
                       (click)="clickSave()"
                     >
-                      Save Changes
+                      {{ t('Save Changes') }}
                     </button>
                   </div>
                 }
@@ -300,7 +306,7 @@
                 @if (selectedReport && selectedReport.id) {
                   <button class="mt-2" (click)="downloadChart()" mat-stroked-button>
                     <mat-icon fontIcon="download" />
-                    Download Chart
+                    {{ t('Download Chart') }}
                   </button>
                 }
               </div>
@@ -313,7 +319,7 @@
     <!-- Chart -->
     @if (selectedReport) {
       <div class="mx-auto rounded-sm bg-white p-4 shadow-xs dark:bg-gray-900" style="margin-left: 10vw; margin-right: 5vw">
-        <canvas #chartCanvas></canvas>
+        <canvas #chartCanvas [attr.aria-label]="t('Selected Configuration: {{name}}', { name: selectedReport.name })" role="img"></canvas>
       </div>
     }
 
@@ -324,12 +330,12 @@
           <thead>
             <tr class="border-hint border-b">
               @if (hasFilterGroups) {
-                <th class="p-2 text-left font-semibold" rowspan="2">Filter Group</th>
+                <th class="p-2 text-left font-semibold" rowspan="2">{{ t('Filter Group') }}</th>
               }
               <th class="p-2" [attr.colspan]="selectedCyclesCount">
                 <div class="flex items-center gap-2">
                   <mat-form-field class="min-w-0!" appearance="outline" subscriptSizing="dynamic">
-                    <mat-select [(ngModel)]="selectedTableLocation">
+                    <mat-select [(ngModel)]="selectedTableLocation" [aria-label]="t('Column')">
                       @if (sourceColumnByLocation.first_axis) {
                         <mat-option value="first_axis">{{ sourceColumnByLocation.first_axis.display_name }}</mat-option>
                       }
@@ -339,9 +345,9 @@
                     </mat-select>
                   </mat-form-field>
                   <mat-form-field class="min-w-0!" appearance="outline" subscriptSizing="dynamic">
-                    <mat-select [(ngModel)]="selectedTableAggregation">
+                    <mat-select [(ngModel)]="selectedTableAggregation" [aria-label]="t('Aggregation Type')">
                       @for (agg of aggregations; track agg.id) {
-                        <mat-option [value]="agg.id">{{ agg.name }}</mat-option>
+                        <mat-option [value]="agg.id">{{ t(agg.name) }}</mat-option>
                       }
                     </mat-select>
                   </mat-form-field>
@@ -379,7 +385,7 @@
                   @for (prop of getPropertiesForFilterGroup(fg.id); track prop[0]) {
                     <tr class="border-hint/50 border-b text-secondary hover:bg-hover">
                       <td class="p-2 pl-6">
-                        <a class="underline" [routerLink]="['/properties', prop[0]]"> Property - {{ prop[1] }} </a>
+                        <a class="underline" [routerLink]="['/properties', prop[0]]"> {{ t('Property - {{name}}', { name: prop[1] }) }} </a>
                       </td>
                       @for (cycle of selectedCyclesList; track cycle.id) {
                         <td class="p-2 text-right">

@@ -3,6 +3,7 @@ import type { ElementRef, OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
 import { Chart } from 'chart.js/auto'
@@ -12,6 +13,7 @@ import { CycleService, DatasetService, GroupsService, MeterService, Organization
 import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { ViewResponse } from 'app/modules/inventory/inventory.types'
 import { FormModalComponent } from './modal/form-modal.component'
 import { GreenButtonUploadModalComponent } from './modal/green-button-upload-modal.component'
@@ -20,7 +22,7 @@ import { GreenButtonUploadModalComponent } from './modal/green-button-upload-mod
   selector: 'seed-inventory-detail-meters',
   templateUrl: './meters.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent],
+  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class MetersComponent implements OnDestroy, OnInit {
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -32,6 +34,7 @@ export class MetersComponent implements OnDestroy, OnInit {
   private _meterService = inject(MeterService)
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   cycles: Cycle[]
   datasets: Dataset[]
@@ -168,16 +171,16 @@ export class MetersComponent implements OnDestroy, OnInit {
   setMeterColumnDefs() {
     this.meterDefs = [
       { field: 'id', hide: true },
-      { field: 'alias', headerName: 'Alias', hide: true },
-      { field: 'type', headerName: 'Type' }, // needed? alias combines type, source, source id
-      { field: 'source', headerName: 'Source' }, // needed? alias combines type, source, source id
-      { field: 'source_id', headerName: 'Source ID' }, // needed?
-      { field: 'direction', headerName: 'Direction' },
-      { field: 'service', headerName: 'Service' },
-      { field: 'is_virtual', headerName: 'Is Virtual' },
-      { field: 'scenario_id', headerName: 'Scenario ID' }, // needed?
-      { field: 'scenario_name', headerName: 'Scenario Name' },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer },
+      { field: 'alias', headerName: this._transloco.translate('Alias'), hide: true },
+      { field: 'type', headerName: this._transloco.translate('Type') }, // needed? alias combines type, source, source id
+      { field: 'source', headerName: this._transloco.translate('Source') }, // needed? alias combines type, source, source id
+      { field: 'source_id', headerName: this._transloco.translate('Source ID') }, // needed?
+      { field: 'direction', headerName: this._transloco.translate('Direction') },
+      { field: 'service', headerName: this._transloco.translate('Service') },
+      { field: 'is_virtual', headerName: this._transloco.translate('Is Virtual') },
+      { field: 'scenario_id', headerName: this._transloco.translate('Scenario ID') }, // needed?
+      { field: 'scenario_name', headerName: this._transloco.translate('Scenario Name') },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
     ]
 
     // hide column if all values are falsy
@@ -186,10 +189,15 @@ export class MetersComponent implements OnDestroy, OnInit {
   }
 
   actionRenderer = () => {
+    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
+    const editTitle = escapeHtml(this._transloco.translate('Edit'))
+
     return `
       <div class="flex gap-2 mt-2 align-center">
-      <span class="material-icons cursor-pointer text-secondary" title="Delete" data-action="delete">clear</span>
-      ${this.groupIds.length ? '<span class="material-icons cursor-pointer text-secondary" title="Edit" data-action="edit">edit</span>' : ''}
+      <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
+        <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
+      </button>
+      ${this.groupIds.length ? `<button type="button" class="flex" title="${editTitle}" aria-label="${editTitle}" data-action="edit"><span class="material-icons cursor-pointer text-secondary" aria-hidden="true">edit</span></button>` : ''}
       </div>
     `
   }
@@ -219,7 +227,12 @@ export class MetersComponent implements OnDestroy, OnInit {
   applyMeterFilter() {
     if (!this.meterReadings) return
     const timeFields = new Set(['start_time', 'end_time', 'month', 'year'])
-    const nameMap: Record<string, string> = { end_time: 'End Time', start_time: 'Start Time' }
+    const nameMap: Record<string, string> = {
+      end_time: this._transloco.translate('End Time'),
+      month: this._transloco.translate('Month'),
+      start_time: this._transloco.translate('Start Time'),
+      year: this._transloco.translate('Year'),
+    }
 
     const gridSelectedRows = (this.meterGridApi?.getSelectedRows() as Meter[] | undefined) ?? []
     const selectedRows = (gridSelectedRows.length ? gridSelectedRows : this.meters) ?? []
@@ -255,7 +268,7 @@ export class MetersComponent implements OnDestroy, OnInit {
     const datasets = this.readingDefs
       .filter((col) => !timeFields.has(col.field) && col.field !== labelField)
       .map((col, i) => {
-        const unit = /\(([^)]+)\)$/.exec(col.headerName ?? col.field)?.[1] ?? 'Value'
+        const unit = /\(([^)]+)\)$/.exec(col.headerName ?? col.field)?.[1] ?? this._transloco.translate('Value')
         if (!scales[unit]) {
           scales[unit] = {
             type: 'linear',
@@ -309,7 +322,7 @@ export class MetersComponent implements OnDestroy, OnInit {
     if (event.colDef.field !== 'actions') return
 
     const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
+    const action = target.closest('[data-action]')?.getAttribute('data-action')
     const { id } = event.data as { id: number }
 
     const meter = this.meters.find((m) => m.id === id)
@@ -324,7 +337,7 @@ export class MetersComponent implements OnDestroy, OnInit {
   deleteMeter(meter: Meter) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Meter', instance: meter.alias },
+      data: { model: this._transloco.translate('Meter'), instance: meter.alias },
     })
 
     dialogRef

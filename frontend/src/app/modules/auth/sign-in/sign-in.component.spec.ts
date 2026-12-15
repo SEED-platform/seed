@@ -7,6 +7,7 @@ import type { Mock } from 'vitest'
 import { ConfigService } from '@seed/api'
 import { TermsService } from '@seed/services'
 import { AuthService } from 'app/core/auth/auth.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AuthSignInComponent } from './sign-in.component'
 
 describe('AuthSignInComponent', () => {
@@ -20,11 +21,14 @@ describe('AuthSignInComponent', () => {
   beforeEach(async () => {
     hasAcceptedTerms = vi.fn().mockName('hasAcceptedTerms').mockReturnValue(false)
     recordTermsAcceptance = vi.fn().mockName('recordTermsAcceptance')
-    signIn = vi.fn().mockName('signIn').mockReturnValue(of({ access: 'access', refresh: 'refresh' }))
+    signIn = vi
+      .fn()
+      .mockName('signIn')
+      .mockReturnValue(of({ access: 'access', refresh: 'refresh' }))
     navigateByUrl = vi.fn().mockName('navigateByUrl').mockResolvedValue(true)
 
     await TestBed.configureTestingModule({
-      imports: [AuthSignInComponent],
+      imports: [AuthSignInComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
         { provide: Router, useValue: { navigateByUrl } },

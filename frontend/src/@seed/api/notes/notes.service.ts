@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import { BehaviorSubject, catchError, type Observable, take, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -13,6 +14,7 @@ export class NoteService {
   private _notes = new BehaviorSubject<Note[]>([])
   private _httpClient = inject(HttpClient)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   notes$ = this._notes.asObservable()
 
@@ -26,7 +28,7 @@ export class NoteService {
           this._notes.next(notes)
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching notes')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching notes'))
         }),
       )
       .subscribe()
@@ -37,11 +39,11 @@ export class NoteService {
     const body = { ...noteData, organization_id: orgId }
     return this._httpClient.post<Note>(url, body).pipe(
       tap(() => {
-        this._snackBar.success('Note created successfully')
+        this._snackBar.success(this._transloco.translate('Note created successfully'))
         this.list(orgId, viewId, type)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating note')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating note'))
       }),
     )
   }
@@ -51,11 +53,11 @@ export class NoteService {
     const body = { ...noteData, organization_id: orgId }
     return this._httpClient.put<Note>(url, body).pipe(
       tap(() => {
-        this._snackBar.success('Note updated successfully')
+        this._snackBar.success(this._transloco.translate('Note updated successfully'))
         this.list(orgId, viewId, type)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating note')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating note'))
       }),
     )
   }
@@ -64,11 +66,11 @@ export class NoteService {
     const url = `/api/v3/${type}/${viewId}/notes/${noteId}/?organization_id=${orgId}`
     return this._httpClient.delete<null>(url).pipe(
       tap(() => {
-        this._snackBar.success('Note deleted successfully')
+        this._snackBar.success(this._transloco.translate('Note deleted successfully'))
         this.list(orgId, viewId, type)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting note')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting note'))
       }),
     )
   }

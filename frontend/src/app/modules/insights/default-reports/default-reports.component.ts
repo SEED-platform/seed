@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { Router, RouterLink } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Chart } from 'chart.js'
 import { combineLatest, filter, finalize, Subject, take, takeUntil, tap } from 'rxjs'
 import type {
@@ -46,7 +47,7 @@ const UNIT_MAPPINGS: Record<string, string> = {
   selector: 'seed-default-reports',
   templateUrl: './default-reports.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, ProgressBarComponent, ReactiveFormsModule, RouterLink],
+  imports: [MaterialImports, PageComponent, ProgressBarComponent, ReactiveFormsModule, RouterLink, TranslocoDirective],
 })
 export class DefaultReportsComponent implements OnInit, OnDestroy {
   @ViewChild('scatterCanvas', { static: true }) scatterCanvasRef!: ElementRef<HTMLCanvasElement>
@@ -58,6 +59,7 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
   private _reportConfigService = inject(ReportConfigurationService)
   private _reportService = inject(InventoryReportService)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private _unsubscribeAll$ = new Subject<void>()
   private _userService = inject(UserService)
   private _userAccessLevelInstanceId: number
@@ -106,6 +108,15 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
 
   get hasChartData() {
     return this.scatterChart?.data?.datasets?.[0]?.data?.length > 0
+  }
+
+  // Accessible names for the chart canvases: the visible chart title, or a generic name before one is set
+  get scatterChartLabel(): string {
+    return this.chart1Title || this._transloco.translate('Scatter chart')
+  }
+
+  get barChartLabel(): string {
+    return this.chart2Title || this._transloco.translate('Bar chart')
   }
 
   objectKeys = Object.keys
@@ -170,8 +181,9 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
       axisLabel: parseAxisLabel(col),
     }))
 
+    const countLabel = this._transloco.translate('Count')
     this.yAxisVars = [
-      { name: 'Count', label: 'Count', varName: 'Count', axisLabel: 'Count' },
+      { name: countLabel, label: countLabel, varName: 'Count', axisLabel: countLabel },
       ...(this.org.default_reports_y_axis_options ?? []).map((col) => ({
         name: col.display_name || col.column_name,
         label: col.display_name || col.column_name,
@@ -354,8 +366,13 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
     const yItem = this.getSelectedAxisVar('y')
     if (!xItem || !yItem) return
 
-    this.chart1Title = `${xItem.label} vs ${yItem.label}`
-    this.chart2Title = `${xItem.label} vs ${yItem.label} (${this.form.value.aggregationType})`
+    this.chart1Title = this._transloco.translate('{{xLabel}} vs {{yLabel}}', { xLabel: xItem.label, yLabel: yItem.label })
+    const aggregationType = this._transloco.translate(this.form.value.aggregationType ?? 'Sum')
+    this.chart2Title = this._transloco.translate('{{xLabel}} vs {{yLabel}} ({{aggregationType}})', {
+      xLabel: xItem.label,
+      yLabel: yItem.label,
+      aggregationType,
+    })
 
     const scatterScales = this.scatterChart.options.scales as Record<string, { title: { text: string } }>
     scatterScales.x.title.text = xItem.axisLabel

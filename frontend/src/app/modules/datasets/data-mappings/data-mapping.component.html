@@ -13,18 +13,10 @@
     actionExpanded: helpOpened,
   }"
 >
-  <div class="h-full-page-tabs" id="content">
+  <div class="h-full-page-tabs" id="content" *transloco="let t">
     <mat-drawer-container class="h-full">
-      <mat-drawer
-        class="w-1/2"
-        #drawer
-        [(opened)]="helpOpened"
-        [attr.aria-label]="'Help' | transloco"
-        mode="over"
-        position="end"
-        role="dialog"
-      >
-        <button class="float-right m-2" [attr.aria-label]="'Close' | transloco" (click)="helpOpened = false" mat-icon-button>
+      <mat-drawer class="w-1/2" #drawer [(opened)]="helpOpened" [attr.aria-label]="t('Help')" mode="over" position="end" role="dialog">
+        <button class="float-right m-2" [attr.aria-label]="t('Close')" (click)="helpOpened = false" mat-icon-button>
           <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
         </button>
         <ng-container *ngTemplateOutlet="helpTemplate"></ng-container>
@@ -45,7 +37,7 @@
 
 <!-- MAIN CONTENT -->
 <ng-template #mainTemplate>
-  <mat-stepper class="stepper-disable-hover bg-transparent p-0" #stepper [linear]="true">
+  <mat-stepper class="stepper-disable-hover bg-transparent p-0" #stepper *transloco="let t" [linear]="true">
     <!-- Always show a checkmark when complete  -->
     <ng-template matStepperIcon="edit"><mat-icon>check</mat-icon></ng-template>
     <ng-template matStepperIcon="number" let-index="index">
@@ -56,7 +48,7 @@
       }
     </ng-template>
 
-    <mat-step [completed]="completed[1]" label="Map Data">
+    <mat-step [completed]="completed[1]" [label]="t('Map Data')">
       <seed-map-data
         [columnMappingProfiles]="columnMappingProfiles"
         [cycle]="cycle"
@@ -72,11 +64,11 @@
       ></seed-map-data>
     </mat-step>
 
-    <mat-step [completed]="completed[2]" label="Mapping" editable="false">
-      <seed-progress-bar [progress]="progressBarObj.progress" [total]="progressBarObj.total" [title]="progressTitle"></seed-progress-bar>
+    <mat-step [completed]="completed[2]" [label]="t('Mapping')" editable="false">
+      <seed-progress-bar [progress]="progressBarObj.progress" [total]="progressBarObj.total" [title]="t(progressTitle)"></seed-progress-bar>
     </mat-step>
 
-    <mat-step [completed]="completed[3]" label="Review Mappings" editable="false">
+    <mat-step [completed]="completed[3]" [label]="t('Review Mappings')" editable="false">
       <seed-save-mappings
         [columns]="columns"
         [cycle]="cycle"
@@ -89,7 +81,7 @@
       ></seed-save-mappings>
     </mat-step>
 
-    <mat-step [completed]="completed[4]" label="Save Mappings" editable="false">
+    <mat-step [completed]="completed[4]" [label]="t('Save Mappings')" editable="false">
       <seed-match-merge
         [cycleId]="cycle?.id"
         [datasetId]="datasetId"

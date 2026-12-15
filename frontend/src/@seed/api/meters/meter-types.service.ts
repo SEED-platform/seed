@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject, Subject, takeUntil, tap } from 'rxjs'
 import { ErrorService } from '@seed/services/error/error.service'
@@ -10,6 +11,7 @@ import type { MeterTypeWithUnitsResponse, MeterWithUnits } from './meter-types.t
 export class MeterTypesService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _energyMeters = new ReplaySubject<MeterWithUnits[]>(1)
   private _waterMeters = new ReplaySubject<MeterWithUnits[]>(1)
@@ -40,7 +42,7 @@ export class MeterTypesService {
       }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching audit template configs')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching meter types'))
       }),
     )
   }

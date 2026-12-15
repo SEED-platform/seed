@@ -5,24 +5,94 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: lokalise.com\n"
 "Project-Id-Version: SEED Platform\n"
-"PO-Revision-Date: 2026-12-04 22:59\n"
+"PO-Revision-Date: 2026-12-15 03:56\n"
 "Last-Translator: lokalise.com\n"
 "Language-Team: lokalise.com\n\n"
 "Language: fr_CA\n"
 
+#. heading: Heading and page title of the two-factor account security (profile) page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "Account Security"
+msgstr "Sécurité du compte"
+
+#. heading: Heading and page title of the page for adding a backup phone number for two-factor authentication. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/phone_register.html)
+#, fuzzy
+msgid "Add Backup Phone"
+msgstr "Ajouter un téléphone de secours"
+
+#. button: Button on the two-factor setup completion page that adds a backup phone number. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup_complete.html) + 1 more file(s)
+#, fuzzy
+msgid "Add Phone Number"
+msgstr "Ajouter un numéro de téléphone"
+
+#. error: Progress error when deleting a cycle that still has property or tax lot records in it. (backend/seed/tasks.py)
+#, fuzzy
+msgid "All PropertyView and TaxLotViews linked to the Cycle must be removed"
+msgstr "Tous les enregistrements de propriétés et de lots d'impôt liés au cycle doivent être supprimés"
+
+#. text: Text below the QR code in two-factor setup, introducing the secret key for manual entry. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "Alternatively you can use the following secret to setup TOTP in your authenticator or password manager manually."
+msgstr "Vous pouvez aussi utiliser la clé secrète suivante pour configurer TOTP manuellement dans votre application d'authentification ou votre gestionnaire de mots de passe."
+
+#. error: Form error on the Create Your Account page when saving the new account or sending its activation email fails. (backend/seed/landing/views.py)
+#, fuzzy
+msgid "An unexpected error occurred. Please contact the site administrator."
+msgstr "Une erreur inattendue s'est produite. Veuillez communiquer avec l'administrateur du site."
+
+#. message: Confirmation dialog text before removing a backup phone number on the account security page (the inline script is currently broken, see notes). Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "Are you sure?"
+msgstr "Voulez-vous vraiment continuer?"
+
+#. text: Text above the Use Backup Token button on the sign-in page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/login.html)
+#, fuzzy
+msgid "As a last resort, you can use a backup token:"
+msgstr "En dernier recours, vous pouvez utiliser un jeton de secours :"
+
 #: seed/landing/templates/landing/thank_you.html:17
 #, fuzzy
 msgid "Back"
-msgstr "De retour"
+msgstr "Retour"
+
+#. button: Button-styled link from the two-factor setup completion page to the account security page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup_complete.html)
+#, fuzzy
+msgid "Back to Account Security"
+msgstr "Retour à la sécurité du compte"
 
 #: seed/landing/templates/landing/password_reset_done.html:17
 #, fuzzy
 msgid "Back to Home"
-msgstr "Retour à l'Accueil"
+msgstr "Retour à l'accueil"
+
+#. button: Button-styled link on the password-set confirmation page that returns to the sign-in page. (backend/seed/landing/templates/landing/password_reset_complete.html)
+#, fuzzy
+msgid "Back to Login"
+msgstr "Retour à la connexion"
+
+#. heading: Section heading on the account security page listing backup phone numbers. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "Backup Phone Numbers"
+msgstr "Numéros de téléphone de secours"
+
+#. heading: Heading and page title of the two-factor backup tokens page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/backup_tokens.html) + 1 more file(s)
+#, fuzzy
+msgid "Backup Tokens"
+msgstr "Jetons de secours"
+
+#. text: Explanation at the top of the two-factor backup tokens page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/backup_tokens.html)
+#, fuzzy
+msgid "Backup tokens can be used when your primary and backup phone numbers aren't available. The backup tokens below can be used for login verification. If you've used up all your backup tokens, you can generate a new set of backup tokens. Only the backup tokens shown below will be valid."
+msgstr "Les jetons de secours peuvent être utilisés lorsque vos numéros de téléphone principal et de secours ne sont pas disponibles. Les jetons de secours ci-dessous peuvent servir à la vérification de la connexion. Si vous avez utilisé tous vos jetons de secours, vous pouvez en générer une nouvelle série. Seuls les jetons de secours affichés ci-dessous seront valides."
 
 #, fuzzy
 msgid "By clicking the Log In button you accept the Data Terms."
-msgstr "En cliquant sur le bouton Connexion, vous acceptez les conditions d'utilisation des données."
+msgstr "En cliquant sur le bouton « Se connecter », vous acceptez les conditions d'utilisation des données."
+
+#. text: Notice above the Create Your Account form; keep the  tag and its attributes unchanged (only translate the sentence and the link text), and %(terms_url)s is the Terms of Service file's URL. (backend/seed/landing/templates/landing/create_account.html)
+#, fuzzy
+msgid "By creating an account, signing in, and using this website, you are agreeing to our <a href=\"%(terms_url)s\" target=\"_blank\" rel=\"noopener noreferrer\">Terms of Service</a>."
+msgstr "En créant un compte, en vous connectant et en utilisant ce site Web, vous acceptez nos <a href=\"%(terms_url)s\" target=\"_blank\" rel=\"noopener noreferrer\">conditions d'utilisation</a>."
 
 #: seed/landing/templates/landing/home.html:28
 #: seed/landing/templates/landing/password_reset_confirm.html:80
@@ -62,6 +132,16 @@ msgstr "La colonne '%s':'%s' n'est pas un champ de la base de données et n'est 
 msgid "Confirm"
 msgstr "Confirmer"
 
+#. placeholder: Placeholder of the password confirmation field on the Create Your Account form. (backend/seed/landing/forms.py)
+#, fuzzy
+msgid "Confirm Password"
+msgstr "Confirmer le mot de passe"
+
+#. message: Success message after two-factor setup finishes. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup_complete.html)
+#, fuzzy
+msgid "Congratulations, you've successfully enabled two-factor authentication."
+msgstr "Félicitations, l'authentification à deux facteurs est maintenant activée."
+
 #: seed/landing/templates/landing/signup.html:29
 #, fuzzy
 msgid "Create Your Account"
@@ -80,41 +160,101 @@ msgstr "Créer mon compte"
 #: seed/landing/models.py:48
 #, fuzzy
 msgid "Designates whether the user can log into this admin site."
-msgstr "Désigne si l'utilisateur peut se connecter à ce site d'administration."
+msgstr "Indique si l'utilisateur peut se connecter à ce site d'administration."
 
 #: seed/landing/models.py:52
 #, fuzzy
 msgid "Designates whether this user should be treated as active. Unselect this instead of deleting accounts."
 msgstr "Indique si cet utilisateur doit être traité comme actif. Désélectionnez ceci au lieu de supprimer des comptes."
 
+#. button: Button that disables two-factor authentication for the user's account. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/disable.html)
+#, fuzzy
+msgid "Disable"
+msgstr "Désactiver"
+
+#. button: Section heading and button on the account security page for turning off two-factor authentication. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "Disable Two-Factor Authentication"
+msgstr "Désactiver l'authentification à deux facteurs"
+
+#. heading: Heading and page title of the page for disabling two-factor authentication (note the lowercase f, unlike the profile page). Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/disable.html)
+#, fuzzy
+msgid "Disable Two-factor Authentication"
+msgstr "Désactiver l'authentification à deux facteurs"
+
+#. placeholder: Placeholder of the email field on the forgot-password page. (backend/seed/landing/templates/landing/password_reset.html) + 2 more file(s)
+#, fuzzy
+msgid "Email Address"
+msgstr "Adresse courriel"
+
+#. label: Label of the email field on the forgot-password page (visually hidden, read by screen readers). Also translated by Django admin's catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/landing/password_reset.html)
+#, fuzzy
+msgid "Email address:"
+msgstr "Adresse courriel :"
+
+#. button: Button on the two-factor-required page that starts two-factor setup. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/otp_required.html) + 3 more file(s)
+#, fuzzy
+msgid "Enable Two-Factor Authentication"
+msgstr "Activer l'authentification à deux facteurs"
+
 #: config/settings/common.py:214
 #, fuzzy
 msgid "English"
 msgstr "Anglais"
+
+#. text: Instruction above the email and password fields on the sign-in page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/login.html)
+#, fuzzy
+msgid "Enter your credentials."
+msgstr "Saisissez vos identifiants."
 
 #. Django: seed/templates/seed/salesforce_update_errors.html
 #, fuzzy
 msgid "Errors were encountered while running the automatic Salesforce update process:"
 msgstr "Des erreurs se sont produites lors de la mise à jour automatique de Salesforce :"
 
+#. text: Prompt above the Sign in button in the landing home.html template, asking users whether they already have an account; no view currently renders this template, so it is not visible today. (backend/seed/landing/templates/landing/home.html)
+#, fuzzy
+msgid "Existing account?"
+msgstr "Vous avez déjà un compte?"
+
 #, fuzzy
 msgid "FAILED_GEOCODE_INVALID_MAPQUEST_API_KEY"
-msgstr "Échec du géocodage : votre clé API MapQuest n'est pas valide. Mettez à jour votre clé API MapQuest ou désactivez le géocodage dans les paramètres de l'organisation."
+msgstr "Échec du géocodage : votre clé API MapQuest n'est pas valide. Mettez à jour votre clé API MapQuest ou désactivez le géocodage dans les paramètres de l'organisation."
 
 #, fuzzy
 msgid "FAILED_GEOCODE_MAPQUEST_API_KEY_ERROR"
 msgstr "Échec du géocodage : votre clé API MapQuest n'est pas valide ou a atteint sa limite. Mettez à jour votre clé API MapQuest ou désactivez le géocodage dans les paramètres de l'organisation."
 
+#. heading: Heading of the filter form in the Django REST Framework browsable API. Also translated by django-filter's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/templates/django_filters/rest_framework/crispy_form.html)
+#, fuzzy
+msgid "Field filters"
+msgstr "Filtres de champ"
+
 #: seed/landing/templates/landing/home.html:29
 #: seed/landing/templates/landing/login.html:31
 #, fuzzy
 msgid "Forgot password?"
-msgstr "mot de passe oublié?"
+msgstr "Mot de passe oublié?"
+
+#. text: Instructions on the forgot-password page above the email address field. (backend/seed/landing/templates/landing/password_reset.html)
+#, fuzzy
+msgid "Forgot your password? Enter your email address below, and we'll email instructions for setting a new one."
+msgstr "Mot de passe oublié? Entrez votre adresse courriel ci-dessous et nous vous enverrons par courriel les instructions pour en définir un nouveau."
 
 #. Django: config/settings/common.py
 #, fuzzy
 msgid "French (Canada)"
 msgstr "Français (Canada)"
+
+#. button: Button on the two-factor backup tokens page that generates a new set of backup tokens. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/backup_tokens.html)
+#, fuzzy
+msgid "Generate Tokens"
+msgstr "Générer des jetons"
+
+#. link: Link that returns to the previous page from the two-factor-required page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/otp_required.html)
+#, fuzzy
+msgid "Go back"
+msgstr "Retour"
 
 #: seed/templates/seed/account_create_email.html:2
 #, fuzzy
@@ -126,11 +266,36 @@ msgstr "Bonjour %(first_name)s, "
 msgid "Hello, "
 msgstr "Bonjour, "
 
+#. text: Explanation in the disable section of the account security page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "However we strongly discourage you to do so, you can also disable two-factor authentication for your account."
+msgstr "Bien que nous vous le déconseillions fortement, vous pouvez également désactiver l'authentification à deux facteurs pour votre compte."
+
+#. text: Suggestion on the two-factor setup completion page to add a backup phone number. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup_complete.html)
+#, fuzzy
+msgid "However, it might happen that you don't have access to your primary token device. To enable account recovery, add a phone number."
+msgstr "Cependant, il peut arriver que vous n'ayez pas accès à votre appareil d'authentification principal. Pour permettre la récupération de votre compte, ajoutez un numéro de téléphone."
+
+#. text: Explanation in the Backup Tokens section of the account security page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "If you don't have any device with you, you can access your account using backup tokens."
+msgstr "Si vous n'avez aucun appareil sous la main, vous pouvez accéder à votre compte à l'aide de jetons de secours."
+
+#. text: Explanation in the Backup Phone Numbers section of the account security page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "If your primary method is not available, we are able to send backup tokens to the phone numbers listed below."
+msgstr "Si votre méthode principale n'est pas disponible, nous pouvons envoyer des jetons de secours aux numéros de téléphone ci-dessous."
+
+#. validation: Form error on the Create Your Account page when the reCAPTCHA check fails. (backend/seed/landing/views.py)
+#, fuzzy
+msgid "Invalid reCAPTCHA, please try again"
+msgstr "reCAPTCHA non valide, veuillez réessayer"
+
 #: seed/landing/templates/landing/home.html:27
 #: seed/landing/templates/landing/login.html:29
 #, fuzzy
 msgid "Log In"
-msgstr "S'identifier"
+msgstr "Se connecter"
 
 #. Django: seed/landing/templates/landing/home.html, seed/landing/templates/two_factor/_base_focus.html
 #, fuzzy
@@ -139,16 +304,21 @@ msgstr "Connexion à SEED Platform™"
 
 #, fuzzy
 msgid "MARKETING_BULLET_1"
-msgstr "Commencez à utiliser SEED Platform™ en téléchargeant votre liste de bâtiments (données de l'évaluateur de la taxe de séjour), puis vos données EPA Portfolio Manager. Assurez-vous que ces fichiers sont au format .csv, .xls, .xlsx ou .xml. La plate-forme SEED vous aidera à mapper et valider vos données dans le processus de chargement."
+msgstr "Commencez à utiliser SEED Platform™ en téléversant votre liste de bâtiments (données de l'évaluateur municipal), puis vos données EPA Portfolio Manager. Assurez-vous que ces fichiers sont au format .csv, .xls, .xlsx ou .xml. SEED Platform vous aidera à mapper et à valider vos données pendant le chargement."
 
 #, fuzzy
 msgid "MARKETING_BULLET_2"
-msgstr "Associez votre liste de bâtiments à l'ensemble de données Portfolio Manager pour lier ensemble les enregistrements de construction. SEED Platform vous aidera à apparier automatiquement les couplages de confiance et à vous fournir des outils qui correspondent au reste de votre jeu de données."
+msgstr "Faites correspondre votre liste de bâtiments au jeu de données Portfolio Manager pour relier les enregistrements de bâtiments. SEED Platform vous aidera en faisant correspondre automatiquement les jumelages à haut degré de confiance, puis vous fournira des outils pour faire correspondre le reste de votre jeu de données."
 
 #: seed/landing/templates/landing/_marketing_bullets.html:23
 #, fuzzy
 msgid "MARKETING_BULLET_3"
 msgstr "Utilisez le système d'étiquetage flexible et facile à utiliser de SEED Platform et les regroupements d'inventaire pour suivre l'état de la soumission, de l'examen et de la conformité des données."
+
+#. email subject: Subject of the email sent to someone who creates their own account on the sign-up page, with the activation link. (backend/seed/tasks.py)
+#, fuzzy
+msgid "New SEED account"
+msgstr "Nouveau compte SEED"
 
 #: seed/landing/templates/landing/password_reset_confirm.html:50
 #: seed/landing/templates/landing/signup.html:49
@@ -158,12 +328,37 @@ msgstr "Nouveau mot de passe"
 
 #, fuzzy
 msgid "Next"
-msgstr "Prochain"
+msgstr "Suivant"
 
 #: seed/landing/templates/landing/_password_note.html:1
 #, fuzzy
 msgid "Note: Passwords must be 8 or more characters, and must contain at least 1 uppercase character, 1 lowercase character, and 1 digit."
-msgstr "Remarque: Les mots de passe doivent comporter 8 caractères ou plus et contenir au moins 1 caractère majuscule, 1 caractère minuscule et 1 chiffre."
+msgstr "Remarque : les mots de passe doivent comporter 8 caractères ou plus et contenir au moins 1 caractère majuscule, 1 caractère minuscule et 1 chiffre."
+
+#. text: Text above the buttons for a user's other two-factor devices on the sign-in page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/login.html)
+#, fuzzy
+msgid "Or, alternatively, use one of your other authentication methods:"
+msgstr "Vous pouvez aussi utiliser l'une de vos autres méthodes d'authentification :"
+
+#. aria-label: Alt text of the deployment's custom logo image above the welcome heading on the account creation, account activation, account setup, password reset, and too-many-attempts pages (the sign-in page shows its logo without this text). (backend/seed/landing/templates/landing/_marketing_bullets.html)
+#, fuzzy
+msgid "Organization logo"
+msgstr "Logo de l'organisation"
+
+#. placeholder: Placeholder of the password field on the sign-in form, set by an inline script. Also translated by Django's contrib.auth catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/_wizard_forms.html) + 1 more file(s)
+#, fuzzy
+msgid "Password"
+msgstr "Mot de passe"
+
+#. heading: Heading of the forgot-password page where users request a password reset email. (backend/seed/landing/templates/landing/password_reset.html)
+#, fuzzy
+msgid "Password Reset"
+msgstr "Réinitialisation du mot de passe"
+
+#. heading: Heading of the page shown after a user finishes setting a new password. (backend/seed/landing/templates/landing/password_reset_complete.html)
+#, fuzzy
+msgid "Password Set"
+msgstr "Mot de passe défini"
 
 #: seed/landing/templates/landing/password_reset_confirm.html:42
 #, fuzzy
@@ -180,6 +375,26 @@ msgstr "Réinitialisation du mot de passe sur SEED"
 msgid "Password set"
 msgstr "Mot de passe défini"
 
+#. other: Breadcrumb label (invalid or expired link) in the password_set.html template; the template's view is not routed and no parent template renders the breadcrumbs block, so it is not currently visible. (backend/seed/landing/templates/landing/password_set.html)
+#, fuzzy
+msgid "Password set unsuccessful"
+msgstr "Échec de la définition du mot de passe"
+
+#. heading: Heading and page title shown when a page requires two-factor authentication that the user has not enabled. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/otp_required.html)
+#, fuzzy
+msgid "Permission Denied"
+msgstr "Autorisation refusée"
+
+#. text: Phone call step text of the two-factor setup wizard. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "Please enter the phone number you wish to be called on. This number will be validated in the next step."
+msgstr "Veuillez saisir le numéro de téléphone auquel nous pourrons vous appeler. Ce numéro sera validé à l'étape suivante."
+
+#. text: SMS step text of the two-factor setup wizard. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "Please enter the phone number you wish to receive the text messages on. This number will be validated in the next step."
+msgstr "Veuillez saisir le numéro de téléphone auquel vous souhaitez recevoir les messages texte. Ce numéro sera validé à l'étape suivante."
+
 #: seed/landing/templates/landing/password_set.html:16
 #, fuzzy
 msgid "Please enter your new password twice so we can verify you typed it in correctly."
@@ -188,12 +403,67 @@ msgstr "Entrez votre nouveau mot de passe deux fois afin que nous puissions vér
 #: seed/landing/templates/landing/password_reset_email.html:5
 #, fuzzy
 msgid "Please go to the following page and choose a new password:"
-msgstr "Passez à la page suivante et choisissez un nouveau mot de passe:"
+msgstr "Passez à la page suivante et choisissez un nouveau mot de passe :"
 
 #: seed/templates/seed/account_create_email.html:8
 #, fuzzy
 msgid "Please go to the following page and setup your account:"
-msgstr "Passez à la page suivante et configurez votre compte:"
+msgstr "Veuillez accéder à la page suivante pour configurer votre compte :"
+
+#. text: Method selection step text of the two-factor setup wizard. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "Please select which authentication method you would like to use."
+msgstr "Veuillez sélectionner la méthode d'authentification que vous souhaitez utiliser."
+
+#. message: Message on the lockout page shown after too many failed sign-in or email attempts. (backend/seed/landing/templates/landing/too_many_requests.html)
+#, fuzzy
+msgid "Please wait a few minutes before trying again."
+msgstr "Veuillez patienter quelques minutes avant de réessayer."
+
+#. text: Shows the user's primary two-factor method on the account security page; %(primary)s is the device description. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "Primary method: %(primary)s"
+msgstr "Méthode principale : %(primary)s"
+
+#. text: Advice below the list of backup tokens on the two-factor backup tokens page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/backup_tokens.html)
+#, fuzzy
+msgid "Print these tokens and keep them somewhere safe."
+msgstr "Imprimez ces jetons et conservez-les en lieu sûr."
+
+#. aria-label: Alt text of the QR code image that users scan with an authenticator app during two-factor setup. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "QR Code"
+msgstr "Code QR"
+
+#. message: Progress status while setting records' updated time to now; %(current)s and %(total)s are the processed and total record counts. (backend/seed/tasks.py)
+#, fuzzy
+msgid "Refreshing (%(current)s/%(total)s)"
+msgstr "Actualisation (%(current)s/%(total)s)"
+
+#. message: Progress result after deleting a column; %(column_name)s is the column name and %(count)s the number of records it was removed from. (backend/seed/tasks.py)
+#, fuzzy
+msgid "Removed %(column_name)s from %(count)s records"
+msgstr "La colonne %(column_name)s a été retirée de %(count)s enregistrements"
+
+#. message: Progress result after a cycle is deleted; %(cycle_name)s is the cycle's name. (backend/seed/tasks.py)
+#, fuzzy
+msgid "Removed %(cycle_name)s"
+msgstr "Le cycle %(cycle_name)s a été supprimé"
+
+#. button: Button on the sign-in page's verification code step that emails a new two-factor code; %(user_email)s is the user's email address. (backend/seed/landing/templates/two_factor/core/login.html)
+#, fuzzy
+msgid "Resend Email Token to \"%(user_email)s\""
+msgstr "Renvoyer le jeton par courriel à « %(user_email)s »"
+
+#. button: Submit button on the forgot-password page that emails a password reset link. Also translated by Django admin's catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/landing/password_reset.html)
+#, fuzzy
+msgid "Reset my password"
+msgstr "Réinitialiser mon mot de passe"
+
+#. button: Button-styled link in the two-factor backup tokens page footer that returns to the SEED application home page. (backend/seed/landing/templates/two_factor/core/backup_tokens.html) + 3 more file(s)
+#, fuzzy
+msgid "SEED Home"
+msgstr "Accueil SEED"
 
 #: seed/templates/seed/base.html:7
 #, fuzzy
@@ -203,7 +473,12 @@ msgstr "SEED Platform™"
 #. Django: seed/templates/seed/account_create_email.html
 #, fuzzy
 msgid "SEED is easy, flexible, and cost effective software designed to help organizations clean, manage and share information about large portfolios of buildings. SEED is a free, open source web application that you can use privately.  While SEED was originally designed to help cities and States implement benchmarking programs for public or private buildings, it has the potential to be useful for many other activities by public entities, efficiency programs and private companies."
-msgstr "SEED est un logiciel simple, flexible et rentable conçu pour aider les entreprises à nettoyer, gérer et partager des informations sur les grands portefeuilles de bâtiments. SEED est une application Web open source gratuite que vous pouvez utiliser en privé. Bien que SEED ait été conçue à l'origine pour aider les villes et les États à mettre en œuvre des programmes de benchmarking pour les bâtiments publics ou privés, il est susceptible d'être utile pour de nombreuses autres activités par des entités publiques, des programmes d'efficacité et des entreprises privées."
+msgstr "SEED est un logiciel simple, flexible et rentable conçu pour aider les organisations à nettoyer, gérer et partager des informations sur de grands portefeuilles de bâtiments. SEED est une application Web gratuite à code source ouvert que vous pouvez utiliser en privé. Bien que SEED ait été conçu à l'origine pour aider les villes et les États à mettre en œuvre des programmes d'analyse comparative pour les bâtiments publics ou privés, il est susceptible d'être utile pour de nombreuses autres activités d'entités publiques, de programmes d'efficacité et d'entreprises privées."
+
+#. email subject: Subject of the email sent to an organization's Salesforce logging email when the scheduled Salesforce sync has errors. (backend/seed/tasks.py)
+#, fuzzy
+msgid "Salesforce Automatic Update Errors"
+msgstr "Erreurs de mise à jour automatique Salesforce"
 
 #: seed/models/columns.py:688 seed/models/models.py:195
 #: seed/models/models.py:256 seed/models/projects.py:42
@@ -216,10 +491,30 @@ msgstr "SeedOrg"
 msgid "Set password"
 msgstr "Définir le mot de passe"
 
+#. other: Breadcrumb label (valid link) in the password_set.html template; the template's view is not routed and no parent template renders the breadcrumbs block, so it is not currently visible. (backend/seed/landing/templates/landing/password_set.html)
+#, fuzzy
+msgid "Set your password"
+msgstr "Définir votre mot de passe"
+
+#. button: Button on the account security page that opens the backup tokens page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "Show Codes"
+msgstr "Afficher les codes"
+
 #. Django: seed/landing/templates/landing/home.html, seed/landing/templates/two_factor/_base_focus.html
 #, fuzzy
 msgid "Sign in"
 msgstr "Se connecter"
+
+#. button: Button that applies the filter form in the Django REST Framework browsable API. Also translated by django-filter's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/templates/django_filters/rest_framework/crispy_form.html)
+#, fuzzy
+msgid "Submit"
+msgstr "Soumettre"
+
+#. label: Label before the time-based one-time password secret key in two-factor setup. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "TOTP Secret:"
+msgstr "Clé secrète TOTP :"
 
 #: seed/landing/templates/landing/password_reset_done.html:12
 #, fuzzy
@@ -251,14 +546,24 @@ msgstr "L'équipe SEED"
 msgid "The invite link was invalid, possibly because it has already been used.  Please request a new invitation."
 msgstr "Le lien d'invitation était invalide, peut-être parce qu'il a déjà été utilisé. Veuillez demander une nouvelle invitation."
 
+#. text: Explanation on the page shown when a page requires two-factor authentication. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/otp_required.html)
+#, fuzzy
+msgid "The page you requested, enforces users to verify using two-factor authentication for security reasons. You need to enable these security features in order to access this page."
+msgstr "Pour des raisons de sécurité, la page demandée exige une vérification au moyen de l'authentification à deux facteurs. Vous devez activer ces fonctions de sécurité pour accéder à cette page."
+
 #: seed/landing/templates/landing/password_reset_confirm.html:41
 #, fuzzy
 msgid "The password link was invalid, possibly because it has already been used.  Please request a new password reset."
 msgstr "Le lien de mot de passe était invalide, peut-être parce qu'il a déjà été utilisé. Veuillez demander une nouvelle réinitialisation du mot de passe."
 
+#. text: Instruction after the QR code and secret in two-factor setup. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "Then, enter the token generated by the app."
+msgstr "Ensuite, saisissez le jeton généré par l'application."
+
 #, fuzzy
 msgid "This email link is invalid."
-msgstr "Cette opération est irréversible."
+msgstr "Ce lien envoyé par courriel n'est pas valide."
 
 #. Django: seed/validators.py
 #, fuzzy
@@ -278,30 +583,105 @@ msgstr "Ce mot de passe doit contenir au moins %(quantity)d majuscule(s)."
 #: seed/landing/templates/landing/password_reset_confirm.html:37
 #, fuzzy
 msgid "To change your password, enter your requested password twice."
-msgstr "Pour changer votre mot de passe, entrez votre mot de passe demandé deux fois."
+msgstr "Pour changer votre mot de passe, entrez deux fois le mot de passe souhaité."
+
+#. text: YubiKey step text of the two-factor setup wizard. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "To identify and verify your YubiKey, please insert a token in the field below. Your YubiKey will be linked to your account."
+msgstr "Pour identifier et vérifier votre YubiKey, veuillez saisir un jeton dans le champ ci-dessous. Votre YubiKey sera liée à votre compte."
 
 #: seed/landing/templates/landing/signup.html:37
 #, fuzzy
 msgid "To set up your account, enter your password twice in the form below."
 msgstr "Pour configurer votre compte, saisissez votre mot de passe deux fois dans le formulaire ci-dessous."
 
+#. text: Authenticator-app step text of the two-factor setup wizard, above the QR code. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "To start using a token generator, please use your smartphone to scan the QR code below. For example, use Google Authenticator."
+msgstr "Pour commencer à utiliser un générateur de jetons, veuillez balayer le code QR ci-dessous avec votre téléphone intelligent. Vous pouvez par exemple utiliser Google Authenticator."
+
+#. heading: Heading of the page shown when a user is locked out after too many failed sign-in or email attempts. (backend/seed/landing/templates/landing/too_many_requests.html)
+#, fuzzy
+msgid "Too many attempts"
+msgstr "Trop de tentatives"
+
+#. text: Notice on the page shown when a page requires two-factor authentication that the user has not enabled. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/otp_required.html) + 1 more file(s)
+#, fuzzy
+msgid "Two-factor authentication is not enabled for your account. Enable two-factor authentication for enhanced account security."
+msgstr "L'authentification à deux facteurs n'est pas activée pour votre compte. Activez-la pour renforcer la sécurité de votre compte."
+
+#. button: Button that removes a backup phone number on the account security page. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "Unregister"
+msgstr "Retirer"
+
+#. message: Progress result after saving column settings that did not require rehashing records; %(count)s is the number of columns. (backend/seed/tasks.py)
+#, fuzzy
+msgid "Updated %(count)s columns."
+msgstr "%(count)s colonnes mises à jour."
+
+#. message: Progress result after saving column settings that required rehashing records; %(count)s is the number of columns and %(records)s the number of records rebuilt. (backend/seed/tasks.py)
+#, fuzzy
+msgid "Updated %(count)s columns. Rebuilt %(records)s records"
+msgstr "%(count)s colonnes mises à jour. %(records)s enregistrements reconstruits"
+
+#. message: Progress result after derived column values are recalculated (e.g., after copying properties to another cycle). (backend/seed/tasks.py)
+#, fuzzy
+msgid "Updated Derived Data"
+msgstr "Données dérivées mises à jour"
+
+#. button: Button on the sign-in page that switches to entering a two-factor backup token. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/login.html)
+#, fuzzy
+msgid "Use Backup Token"
+msgstr "Utiliser un jeton de secours"
+
+#. text: Instruction on the sign-in page's backup token step. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/login.html)
+#, fuzzy
+msgid "Use this form for entering backup tokens for logging in. These tokens have been generated for you to print and keep safe. Please enter one of these backup tokens to login to your account."
+msgstr "Utilisez ce formulaire pour saisir un jeton de secours afin de vous connecter. Ces jetons ont été générés pour que vous les imprimiez et les conserviez en lieu sûr. Veuillez saisir l'un de ces jetons de secours pour vous connecter à votre compte."
+
 #: seed/landing/models.py:42
 #, fuzzy
 msgid "User's email address.  Used for auth as well."
-msgstr "Adresse e-mail de l'utilisateur. Utilisé également pour auth."
+msgstr "Adresse courriel de l'utilisateur. Également utilisée pour l'authentification."
+
+#. validation: Form error on the Create Your Account page when the email or passwords do not pass validation. (backend/seed/landing/views.py)
+#, fuzzy
+msgid "Username and/or password were invalid."
+msgstr "Le nom d'utilisateur ou le mot de passe ne sont pas valides."
 
 #, fuzzy
 msgid "View/Hide Terms"
-msgstr "Afficher/Masquer les termes"
+msgstr "Afficher/Masquer les conditions"
+
+#. text: Validation step text of the two-factor setup wizard for the phone call method. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "We are calling your phone right now, please enter the digits you hear."
+msgstr "Nous vous appelons en ce moment. Veuillez saisir les chiffres que vous entendez."
+
+#. text: Validation step text of the two-factor setup wizard for the SMS method. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "We sent you a text message, please enter the tokens we sent."
+msgstr "Nous vous avons envoyé un message texte. Veuillez saisir le jeton reçu."
 
 #. Django: seed/landing/templates/landing/password_reset_done.html
 #, fuzzy
 msgid "We've emailed instructions for resetting your password."
 msgstr "Nous vous avons envoyé par courriel les instructions pour réinitialiser votre mot de passe."
 
+#. error: Warning in the two-factor setup wizard when sending the verification challenge failed. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "We've encountered an issue with the selected authentication method. Please go back and verify that you entered your information correctly, try again, or use a different authentication method instead. If the issue persists, contact the site administrator."
+msgstr "Un problème est survenu avec la méthode d'authentification sélectionnée. Veuillez revenir en arrière et vérifier que vous avez saisi vos renseignements correctement, réessayer ou utiliser une autre méthode d'authentification. Si le problème persiste, communiquez avec l'administrateur du site."
+
 #, fuzzy
 msgid "We've sent a sign in link to your email to access your account."
-msgstr "Nous avons envoyé un lien de connexion à votre adresse e-mail pour accéder à votre compte."
+msgstr "Nous avons envoyé un lien de connexion à votre adresse courriel pour accéder à votre compte."
+
+#. text: Instruction on the validation step of adding a backup phone number. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/phone_register.html)
+#, fuzzy
+msgid "We've sent a token to your phone number. Please enter the token you've received."
+msgstr "Nous avons envoyé un jeton à votre numéro de téléphone. Veuillez saisir le jeton reçu."
 
 #: seed/landing/templates/landing/_marketing_bullets.html:3
 #, fuzzy
@@ -313,25 +693,50 @@ msgstr "Bienvenue sur SEED Platform™"
 msgid "Welcome to SEED!"
 msgstr "Bienvenue chez SEED!"
 
+#. text: Warning on the page for disabling two-factor authentication. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/disable.html)
+#, fuzzy
+msgid "You are about to disable two-factor authentication. This weakens your account security, are you sure?"
+msgstr "Vous êtes sur le point de désactiver l'authentification à deux facteurs. Cela affaiblira la sécurité de votre compte. Voulez-vous vraiment continuer?"
+
+#. text: Welcome step text of the two-factor setup wizard. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/setup.html)
+#, fuzzy
+msgid "You are about to take your account security to the next level. Follow the steps in this wizard to enable two-factor authentication."
+msgstr "Vous êtes sur le point de renforcer la sécurité de votre compte. Suivez les étapes de cet assistant pour activer l'authentification à deux facteurs."
+
 #. Django: seed/templates/seed/account_org_added.html
 #, fuzzy
 msgid "You are receiving this e-mail because you have been added to the '%(new_org)s' organization by '%(requested_by)s'. Please disregard this message if you are not expecting access to SEED."
-msgstr "Vous recevez ce courriel parce que '%(requested_by)s' vous a ajouté à l'organisation '%(new_org)s'. Si vous ne vous attendiez pas à avoir accès à SEED, veuillez ignorer ce message."
+msgstr "Vous recevez ce courriel parce que « %(requested_by)s » vous a ajouté à l'organisation « %(new_org)s ». Si vous ne vous attendiez pas à avoir accès à SEED, veuillez ignorer ce message."
 
 #. Django: seed/templates/seed/account_org_added.html
 #, fuzzy
 msgid "You can view your new organization by logging into the SEED instance here:"
 msgstr "Pour consulter votre nouvelle organisation, connectez-vous à l'instance SEED ici :"
 
+#. text: Empty state on the two-factor backup tokens page when no tokens have been generated. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/backup_tokens.html)
+#, fuzzy
+msgid "You don't have any backup codes yet."
+msgstr "Vous n'avez encore aucun jeton de secours."
+
+#. text: Singular form of the remaining backup token count on the account security page; its plural form (msgid_plural) is 'You have %(counter)s backup tokens remaining.' with %(counter)s the count. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/profile/profile.html)
+#, fuzzy
+msgid "You have only one backup token remaining."
+msgstr "Il ne vous reste qu'un seul jeton de secours."
+
 #: seed/landing/templates/landing/password_reset_done.html:15
 #, fuzzy
 msgid "You should be receiving it shortly."
 msgstr "Vous devriez le recevoir sous peu."
 
+#. text: Explanation on the first step of adding a backup phone number. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/phone_register.html)
+#, fuzzy
+msgid "You'll be adding a backup phone number to your account. This number will be used if your primary method of registration is not available."
+msgstr "Vous allez ajouter un numéro de téléphone de secours à votre compte. Ce numéro sera utilisé si votre méthode d'authentification principale n'est pas disponible."
+
 #: seed/templates/seed/account_create_email.html:4
 #, fuzzy
 msgid "You're receiving this e-mail because you've been registered for a SEED account."
-msgstr "Vous recevez cet e-mail parce que vous avez été enregistré pour un compte SEED."
+msgstr "Vous recevez ce courriel parce qu'un compte SEED a été créé pour vous."
 
 #. Django: seed/landing/templates/landing/password_reset_forced_email.html
 #, fuzzy
@@ -346,7 +751,22 @@ msgstr "Vous recevez ce courriel parce que vous avez demandé la réinitialisati
 #. Django: seed/templates/seed/salesforce_update_errors.html
 #, fuzzy
 msgid "You're receiving this message because your e-mail is registered as the 'logging email' for Salesforce updates in the SEED %(organization_name)s organization. "
-msgstr "Vous recevez ce message parce que votre adresse courriel est enregistrée comme « adresse courriel pour reportage » pour les mises à jour Salesforce de l'organisation SEED %(organization_name)s. "
+msgstr "Vous recevez ce message parce que votre adresse courriel est enregistrée comme « adresse courriel de journalisation » pour les mises à jour Salesforce de l'organisation SEED %(organization_name)s. "
+
+#. message: Text message (SMS) body sent for two-factor sign-in; %(token)s is the one-time code. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/twilio/sms_message.html)
+#, fuzzy
+msgid "Your OTP token is %(token)s"
+msgstr "Votre jeton à usage unique est %(token)s"
+
+#. email subject: Subject of the email telling an existing user they were added to an organization. (backend/seed/tasks.py)
+#, fuzzy
+msgid "Your SEED account has been added to an organization"
+msgstr "Votre compte SEED a été ajouté à une organisation"
+
+#. message: Confirmation on the page shown after a user finishes setting a new password. (backend/seed/landing/templates/landing/password_reset_complete.html)
+#, fuzzy
+msgid "Your password has been set."
+msgstr "Votre mot de passe a été défini."
 
 #. Django: seed/validators.py
 #, fuzzy
@@ -366,7 +786,7 @@ msgstr "Votre mot de passe doit contenir au moins %(quantity)d majuscule(s)."
 #: seed/landing/templates/landing/password_reset_email.html:9
 #, fuzzy
 msgid "Your username, in case you've forgotten:"
-msgstr "Votre nom d'utilisateur, au cas où vous avez oublié:"
+msgstr "Votre nom d'utilisateur, au cas où vous l'auriez oublié :"
 
 #: seed/landing/models.py:51 seed/landing/models.py:59
 #: src/django-tos-master/tos/models.py:32
@@ -392,12 +812,12 @@ msgstr "conformité_type"
 #: seed/landing/models.py:54
 #, fuzzy
 msgid "date joined"
-msgstr "date jointe"
+msgstr "date d'inscription"
 
 #: seed/landing/models.py:45
 #, fuzzy
 msgid "email address"
-msgstr "adresse e-mail"
+msgstr "adresse courriel"
 
 #: seed/landing/models.py:43
 #, fuzzy
@@ -462,7 +882,7 @@ msgstr "utilisateur"
 #: seed/landing/models.py:41
 #, fuzzy
 msgid "username (email)"
-msgstr "nom d'utilisateur (email)"
+msgstr "nom d'utilisateur (courriel)"
 
 #: seed/landing/models.py:83
 #, fuzzy

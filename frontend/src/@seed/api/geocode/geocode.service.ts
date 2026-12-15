@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -11,6 +12,7 @@ import type { ConfidenceSummary, GeocodingColumns } from './geocode.types'
 export class GeocodeService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
+  private _transloco = inject(TranslocoService)
 
   geocode(orgId: number, viewIds: number[], type: InventoryType): Observable<unknown> {
     const url = `/api/v3/geocode/geocode_by_ids/?organization_id=${orgId}`
@@ -20,7 +22,7 @@ export class GeocodeService {
     }
     return this._httpClient.post(url, data).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Geocode Error')
+        return this._errorService.handleError(error, this._transloco.translate('Geocode Error'))
       }),
     )
   }
@@ -33,7 +35,7 @@ export class GeocodeService {
     }
     return this._httpClient.post<ConfidenceSummary>(url, data).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Geocode Confidence Summary Error')
+        return this._errorService.handleError(error, this._transloco.translate('Geocode Confidence Summary Error'))
       }),
     )
   }
@@ -42,7 +44,7 @@ export class GeocodeService {
     const url = `/api/v3/organizations/${orgId}/geocode_api_key_exists/`
     return this._httpClient.get<boolean>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Geocode API Key Check Error')
+        return this._errorService.handleError(error, this._transloco.translate('Geocode API Key Check Error'))
       }),
     )
   }
@@ -51,7 +53,7 @@ export class GeocodeService {
     const url = `/api/v3/organizations/${orgId}/geocoding_enabled/`
     return this._httpClient.get<boolean>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Geocoding Enabled Check Error')
+        return this._errorService.handleError(error, this._transloco.translate('Geocoding Enabled Check Error'))
       }),
     )
   }
@@ -60,7 +62,7 @@ export class GeocodeService {
     const url = `/api/v3/organizations/${orgId}/geocoding_columns/`
     return this._httpClient.get<GeocodingColumns>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Geocoding Columns Error')
+        return this._errorService.handleError(error, this._transloco.translate('Geocoding Columns Error'))
       }),
     )
   }

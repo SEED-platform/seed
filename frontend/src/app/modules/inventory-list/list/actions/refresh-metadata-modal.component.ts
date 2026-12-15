@@ -1,6 +1,7 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, finalize, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import { InventoryService } from '@seed/api'
 import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
@@ -13,12 +14,13 @@ import type { InventoryType } from 'app/modules/inventory/inventory.types'
   selector: 'seed-refresh-metadata-modal',
   templateUrl: './refresh-metadata-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent],
+  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class RefreshMetadataModalComponent implements OnInit, OnDestroy {
   private _dialogRef = inject(MatDialogRef<RefreshMetadataModalComponent>)
   private _inventoryService = inject(InventoryService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _uploaderService = inject(UploaderService)
   private _unsubscribeAll$ = new Subject<void>()
   currentTime: string
@@ -46,7 +48,7 @@ export class RefreshMetadataModalComponent implements OnInit, OnDestroy {
         switchMap(({ progress_key }) => this.pollRefresh(progress_key)),
         filter(([_, progressResponse]) => progressResponse.progress >= 100),
         tap(() => {
-          this._snackBar.success('Success')
+          this._snackBar.success(this._transloco.translate('Success'))
           this.close(true)
         }),
         takeUntil(this._unsubscribeAll$),

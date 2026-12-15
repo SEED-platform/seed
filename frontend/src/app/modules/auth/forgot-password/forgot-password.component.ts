@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@
 import type { FormControl, FormGroup } from '@angular/forms'
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { RouterLink } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { finalize } from 'rxjs'
 import { Animations } from '@seed/animations'
 import type { Alert } from '@seed/components'
@@ -16,11 +17,12 @@ import { AuthService } from 'app/core/auth/auth.service'
   encapsulation: ViewEncapsulation.None,
   animations: Animations,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink],
+  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink, TranslocoDirective],
 })
 export class AuthForgotPasswordComponent implements OnInit {
   private _authService = inject(AuthService)
   private _formBuilder = inject(FormBuilder)
+  private _transloco = inject(TranslocoService)
 
   alert: Alert
   forgotPasswordForm: FormGroup<{
@@ -68,14 +70,14 @@ export class AuthForgotPasswordComponent implements OnInit {
           // Set the alert
           this.alert = {
             type: 'success',
-            message: "Password reset sent! You'll receive an email if you are registered on our system.",
+            message: this._transloco.translate("Password reset sent! You'll receive an email if you are registered on our system."),
           }
         },
         error: (/* response */) => {
           // Set the alert
           this.alert = {
             type: 'error',
-            message: 'Email does not found! Are you sure you are already a member?',
+            message: this._transloco.translate('Email does not found! Are you sure you are already a member?'),
           }
         },
       })

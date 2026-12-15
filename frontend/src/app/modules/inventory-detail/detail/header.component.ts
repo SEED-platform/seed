@@ -3,7 +3,7 @@ import type { OnChanges, OnInit, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { Router } from '@angular/router'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, take, tap } from 'rxjs'
@@ -67,6 +67,7 @@ export class HeaderComponent implements OnInit, OnChanges {
   private _inventoryService = inject(InventoryService)
   private _router = inject(Router)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   get groupMappings(): GroupMapping[] {
     return this.view?.property?.group_mappings ?? []
   }
@@ -306,9 +307,14 @@ export class HeaderComponent implements OnInit, OnChanges {
 
   openMergeAndLinkConfirmation(): void {
     const ref = this._confirmationService.open({
-      title: 'Merge and Link Matches',
-      message: 'This will merge duplicate records and link matching properties and tax lots. This action cannot be undone. Continue?',
-      actions: { confirm: { label: 'Merge and Link', color: 'warn' }, cancel: { show: true, label: 'Cancel' } },
+      title: this._transloco.translate('Merge and Link Matches'),
+      message: this._transloco.translate(
+        'This will merge duplicate records and link matching properties and tax lots. This action cannot be undone. Continue?',
+      ),
+      actions: {
+        confirm: { label: this._transloco.translate('Merge and Link'), color: 'warn' },
+        cancel: { show: true, label: this._transloco.translate('Cancel') },
+      },
     })
     ref
       .afterClosed()
@@ -322,7 +328,7 @@ export class HeaderComponent implements OnInit, OnChanges {
           .pipe(take(1))
           .subscribe({
             next: ({ view_id }) => {
-              this._snackBar.success('Match, merge, and link complete.')
+              this._snackBar.success(this._transloco.translate('Match, merge, and link complete.'))
               if (view_id && view_id !== this.selectedView.id) {
                 void this._router.navigate([`/${this.type}/${view_id}`])
               } else {
@@ -336,9 +342,15 @@ export class HeaderComponent implements OnInit, OnChanges {
 
   openUnmergeConfirmation(): void {
     const ref = this._confirmationService.open({
-      title: 'Unmerge Last',
-      message: `This will undo the most recent merge for this ${this.type === 'properties' ? 'property' : 'tax lot'}. Continue?`,
-      actions: { confirm: { label: 'Unmerge', color: 'warn' }, cancel: { show: true, label: 'Cancel' } },
+      title: this._transloco.translate('Unmerge Last'),
+      message:
+        this.type === 'properties'
+          ? this._transloco.translate('This will undo the most recent merge for this property. Continue?')
+          : this._transloco.translate('This will undo the most recent merge for this tax lot. Continue?'),
+      actions: {
+        confirm: { label: this._transloco.translate('Unmerge'), color: 'warn' },
+        cancel: { show: true, label: this._transloco.translate('Cancel') },
+      },
     })
     ref
       .afterClosed()
@@ -352,7 +364,7 @@ export class HeaderComponent implements OnInit, OnChanges {
           .pipe(take(1))
           .subscribe({
             next: ({ view_id }) => {
-              this._snackBar.success('Unmerge complete.')
+              this._snackBar.success(this._transloco.translate('Unmerge complete.'))
               if (view_id && view_id !== this.selectedView.id) {
                 void this._router.navigate([`/${this.type}/${view_id}`])
               } else {
@@ -379,9 +391,9 @@ export class HeaderComponent implements OnInit, OnChanges {
       .pipe(take(1))
       .subscribe((result) => {
         if (result.status === 'success') {
-          this._snackBar.success(result.message || 'Salesforce updated successfully.')
+          this._snackBar.success(result.message || this._transloco.translate('Salesforce updated successfully.'))
         } else {
-          this._snackBar.alert(result.message || 'Error updating Salesforce.')
+          this._snackBar.alert(result.message || this._transloco.translate('Error updating Salesforce.'))
         }
       })
   }

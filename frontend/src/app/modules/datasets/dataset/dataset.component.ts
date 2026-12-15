@@ -3,7 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
@@ -13,6 +13,7 @@ import { CycleService, DatasetService, MediaService, UserService } from '@seed/a
 import { AlertComponent, DeleteModalComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import { DataUploadModalComponent } from '../data-upload/data-upload-modal.component'
 import { MeterDataUploadModalComponent } from '../data-upload/meter-upload-modal.component'
 
@@ -30,6 +31,7 @@ export class DatasetComponent implements OnDestroy, OnInit {
   private _mediaService = inject(MediaService)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   columnDefs: ColDef[] = []
@@ -109,39 +111,55 @@ export class DatasetComponent implements OnDestroy, OnInit {
   setColumnDefs() {
     this.columnDefs = [
       { field: 'id', hide: true },
-      { field: 'uploaded_filename', headerName: 'File Name' },
+      { field: 'uploaded_filename', headerName: this._transloco.translate('File Name') },
       {
         field: 'created',
-        headerName: 'Date Imported',
+        headerName: this._transloco.translate('Date Imported'),
         valueFormatter: ({ value }: { value: string }) => (value ? new Date(value).toLocaleString() : ''),
         comparator: (a: string, b: string) => this.toTimestamp(a) - this.toTimestamp(b),
       },
-      { field: 'source_type', headerName: 'Source Type' },
-      { field: 'num_rows', headerName: 'Record Count' },
-      { field: 'cycle_name', headerName: 'Cycle' },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionsRenderer, width: 400, suppressSizeToFit: true },
+      { field: 'source_type', headerName: this._transloco.translate('Source Type') },
+      { field: 'num_rows', headerName: this._transloco.translate('Record Count') },
+      { field: 'cycle_name', headerName: this._transloco.translate('Cycle') },
+      {
+        field: 'actions',
+        headerName: this._transloco.translate('Actions'),
+        cellRenderer: this.actionsRenderer,
+        width: 400,
+        suppressSizeToFit: true,
+      },
     ]
   }
 
-  actionsRenderer({ data }: { data: ImportFile }) {
+  actionsRenderer = ({ data }: { data: ImportFile }) => {
     const enableMapping = data.num_rows > 0 && Boolean(data.cached_second_to_fifth_row?.length)
     const enablePairing = data.num_rows > 0 && data.mapping_done && data.matching_done && data.cycle_name !== undefined
+    const dataMapping = escapeHtml(this._transloco.translate('Data Mapping'))
+    const dataPairing = escapeHtml(this._transloco.translate('Data Pairing'))
+    const downloadTitle = escapeHtml(this._transloco.translate('Download Dataset'))
+    const deleteTitle = escapeHtml(this._transloco.translate('Delete Dataset'))
 
-    const mappingSpan = `<span class="inline-flex items-center gap-1 border rounded-full bg-primary text-white h-8 mt-1 px-3 hover:bg-primary-800 ${enableMapping ? 'cursor-pointer' : 'opacity-25'}" title="Data Mapping" ${enableMapping ? 'data-action="dataMapping"' : ''}>`
-    const pairingSpan = `<span class="inline-flex items-center gap-1 border rounded-full h-8 mt-1 px-3 hover:bg-primary-800 ${enablePairing ? 'cursor-pointer' : 'opacity-25'}" title="Data Pairing" ${enablePairing ? 'data-action="dataPairing"' : ''}>`
+    // Buttons (aria-disabled when the step isn't available) so assistive technology can find and activate the actions;
+    // activating one dispatches a click, which reaches onCellClicked like a mouse click
+    const mappingButton = `<button type="button" class="inline-flex items-center gap-1 border rounded-full bg-primary text-white h-8 mt-1 px-3 hover:bg-primary-800 ${enableMapping ? 'cursor-pointer' : 'opacity-25'}" title="${dataMapping}" ${enableMapping ? 'data-action="dataMapping"' : 'aria-disabled="true"'}>`
+    const pairingButton = `<button type="button" class="inline-flex items-center gap-1 border rounded-full h-8 mt-1 px-3 hover:bg-primary-800 ${enablePairing ? 'cursor-pointer' : 'opacity-25'}" title="${dataPairing}" ${enablePairing ? 'data-action="dataPairing"' : 'aria-disabled="true"'}>`
 
     return `
       <div class="flex gap-2 align-center">
-        ${mappingSpan}
-          <span class="text-sm">Data Mapping</span>
-          <span class="material-icons text-secondary text-sm">open_in_new</span>
-        </span>
-        ${pairingSpan}
-          <span class="text-sm">Data Pairing</span>
-          <span class="material-icons text-secondary text-sm">open_in_new</span>
-        </span>
-        <span class="material-icons cursor-pointer text-secondary my-auto" title="Download Dataset" data-action="download">cloud_download</span>
-        <span class="material-icons cursor-pointer text-secondary my-auto" title="Delete Dataset" data-action="delete">clear</span>
+        ${mappingButton}
+          <span class="text-sm">${dataMapping}</span>
+          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
+        </button>
+        ${pairingButton}
+          <span class="text-sm">${dataPairing}</span>
+          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
+        </button>
+        <button type="button" class="flex cursor-pointer text-secondary my-auto" title="${downloadTitle}" aria-label="${downloadTitle}" data-action="download">
+          <span class="material-icons" aria-hidden="true">cloud_download</span>
+        </button>
+        <button type="button" class="flex cursor-pointer text-secondary my-auto" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
+          <span class="material-icons" aria-hidden="true">clear</span>
+        </button>
       </div>
     `
   }
@@ -175,7 +193,7 @@ export class DatasetComponent implements OnDestroy, OnInit {
   deleteImportFile(importFile: ImportFile) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Import File', instance: importFile.uploaded_filename },
+      data: { model: this._transloco.translate('Import File'), instance: importFile.uploaded_filename },
     })
 
     dialogRef

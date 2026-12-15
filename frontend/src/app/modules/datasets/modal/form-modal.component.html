@@ -1,20 +1,22 @@
-<seed-modal-header [title]="create ? 'Create Dataset' : 'Edit Dataset'" titleIcon="fa-solid:pen-to-square"></seed-modal-header>
+<ng-container *transloco="let t">
+  <seed-modal-header [title]="create ? t('Create Dataset') : t('Edit Dataset')" titleIcon="fa-solid:pen-to-square"></seed-modal-header>
 
-<form class="flex flex-col gap-4" [formGroup]="form">
-  <mat-form-field>
-    <mat-label>Dataset Name</mat-label>
-    <input matInput formControlName="name" placeholder="Dataset Name" />
-    @if (form.controls.name?.hasError('valueExists')) {
-      <mat-error>This name already exists.</mat-error>
-    }
-  </mat-form-field>
-</form>
+  <form class="flex flex-col gap-4" [formGroup]="form">
+    <mat-form-field>
+      <mat-label>{{ t('Dataset Name') }}</mat-label>
+      <input [placeholder]="t('Dataset Name')" matInput formControlName="name" />
+      @if (form.controls.name?.hasError('valueExists')) {
+        <mat-error>{{ t('This name already exists.') }}</mat-error>
+      }
+    </mat-form-field>
+  </form>
 
-<div class="flex justify-end">
-  <mat-dialog-actions>
-    <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">Submit</button>
-  </mat-dialog-actions>
-  <mat-dialog-actions>
-    <button (click)="dismiss()" mat-stroked-button>Dismiss</button>
-  </mat-dialog-actions>
-</div>
+  <div class="flex justify-end">
+    <mat-dialog-actions>
+      <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Submit') }}</button>
+    </mat-dialog-actions>
+    <mat-dialog-actions>
+      <button (click)="dismiss()" mat-stroked-button>{{ t('Dismiss') }}</button>
+    </mat-dialog-actions>
+  </div>
+</ng-container>

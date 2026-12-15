@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
@@ -20,7 +21,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-inventory-list-groups',
   templateUrl: './groups.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, NotFoundComponent, PageComponent],
+  imports: [AgGridAngular, CommonModule, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class GroupsComponent implements OnDestroy, OnInit {
   private _configService = inject(ConfigService)
@@ -29,6 +30,7 @@ export class GroupsComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   columnDefs: ColDef[] = []
@@ -74,10 +76,10 @@ export class GroupsComponent implements OnDestroy, OnInit {
   setColumnDefs() {
     this.columnDefs = [
       { field: 'id', hide: true },
-      { field: 'name', headerName: 'Name', cellRenderer: this.nameRenderer },
-      { field: 'access_level_instance', headerName: 'Access Level Instance' },
-      { field: 'inventory_count', headerName: 'Inventory Count' },
-      { field: 'actions', headerName: 'Actions', cellRenderer: this.actionRenderer },
+      { field: 'name', headerName: this._transloco.translate('Name'), cellRenderer: this.nameRenderer },
+      { field: 'access_level_instance', headerName: this._transloco.translate('Access Level Instance') },
+      { field: 'inventory_count', headerName: this._transloco.translate('Inventory Count') },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
     ]
   }
 
@@ -86,10 +88,16 @@ export class GroupsComponent implements OnDestroy, OnInit {
   }
 
   actionRenderer = () => {
+    const editTitle = escapeHtml(this._transloco.translate('Edit'))
+    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
     return `
       <div class="flex gap-2 mt-2 align-center">
-        <span class="material-icons cursor-pointer text-cyan-600" title="Edit" data-action="edit">edit</span>
-        <span class="material-icons cursor-pointer text-red-700" title="Delete" data-action="delete">delete</span>
+        <button type="button" class="flex" title="${editTitle}" aria-label="${editTitle}" data-action="edit">
+          <span class="material-icons cursor-pointer text-cyan-600" aria-hidden="true">edit</span>
+        </button>
+        <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
+          <span class="material-icons cursor-pointer text-red-700" aria-hidden="true">delete</span>
+        </button>
       </div>
     `
   }
@@ -162,7 +170,7 @@ export class GroupsComponent implements OnDestroy, OnInit {
   openDeleteModal(id: number, name: string) {
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
       width: '40rem',
-      data: { model: 'Group', instance: name },
+      data: { model: this._transloco.translate('Group'), instance: name },
     })
 
     dialogRef

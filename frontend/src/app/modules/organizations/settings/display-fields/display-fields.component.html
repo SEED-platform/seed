@@ -31,7 +31,7 @@
               </div>
               <mat-form-field class="mb-6">
                 <mat-label>{{ t('TaxLot Display Field') }}</mat-label>
-                <mat-select formControlName="property_display_field">
+                <mat-select formControlName="taxlot_display_field">
                   <mat-option value="">{{ t('None') }}</mat-option>
                   @for (col of taxLotColumns; track col.name) {
                     <mat-option [value]="col.column_name">{{ col.display_name }}</mat-option>

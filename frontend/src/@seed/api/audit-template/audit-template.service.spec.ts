@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing'
 import { firstValueFrom, of } from 'rxjs'
 import { ErrorService } from '@seed/services/error/error.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { ProgressResponse } from '../progress'
 import { UserService } from '../user'
 import { AuditTemplateService } from './audit-template.service'
@@ -14,6 +15,7 @@ describe('AuditTemplateService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

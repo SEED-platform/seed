@@ -1,6 +1,7 @@
 import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { finalize, Subject, switchMap, take, tap } from 'rxjs'
 import { ConfigService, DataQualityService } from '@seed/api'
 import { ProgressBarComponent } from '@seed/components'
@@ -14,7 +15,7 @@ import { RefreshMetadataModalComponent } from 'app/modules/inventory-list/list/a
   selector: 'seed-inventory-more-actions-modal',
   templateUrl: './more-actions-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ProgressBarComponent, DQCResultsModalComponent],
+  imports: [MaterialImports, ProgressBarComponent, DQCResultsModalComponent, TranslocoDirective],
 })
 export class MoreActionsModalComponent implements OnDestroy {
   private _dataQualityService = inject(DataQualityService)
@@ -22,6 +23,7 @@ export class MoreActionsModalComponent implements OnDestroy {
   private _dialog = inject(MatDialog)
   private _uploaderService = inject(UploaderService)
   private _dialogRef = inject(MatDialogRef<MoreActionsModalComponent>)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   data = inject(MAT_DIALOG_DATA) as { viewIds: number[]; orgId: number; type: InventoryType }
@@ -78,7 +80,7 @@ export class MoreActionsModalComponent implements OnDestroy {
 
   dataQualityCheck() {
     const [propertyViewIds, taxlotViewIds] = this.data.type === 'properties' ? [this.data.viewIds, []] : [[], this.data.viewIds]
-    this.progressBarObj.statusMessage = 'Running Data Quality Check...'
+    this.progressBarObj.statusMessage = this._transloco.translate('Running Data Quality Check...')
     this.showProgress = true
     this._dataQualityService
       .startDataQualityCheckForOrg(this.data.orgId, propertyViewIds, taxlotViewIds, null)

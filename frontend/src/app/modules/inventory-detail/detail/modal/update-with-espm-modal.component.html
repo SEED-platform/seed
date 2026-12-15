@@ -23,6 +23,7 @@
 
     <div class="flex items-center gap-3">
       <input
+        [attr.aria-label]="t('ESPM_FILE_UPLOAD')"
         [disabled]="busy"
         (change)="onFileChange($event)"
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -53,7 +54,7 @@
       <mat-label>{{ t('ESPM Password') }}</mat-label>
       <input [(ngModel)]="password" [type]="showPassword ? 'text' : 'password'" [disabled]="busy" matInput autocomplete="new-password" />
       <button
-        [attr.aria-label]="(showPassword ? 'Hide password' : 'Show password') | transloco"
+        [attr.aria-label]="showPassword ? t('Hide password') : t('Show password')"
         (click)="showPassword = !showPassword"
         mat-icon-button
         matSuffix

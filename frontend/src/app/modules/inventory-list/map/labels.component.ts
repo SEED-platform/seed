@@ -1,6 +1,7 @@
 import type { OnChanges, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { FormsModule } from '@angular/forms'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { CurrentUser, Label, LabelOperator } from '@seed/api'
 import { OrganizationService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
@@ -10,7 +11,7 @@ import { isOrderedSubset } from '@seed/utils/string-matching.util'
   selector: 'seed-inventory-list-map-labels',
   templateUrl: './labels.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, FormsModule],
+  imports: [MaterialImports, FormsModule, TranslocoDirective],
 })
 export class LabelsComponent implements OnChanges {
   @Input() labels: Label[]

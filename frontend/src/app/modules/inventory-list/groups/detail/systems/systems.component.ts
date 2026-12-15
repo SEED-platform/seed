@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTooltipModule } from '@angular/material/tooltip'
 import { ActivatedRoute, Router } from '@angular/router'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { GroupService, GroupSystem } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
@@ -18,7 +18,7 @@ import { SystemDialogComponent } from './system-dialog/system-dialog.component'
   selector: 'seed-group-systems',
   templateUrl: './systems.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, MaterialImports, MatTooltipModule, PageComponent],
+  imports: [MaterialImports, MatTooltipModule, PageComponent, TranslocoDirective],
 })
 export class GroupSystemsComponent implements OnDestroy, OnInit {
   private _groupsService = inject(GroupsService)

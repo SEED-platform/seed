@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { combineLatest, Subject, take, takeUntil, tap } from 'rxjs'
 import type { AccessLevelInstancesByDepth, AccessLevelsByDepth } from '@seed/api'
 import { InventoryService, OrganizationService } from '@seed/api'
@@ -12,7 +13,7 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-ali-change-modal',
   templateUrl: './ali-change-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class AliChangeModalComponent implements OnInit, OnDestroy {
   private _dialogRef = inject(MatDialogRef<AliChangeModalComponent>)

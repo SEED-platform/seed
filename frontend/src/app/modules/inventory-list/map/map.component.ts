@@ -3,6 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core'
 import type { ProgressBarMode } from '@angular/material/progress-bar'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { type Feature, Overlay } from 'ol'
 import { defaults as defaultControls } from 'ol/control'
 import { buffer } from 'ol/extent'
@@ -37,7 +38,7 @@ type Layer = VectorLayer | TileLayer
 @Component({
   selector: 'seed-inventory-list-map',
   templateUrl: './map.component.html',
-  imports: [NgTemplateOutlet, LabelsComponent, MaterialImports, NotFoundComponent, PageComponent, ProgressBarComponent],
+  imports: [NgTemplateOutlet, LabelsComponent, MaterialImports, NotFoundComponent, PageComponent, ProgressBarComponent, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.Eager,
   host: { class: 'flex flex-col flex-auto min-h-0' },
 })
@@ -49,6 +50,7 @@ export class MapComponent implements OnDestroy, OnInit {
   private _mapService = inject(MapService)
   private _organizationService = inject(OrganizationService)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
   private _route = inject(ActivatedRoute)
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -631,7 +633,7 @@ export class MapComponent implements OnDestroy, OnInit {
 
     // Resolve the display field value. The key might be exact, space-normalized, or absent (extra data fields).
     const displayValue = this._resolveDisplayValue(props)
-    this.popupInfo = { displayValue: displayValue || `ID: ${viewId}`, viewId }
+    this.popupInfo = { displayValue: displayValue || this._transloco.translate('ID: {{id}}', { id: viewId }), viewId }
     this.popupOverlay?.setPosition(coordinates)
   }
 

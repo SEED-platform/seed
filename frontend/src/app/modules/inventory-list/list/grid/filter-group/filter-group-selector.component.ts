@@ -2,7 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
-import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, Subject, take, takeUntil, tap } from 'rxjs'
 import type { CurrentUser, FilterGroup, FilterGroupInventoryType, Label } from '@seed/api'
 import { FilterGroupService } from '@seed/api'
@@ -24,12 +24,13 @@ export type LabelSelections = {
   selector: 'seed-filter-group-selector',
   templateUrl: './filter-group-selector.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, FormsModule, MaterialImports, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, TranslocoDirective],
 })
 export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
   private _filterGroupService = inject(FilterGroupService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _unsubscribeAll$ = new Subject<void>()
 
   @Input() currentUser: CurrentUser
@@ -84,6 +85,14 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
     }
   }
 
+  // Without applying it, e.g., for another organization, whose filter groups and labels are its own
+  reset(): void {
+    this.selectedFilterGroupId = null
+    this.selectedFilterGroup = null
+    this.modified = false
+    this._clearLabels()
+  }
+
   markModified(): void {
     if (this.selectedFilterGroup) {
       this.modified = true
@@ -120,7 +129,7 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
                 this.selectedFilterGroupId = fg.id
                 this.selectedFilterGroup = fg
                 this.modified = false
-                this._snackBar.success(`Created ${fg.name}`)
+                this._snackBar.success(this._transloco.translate('Created {{name}}', { name: fg.name }))
               }),
             )
             .subscribe()
@@ -149,7 +158,7 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
         tap((fg) => {
           this.selectedFilterGroup = fg
           this.modified = false
-          this._snackBar.success(`Saved ${fg.name}`)
+          this._snackBar.success(this._transloco.translate('Saved {{name}}', { name: fg.name }))
         }),
       )
       .subscribe()
@@ -184,7 +193,7 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
               take(1),
               tap((fg) => {
                 this.selectedFilterGroup = fg
-                this._snackBar.success(`Renamed to ${fg.name}`)
+                this._snackBar.success(this._transloco.translate('Renamed to {{name}}', { name: fg.name }))
               }),
             )
             .subscribe()
@@ -216,7 +225,7 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
                 this.selectedFilterGroupId = null
                 this.selectedFilterGroup = null
                 this.modified = false
-                this._snackBar.success(`Deleted ${name}`)
+                this._snackBar.success(this._transloco.translate('Deleted {{name}}', { name }))
               }),
             )
             .subscribe()
@@ -266,10 +275,14 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
     this._emitLabelSelections()
   }
 
-  private _clearFilters(): void {
+  private _clearLabels(): void {
     this.andLabels = []
     this.orLabels = []
     this.excludeLabels = []
+  }
+
+  private _clearFilters(): void {
+    this._clearLabels()
     this.filterGroupApplied.emit(null)
     this._emitLabelSelections()
   }

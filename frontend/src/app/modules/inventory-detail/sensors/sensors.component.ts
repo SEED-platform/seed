@@ -3,6 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { DataLogger, ReadingInterval, Sensor, SensorUsage, SensorUsageRequestConfig } from '@seed/api'
@@ -18,7 +19,15 @@ import { SensorsGridComponent } from './sensors/sensors-grid.component'
   selector: 'seed-inventory-detail-sensors',
   templateUrl: './sensors.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, DataLoggersGridComponent, NotFoundComponent, PageComponent, SensorsGridComponent, SensorReadingsGridComponent],
+  imports: [
+    CommonModule,
+    DataLoggersGridComponent,
+    NotFoundComponent,
+    PageComponent,
+    SensorsGridComponent,
+    SensorReadingsGridComponent,
+    TranslocoDirective,
+  ],
 })
 export class SensorsComponent implements OnDestroy, OnInit {
   private _configService = inject(ConfigService)

@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import { FormsModule, ReactiveFormsModule } from '@angular/forms'
 import type { MatStepper } from '@angular/material/stepper'
 import { ActivatedRoute } from '@angular/router'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, filter, forkJoin, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type {
   Column,
@@ -52,7 +52,7 @@ import { MatchMergeComponent } from './step4/match-merge.component'
     ProgressBarComponent,
     ReactiveFormsModule,
     SaveMappingsComponent,
-    TranslocoPipe,
+    TranslocoDirective,
   ],
 })
 export class DataMappingComponent implements OnDestroy, OnInit {
@@ -69,6 +69,7 @@ export class DataMappingComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _snackBar = inject(SnackBarService)
   private _router = inject(ActivatedRoute)
+  private _transloco = inject(TranslocoService)
   private _uploaderService = inject(UploaderService)
   private _userService = inject(UserService)
   columns: Column[]
@@ -199,7 +200,7 @@ export class DataMappingComponent implements OnDestroy, OnInit {
     this.nextStep(1)
 
     const failureFn = () => {
-      this._snackBar.alert('Error starting mapping')
+      this._snackBar.alert(this._transloco.translate('Error starting mapping'))
     }
     const successFn = () => {
       this.getMappingResults()

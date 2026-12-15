@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, map, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -20,6 +21,7 @@ export class ReportConfigurationService {
   private _httpClient = inject(HttpClient)
   private _reportConfigurations = new BehaviorSubject<ReportConfiguration[]>([])
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
 
   reportConfigurations$ = this._reportConfigurations.asObservable()
@@ -45,7 +47,7 @@ export class ReportConfigurationService {
           return configs
         }),
         catchError((error: HttpErrorResponse) => {
-          return this._errorService.handleError(error, 'Error fetching report configurations')
+          return this._errorService.handleError(error, this._transloco.translate('Error fetching report configurations'))
         }),
       )
       .subscribe()
@@ -57,10 +59,10 @@ export class ReportConfigurationService {
       map(({ data: config }) => config),
       tap(() => {
         this.list(orgId)
-        this._snackBar.success('Created report configuration')
+        this._snackBar.success(this._transloco.translate('Created report configuration'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating report configuration')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating report configuration'))
       }),
     )
   }
@@ -71,10 +73,10 @@ export class ReportConfigurationService {
       map(({ data: config }) => config),
       tap(() => {
         this.list(orgId)
-        this._snackBar.success('Updated report configuration')
+        this._snackBar.success(this._transloco.translate('Updated report configuration'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating report configuration')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating report configuration'))
       }),
     )
   }
@@ -84,10 +86,10 @@ export class ReportConfigurationService {
     return this._httpClient.delete(url, { observe: 'response' }).pipe(
       tap(() => {
         this.list(orgId)
-        this._snackBar.success('Deleted report configuration')
+        this._snackBar.success(this._transloco.translate('Deleted report configuration'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting report configuration')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting report configuration'))
       }),
     )
   }

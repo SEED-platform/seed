@@ -3,6 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent, SelectionChangedEvent } from 'ag-grid-community'
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
@@ -31,7 +32,7 @@ ModuleRegistry.registerModules([AllCommunityModule])
   selector: 'seed-group-meters',
   templateUrl: './meters.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AsyncPipe, MaterialImports, PageComponent],
+  imports: [AgGridAngular, AsyncPipe, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class GroupMetersComponent implements OnDestroy, OnInit {
   private _configService = inject(ConfigService)
@@ -39,6 +40,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _dialog = inject(MatDialog)
 
@@ -60,13 +62,13 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
   loadingReadings = false
 
   meterColumnDefs: ColDef[] = [
-    { headerName: 'ID', field: 'id', width: 80 },
-    { headerName: 'Type', field: 'type', flex: 1 },
-    { headerName: 'Alias', field: 'alias', flex: 1 },
-    { headerName: 'Source', field: 'source', width: 130 },
-    { headerName: 'Connection Type', field: 'connection_type', width: 150 },
+    { headerName: this._transloco.translate('ID'), field: 'id', width: 80 },
+    { headerName: this._transloco.translate('Type'), field: 'type', flex: 1 },
+    { headerName: this._transloco.translate('Alias'), field: 'alias', flex: 1 },
+    { headerName: this._transloco.translate('Source'), field: 'source', width: 130 },
+    { headerName: this._transloco.translate('Connection Type'), field: 'connection_type', width: 150 },
     {
-      headerName: 'Property',
+      headerName: this._transloco.translate('Property'),
       field: 'property_display_field',
       flex: 1,
       cellRenderer: (params: { value: string; data: GroupMeter }) => {
@@ -74,9 +76,9 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
         return `<a data-action="navigate-property" class="text-primary-600 hover:underline cursor-pointer">${escapeHtml(params.value)}</a>`
       },
     },
-    { headerName: 'System', field: 'system_name', width: 130 },
+    { headerName: this._transloco.translate('System'), field: 'system_name', width: 130 },
     {
-      headerName: 'Connection',
+      headerName: this._transloco.translate('Connection'),
       field: 'service_name',
       width: 140,
       cellRenderer: (params: { value: string; data: GroupMeter }) => {
@@ -84,26 +86,30 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
         return `<a data-action="navigate-connection" class="text-primary-600 hover:underline cursor-pointer">${escapeHtml(params.value)}</a>`
       },
     },
-    { headerName: 'Virtual', field: 'is_virtual', width: 90 },
+    { headerName: this._transloco.translate('Virtual'), field: 'is_virtual', width: 90 },
     {
-      headerName: 'Actions',
+      headerName: this._transloco.translate('Actions'),
       field: 'actions',
       width: 180,
       sortable: false,
       filter: false,
       cellRenderer: () => {
+        const viewTitle = escapeHtml(this._transloco.translate('View Readings'))
+        const editTitle = escapeHtml(this._transloco.translate('Edit Meter Connection'))
+        const deleteTitle = escapeHtml(this._transloco.translate('Delete Meter'))
+        const uploadTitle = escapeHtml(this._transloco.translate('Upload Meter Readings'))
         return `<div class="flex items-center gap-1 h-full">
-          <button data-action="view-readings" class="cursor-pointer border-none bg-transparent p-1" title="View Readings">
-            <span class="material-icons text-primary-600" style="font-size:18px">bar_chart</span>
+          <button type="button" data-action="view-readings" class="cursor-pointer border-none bg-transparent p-1" title="${viewTitle}" aria-label="${viewTitle}">
+            <span class="material-icons text-primary-600" style="font-size:18px" aria-hidden="true">bar_chart</span>
           </button>
-          <button data-action="edit" class="cursor-pointer border-none bg-transparent p-1" title="Edit Meter Connection">
-            <span class="material-icons text-cyan-600" style="font-size:18px">edit</span>
+          <button type="button" data-action="edit" class="cursor-pointer border-none bg-transparent p-1" title="${editTitle}" aria-label="${editTitle}">
+            <span class="material-icons text-cyan-600" style="font-size:18px" aria-hidden="true">edit</span>
           </button>
-          <button data-action="delete" class="cursor-pointer border-none bg-transparent p-1" title="Delete Meter">
-            <span class="material-icons text-red-700" style="font-size:18px">delete</span>
+          <button type="button" data-action="delete" class="cursor-pointer border-none bg-transparent p-1" title="${deleteTitle}" aria-label="${deleteTitle}">
+            <span class="material-icons text-red-700" style="font-size:18px" aria-hidden="true">delete</span>
           </button>
-          <button data-action="add-readings" class="cursor-pointer border-none bg-transparent p-1" title="Upload Meter Readings">
-            <span class="material-icons text-primary-700" style="font-size:18px">add</span>
+          <button type="button" data-action="add-readings" class="cursor-pointer border-none bg-transparent p-1" title="${uploadTitle}" aria-label="${uploadTitle}">
+            <span class="material-icons text-primary-700" style="font-size:18px" aria-hidden="true">add</span>
           </button>
         </div>`
       },
@@ -167,9 +173,16 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
     this.loadingReadings = true
     this._groupsService.getMeterUsage(this.orgId, this.groupId, this.interval).subscribe({
       next: (data) => {
+        // The backend names reading columns with displayName and leaves the time columns unnamed
+        const timeColumnNames: Record<string, string> = {
+          end_time: this._transloco.translate('End Time'),
+          month: this._transloco.translate('Month'),
+          start_time: this._transloco.translate('Start Time'),
+          year: this._transloco.translate('Year'),
+        }
         this.allReadings = data.readings
         this.allReadingColumnDefs = data.column_defs.map((col) => ({
-          headerName: col.headerName ?? col.field,
+          headerName: timeColumnNames[col.field] ?? col.displayName ?? col.field,
           field: col.field,
           flex: 1,
           sortable: true,

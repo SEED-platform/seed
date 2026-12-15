@@ -1,6 +1,7 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
+import { TranslocoService } from '@jsverse/transloco'
 import { combineLatest, Subject, takeUntil } from 'rxjs'
 import type { Column, FacilitiesPlan } from '@seed/api'
 import { ColumnService, FacilitiesPlanService } from '@seed/api'
@@ -17,6 +18,7 @@ import { MaterialImports } from '@seed/materials'
 export class FacilitiesPlanSettingsComponent implements OnDestroy, OnInit {
   private _columnService = inject(ColumnService)
   private _facilitiesPlanService = inject(FacilitiesPlanService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   facilitiesPlans: FacilitiesPlan[] = []
@@ -90,7 +92,7 @@ export class FacilitiesPlanSettingsComponent implements OnDestroy, OnInit {
     this.selectedPlan = null
     this.isCreating = true
     this.form.reset({
-      name: 'New Facilities Plan',
+      name: this._transloco.translate('New Facilities Plan'),
       energy_running_sum_percentage: 0.8,
       compliance_cycle_year_column: null,
       include_in_total_denominator_column: null,

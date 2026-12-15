@@ -2,6 +2,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { take } from 'rxjs'
 import type { ColumnMappingProfile } from '@seed/api'
 import { ColumnMappingProfileService, InventoryService } from '@seed/api'
@@ -12,12 +13,13 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-export-building-sync-modal',
   templateUrl: './export-building-sync-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent],
+  imports: [AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class ExportBuildingSyncModalComponent implements OnInit {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)
   private _dialogRef = inject(MatDialogRef<ExportBuildingSyncModalComponent>)
   private _inventoryService = inject(InventoryService)
+  private _transloco = inject(TranslocoService)
 
   data = inject(MAT_DIALOG_DATA) as { orgId: number; viewId: number }
 
@@ -54,7 +56,7 @@ export class ExportBuildingSyncModalComponent implements OnInit {
           this.close()
         },
         error: () => {
-          this.errorMessage = 'Error downloading BuildingSync file.'
+          this.errorMessage = this._transloco.translate('Error downloading BuildingSync file.')
           this.downloading = false
         },
       })

@@ -23,7 +23,7 @@
               {{ $index + 1 }}
             </div>
             <mat-form-field class="flex-auto" subscriptSizing="fixed">
-              <mat-label>{{ t('Level') }} {{ $index + 1 }}</mat-label>
+              <mat-label>{{ t('Level {{level}}', { level: $index + 1 }) }}</mat-label>
               <input [formControlName]="$index" [readonly]="submitted" matInput autocomplete="off" />
               @if (control.hasError('duplicate')) {
                 <mat-error>{{ t('Name must be unique') }}</mat-error>
@@ -31,8 +31,8 @@
             </mat-form-field>
             @if (levels.length > 1 && !submitted) {
               <button
-                [attr.aria-label]="'Remove level' | transloco"
-                [matTooltip]="'Remove level' | transloco"
+                [attr.aria-label]="t('Remove level')"
+                [matTooltip]="t('Remove level')"
                 (click)="removeLevel($index)"
                 type="button"
                 mat-icon-button
@@ -58,13 +58,19 @@
           <ul class="my-0 list-disc pl-4">
             @if (instancesRemoved === 1) {
               <li>
-                {{ instancesRemoved }}
-                {{ t('access level instance will be removed, including all properties attached to that instance') }}
+                {{
+                  t('{{count}} access level instance will be removed, including all properties attached to that instance', {
+                    count: instancesRemoved,
+                  })
+                }}
               </li>
             } @else {
               <li>
-                {{ instancesRemoved }}
-                {{ t('access level instances will be removed, including all properties attached to those instances') }}
+                {{
+                  t('{{count}} access level instances will be removed, including all properties attached to those instances', {
+                    count: instancesRemoved,
+                  })
+                }}
               </li>
             }
           </ul>

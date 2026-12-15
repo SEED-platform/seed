@@ -5,6 +5,7 @@
   [pageRowCount]="rowData?.length ?? 0"
   [pagination]="pagination"
   [selectedViewIds]="selectedViewIds"
+  (columnsReset)="showAccessLevelColumns(showAccessLevelInstances)"
   (pageChange)="onPageChange($event)"
   (selectAllMatching)="selectAllMatching.emit()"
 >

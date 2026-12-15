@@ -27,8 +27,8 @@ export class InventoryGridControlsComponent implements OnChanges, OnDestroy, OnI
   @Input() pagination!: Pagination
   @Input() pageRowCount = 0
   @Input() selectedViewIds: number[]
-  // The page's settings which each save replaces
   @Input() userSettings: OrganizationUserSettings
+  @Output() columnsReset = new EventEmitter<void>()
   @Output() pageChange = new EventEmitter<number>()
   @Output() selectAllMatching = new EventEmitter<void>()
   private _changeDetectorRef = inject(ChangeDetectorRef)
@@ -141,8 +141,9 @@ export class InventoryGridControlsComponent implements OnChanges, OnDestroy, OnI
         take(1),
         tap(() => {
           this.gridApi.resetColumnState()
-          // Including sorts and pins restored on column defs, which resetColumnState keeps
-          this.gridApi.applyColumnState({ defaultState: { pinned: null, sort: null } })
+          // Including sorts restored on column defs, which resetColumnState keeps
+          this.gridApi.applyColumnState({ defaultState: { sort: null } })
+          this.columnsReset.emit()
           this.gridApi.refreshClientSideRowModel()
           this.gridApi.refreshCells({ force: true })
           this.gridApi.onSortChanged()

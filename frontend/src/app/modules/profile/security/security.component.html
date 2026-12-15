@@ -1,7 +1,7 @@
 <div class="flex-auto p-6 sm:p-10" *transloco="let t">
   <div class="max-w-2xl">
     <h2 class="mb-6 flex items-center text-center text-2xl">
-      <mat-icon class="mr-2 text-primary-900 dark:text-primary-300" svgIcon="fa-solid:lock"></mat-icon>Security
+      <mat-icon class="mr-2 text-primary-900 dark:text-primary-300" svgIcon="fa-solid:lock"></mat-icon>{{ t('Security') }}
     </h2>
 
     <form class="flex flex-col overflow-hidden rounded-2xl bg-card p-8 pb-4 shadow-sm" [formGroup]="passwordForm" (ngSubmit)="onSubmit()">
@@ -15,7 +15,13 @@
             autocomplete="current-password"
             matInput
           />
-          <button [attr.aria-label]="'Hide password'" [attr.aria-pressed]="hide()" (click)="clickEvent($event)" mat-icon-button matSuffix>
+          <button
+            [attr.aria-label]="t('Hide password')"
+            [attr.aria-pressed]="hide()"
+            (click)="clickEvent($event)"
+            mat-icon-button
+            matSuffix
+          >
             <mat-icon class="icon-size-5" [svgIcon]="hide() ? 'fa-solid:eye-slash' : 'fa-solid:eye'"></mat-icon>
           </button>
         </mat-form-field>
@@ -29,15 +35,21 @@
             autocomplete="new-password"
             matInput
           />
-          <button [attr.aria-label]="'Hide password'" [attr.aria-pressed]="hide()" (click)="clickEvent($event)" mat-icon-button matSuffix>
+          <button
+            [attr.aria-label]="t('Hide password')"
+            [attr.aria-pressed]="hide()"
+            (click)="clickEvent($event)"
+            mat-icon-button
+            matSuffix
+          >
             <mat-icon class="icon-size-5" [svgIcon]="hide() ? 'fa-solid:eye-slash' : 'fa-solid:eye'"></mat-icon>
           </button>
           @if (passwordForm.get('newPassword').hasError('required')) {
-            <mat-error>Password is required</mat-error>
+            <mat-error>{{ t('Password is required') }}</mat-error>
           } @else if (passwordForm.get('newPassword').hasError('minlength')) {
-            <mat-error>Password must be at least 8 characters</mat-error>
+            <mat-error>{{ t('Password must be at least 8 characters') }}</mat-error>
           } @else if (passwordForm.get('newPassword').hasError('pattern')) {
-            <mat-error>Passwords must contain an uppercase letter, a lowercase letter, and a number</mat-error>
+            <mat-error>{{ t('Passwords must contain an uppercase letter, a lowercase letter, and a number') }}</mat-error>
           }
         </mat-form-field>
       </div>
@@ -51,13 +63,19 @@
             autocomplete="new-password"
             matInput
           />
-          <button [attr.aria-label]="'Hide password'" [attr.aria-pressed]="hide()" (click)="clickEvent($event)" mat-icon-button matSuffix>
+          <button
+            [attr.aria-label]="t('Hide password')"
+            [attr.aria-pressed]="hide()"
+            (click)="clickEvent($event)"
+            mat-icon-button
+            matSuffix
+          >
             <mat-icon class="icon-size-5" [svgIcon]="hide() ? 'fa-solid:eye-slash' : 'fa-solid:eye'"></mat-icon>
           </button>
           @if (passwordForm.get('confirmNewPassword').hasError('required')) {
-            <mat-error>Password confirmation is required</mat-error>
+            <mat-error>{{ t('Password confirmation is required') }}</mat-error>
           } @else if (passwordForm.get('confirmNewPassword').hasError('mustMatch')) {
-            <mat-error>Passwords must match</mat-error>
+            <mat-error>{{ t('Passwords must match') }}</mat-error>
           }
         </mat-form-field>
       </div>

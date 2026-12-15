@@ -2,6 +2,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { RouterLink } from '@angular/router'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { combineLatest, finalize, forkJoin, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, Organization, SharedField, UsedColumn, UserAuth } from '@seed/api'
@@ -31,6 +32,7 @@ export class SharingComponent implements OnDestroy, OnInit {
   private _columnService = inject(ColumnService)
   private _organizationService = inject(OrganizationService)
   private _userService = inject(UserService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   // Every column defined for the org (Property + Tax Lot), used as the catalog for `addField()` —
@@ -114,7 +116,7 @@ export class SharingComponent implements OnDestroy, OnInit {
   }
 
   tableLabel(tableName: string): string {
-    return tableName === 'TaxLotState' ? 'Tax Lot' : 'Property'
+    return tableName === 'TaxLotState' ? this._transloco.translate('Tax Lot') : this._transloco.translate('Property')
   }
 
   // A plain `<a target="_blank">` to a same-origin URL gets redirected to same-tab navigation by

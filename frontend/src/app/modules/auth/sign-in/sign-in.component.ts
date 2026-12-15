@@ -3,7 +3,7 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
-import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import { Animations } from '@seed/animations'
 import { ConfigService } from '@seed/api'
@@ -22,7 +22,7 @@ const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes before t
   encapsulation: ViewEncapsulation.None,
   animations: Animations,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink, TranslocoDirective],
+  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink, TranslocoDirective],
 })
 export class AuthSignInComponent implements OnInit, OnDestroy {
   private _route = inject(ActivatedRoute)
@@ -31,6 +31,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
   private _formBuilder = inject(FormBuilder)
   private _router = inject(Router)
   private _termsOfServiceService = inject(TermsService)
+  private _transloco = inject(TranslocoService)
 
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -132,7 +133,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
         // Set the alert
         this.alert = {
           type: 'error',
-          message: error.status === 429 ? TOO_MANY_ATTEMPTS : 'Incorrect email or password',
+          message: this._transloco.translate(error.status === 429 ? TOO_MANY_ATTEMPTS : 'Incorrect email or password'),
         }
         this.showAlert = true
       },
@@ -160,7 +161,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
         this.otpForm.enable()
         this.alert = {
           type: 'error',
-          message: error.status === 429 ? TOO_MANY_ATTEMPTS : 'Invalid verification code',
+          message: this._transloco.translate(error.status === 429 ? TOO_MANY_ATTEMPTS : 'Invalid verification code'),
         }
         this.showAlert = true
       },
@@ -175,13 +176,13 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
       next: () => {
         this.alert = {
           type: 'success',
-          message: 'A new code has been sent to your email address.',
+          message: this._transloco.translate('A new code has been sent to your email address.'),
         }
         this.showAlert = true
       },
       error: (error: HttpErrorResponse) => {
         if (error.status !== 429) return
-        this.alert = { type: 'error', message: TOO_MANY_ATTEMPTS }
+        this.alert = { type: 'error', message: this._transloco.translate(TOO_MANY_ATTEMPTS) }
         this.showAlert = true
       },
     })

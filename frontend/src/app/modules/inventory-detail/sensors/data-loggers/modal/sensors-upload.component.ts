@@ -3,6 +3,7 @@ import type { OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import type { MatStepper } from '@angular/material/stepper'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { Subject, switchMap, takeUntil, tap } from 'rxjs'
@@ -19,7 +20,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-detail-sensors-upload',
   templateUrl: './sensors-upload.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, ProgressBarComponent],
+  imports: [AgGridAngular, CommonModule, MaterialImports, ProgressBarComponent, TranslocoDirective],
 })
 export class SensorsUploadModalComponent implements OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -28,6 +29,7 @@ export class SensorsUploadModalComponent implements OnDestroy {
   private _uploaderService = inject(UploaderService)
   private _sensorService = inject(SensorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   readonly allowedTypes = [
     'application/vnd.ms-excel', // .xls
@@ -56,12 +58,12 @@ export class SensorsUploadModalComponent implements OnDestroy {
   }
 
   columnDefs: ColDef[] = [
-    { field: 'display_name', headerName: 'Display Name' },
-    { field: 'type', headerName: 'Type' },
-    { field: 'location_description', headerName: 'Location Description' },
-    { field: 'units', headerName: 'Units' },
-    { field: 'column_name', headerName: 'Column Name' },
-    { field: 'description', headerName: 'Description' },
+    { field: 'display_name', headerName: this._transloco.translate('Display Name') },
+    { field: 'type', headerName: this._transloco.translate('Type') },
+    { field: 'location_description', headerName: this._transloco.translate('Location Description') },
+    { field: 'units', headerName: this._transloco.translate('Units') },
+    { field: 'column_name', headerName: this._transloco.translate('Column Name') },
+    { field: 'description', headerName: this._transloco.translate('Description') },
   ]
 
   data = inject(MAT_DIALOG_DATA) as {
@@ -105,7 +107,7 @@ export class SensorsUploadModalComponent implements OnDestroy {
     this.validFile = this.proposedImports.every((item) => item?.column_name)
     this.completed[2] = this.validFile
     if (!this.validFile) {
-      this._snackBar.alert('Invalid file format.')
+      this._snackBar.alert(this._transloco.translate('Invalid file format.'))
     }
   }
 
@@ -115,13 +117,13 @@ export class SensorsUploadModalComponent implements OnDestroy {
     const { orgId, viewId, cycleId } = this.data
 
     const failureFn = () => {
-      this._snackBar.alert('File Upload Failed')
+      this._snackBar.alert(this._transloco.translate('File Upload Failed'))
     }
 
     const successFn = () => {
       this.completed[3] = true
       this._sensorService.listSensors(orgId, viewId)
-      this._snackBar.success('Sensors uploaded successfully')
+      this._snackBar.success(this._transloco.translate('Sensors uploaded successfully'))
       this.importedSensors = this.progressBarObj.message as Sensor[]
       setTimeout(() => {
         this.stepper.next()

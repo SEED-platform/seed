@@ -28,6 +28,7 @@
         [profiles]="profiles"
         [selectedStateIds]="selectedStateIds"
         [selectedViewIds]="selectedViewIds"
+        [showAccessLevelInstances]="accessLevelsShown"
         [type]="type"
         (refreshInventory)="onRefreshInventory($event)"
         (selectedAll)="selectAllMatching()"
@@ -35,20 +36,25 @@
       ></seed-inventory-grid-actions>
 
       <!-- Cycles -->
-      <seed-inventory-grid-config-selector [items]="cycles" [selectedId]="cycleId" (selectionChange)="onCycleChange($event)" label="Cycle">
+      <seed-inventory-grid-config-selector
+        [items]="cycles"
+        [selectedId]="cycleId"
+        [label]="t('Cycle')"
+        (selectionChange)="onCycleChange($event)"
+      >
       </seed-inventory-grid-config-selector>
 
       <!-- Profiles -->
       <seed-inventory-grid-config-selector
         [items]="profiles"
         [selectedId]="profileId"
+        [label]="t('Profile')"
         (selectionChange)="onProfileChange($event)"
-        label="Profile"
       >
       </seed-inventory-grid-config-selector>
 
       <!-- Filter Groups -->
-      @if (gridApi) {
+      @if (gridApi && currentUser) {
         <seed-filter-group-selector
           [currentUser]="currentUser"
           [filters]="userSettings?.filters?.[type]"
@@ -100,6 +106,15 @@
         (selectionChanged)="onSelectionChanged()"
         (selectAllMatching)="selectAllMatching()"
       >
+        <!-- Access levels (rendered next to the reset grid icon) -->
+        @if (accessLevelColumnNames.length) {
+          <seed-access-levels-toggle
+            [names]="accessLevelColumnNames"
+            [shown]="accessLevelsShown"
+            (toggled)="onToggleAccessLevelInstances()"
+          ></seed-access-levels-toggle>
+        }
+
         <!-- Filter, label, and sort badges (rendered next to the reset grid icon) -->
         @if (gridApi && columnDefs) {
           <seed-inventory-filter-sort-chips

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
+import { TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { BbSalesforceConfig, Column, Label, Organization, SalesforceConfig, SalesforceMapping } from '@seed/api'
 import { BbSalesforceService, ColumnService, LabelService, OrganizationService, SalesforceService } from '@seed/api'
@@ -28,6 +29,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _dialog = inject(MatDialog)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   passwordHidden = true
   tokenHidden = true
   bbClientSecretHidden = true
@@ -212,9 +214,11 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
 
   resetUpdateDate(): void {
     this.salesforceConfig.last_update_date = null
-    this._salesforceService.update(this.organization.id, this.salesforceConfig, 'Reset Successful').subscribe((config) => {
-      this.salesforceConfig = config
-    })
+    this._salesforceService
+      .update(this.organization.id, this.salesforceConfig, this._transloco.translate('Reset Successful'))
+      .subscribe((config) => {
+        this.salesforceConfig = config
+      })
   }
 
   testConnection(): void {
@@ -227,7 +231,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
       },
       error: (error: { message?: string }) => {
         this.testConnectionStatus = 'error'
-        this.testConnectionMessage = error?.message || 'Connection failed'
+        this.testConnectionMessage = error?.message || this._transloco.translate('Connection failed')
       },
     })
   }
@@ -279,7 +283,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
   bbLogin(): void {
     this._bbSalesforceService.getLoginUrl(this.organization.id).subscribe((data) => {
       if (data.status === 'error') {
-        this._snackBar.alert(data.response || 'Cannot login to Salesforce')
+        this._snackBar.alert(data.response || this._transloco.translate('Cannot login to Salesforce'))
       } else if (data.url) {
         window.location.href = data.url
       }

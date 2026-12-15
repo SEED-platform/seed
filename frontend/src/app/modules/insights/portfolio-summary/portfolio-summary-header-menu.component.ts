@@ -3,6 +3,7 @@ import { Overlay } from '@angular/cdk/overlay'
 import { TemplatePortal } from '@angular/cdk/portal'
 import type { AfterViewInit, OnDestroy, TemplateRef } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild, ViewContainerRef } from '@angular/core'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { IHeaderAngularComp } from 'ag-grid-angular'
 import type { Column, GridApi, IHeaderParams } from 'ag-grid-community'
 import { Subject } from 'rxjs'
@@ -14,7 +15,7 @@ import { ConfigService } from '@seed/services'
   selector: 'seed-portfolio-summary-header-menu',
   templateUrl: './portfolio-summary-header-menu.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports],
+  imports: [MaterialImports, TranslocoDirective],
 })
 export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, AfterViewInit, OnDestroy {
   @ViewChild('menu') menuTemplate!: TemplateRef<unknown>
@@ -24,6 +25,7 @@ export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, 
   private _overlay = inject(Overlay)
   private _unsubscribeAll$ = new Subject<void>()
   private _vcr = inject(ViewContainerRef)
+  private _openedWithKeyboard = false
   column: Column<unknown>
   gridApi: GridApi
   overlayRef: OverlayRef
@@ -32,10 +34,17 @@ export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, 
   scheme: 'dark' | 'light'
   sortIcon = ''
 
+  get isOpen(): boolean {
+    return this.overlayRef?.hasAttached() ?? false
+  }
+
   agInit(params: IHeaderParams): void {
     this.params = params
     this.column = params.column
     this.gridApi = params.api
+    // ag-grid owns header focus, so listen on the header cell itself for the menu shortcut
+    params.eGridHeader.addEventListener('keydown', this._onHeaderKeyDown)
+    params.eGridHeader.setAttribute('aria-keyshortcuts', 'Alt+ArrowDown')
   }
 
   ngAfterViewInit(): void {
@@ -56,15 +65,36 @@ export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, 
   ngOnDestroy(): void {
     this._unsubscribeAll$.next()
     this._unsubscribeAll$.complete()
+    this.params?.eGridHeader.removeEventListener('keydown', this._onHeaderKeyDown)
     this.overlayRef?.dispose()
   }
 
-  toggleMenu(): void {
+  toggleMenu({ viaKeyboard = false }: { viaKeyboard?: boolean } = {}): void {
+    this._openedWithKeyboard = viaKeyboard
     if (this.overlayRef?.hasAttached()) {
       this.overlayRef.detach()
     } else {
       const portal = new TemplatePortal(this.menuTemplate, this._vcr)
       this.overlayRef?.attach(portal)
+      this._menuItems()[0]?.focus()
+    }
+  }
+
+  // Arrow keys move between items, Escape/Tab close the menu and return focus to the column header
+  onMenuKeyDown(event: KeyboardEvent): void {
+    const items = this._menuItems()
+    const current = items.indexOf(document.activeElement as HTMLButtonElement)
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      items[(current + step + items.length) % items.length]?.focus()
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault()
+      items[event.key === 'Home' ? 0 : items.length - 1]?.focus()
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault()
+      this._detach()
     }
   }
 
@@ -77,13 +107,15 @@ export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, 
   }
 
   pinCol(direction: 'left' | 'right' | null): void {
-    this.gridApi.setColumnsPinned([this.column], direction)
+    // Before pinning, which replaces this header (and its menu)
     this._detach()
+    this.gridApi.setColumnsPinned([this.column], direction)
   }
 
   hideCol(): void {
-    this.gridApi.setColumnsVisible([this.column], false)
+    // Before hiding, which removes this header (and its menu)
     this._detach()
+    this.gridApi.setColumnsVisible([this.column], false)
   }
 
   refresh(): boolean {
@@ -118,7 +150,24 @@ export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, 
       })
   }
 
+  // Returns focus to the column header when the menu was opened from the keyboard or holds focus
   private _detach(): void {
+    const restoreFocus = this._openedWithKeyboard || this.overlayRef.overlayElement?.contains(document.activeElement)
     this.overlayRef.detach()
+    if (restoreFocus) {
+      this.params.eGridHeader.focus()
+    }
+  }
+
+  private _onHeaderKeyDown = (event: KeyboardEvent) => {
+    if (event.altKey && event.key === 'ArrowDown') {
+      event.preventDefault()
+      event.stopPropagation()
+      this.toggleMenu({ viaKeyboard: true })
+    }
+  }
+
+  private _menuItems(): HTMLButtonElement[] {
+    return Array.from(this.overlayRef?.overlayElement?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])
   }
 }

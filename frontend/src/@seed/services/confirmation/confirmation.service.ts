@@ -1,51 +1,33 @@
 import { inject, Injectable } from '@angular/core'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
+import { TranslocoService } from '@jsverse/transloco'
 import type { ConfirmationConfig } from '@seed/services'
 import { ConfirmationDialogComponent } from './dialog'
 
 @Injectable({ providedIn: 'root' })
 export class ConfirmationService {
   private _matDialog: MatDialog = inject(MatDialog)
-  private _defaultConfig: ConfirmationConfig = {
-    title: 'Confirm action',
-    message: 'Are you sure you want to confirm this action?',
-    width: 'normal',
-    icon: {
-      show: true,
-      name: 'heroicons-outline:exclamation-triangle',
-      color: 'warn',
-    },
-    actions: {
-      confirm: {
-        show: true,
-        label: 'Confirm',
-        color: 'warn',
-      },
-      cancel: {
-        show: true,
-        label: 'Cancel',
-      },
-    },
-    dismissible: false,
-  }
+  private _transloco = inject(TranslocoService)
 
   open(config: ConfirmationConfig = {}): MatDialogRef<ConfirmationDialogComponent> {
+    const defaultConfig = this._getDefaultConfig()
+
     // Deep merge the user config with the default config
     const userConfig = {
-      ...this._defaultConfig,
+      ...defaultConfig,
       ...config,
       icon: {
-        ...this._defaultConfig.icon,
+        ...defaultConfig.icon,
         ...config.icon,
       },
       actions: {
         confirm: {
-          ...this._defaultConfig.actions.confirm,
+          ...defaultConfig.actions.confirm,
           ...config.actions?.confirm,
         },
         cancel: {
-          ...this._defaultConfig.actions.cancel,
+          ...defaultConfig.actions.cancel,
           ...config.actions?.cancel,
         },
       },
@@ -59,5 +41,31 @@ export class ConfirmationService {
       data: userConfig,
       panelClass: 'seed-confirmation-dialog-panel',
     })
+  }
+
+  // Built on each open so the default text uses the active language
+  private _getDefaultConfig(): ConfirmationConfig {
+    return {
+      title: this._transloco.translate('Confirm action'),
+      message: this._transloco.translate('Are you sure you want to confirm this action?'),
+      width: 'normal',
+      icon: {
+        show: true,
+        name: 'heroicons-outline:exclamation-triangle',
+        color: 'warn',
+      },
+      actions: {
+        confirm: {
+          show: true,
+          label: this._transloco.translate('Confirm'),
+          color: 'warn',
+        },
+        cancel: {
+          show: true,
+          label: this._transloco.translate('Cancel'),
+        },
+      },
+      dismissible: false,
+    }
   }
 }

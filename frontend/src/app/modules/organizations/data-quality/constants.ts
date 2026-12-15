@@ -1,3 +1,4 @@
+// The `value` labels below (except units) are English translation keys; templates render them with t()
 export const CONDITIONS = [
   { key: 'include', value: 'Must Contain' },
   { key: 'exclude', value: 'Must Not Contain' },

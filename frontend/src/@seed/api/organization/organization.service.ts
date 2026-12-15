@@ -1,13 +1,14 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, combineLatest, map, of, ReplaySubject, switchMap, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { naturalSort } from '../../utils'
-import { withAgentResult, withoutAgentResult } from '../agent/agent-result-store'
+import { withoutAgentResult } from '../agent/agent-result-store'
 import { InventoryService } from '../inventory'
 import type { ProgressResponse } from '../progress'
 import { UserService } from '../user'
@@ -49,11 +50,11 @@ export class OrganizationService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
 
   private _organizations = new ReplaySubject<BriefOrganization[]>(1)
   private _currentOrganization = new ReplaySubject<Organization>(1)
-  private _orgUserSettings = new ReplaySubject<OrganizationUserSettings>(1)
   private _organizationUsers = new ReplaySubject<OrganizationUser[]>(1)
   private _accessLevelTree = new ReplaySubject<AccessLevelTree>(1)
   private _accessLevelInstancesByDepth = new ReplaySubject<AccessLevelsByDepth>(1)
@@ -61,7 +62,6 @@ export class OrganizationService {
 
   organizations$ = this._organizations.asObservable()
   currentOrganization$ = this._currentOrganization.asObservable()
-  orgUserSettings$ = this._orgUserSettings.asObservable()
   organizationUsers$ = this._organizationUsers.asObservable()
   accessLevelTree$ = this._accessLevelTree.asObservable()
   accessLevelInstancesByDepth$ = this._accessLevelInstancesByDepth.asObservable()
@@ -102,7 +102,7 @@ export class OrganizationService {
       }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching organization')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching organization'))
       }),
     )
   }
@@ -115,7 +115,7 @@ export class OrganizationService {
     return this._httpClient.get<SharedFieldsResponse>(url).pipe(
       map((response) => response.public_fields),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching shared fields')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching shared fields'))
       }),
     )
   }
@@ -128,7 +128,7 @@ export class OrganizationService {
     return this._httpClient.get<QueryThresholdResponse>(url).pipe(
       map((response) => response.query_threshold),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching query threshold')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching query threshold'))
       }),
     )
   }
@@ -141,24 +141,20 @@ export class OrganizationService {
         this._organizationUsers.next(users)
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching organization users')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching organization users'))
       }),
     )
   }
 
   /**
-   * Saves the settings, without an inventory agent result's filters and sorts, which last only for the browser tab, and
-   * shares them with it
+   * Saves the settings, without an inventory agent result's filters and sorts, which last only for the browser tab
    */
   updateOrganizationUser(orgUserId: number, orgId: number, settings: Record<string, unknown>): Observable<OrganizationUserResponse> {
     const data = { settings: withoutAgentResult(orgUserId, settings as OrganizationUserSettings) }
     const url = `/api/v4/organization_users/${orgUserId}/?organization_id=${orgId}`
     return this._httpClient.put<OrganizationUserResponse>(url, data).pipe(
-      tap(({ data }) => {
-        this._orgUserSettings.next(withAgentResult(orgUserId, data.settings))
-      }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating organization user')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating organization user'))
       }),
     )
   }
@@ -175,7 +171,7 @@ export class OrganizationService {
         this._accessLevelInstancesByDepth.next(this._calculateAccessLevelInstancesByDepth(accessLevelTree.accessLevelTree))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching organization access level tree')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching organization access level tree'))
       }),
     )
   }
@@ -189,7 +185,7 @@ export class OrganizationService {
         this.getAccessLevelTree(organizationId).subscribe()
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error renaming access level instance')
+        return this._errorService.handleError(error, this._transloco.translate('Error renaming access level instance'))
       }),
     )
   }
@@ -210,7 +206,7 @@ export class OrganizationService {
         this._accessLevelInstancesByDepth.next(this._calculateAccessLevelInstancesByDepth(accessLevelTree.accessLevelTree))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error renaming access level instance')
+        return this._errorService.handleError(error, this._transloco.translate('Error renaming access level instance'))
       }),
     )
   }
@@ -224,7 +220,7 @@ export class OrganizationService {
         this.getAccessLevelTree(organizationId).subscribe()
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error renaming access level instance')
+        return this._errorService.handleError(error, this._transloco.translate('Error renaming access level instance'))
       }),
     )
   }
@@ -235,7 +231,7 @@ export class OrganizationService {
     return this._httpClient.post<FilterByViewsResponse>(url, data).pipe(
       map(({ access_level_instance_ids }) => access_level_instance_ids),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error filtering access levels by views')
+        return this._errorService.handleError(error, this._transloco.translate('Error filtering access levels by views'))
       }),
     )
   }
@@ -245,7 +241,7 @@ export class OrganizationService {
     return this._httpClient.get<CanDeleteInstanceResponse>(url).pipe(
       map(({ can_delete, reasons }) => (can_delete ? { canDelete: can_delete } : { canDelete: can_delete, reasons })),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching access level instance delete status')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching access level instance delete status'))
       }),
     )
   }
@@ -263,7 +259,7 @@ export class OrganizationService {
           this.getAccessLevelTree(organizationId).subscribe()
           return of(null)
         }
-        return this._errorService.handleError(error, 'Failed to delete Access Level Instance')
+        return this._errorService.handleError(error, this._transloco.translate('Failed to delete Access Level Instance'))
       }),
     )
   }
@@ -289,10 +285,10 @@ export class OrganizationService {
     const url = `/api/v3/organizations/${organizationId}/users/${userId}/remove/`
     return this._httpClient.delete(url).pipe(
       tap(() => {
-        this._snackBar.success('Member removed from organization')
+        this._snackBar.success(this._transloco.translate('Member removed from organization'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error removing member from organization')
+        return this._errorService.handleError(error, this._transloco.translate('Error removing member from organization'))
       }),
     )
   }
@@ -313,13 +309,13 @@ export class OrganizationService {
         this._userService.getCurrentUser().subscribe()
       }),
       map(() => {
-        this._snackBar.success('Organization Settings Updated')
+        this._snackBar.success(this._transloco.translate('Organization Settings Updated'))
         this.getById(org.id).subscribe((o) => {
           return of(o)
         })
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating organization settings')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating organization settings'))
       }),
     )
   }
@@ -328,7 +324,7 @@ export class OrganizationService {
     const url = `/api/v3/organizations/${orgId}/reset_all_passwords/`
     return this._httpClient.post(url, {}).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error resetting passwords')
+        return this._errorService.handleError(error, this._transloco.translate('Error resetting passwords'))
       }),
     )
   }
@@ -345,7 +341,7 @@ export class OrganizationService {
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching matching columns')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching matching columns'))
       }),
     )
   }
@@ -357,7 +353,10 @@ export class OrganizationService {
         const displayFieldKey = type === 'taxlots' ? org.taxlot_display_field : org.property_display_field
         // Check top-level state first, then extra_data (for extra data columns like "Nick Name")
         const displayField = (view.state[displayFieldKey] ?? view.state.extra_data?.[displayFieldKey]) as string
-        const defaultName = type === 'taxlots' ? `Tax Lot ${view.taxlot.id}` : `Property ${view.property.id}`
+        const defaultName
+          = type === 'taxlots'
+            ? this._transloco.translate('Tax Lot {{id}}', { id: view.taxlot.id })
+            : this._transloco.translate('Property {{id}}', { id: view.property.id })
         return displayField || defaultName
       }),
     )
@@ -368,7 +367,7 @@ export class OrganizationService {
     return this._httpClient.get<AdminOrganizationsResponse>(url).pipe(
       map(({ organizations }) => organizations.toSorted((a, b) => naturalSort(a.name, b.name))),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error fetching all organizations')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching all organizations'))
       }),
     )
   }
@@ -377,7 +376,7 @@ export class OrganizationService {
     const url = '/api/v3/organizations/'
     return this._httpClient.post<CreateOrganizationResponse>(url, { user_id: userId, organization_name: organizationName }).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating organization')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating organization'))
       }),
     )
   }
@@ -386,7 +385,7 @@ export class OrganizationService {
     const url = `/api/v3/organizations/${orgId}/`
     return this._httpClient.delete(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting organization')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting organization'))
       }),
     )
   }
@@ -395,7 +394,7 @@ export class OrganizationService {
     const url = `/api/v3/organizations/${orgId}/inventory/`
     return this._httpClient.delete<ProgressResponse>(url).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error deleting organization inventory')
+        return this._errorService.handleError(error, this._transloco.translate('Error deleting organization inventory'))
       }),
     )
   }
@@ -404,7 +403,7 @@ export class OrganizationService {
     const url = `/api/v3/organizations/${orgId}/users/${userId}/add/`
     return this._httpClient.put<AddUserToOrgResponse>(url, {}).pipe(
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error adding user to organization')
+        return this._errorService.handleError(error, this._transloco.translate('Error adding user to organization'))
       }),
     )
   }

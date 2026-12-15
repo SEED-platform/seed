@@ -2,6 +2,7 @@ import type { HttpErrorResponse } from '@angular/common/http'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoService } from '@jsverse/transloco'
 import { catchError, EMPTY, forkJoin, Subject, switchMap, tap } from 'rxjs'
 import { GeocodeService } from '@seed/api'
 import type { ConfidenceSummary, GeocodingColumns, InventoryConfidenceSummary } from '@seed/api/geocode/geocode.types'
@@ -19,6 +20,7 @@ import type { InventoryType } from 'app/modules/inventory/inventory.types'
 export class GeocodeModalComponent implements OnInit, OnDestroy {
   private _dialogRef = inject(MatDialogRef<GeocodeModalComponent>)
   private _geocodeService = inject(GeocodeService)
+  private _transloco = inject(TranslocoService)
   private _unsubscribeAll$ = new Subject<void>()
 
   confidenceSummary: ConfidenceSummary = {}
@@ -117,7 +119,7 @@ export class GeocodeModalComponent implements OnInit, OnDestroy {
           this.geocodeState = 'result'
         }),
         catchError((error: HttpErrorResponse) => {
-          const defaultMessage = 'An error occurred while geocoding.'
+          const defaultMessage = this._transloco.translate('An error occurred while geocoding.')
           this.geocodeState = 'fail'
           this.errorMessage = error.message ?? defaultMessage
           return EMPTY

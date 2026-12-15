@@ -65,9 +65,3 @@ export function withoutAgentResult<T extends OrganizationUserSettings>(orgUserId
   const result = recallAgentResult(orgUserId)
   return result ? withPropertiesList(settings, result.before) : settings
 }
-
-/** The settings to show: with the result's filters and sorts on the properties list, if one is shown */
-export function withAgentResult<T extends OrganizationUserSettings>(orgUserId: number, settings: T): T {
-  const result = recallAgentResult(orgUserId)
-  return result ? withPropertiesList(settings, result.shown) : settings
-}

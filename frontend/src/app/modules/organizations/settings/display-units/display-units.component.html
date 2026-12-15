@@ -62,7 +62,7 @@
                     <mat-label class="w-full">{{ t('Measurement Unit Display for Areas') }}</mat-label>
                     <mat-select formControlName="display_units_area">
                       @for (type of options.area; track type.value) {
-                        <mat-option [value]="type.value">{{ type.label }}</mat-option>
+                        <mat-option [value]="type.value">{{ t(type.label) }}</mat-option>
                       }
                     </mat-select>
                   </mat-form-field>
@@ -72,7 +72,7 @@
                     <mat-label class="w-full">{{ t('Number of Decimal Places to Display') }}</mat-label>
                     <mat-select formControlName="display_decimal_places">
                       @for (type of options.decimal; track type.value) {
-                        <mat-option [value]="type.value">{{ type.label }}</mat-option>
+                        <mat-option [value]="type.value">{{ t(type.label) }}</mat-option>
                       }
                     </mat-select>
                   </mat-form-field>
@@ -82,7 +82,7 @@
                     <mat-label class="w-full">{{ t('Thermal Conversion Assumption') }}</mat-label>
                     <mat-select formControlName="thermal_conversion_assumption">
                       @for (type of options.thermal_conversion; track type.value) {
-                        <mat-option [value]="type.value">{{ type.label }}</mat-option>
+                        <mat-option [value]="type.value">{{ t(type.label) }}</mat-option>
                       }
                     </mat-select>
                   </mat-form-field>
@@ -107,7 +107,7 @@
                 <div class="flex flex-col">
                   @for (field of energyMeterFields(); track field) {
                     <mat-form-field>
-                      <mat-label class="w-full">{{ field }}</mat-label>
+                      <mat-label class="w-full">{{ t(field) }}</mat-label>
                       <mat-select [formControlName]="field">
                         @for (unit of energyUnitsFor(field); track unit) {
                           <mat-option [value]="unit">{{ unit }}</mat-option>
@@ -129,7 +129,7 @@
                 <div class="flex flex-col">
                   @for (field of waterMeterFields(); track field) {
                     <mat-form-field>
-                      <mat-label class="w-full">{{ field }}</mat-label>
+                      <mat-label class="w-full">{{ t(field) }}</mat-label>
                       <mat-select [formControlName]="field">
                         @for (unit of waterUnitsFor(field); track unit) {
                           <mat-option [value]="unit">{{ unit }}</mat-option>

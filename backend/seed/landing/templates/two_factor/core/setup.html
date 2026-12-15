@@ -20,7 +20,7 @@
       <p>{% blocktrans trimmed %}To start using a token generator, please use your
           smartphone to scan the QR code below. For example, use Google
           Authenticator.{% endblocktrans %}</p>
-      <p><img src="{{ QR_URL }}" alt="QR Code" class="bg-white"/></p>
+      <p><img src="{{ QR_URL }}" alt="{% translate "QR Code" %}" class="bg-white"/></p>
       <p>{% blocktrans trimmed %}Alternatively you can use the following secret to
           setup TOTP in your authenticator or password manager manually.{% endblocktrans %}</p>
       <p>{% translate "TOTP Secret:" %} <a href="{{ otpauth_url }}">{{ secret_key }}</a></p>

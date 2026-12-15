@@ -2,7 +2,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import { TranslocoPipe } from '@jsverse/transloco'
+import { TranslocoService } from '@jsverse/transloco'
 import { map } from 'rxjs'
 import type { Column, ColumnMapping, ColumnMappingProfile } from '@seed/api'
 import { ColumnMappingProfileService } from '@seed/api'
@@ -14,11 +14,12 @@ import { SeedHeaderAutocompleteComponent } from './seed-header-autocomplete.comp
   selector: 'seed-column-mappings-create-modal',
   templateUrl: './create-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, MaterialImports, ReactiveFormsModule, SharedImports, SeedHeaderAutocompleteComponent],
+  imports: [MaterialImports, ReactiveFormsModule, SharedImports, SeedHeaderAutocompleteComponent],
 })
 export class CreateModalComponent implements OnInit {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)
   private _dialogRef = inject(MatDialogRef<CreateModalComponent>)
+  private _transloco = inject(TranslocoService)
   errorMessage: string
   inProgress = false
   profile: ColumnMappingProfile
@@ -124,8 +125,8 @@ export class CreateModalComponent implements OnInit {
     switch (col.data_type) {
       case 'area':
         return [
-          { id: 'ft**2', value: 'square feet' },
-          { id: 'm**2', value: 'square metres' },
+          { id: 'ft**2', value: this._transloco.translate('square feet') },
+          { id: 'm**2', value: this._transloco.translate('square metres') },
         ]
       case 'eui':
         return [

@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/
 import { FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import type { MatStepper } from '@angular/material/stepper'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { Subject, switchMap, takeUntil, tap } from 'rxjs'
@@ -20,7 +21,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-detail-green-button-upload-modal',
   templateUrl: './green-button-upload-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, FormsModule, MaterialImports, ProgressBarComponent, ReactiveFormsModule],
+  imports: [AgGridAngular, CommonModule, FormsModule, MaterialImports, ProgressBarComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class GreenButtonUploadModalComponent implements OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -28,6 +29,7 @@ export class GreenButtonUploadModalComponent implements OnDestroy {
   private _configService = inject(ConfigService)
   private _meterService = inject(MeterService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   private _uploaderService = inject(UploaderService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   allowedTypes = ['application/xml', 'text/xml']
@@ -62,19 +64,19 @@ export class GreenButtonUploadModalComponent implements OnDestroy {
 
   columnDefs: Record<string, ColDef[]> = {
     step2: [
-      { field: 'source_id', headerName: 'GreenButton UsagePoint' },
-      { field: 'type', headerName: 'Type' },
-      { field: 'incoming', headerName: 'Incoming' },
+      { field: 'source_id', headerName: this._transloco.translate('GreenButton UsagePoint') },
+      { field: 'type', headerName: this._transloco.translate('Type') },
+      { field: 'incoming', headerName: this._transloco.translate('Incoming') },
     ],
     step2Units: [
-      { field: 'parsed_type', headerName: 'Parsed Type' },
-      { field: 'parsed_unit', headerName: 'Parsed Unit' },
+      { field: 'parsed_type', headerName: this._transloco.translate('Parsed Type') },
+      { field: 'parsed_unit', headerName: this._transloco.translate('Parsed Unit') },
     ],
     step4: [
-      { field: 'source_id', headerName: 'GreenButton UsagePoint' },
-      { field: 'type', headerName: 'Type' },
-      { field: 'successfully_imported', headerName: 'Successfully Imported' },
-      { field: 'incoming', headerName: 'Incoming' },
+      { field: 'source_id', headerName: this._transloco.translate('GreenButton UsagePoint') },
+      { field: 'type', headerName: this._transloco.translate('Type') },
+      { field: 'successfully_imported', headerName: this._transloco.translate('Successfully Imported') },
+      { field: 'incoming', headerName: this._transloco.translate('Incoming') },
     ],
   }
 
@@ -112,14 +114,14 @@ export class GreenButtonUploadModalComponent implements OnDestroy {
     const { orgId, viewId, cycleId, interval, excludedIds } = this.data
 
     const failureFn = () => {
-      this._snackBar.alert('File Upload Failed')
+      this._snackBar.alert(this._transloco.translate('File Upload Failed'))
     }
 
     const successFn = () => {
       this.completed[3] = true
       this._meterService.list(orgId, viewId)
       this._meterService.listReadings(orgId, viewId, interval, excludedIds)
-      this._snackBar.success('Meter data uploaded successfully')
+      this._snackBar.success(this._transloco.translate('Meter data uploaded successfully'))
       this.importedData = this.progressBarObj.message as MeterImport[]
       setTimeout(() => {
         this.stepper.next()

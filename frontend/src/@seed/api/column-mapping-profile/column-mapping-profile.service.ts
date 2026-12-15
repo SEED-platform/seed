@@ -1,6 +1,7 @@
 import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, map, ReplaySubject, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -23,6 +24,7 @@ export class ColumnMappingProfileService {
   private _profiles = new ReplaySubject<ColumnMappingProfile[]>(1)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   profiles$ = this._profiles.asObservable()
 
@@ -46,7 +48,7 @@ export class ColumnMappingProfileService {
       }),
       catchError((error: HttpErrorResponse) => {
         // TODO need to figure out error handling
-        return this._errorService.handleError(error, 'Error fetching column mapping profiles')
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching column mapping profiles'))
       }),
     )
   }
@@ -58,7 +60,7 @@ export class ColumnMappingProfileService {
         return response.data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating profile'))
       }),
     )
   }
@@ -70,10 +72,10 @@ export class ColumnMappingProfileService {
         return response.data
       }),
       tap(() => {
-        this._snackBar.success('Profile updated successfully')
+        this._snackBar.success(this._transloco.translate('Profile updated successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error updating profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error updating profile'))
       }),
     )
   }
@@ -85,7 +87,7 @@ export class ColumnMappingProfileService {
         return response
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error removing profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error removing profile'))
       }),
     )
   }
@@ -94,10 +96,10 @@ export class ColumnMappingProfileService {
     const url = `/api/v3/column_mapping_profiles/?organization_id=${orgId}`
     return this._httpClient.post<ColumnMappingProfileUpdateResponse>(url, { ...profile }).pipe(
       tap(() => {
-        this._snackBar.success('Profile created successfully')
+        this._snackBar.success(this._transloco.translate('Profile created successfully'))
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error creating profile')
+        return this._errorService.handleError(error, this._transloco.translate('Error creating profile'))
       }),
     )
   }
@@ -109,7 +111,7 @@ export class ColumnMappingProfileService {
         return new Blob([response], { type: 'text/csv;charset: utf-8' })
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error retrieving csv')
+        return this._errorService.handleError(error, this._transloco.translate('Error retrieving csv'))
       }),
     )
   }
@@ -121,7 +123,7 @@ export class ColumnMappingProfileService {
         return response.data
       }),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, 'Error retrieving suggestions')
+        return this._errorService.handleError(error, this._transloco.translate('Error retrieving suggestions'))
       }),
     )
   }

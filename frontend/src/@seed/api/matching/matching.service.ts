@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { catchError, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
@@ -12,6 +13,7 @@ export class MatchingService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
 
   mergeInventory(orgId: number, viewIds: number[], type: InventoryType): Observable<MergingResponse> {
     const url = `/api/v3/${type}/merge/?organization_id=${orgId}`
@@ -19,10 +21,10 @@ export class MatchingService {
     const data = { [key]: viewIds }
     return this._httpClient.post<MergingResponse>(url, data).pipe(
       tap(() => {
-        this._snackBar.success('Successfully merged inventory')
+        this._snackBar.success(this._transloco.translate('Successfully merged inventory'))
       }),
       catchError(() => {
-        return this._errorService.handleError(null, 'Error merging inventory')
+        return this._errorService.handleError(null, this._transloco.translate('Error merging inventory'))
       }),
     )
   }

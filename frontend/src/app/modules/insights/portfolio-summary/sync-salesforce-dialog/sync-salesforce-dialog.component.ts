@@ -3,7 +3,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { take } from 'rxjs'
 import type { CycleGoal, SalesforceAnnualReport, SalesforceSummaryEntry, SalesforceSummaryResponse } from '@seed/api'
 import { GoalService } from '@seed/api'
@@ -40,6 +40,7 @@ export class SyncSalesforceDialogComponent implements OnInit {
   private _goalService = inject(GoalService)
   private _dialogRef = inject(MatDialogRef<SyncSalesforceDialogComponent>)
   private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   data = inject(MAT_DIALOG_DATA) as SyncSalesforceData
 
   isLoading = false
@@ -119,7 +120,7 @@ export class SyncSalesforceDialogComponent implements OnInit {
       .pipe(take(1))
       .subscribe({
         next: () => {
-          this._snackBar.success('Salesforce goal and current annual report updated successfully')
+          this._snackBar.success(this._transloco.translate('Salesforce goal and current annual report updated successfully'))
           this._loadSummary()
         },
         error: () => {
@@ -137,7 +138,7 @@ export class SyncSalesforceDialogComponent implements OnInit {
       .pipe(take(1))
       .subscribe({
         next: () => {
-          this._snackBar.success('Salesforce historical reports updated successfully')
+          this._snackBar.success(this._transloco.translate('Salesforce historical reports updated successfully'))
           this._loadSummary()
         },
         error: () => {

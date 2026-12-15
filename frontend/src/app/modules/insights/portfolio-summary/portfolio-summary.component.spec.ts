@@ -2,12 +2,14 @@ import { NO_ERRORS_SCHEMA } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
+import type { MatSelectChange } from '@angular/material/select'
 import { Router } from '@angular/router'
 import type { CellValueChangedEvent, GridApi, SelectionChangedEvent } from 'ag-grid-community'
-import { BehaviorSubject, of, ReplaySubject } from 'rxjs'
+import { BehaviorSubject, of, ReplaySubject, Subject } from 'rxjs'
 import type { Mock } from 'vitest'
 import type {
   Column,
+  CurrentUser,
   CycleGoal,
   Goal,
   GoalPagination,
@@ -28,6 +30,7 @@ import {
 } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { PortfolioSummaryComponent } from './portfolio-summary.component'
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
@@ -120,6 +123,8 @@ describe('PortfolioSummaryComponent', () => {
   let component: PortfolioSummaryComponent
   let fixture: ComponentFixture<PortfolioSummaryComponent>
 
+  let currentUser$: BehaviorSubject<CurrentUser>
+  let updateOrganizationUserSpy: Mock
   let orgSubject: ReplaySubject<Organization>
   let deploymentConfigSubject: BehaviorSubject<{ integrations: { salesforce: boolean; better: boolean } }>
   let goalsSubject: BehaviorSubject<Goal[]>
@@ -142,33 +147,62 @@ describe('PortfolioSummaryComponent', () => {
   let routerNavigateSpy: Mock
 
   beforeEach(async () => {
+    currentUser$ = new BehaviorSubject({ org_id: 2, org_user_id: 99, settings: { cycleId: 5 } } as CurrentUser)
+    updateOrganizationUserSpy = vi.fn().mockName('updateOrganizationUser').mockReturnValue(of({}))
     orgSubject = new ReplaySubject<Organization>(1)
     deploymentConfigSubject = new BehaviorSubject({ integrations: { salesforce: true, better: true } })
     goalsSubject = new BehaviorSubject<Goal[]>([])
     columnsSubject = new BehaviorSubject<Column[]>([])
 
     getPortfolioSummarySpy = vi.fn().mockName('getPortfolioSummary').mockReturnValue(of(mockPortfolioSummary))
-    getWeightedEUIsSpy = vi.fn().mockName('getWeightedEUIs').mockReturnValue(of({ status: 'success', results: mockWeightedEUIs }))
-    getCycleGoalsSpy = vi.fn().mockName('getCycleGoals').mockReturnValue(of([mockCycleGoal, mockOlderCycleGoal]))
+    getWeightedEUIsSpy = vi
+      .fn()
+      .mockName('getWeightedEUIs')
+      .mockReturnValue(of({ status: 'success', results: mockWeightedEUIs }))
+    getCycleGoalsSpy = vi
+      .fn()
+      .mockName('getCycleGoals')
+      .mockReturnValue(of([mockCycleGoal, mockOlderCycleGoal]))
     getPropertiesSpy = vi.fn().mockName('getProperties').mockReturnValue(of(mockPropertiesResponse))
-    getPropertyViewIdsSpy = vi.fn().mockName('getPropertyViewIds').mockReturnValue(of([201]))
+    getPropertyViewIdsSpy = vi
+      .fn()
+      .mockName('getPropertyViewIds')
+      .mockReturnValue(of([201]))
     deleteCycleGoalSpy = vi.fn().mockName('deleteCycleGoal').mockReturnValue(of({}))
-    editGoalSpy = vi.fn().mockName('editGoal').mockReturnValue(of({ ...mockGoal }))
+    editGoalSpy = vi
+      .fn()
+      .mockName('editGoal')
+      .mockReturnValue(of({ ...mockGoal }))
     updateGoalNoteSpy = vi.fn().mockName('updateGoalNote').mockReturnValue(of({}))
     updateHistoricalNoteSpy = vi.fn().mockName('updateHistoricalNote').mockReturnValue(of({}))
     listByCycleGoalSpy = vi.fn().mockName('listByCycleGoal').mockReturnValue(of([]))
-    verifyTokenSpy = vi.fn().mockName('verifyToken').mockReturnValue(of({ valid: true }))
-    getLoginUrlSpy = vi.fn().mockName('getLoginUrl').mockReturnValue(of({ url: 'http://sf.example.com' }))
+    verifyTokenSpy = vi
+      .fn()
+      .mockName('verifyToken')
+      .mockReturnValue(of({ valid: true }))
+    getLoginUrlSpy = vi
+      .fn()
+      .mockName('getLoginUrl')
+      .mockReturnValue(of({ url: 'http://sf.example.com' }))
     alertSpy = vi.fn().mockName('alert')
-    dialogOpenSpy = vi.fn().mockName('open').mockReturnValue({ afterClosed: () => of(null) })
+    dialogOpenSpy = vi
+      .fn()
+      .mockName('open')
+      .mockReturnValue({ afterClosed: () => of(null) })
     routerNavigateSpy = vi.fn().mockName('navigate').mockResolvedValue(true)
 
     await TestBed.configureTestingModule({
-      imports: [PortfolioSummaryComponent],
+      imports: [
+        PortfolioSummaryComponent,
+        getTranslocoTestingModule({
+          'Approved on {{timestamp}} by {{user}}': 'Approved on {{timestamp}} by {{user}}',
+          'Approved on {{timestamp}}': 'Approved on {{timestamp}}',
+        }),
+      ],
       providers: [
         {
           provide: OrganizationService,
-          useValue: { currentOrganization$: orgSubject.asObservable(), updateOrganizationUser: () => of({}) },
+          useValue: { currentOrganization$: orgSubject.asObservable(), updateOrganizationUser: updateOrganizationUserSpy },
         },
         {
           provide: GoalService,
@@ -195,7 +229,7 @@ describe('PortfolioSummaryComponent', () => {
             getLoginUrl: getLoginUrlSpy,
           },
         },
-        { provide: UserService, useValue: { currentUser$: of({ org_user_id: 99 }) } },
+        { provide: UserService, useValue: { currentUser$ } },
         { provide: MatDialog, useValue: { open: dialogOpenSpy } },
         { provide: Router, useValue: { navigate: routerNavigateSpy } },
         { provide: SnackBarService, useValue: { success: vi.fn().mockName('success'), alert: alertSpy } },
@@ -327,6 +361,61 @@ describe('PortfolioSummaryComponent', () => {
       expect(component.portfolioSummary).toEqual(mockPortfolioSummary) // repopulated
     })
 
+    it("should keep the goal in the app's copy of the user's settings, which other pages save", () => {
+      goalsSubject.next([mockGoal])
+      expect(currentUser$.value.settings).toEqual({ cycleId: 5, insights: { portfolioSummary: { goalId: mockGoal.id } } })
+    })
+
+    it("should only offer, select, and save the new organization's goals after switching organizations", () => {
+      const newGoals = [7, 8].map((id) => ({ ...mockGoal, id, organization: 3 }))
+      goalsSubject.next([mockGoal])
+      const { settings: previousSettings } = currentUser$.value
+      updateOrganizationUserSpy.mockClear()
+
+      // The user, the organization, and its goals load one after another, with the previous goals until then
+      currentUser$.next({ org_id: 3, org_user_id: 100, settings: { insights: { portfolioSummary: { goalId: 8 } } } } as CurrentUser)
+      orgSubject.next({ ...mockOrganization, id: 3 })
+      expect([component.goals, component.currentGoal]).toEqual([[], null])
+      component.selectGoal({ value: mockGoal.id } as MatSelectChange)
+      expect(updateOrganizationUserSpy).not.toHaveBeenCalled()
+
+      goalsSubject.next(newGoals)
+      expect(component.currentGoal.id).toBe(8)
+      component.selectGoal({ value: 7 } as MatSelectChange)
+
+      const { settings } = currentUser$.value
+      expect(settings).toEqual({ insights: { portfolioSummary: { goalId: 7 } } })
+      expect(updateOrganizationUserSpy).toHaveBeenLastCalledWith(100, 3, settings)
+      expect(previousSettings.insights.portfolioSummary.goalId).toBe(mockGoal.id)
+    })
+
+    it('should wait for the organization when switching back before the other goals load', () => {
+      goalsSubject.next([mockGoal])
+      const user = currentUser$.value
+      currentUser$.next({ org_id: 3, org_user_id: 100, settings: {} } as CurrentUser)
+      orgSubject.next({ ...mockOrganization, id: 3 })
+      updateOrganizationUserSpy.mockClear()
+
+      currentUser$.next(user)
+      expect(component.currentGoal).toBeNull()
+      expect(updateOrganizationUserSpy).not.toHaveBeenCalled()
+
+      orgSubject.next(mockOrganization)
+      goalsSubject.next([mockGoal])
+      expect(component.currentGoal.id).toBe(mockGoal.id)
+      expect(updateOrganizationUserSpy).toHaveBeenCalledExactlyOnceWith(99, 2, user.settings)
+    })
+
+    it('should keep the selected goal, without selecting it again, when the same user is refreshed', () => {
+      goalsSubject.next([mockGoal, { ...mockGoal, id: 7 }])
+      component.selectGoal({ value: 7 } as MatSelectChange)
+      updateOrganizationUserSpy.mockClear()
+      currentUser$.next({ ...currentUser$.value })
+
+      expect(component.currentGoal.id).toBe(7)
+      expect(updateOrganizationUserSpy).not.toHaveBeenCalled()
+    })
+
     it('should initialize the partner note form with the goal note text', () => {
       goalsSubject.next([mockGoal])
       expect(component.partnerNoteForm.value.text).toBe('Initial note')
@@ -388,6 +477,182 @@ describe('PortfolioSummaryComponent', () => {
     it('should populate goalProperties from the API response', () => {
       component.selectCycleGoal(mockCycleGoal)
       expect(component.goalProperties).toEqual([mockGoalProperty])
+    })
+  })
+
+  // ─── Slow responses ──────────────────────────────────────────────────────────
+
+  describe('slow responses', () => {
+    const otherGoal: Goal = { ...mockGoal, id: 7, partner_note: 'Other note' }
+
+    // The responses to a method's next calls, in order, for the test to send
+    const hold = (spy: Mock) => {
+      const responses: Subject<unknown>[] = []
+      spy.mockImplementation(() => {
+        const response$ = new Subject<unknown>()
+        responses.push(response$)
+        return response$
+      })
+      return responses
+    }
+    const select = (goal: Goal) => {
+      component.selectGoal({ value: goal.id } as MatSelectChange)
+    }
+    const labelOf = (propertyview: number) => ({ propertyview, goal: mockGoal.id }) as PropertyViewLabel
+
+    beforeEach(() => {
+      orgSubject.next(mockOrganization)
+      goalsSubject.next([mockGoal, otherGoal])
+    })
+
+    it("should keep the selected goal's chart, summary, and cycles when a previous goal's arrive", () => {
+      const weightedEUIs = hold(getWeightedEUIsSpy)
+      const cycleGoals = hold(getCycleGoalsSpy)
+      select(mockGoal)
+      select(otherGoal)
+      for (const i of [1, 0]) {
+        weightedEUIs[i].next({ results: [mockWeightedEUIs[i]] })
+        cycleGoals[i].next([[mockCycleGoal, mockOlderCycleGoal][i]])
+      }
+
+      expect(component.goalSummaryData).toEqual([mockWeightedEUIs[1]])
+      expect(component.currentGoal).toEqual({ ...otherGoal, cycle_goals: [mockOlderCycleGoal] })
+      expect(component.currentCycleGoal).toEqual(mockOlderCycleGoal)
+    })
+
+    it("should clear the previous goal's chart and summary until the selected goal's arrive", () => {
+      const destroy = vi.fn().mockName('Chart.destroy')
+      component.chart = { destroy } as unknown as typeof component.chart
+      hold(getWeightedEUIsSpy)
+      select(otherGoal)
+
+      expect(destroy).toHaveBeenCalledTimes(1)
+      expect([component.chart, component.goalSummaryData]).toEqual([null, []])
+    })
+
+    it("should keep the selected cycle's summary, properties, and labels when a previous cycle's arrive", () => {
+      const summaries = hold(getPortfolioSummarySpy)
+      const properties = hold(getPropertiesSpy)
+      // Each cycle's baseline labels, and then its current ones
+      const labels = hold(listByCycleGoalSpy)
+      component.selectCycleGoal(mockCycleGoal)
+      component.selectCycleGoal(mockOlderCycleGoal)
+      for (const i of [1, 0]) {
+        summaries[i].next({ ...mockPortfolioSummary, total_passing: i })
+        properties[i].next({ ...mockPropertiesResponse, properties: [{ ...mockGoalProperty, id: i }] })
+        labels[2 * i].next([labelOf(i)])
+        labels[2 * i + 1].next([labelOf(i)])
+      }
+
+      expect(component.portfolioSummary.total_passing).toBe(1)
+      expect(component.goalProperties.map(({ id }) => id)).toEqual([1])
+      expect([...component.baselineLabels.keys(), ...component.currentLabels.keys()]).toEqual([1, 1])
+    })
+
+    it("should keep the selected cycle's summary when a previous cycle's data quality checks refresh theirs", () => {
+      dialogOpenSpy.mockReturnValue({ afterClosed: () => of(true) })
+      const summaries = hold(getPortfolioSummarySpy)
+      component.runDataQualityChecks()
+      component.selectCycleGoal(mockOlderCycleGoal)
+      for (const i of [1, 0]) summaries[i].next({ ...mockPortfolioSummary, total_passing: i })
+
+      expect(component.portfolioSummary.total_passing).toBe(1)
+    })
+
+    it('should keep the latest page when a previous one arrives', () => {
+      const properties = hold(getPropertiesSpy)
+      component.changePage(2)
+      component.changePage(3)
+      for (const page of [3, 2]) properties[page - 2].next({ ...mockPropertiesResponse, pagination: { ...mockPagination, page } })
+
+      expect([component.propertyPage, component.propertiesPagination.page]).toEqual([3, 3])
+    })
+
+    it('should stay on the page shown when the latest one fails', () => {
+      const properties = hold(getPropertiesSpy)
+      component.changePage(2)
+      component.changePage(3)
+      properties[1].error(new Error('Bad Gateway'))
+      expect([component.propertyPage, component.propertiesPagination.page]).toEqual([1, 1])
+
+      component.changePage(2)
+      expect(getPropertiesSpy).toHaveBeenLastCalledWith(mockGoal.id, mockCycleGoal.id, mockOrganization.id, 2)
+    })
+
+    it('should keep a cycle selected while another is deleted', () => {
+      const deletions = hold(deleteCycleGoalSpy)
+      component.openDeleteCycleGoal()
+      component.selectCycleGoal(mockOlderCycleGoal)
+      getPortfolioSummarySpy.mockClear()
+      deletions[0].next({})
+
+      expect(component.currentGoal.cycle_goals).toEqual([mockOlderCycleGoal])
+      expect(component.currentCycleGoal).toBe(mockOlderCycleGoal)
+      // It isn't selected again
+      expect(getPortfolioSummarySpy).not.toHaveBeenCalled()
+    })
+
+    it('should keep a cycle selected while the cycles load after editing another', () => {
+      dialogOpenSpy.mockReturnValue({ afterClosed: () => of(mockCycleGoal) })
+      const cycleGoals = hold(getCycleGoalsSpy)
+      component.openEditCycleGoal()
+      component.selectCycleGoal(mockOlderCycleGoal)
+      cycleGoals[0].next([mockCycleGoal, mockOlderCycleGoal])
+
+      expect(component.currentCycleGoal).toBe(mockOlderCycleGoal)
+    })
+
+    it("should keep an edited cycle's summary when the one from before its edit arrives", () => {
+      const summaries = hold(getPortfolioSummarySpy)
+      component.selectCycleGoal(mockCycleGoal)
+      component.selectCycleGoal({ ...mockCycleGoal, current_cycle: mockOlderCycleGoal.current_cycle })
+      for (const i of [1, 0]) summaries[i].next({ ...mockPortfolioSummary, total_passing: i })
+
+      expect(component.portfolioSummary.total_passing).toBe(1)
+    })
+
+    it("should not leave the selected goal's note in edit mode when a previous goal's is still saving", () => {
+      hold(editGoalSpy)
+      component.setEditingPartnerNote(true)
+      component.savePartnerNote()
+      select(otherGoal)
+
+      expect(component.partnerNoteForm.disabled).toBe(true)
+    })
+
+    it.each([
+      { change: 'adding', open: () => { component.openAddCycle() } },
+      { change: 'editing', open: () => { component.openEditCycleGoal() } },
+    ])("should keep the selected goal's cycles when a previous goal's arrive after $change one", ({ open }) => {
+      dialogOpenSpy.mockReturnValue({ afterClosed: () => of(mockCycleGoal) })
+      const cycleGoals = hold(getCycleGoalsSpy)
+      open()
+      select(otherGoal)
+      cycleGoals[1].next([mockOlderCycleGoal])
+      cycleGoals[0].next([mockCycleGoal])
+
+      expect(component.currentGoal.cycle_goals).toEqual([mockOlderCycleGoal])
+      expect(component.currentCycleGoal).toEqual(mockOlderCycleGoal)
+    })
+
+    it.each([
+      { change: "saving a goal's note", spy: () => editGoalSpy, start: () => { component.savePartnerNote() } },
+      { change: "approving a goal's note", spy: () => editGoalSpy, start: () => { component.changePartnerNoteApproval(true) } },
+      { change: "deleting a goal's cycle", spy: () => deleteCycleGoalSpy, start: () => { component.openDeleteCycleGoal() } },
+    ])('should finish $change after another goal is selected, without changing that one', ({ spy, start }) => {
+      const changes = hold(spy())
+      start()
+      select(otherGoal)
+      component.selectCycleGoal(mockOlderCycleGoal)
+      component.setEditingPartnerNote(true)
+      const { currentGoal } = component
+      // Otherwise, the change would be canceled
+      expect(changes[0].observed).toBe(true)
+
+      changes[0].next({ ...mockGoal, partner_note: 'Saved note' })
+      expect(component.currentGoal).toBe(currentGoal)
+      expect(component.currentCycleGoal).toEqual(mockOlderCycleGoal)
+      expect(component.partnerNoteForm.enabled).toBe(true)
     })
   })
 
@@ -526,6 +791,21 @@ describe('PortfolioSummaryComponent', () => {
       component.currentGoal = null
       component.savePartnerNote()
       expect(editGoalSpy).not.toHaveBeenCalled()
+    })
+  })
+
+  // ─── changePartnerNoteApproval ───────────────────────────────────────────────
+
+  describe('changePartnerNoteApproval', () => {
+    it("should keep the goal's cycles, which the response doesn't have", () => {
+      orgSubject.next(mockOrganization)
+      goalsSubject.next([mockGoal])
+      const { cycle_goals, ...response } = mockGoal
+      editGoalSpy.mockReturnValue(of({ ...response, partner_note_approval: true }))
+      component.changePartnerNoteApproval(true)
+
+      expect(component.currentGoal.partner_note_approval).toBe(true)
+      expect(component.currentGoal.cycle_goals).toEqual(cycle_goals)
     })
   })
 
@@ -803,7 +1083,10 @@ describe('PortfolioSummaryComponent', () => {
       component.exportTable()
       const [blob] = vi.mocked(createObjectURL).mock.lastCall as [Blob]
       expect(await blob.text()).toBe(
-        ['"Cycle Name","Baseline?","EUI","Goal","Annual % Imp","Cumulative % Imp"', '"FY2024 ""Q4"", final","No","88.00","80","12","12"'].join('\n'),
+        [
+          '"Cycle Name","Baseline?","EUI","Goal","Annual % Imp","Cumulative % Imp"',
+          '"FY2024 ""Q4"", final","No","88.00","80","12","12"',
+        ].join('\n'),
       )
     })
   })

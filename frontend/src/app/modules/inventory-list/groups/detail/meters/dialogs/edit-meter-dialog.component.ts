@@ -2,6 +2,7 @@ import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { GroupMeterConfig, GroupService, GroupSystem } from '@seed/api'
 import { GroupsService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
@@ -25,7 +26,7 @@ export type EditMeterDialogData = {
   selector: 'seed-edit-meter-dialog',
   templateUrl: './edit-meter-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports],
+  imports: [FormsModule, MaterialImports, TranslocoDirective],
 })
 export class EditMeterDialogComponent implements OnInit {
   private _data = inject(MAT_DIALOG_DATA) as EditMeterDialogData

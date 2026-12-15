@@ -1,3 +1,4 @@
+import type { TranslocoService } from '@jsverse/transloco'
 import type { Rule, UnitSymbols } from '@seed/api'
 
 export class DataQualityUtils {
@@ -12,52 +13,66 @@ export class DataQualityUtils {
     'kBtu/m**2/year': 'kBtu/m²/yr',
   }
 
-  static getDisplayName(columnDisplayName: string, rule: Rule): string {
-    return `${columnDisplayName} ${this.getCriteria(rule)}`
+  static getDisplayName(columnDisplayName: string, rule: Rule, transloco: TranslocoService): string {
+    return `${columnDisplayName} ${this.getCriteria(rule, transloco)}`
   }
 
-  static getCriteria(rule: Rule): string {
+  static getCriteria(rule: Rule, transloco: TranslocoService): string {
     switch (rule.condition) {
       case 'not_null':
-        return 'if null'
+        return transloco.translate('if null')
       case 'required':
-        return 'if missing'
+        return transloco.translate('if missing')
       case 'include':
-        return `if it contains "${rule.text_match}"`
+        return transloco.translate('if it contains "{{text}}"', { text: rule.text_match })
       case 'exclude':
-        return `if it does not contain "${rule.text_match}"`
+        return transloco.translate('if it does not contain "{{text}}"', { text: rule.text_match })
       case 'range':
-        return this.getRangeText(rule)
+        return this.getRangeText(rule, transloco)
       default:
         return rule.condition
     }
   }
 
   /*
-   * builds a readable string for the range criteria
+   * builds a readable, translated string for the range criteria
    * ex: "if greater than [ 100 ] ft²"
    * ex: "if % change across cycles is less than [ 100 ] ft²"
    */
-  static getRangeText(rule: Rule): string {
+  static getRangeText(rule: Rule, transloco: TranslocoService): string {
     const { cross_cycle, min, max, data_type, severity, units } = rule
     const unitText = this._unitLookup[units as UnitSymbols] || ''
-    const cycleText = cross_cycle ? 'if % change across cycles is' : 'if'
-    const severityText = {
-      range: severity === 2 ? 'inside' : 'outside',
-      min: severity === 2 ? 'greater' : 'less',
-      max: severity === 2 ? 'less' : 'greater',
-    }
+    const valid = severity === 2
 
     if (min !== null && max !== null) {
-      const minText = data_type === 2 ? this.formatDate(min) : min.toLocaleString()
-      const maxText = data_type === 2 ? this.formatDate(max) : max.toLocaleString()
-      return `${cycleText} ${severityText.range} [ ${minText} ] and [ ${maxText} ] ${unitText}`
+      const params = {
+        min: data_type === 2 ? this.formatDate(min) : min.toLocaleString(),
+        max: data_type === 2 ? this.formatDate(max) : max.toLocaleString(),
+        units: unitText,
+      }
+      if (cross_cycle) {
+        return valid
+          ? transloco.translate('if % change across cycles is inside [ {{min}} ] and [ {{max}} ] {{units}}', params)
+          : transloco.translate('if % change across cycles is outside [ {{min}} ] and [ {{max}} ] {{units}}', params)
+      }
+      return valid
+        ? transloco.translate('if inside [ {{min}} ] and [ {{max}} ] {{units}}', params)
+        : transloco.translate('if outside [ {{min}} ] and [ {{max}} ] {{units}}', params)
     }
 
-    if (min !== null) return `${cycleText} ${severityText.min} than [ ${min.toLocaleString()} ] ${unitText}`
-    if (max !== null) return `${cycleText} ${severityText.max} than [ ${max.toLocaleString()} ] ${unitText}`
+    if (min === null && max === null) return ''
 
-    return ''
+    // A lone min reads "greater than" for a Valid rule and "less than" otherwise; a lone max is the reverse
+    const greater = min !== null ? valid : !valid
+    const params = { value: (min ?? max).toLocaleString(), units: unitText }
+    if (cross_cycle) {
+      return greater
+        ? transloco.translate('if % change across cycles is greater than [ {{value}} ] {{units}}', params)
+        : transloco.translate('if % change across cycles is less than [ {{value}} ] {{units}}', params)
+    }
+    return greater
+      ? transloco.translate('if greater than [ {{value}} ] {{units}}', params)
+      : transloco.translate('if less than [ {{value}} ] {{units}}', params)
   }
 
   static formatDate(dateYMD: number): string {
