@@ -147,7 +147,7 @@ describe('PortfolioSummaryComponent', () => {
   let routerNavigateSpy: Mock
 
   beforeEach(async () => {
-    currentUser$ = new BehaviorSubject({ org_user_id: 99, settings: { cycleId: 5 } } as CurrentUser)
+    currentUser$ = new BehaviorSubject({ org_id: 2, org_user_id: 99, settings: { cycleId: 5 } } as CurrentUser)
     updateOrganizationUserSpy = vi.fn().mockName('updateOrganizationUser').mockReturnValue(of({}))
     orgSubject = new ReplaySubject<Organization>(1)
     deploymentConfigSubject = new BehaviorSubject({ integrations: { salesforce: true, better: true } })
@@ -366,18 +366,54 @@ describe('PortfolioSummaryComponent', () => {
       expect(currentUser$.value.settings).toEqual({ cycleId: 5, insights: { portfolioSummary: { goalId: mockGoal.id } } })
     })
 
-    it("should save the goal in the new organization's settings after switching organizations", () => {
+    it("should only offer, select, and save the new organization's goals after switching organizations", () => {
+      const newGoals = [7, 8].map((id) => ({ ...mockGoal, id, organization: 3 }))
       goalsSubject.next([mockGoal])
       const { settings: previousSettings } = currentUser$.value
-      currentUser$.next({ org_user_id: 100, settings: {} } as CurrentUser)
-      orgSubject.next({ ...mockOrganization, id: 2 })
-      goalsSubject.next([{ ...mockGoal, id: 7 }])
+      updateOrganizationUserSpy.mockClear()
+
+      // The user, the organization, and its goals load one after another, with the previous goals until then
+      currentUser$.next({ org_id: 3, org_user_id: 100, settings: { insights: { portfolioSummary: { goalId: 8 } } } } as CurrentUser)
+      orgSubject.next({ ...mockOrganization, id: 3 })
+      expect([component.goals, component.currentGoal]).toEqual([[], null])
+      component.selectGoal({ value: mockGoal.id } as MatSelectChange)
+      expect(updateOrganizationUserSpy).not.toHaveBeenCalled()
+
+      goalsSubject.next(newGoals)
+      expect(component.currentGoal.id).toBe(8)
       component.selectGoal({ value: 7 } as MatSelectChange)
 
       const { settings } = currentUser$.value
       expect(settings).toEqual({ insights: { portfolioSummary: { goalId: 7 } } })
-      expect(updateOrganizationUserSpy).toHaveBeenLastCalledWith(100, 2, settings)
+      expect(updateOrganizationUserSpy).toHaveBeenLastCalledWith(100, 3, settings)
       expect(previousSettings.insights.portfolioSummary.goalId).toBe(mockGoal.id)
+    })
+
+    it('should wait for the organization when switching back before the other goals load', () => {
+      goalsSubject.next([mockGoal])
+      const user = currentUser$.value
+      currentUser$.next({ org_id: 3, org_user_id: 100, settings: {} } as CurrentUser)
+      orgSubject.next({ ...mockOrganization, id: 3 })
+      updateOrganizationUserSpy.mockClear()
+
+      currentUser$.next(user)
+      expect(component.currentGoal).toBeNull()
+      expect(updateOrganizationUserSpy).not.toHaveBeenCalled()
+
+      orgSubject.next(mockOrganization)
+      goalsSubject.next([mockGoal])
+      expect(component.currentGoal.id).toBe(mockGoal.id)
+      expect(updateOrganizationUserSpy).toHaveBeenCalledExactlyOnceWith(99, 2, user.settings)
+    })
+
+    it('should keep the selected goal, without selecting it again, when the same user is refreshed', () => {
+      goalsSubject.next([mockGoal, { ...mockGoal, id: 7 }])
+      component.selectGoal({ value: 7 } as MatSelectChange)
+      updateOrganizationUserSpy.mockClear()
+      currentUser$.next({ ...currentUser$.value })
+
+      expect(component.currentGoal.id).toBe(7)
+      expect(updateOrganizationUserSpy).not.toHaveBeenCalled()
     })
 
     it('should initialize the partner note form with the goal note text', () => {

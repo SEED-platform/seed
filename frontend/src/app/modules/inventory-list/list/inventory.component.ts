@@ -140,7 +140,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _labelService = inject(LabelService)
   private _userService = inject(UserService)
-  private readonly _accessLevelsToggled$ = new Subject<void>()
+  private readonly _accessLevelsToggled$ = new Subject<CurrentUser>()
   private readonly _unsubscribeAll$ = new Subject<void>()
   readonly tabs: InventoryType[] = ['properties', 'taxlots']
   readonly type = this._resolveType()
@@ -446,15 +446,18 @@ export class InventoryComponent implements OnDestroy, OnInit {
   }
 
   onToggleAccessLevelInstances() {
+    // The organization's settings haven't loaded yet, e.g., after switching
+    if (this.currentUser?.org_id !== this.orgId) return
+
     const hide = this.accessLevelsShown
     this.userSettings.hideAccessLevels = hide
     this.gridComponent?.showAccessLevelColumns(!hide)
-    this._accessLevelsToggled$.next()
+    this._accessLevelsToggled$.next(this.currentUser)
   }
 
-  // One save at a time, so that the last of several quick choices is the one saved last (even after leaving the page)
+  // One save at a time, so that the last of several quick choices is saved last, even after switching organizations or leaving
   saveToggledAccessLevels() {
-    this._accessLevelsToggled$.pipe(concatMap(() => this.updateOrgUserSettings().pipe(catchError(() => EMPTY)))).subscribe()
+    this._accessLevelsToggled$.pipe(concatMap((user) => this.updateOrgUserSettings(user).pipe(catchError(() => EMPTY)))).subscribe()
   }
 
   onSelectionChanged() {
@@ -512,8 +515,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycleId$.next(id)
   }
 
-  updateOrgUserSettings(): Observable<OrganizationUserResponse> {
-    return this._organizationService.updateOrganizationUser(this.orgUserId, this.orgId, this.userSettings)
+  updateOrgUserSettings({ org_id, org_user_id, settings } = this.currentUser): Observable<OrganizationUserResponse> {
+    return this._organizationService.updateOrganizationUser(org_user_id, org_id, settings)
   }
 
   onPageChange(page: number) {

@@ -275,7 +275,11 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         switchMap((currentUser) => {
           this._orgUserId = currentUser.org_user_id
           this._userSettings = currentUser.settings ?? {}
-          return this._goalService.goals$
+          if (this.currentGoal?.organization !== currentUser.org_id) this.currentGoal = null
+          // A switch changes the user, then the organization, and then its goals, so until then these are the previous goals
+          return this._goalService.goals$.pipe(
+            map((goals) => goals.filter(({ organization: id }) => id === currentUser.org_id && id === this.organization?.id)),
+          )
         }),
         takeUntil(this._unsubscribeAll$),
       )

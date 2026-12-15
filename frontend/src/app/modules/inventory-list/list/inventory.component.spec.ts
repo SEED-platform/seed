@@ -172,14 +172,15 @@ describe('InventoryComponent access levels', () => {
   beforeEach(() => {
     showAccessLevelColumns = vi.fn().mockName('InventoryGridComponent.showAccessLevelColumns')
     saves = []
+    const settings: OrganizationUserSettings = {}
     // Without Angular, which these handlers don't use
     component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
       accessLevelNames: ['Root', 'Campus', 'Building'],
+      currentUser: { org_id: 1, org_user_id: 9, settings },
       gridComponent: { showAccessLevelColumns },
       orgId: 1,
-      orgUserId: 9,
-      userSettings: {},
-      _accessLevelsToggled$: new Subject<void>(),
+      userSettings: settings,
+      _accessLevelsToggled$: new Subject<CurrentUser>(),
       _organizationService: {
         updateOrganizationUser: (orgUserId: number, orgId: number, { hideAccessLevels: hide }: OrganizationUserSettings) => {
           const response$ = new Subject<OrganizationUserResponse>()
@@ -223,6 +224,17 @@ describe('InventoryComponent access levels', () => {
 
     respond(0)
     expect(saves.map(({ hide }) => hide)).toEqual([true, false])
+  })
+
+  it("waits for the organization's settings", () => {
+    // After switching, until the new organization's load
+    component.orgId = 2
+    component.onToggleAccessLevelInstances()
+    component.currentUser = undefined
+    component.onToggleAccessLevelInstances()
+
+    expect(showAccessLevelColumns).not.toHaveBeenCalled()
+    expect(saves).toEqual([])
   })
 
   it('still saves the next choice after a failed save', () => {
@@ -365,6 +377,19 @@ describe('InventoryComponent saved settings', () => {
     const [{ url, settings }] = saves
     expect(url).toContain('/200/?organization_id=2')
     expect([settings.cycleId, settings.hideAccessLevels, settings.profile.list.properties]).toEqual([20, false, 2001])
+  })
+
+  it('saves a waiting choice for the organization it was made in, even after switching', () => {
+    loads[0].load()
+    component.onToggleAccessLevelInstances()
+    component.onToggleAccessLevelInstances()
+    switchTo(userOf(2, { hideAccessLevels: true }))
+    saves[0].respond()
+
+    expect(saves.map(({ url, settings }) => [url, settings.hideAccessLevels])).toEqual([
+      ['/api/v4/organization_users/100/?organization_id=1', true],
+      ['/api/v4/organization_users/100/?organization_id=1', false],
+    ])
   })
 
   it("clears the previous organization's filters from the grid, which keeps one on an access level of the same name", () => {
