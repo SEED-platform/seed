@@ -372,6 +372,10 @@ export class InventoryGridComponent implements OnChanges {
       field: 'labels',
       headerName: 'Labels',
       width: SHORTCUT_COLUMN_WIDTH,
+      // The collapsed width must be the minimum: ag-grid ignores a resize below the minimum, which defaults to 36, so the
+      // column would stay open when it is collapsed. It is also left out of auto-sizing, which would size it to its icon.
+      minWidth: SHORTCUT_COLUMN_WIDTH,
+      suppressAutoSize: true,
       filter: false,
       sortable: false,
       suppressMovable: true,
