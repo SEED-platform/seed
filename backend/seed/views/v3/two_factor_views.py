@@ -20,7 +20,7 @@ from seed.landing.models import SEEDUser as User
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
-from seed.utils.two_factor import generate_qr_code
+from seed.utils.two_factor import generate_qr_code, get_two_factor_device
 
 optional_org_id_field = AutoSchemaHelper.query_org_id_field(
     required=False, description="Organization ID (defaults to the user's default organization)"
@@ -89,8 +89,9 @@ class TwoFactorViewSet(viewsets.ViewSet, OrgMixin):
             return JsonResponse({"status": "error", "message": "2 Factor Authentication is required for your organization"})
 
         devices = list(devices_for_user(user))
-        email_active = bool(devices and isinstance(devices[0], EmailDevice))
-        token_active = bool(devices and isinstance(devices[0], TOTPDevice))
+        active_device = get_two_factor_device(user)
+        email_active = isinstance(active_device, EmailDevice)
+        token_active = isinstance(active_device, TOTPDevice)
         qr_code_img = None
 
         # token_active = type(devices[0]) == Token?
@@ -120,13 +121,13 @@ class TwoFactorViewSet(viewsets.ViewSet, OrgMixin):
                 }
             )
 
-        devices = list(devices_for_user(user))
+        active_device = get_two_factor_device(user)
 
         response = {
             "methods": {
-                "disabled": bool(not devices),
-                "email": bool(devices and isinstance(devices[0], EmailDevice)),
-                "token": bool(devices and isinstance(devices[0], TOTPDevice)),
+                "disabled": not active_device,
+                "email": isinstance(active_device, EmailDevice),
+                "token": isinstance(active_device, TOTPDevice),
             }
         }
         if qr_code_img:
@@ -155,9 +156,8 @@ class TwoFactorViewSet(viewsets.ViewSet, OrgMixin):
         if error:
             return error
 
-        devices = list(devices_for_user(user))
-        device = devices[0] if devices else None
-        if not device or not isinstance(device, EmailDevice):
+        device = get_two_factor_device(user)
+        if not isinstance(device, EmailDevice):
             return JsonResponse({"message": "Email two factor authentication not configured"})
 
         # django-otp waits for a cooldown between emails

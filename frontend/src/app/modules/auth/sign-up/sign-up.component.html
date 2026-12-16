@@ -62,14 +62,20 @@
 
     <!-- ToS -->
     <div class="mt-1.5 inline-flex w-full flex-col">
-      <mat-checkbox class="-ml-2" [class.mb-5]="!isTermsInvalid" color="primary" formControlName="terms">
-        <span>{{ t('I agree with the') }}&nbsp;</span>
-        <a
-          class="cursor-pointer text-primary-500 hover:underline focus:underline"
-          (click)="$event.preventDefault(); showTermsOfService()"
-          >{{ t('Data Terms') }}</a
+      <div class="flex flex-wrap items-center" [class.mb-5]="!isTermsInvalid">
+        <mat-checkbox class="-mx-2" aria-labelledby="terms-agreement terms-link" color="primary" formControlName="terms">
+          <span id="terms-agreement">{{ t('I agree with the') }}</span>
+        </mat-checkbox>
+        <!-- Outside the checkbox, whose label would also toggle it -->
+        <button
+          class="cursor-pointer text-left text-primary-500 hover:underline focus:underline"
+          id="terms-link"
+          (click)="showTermsOfService()"
+          type="button"
         >
-      </mat-checkbox>
+          {{ t('Data Terms') }}
+        </button>
+      </div>
       @if (isTermsInvalid) {
         <mat-error class="h-5 text-sm font-medium" @fadeInTop>{{ t('You must accept the Data Terms.') }}</mat-error>
       }
