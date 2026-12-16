@@ -13,12 +13,14 @@ from zipfile import ZipFile
 from zoneinfo import ZoneInfo
 
 import pytest
+import responses
 from django.db.models import Q
 from django.test import TestCase, override_settings
 from django.utils.timezone import make_aware
 from lxml import etree
 from quantityfield.units import ureg
 from requests import Response
+from responses import matchers
 
 from config.settings.common import BASE_DIR, TIME_ZONE
 from seed.analysis_pipelines.better.buildingsync import _build_better_input
@@ -1303,6 +1305,28 @@ class TestEeejPipeline(TestCase):
             },
         )
 
+    @responses.activate
+    def test_get_eeej_indicators_from_coordinates(self):
+        latitude, longitude = 39.7405, -105.0725
+        property_state = FakePropertyStateFactory(organization=self.org).get_property_state(
+            latitude=latitude, longitude=longitude, geocoding_confidence="High (P1AAA)"
+        )
+        property_view = FakePropertyViewFactory(organization=self.org, user=self.user).get_property_view(
+            cycle=self.cycle, state=property_state
+        )
+        responses.get(
+            "https://geocoding.geo.census.gov/geocoder/geographies/coordinates",
+            json={"result": {"geographies": {"Census Tracts": [{"GEOID": "08059011402"}]}}},
+            match=[matchers.query_param_matcher({"x": longitude, "y": latitude}, strict_match=False)],
+        )
+
+        loc_data_by_property_view, _errors_by_property_view_id = _get_data_for_census_tract_fetch([property_view.id], self.org, True)
+        results, errors_by_apv_id = _get_eeej_indicators([property_view], loc_data_by_property_view)
+        self.assertEqual(errors_by_apv_id, {})
+        self.assertEqual(results[property_view.id]["census_tract"], "08059011402")
+        self.assertEqual(results[property_view.id]["latitude"], latitude)
+        self.assertEqual(results[property_view.id]["longitude"], longitude)
+
     def test_get_eeej_indicators(self):
         # create one disadvantaged and one not
         # make sure addresses are real so we can get a real census tract fetched from the service
@@ -1325,7 +1349,11 @@ class TestEeejPipeline(TestCase):
         apv_ids = [self.property_view_dac.id, self.property_view_not_dac.id]
         apvs = [self.property_view_dac, self.property_view_not_dac]
         loc_data_by_property_view, _errors_by_property_view_id = _get_data_for_census_tract_fetch(apv_ids, self.org, True)
-        results, _errors_by_apv_id = _get_eeej_indicators(apvs, loc_data_by_property_view)
+        # the Census geocoder is a third-party service that occasionally times out
+        for _ in range(3):
+            results, errors_by_apv_id = _get_eeej_indicators(apvs, loc_data_by_property_view)
+            if not errors_by_apv_id:
+                break
         self.assertEqual(len(results), 2)
         # DAC
         self.assertEqual(results[self.property_view_dac.id]["census_tract"], "08059011402")

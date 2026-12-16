@@ -43,8 +43,6 @@ CENSUS_GEOCODER_URL_COORDS_STUB = (
 )
 TRACT_FIELDNAME = "analysis_census_tract"
 
-EJSCREEN_URL_STUB = 'https://ejscreen.epa.gov/mapper/EJscreen_SOE_report.aspx?namestr=&geometry={"spatialReference":{"wkid":4326},"x":LONG,"y":LAT}&distance=1&unit=9035&areatype=&areaid=&f=report'
-
 
 def _get_data_for_census_tract_fetch(property_view_ids, organization, can_create_columns):
     """Performs basic validation of the properties for running EEEJ and returns any errors
@@ -197,8 +195,8 @@ def _fetch_census_tract(pv_data):
             latitude = res["coordinates"]["y"]
         else:
             # keep original
-            longitude = pv_data["latitude"]
-            latitude = pv_data["longitude"]
+            longitude = pv_data["longitude"]
+            latitude = pv_data["latitude"]
     except Exception as e:
         logger.error(
             f"EEEJ Analysis: error processing results from CENSUS GEOCODER service for location: {pv_data['location']}, error: {e}"
@@ -295,35 +293,6 @@ def _get_eeej_indicators(analysis_property_views, loc_data_by_analysis_property_
         results[apv.id]["number_affordable_housing"] = len(properties)
 
     return results, errors_by_apv_id
-
-
-def _get_ejscreen_reports(results_by_apv, analysis_property_views):
-    """Create EJScreen Report URL from https://ejscreen.epa.gov/mapper/ejscreenapi1.html"""
-    errors_by_apv_id = {}
-    for apv in analysis_property_views:
-        try:
-            if apv.id not in results_by_apv or not results_by_apv[apv.id]["latitude"] or not results_by_apv[apv.id]["longitude"]:
-                # we cannot get report b/c we don't have lat/lng
-                if apv.id not in errors_by_apv_id:
-                    errors_by_apv_id[apv.id] = []
-                errors_by_apv_id[apv.id].append("Cannot retrieve EJ Screen report URL without latitude and longitude values")
-                continue
-
-            url = EJSCREEN_URL_STUB.replace("LONG", str(results_by_apv[apv.id]["longitude"])).replace(
-                "LAT", str(results_by_apv[apv.id]["latitude"])
-            )
-
-            if apv.id not in results_by_apv:
-                results_by_apv[apv.id] = {}
-            results_by_apv[apv.id]["ejscreen_report"] = url
-
-        except Exception as e:
-            if apv.id not in errors_by_apv_id:
-                errors_by_apv_id[apv.id] = []
-            errors_by_apv_id[apv.id].append(f"Unexpected error creating EJ SCREEN report URL: {e}")
-            continue
-
-    return results_by_apv, errors_by_apv_id
 
 
 def _log_errors(errors_by_apv_id, analysis_id):
@@ -486,11 +455,6 @@ def _run_analysis(self, loc_data_by_analysis_property_view, analysis_id):
     # log errors
     _log_errors(errors_by_apv_id, analysis_id)
 
-    # EJ SCREEN (builds on top of and appends to EEEJ results)
-    results, errors_by_apv_id = _get_ejscreen_reports(results, analysis_property_views)
-    # log errors again
-    _log_errors(errors_by_apv_id, analysis_id)
-
     # save results
     for analysis_property_view in analysis_property_views:
         if analysis_property_view.id not in results:
@@ -507,7 +471,6 @@ def _run_analysis(self, loc_data_by_analysis_property_view, analysis_id):
             "Low Income": results[analysis_property_view.id]["low_income"],
             "Share of Neighboring Disadvantaged Tracts": results[analysis_property_view.id]["share_neighbors_disadvantaged"],
             "Number of Affordable Housing Locations in Tract": results[analysis_property_view.id]["number_affordable_housing"],
-            "EJ Screen Report URL": results[analysis_property_view.id].get("ejscreen_report", None),
         }
 
         analysis_property_view.save()
