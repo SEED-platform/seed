@@ -120,7 +120,7 @@ class PropertyMeterReadingsExporter:
         }
         fields = {meter.id: self._build_column_def(meter, column_defs) for meter in self.meters}
 
-        pieces = MeterReading.objects.filter(meter_id__in=fields).monthly_usage(self.tz, per_reading=True)
+        pieces = MeterReading.objects.filter(meter_id__in=fields).monthly_usage(self.tz, per_reading=True) if fields else []
         for meter_id, _property_id, month, reading, _seconds in pieces:
             field_name, conversion_factor = fields[meter_id]
             month_key = month.strftime("%B %Y")

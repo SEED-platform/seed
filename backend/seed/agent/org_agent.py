@@ -473,7 +473,8 @@ class OrgAgent:
                     threshold = column_percentile(views, organization, target.column, percent)
                 if threshold is None:
                     raise PlanError(f"No building has a value for {target.label}, so I can't rank them.")
-                threshold = round(threshold, 2)
+                if not target.metric:
+                    threshold = round(threshold, 2)
                 op, value = (">=", threshold) if op == "top_percent" else ("<=", threshold)
                 side = "top" if condition.op == "top_percent" else "bottom"
                 what = "buildings with meter data" if target.metric else "buildings with a value"
