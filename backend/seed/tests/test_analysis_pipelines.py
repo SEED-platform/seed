@@ -1349,11 +1349,11 @@ class TestEeejPipeline(TestCase):
         apv_ids = [self.property_view_dac.id, self.property_view_not_dac.id]
         apvs = [self.property_view_dac, self.property_view_not_dac]
         loc_data_by_property_view, _errors_by_property_view_id = _get_data_for_census_tract_fetch(apv_ids, self.org, True)
-        # the Census geocoder is a third-party service that occasionally times out
+        # the Census geocoder is a third-party service that occasionally times out, so retry any property without results
+        results = {}
         for _ in range(3):
-            results, errors_by_apv_id = _get_eeej_indicators(apvs, loc_data_by_property_view)
-            if not errors_by_apv_id:
-                break
+            missing_apvs = [apv for apv in apvs if apv.id not in results]
+            results |= _get_eeej_indicators(missing_apvs, loc_data_by_property_view)[0]
         self.assertEqual(len(results), 2)
         # DAC
         self.assertEqual(results[self.property_view_dac.id]["census_tract"], "08059011402")
