@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http'
 import { NO_ERRORS_SCHEMA } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
+import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { of, throwError } from 'rxjs'
 import type { Mock } from 'vitest'
@@ -15,7 +16,7 @@ describe('AuthSignInComponent Data Terms', () => {
   it('opens from a button that does not toggle the checkbox', () => {
     const showTermsOfService = vi.fn().mockName('showTermsOfService')
     TestBed.configureTestingModule({
-      imports: [AuthSignInComponent, getTranslocoTestingModule()],
+      imports: [AuthSignInComponent, MatIconTestingModule, getTranslocoTestingModule()],
       providers: [
         { provide: ActivatedRoute, useValue: {} },
         { provide: Router, useValue: {} },
