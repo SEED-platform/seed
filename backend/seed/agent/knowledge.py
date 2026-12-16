@@ -21,7 +21,17 @@ from typing import Any
 
 from django.conf import settings
 
-from seed.agent.documents import Piece, UnreadableDocumentError, chunk_text, copy_chunks, embed_pending, index_chunks, read_docx, read_pdf
+from seed.agent.documents import (
+    Piece,
+    UnreadableDocumentError,
+    chunk_text,
+    copy_chunks,
+    embed_pending,
+    finish_read,
+    index_chunks,
+    read_docx,
+    read_pdf,
+)
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.status import STATUS_INDEXED, state
@@ -311,6 +321,7 @@ def index_source(source: AgentKnowledgeSource, llm: LanguageModel | None = None)
         except AgentLLMError as exc:
             logger.warning("Embedding SEED Agent source %s failed: %s", source.pk, exc)
         finally:
+            finish_read(source)
             meter.record()
     if status == STATUS_INDEXED and version != source.default_version:
         source.default_version = version

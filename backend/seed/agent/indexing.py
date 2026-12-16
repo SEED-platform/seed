@@ -26,12 +26,9 @@ MODES = (PENDING, ALL)
 SUPPORTED_FILE_TYPES = (InventoryDocument.PDF, InventoryDocument.DOCX, InventoryDocument.OSM, InventoryDocument.IDF)
 
 
-def _waiting() -> Q:
-    return Q(index_requested_at__isnull=False, index_error="") & (Q(indexed_at__isnull=True) | Q(indexed_at__lt=F("index_requested_at")))
-
-
 def _in_flight() -> Q:
-    return _waiting() & Q(index_requested_at__gte=timezone.now() - stuck_after())
+    """Asked for and not yet over, embedding included (a read clears `index_requested_at` when it ends), unless it was lost"""
+    return Q(index_requested_at__gte=timezone.now() - stuck_after(), index_error="")
 
 
 def _unread() -> Q:

@@ -994,6 +994,47 @@ describe('InventoryComponent agent result', () => {
       expect(comeBack().filters).toEqual(previousFilters)
     })
 
+    describe("on a group's page", () => {
+      // The app's copy of the user's settings still has the filters and sorts of the result shown by the list
+      const resultSettings = () => ({ filters: { properties: structuredClone(filterModel) }, sorts: { properties: ['-site_eui_1'] } })
+
+      it("shows the user's own filters, without the portfolio's result or its records", () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+
+        const group = comeBack({ groupId: 9, userSettings: resultSettings() })
+        expect(group.agentViewIds).toBeNull()
+        expect(group.agentResultShown).toBe(false)
+        expect(group.filters).toEqual(previousFilters)
+        expect(group.sorts).toEqual(['city_2'])
+        expect(group.currentUser.settings).toBe(group.userSettings)
+      })
+
+      it("leaves the portfolio's result for its list, even after the group's page changes the cycle", () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+
+        const group = comeBack({
+          groupId: 9,
+          userSettings: resultSettings(),
+          cycles: [{ id: 3 }],
+          cycleId$: new Subject<number>(),
+          _fetchAppliedLabels: () => undefined,
+        })
+        group.onCycleChange(3)
+
+        const list = comeBack({ userSettings: group.userSettings })
+        expect(list.agentViewIds).toEqual([4, 5, 6])
+        expect(list.filters).toEqual(filterModel)
+        expect(list.sorts).toEqual(['-site_eui_1'])
+      })
+
+      it("keeps the group's settings as they are when there is no result", () => {
+        const group = comeBack({ groupId: 9 })
+
+        expect(group.agentViewIds).toBeNull()
+        expect(group.filters).toEqual(previousFilters)
+      })
+    })
+
     describe('when the list loads', () => {
       const load = (cycleId: number) => {
         const returned = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {

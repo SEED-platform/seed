@@ -7,11 +7,13 @@ import io
 from datetime import timedelta
 from unittest import mock
 
+import numpy as np
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.test import override_settings
 from django.utils import timezone
 
+from seed.agent.documents import index_document
 from seed.agent.indexing import ALL, PENDING, documents_to_read, queue_documents, sources_to_read
 from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, STATUS_PENDING, state, stuck_after
 from seed.agent.tasks import index_inventory_document, index_knowledge_source
@@ -79,6 +81,50 @@ class IndexingTests(AccessLevelBaseTestCase):
         self.assertEqual(state(self.failed), (STATUS_PENDING, ""))
         # being read now, so not queued twice
         self.assertNotIn(self.failed.pk, self.ids(documents_to_read(ALL, organization=self.org)))
+
+    def embedder(self, during):
+        """A model server whose embeddings run `during()`, as a large manual's take minutes"""
+
+        def embed(texts, *, query=False):
+            during()
+            return np.zeros((len(texts), 4))
+
+        return mock.Mock(has_semantic_search=True, embedding_id="test:embed", embed=embed)
+
+    def test_a_read_is_not_queued_again_until_its_passages_are_embedded(self):
+        with mock.patch("seed.agent.tasks.run_in_background"):
+            queue_documents([self.unread.pk])
+        self.unread.refresh_from_db()
+        seen = {}
+
+        def during():
+            document = InventoryDocument.objects.get(pk=self.unread.pk)
+            seen["state"] = state(document)
+            seen["to_read"] = self.ids(documents_to_read(ALL, organization=self.org))
+
+        index_document(self.unread, self.embedder(during))
+
+        # keyword search can use the passages already, but another reindex leaves the document to the job that is embedding it
+        self.assertEqual(seen["state"], (STATUS_INDEXED, ""))
+        self.assertNotIn(self.unread.pk, seen["to_read"])
+        self.unread.refresh_from_db()
+        self.assertIsNone(self.unread.index_requested_at)
+        self.assertIn(self.unread.pk, self.ids(documents_to_read(ALL, organization=self.org)))
+
+    def test_a_read_asked_for_while_embedding_is_not_ended_by_the_one_before_it(self):
+        with mock.patch("seed.agent.tasks.run_in_background"):
+            queue_documents([self.unread.pk])
+        self.unread.refresh_from_db()
+        asked = []
+
+        def during():
+            asked.append(timezone.now())
+            InventoryDocument.objects.filter(pk=self.unread.pk).update(index_requested_at=asked[-1])
+
+        index_document(self.unread, self.embedder(during))
+
+        self.unread.refresh_from_db()
+        self.assertEqual(self.unread.index_requested_at, asked[0])
 
     def test_the_command_queues_what_is_pending(self):
         out = io.StringIO()

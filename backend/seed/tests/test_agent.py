@@ -731,6 +731,15 @@ class OrgAgentTests(AccessLevelBaseTestCase):
         _, by_type = self.ask({"conditions": [{"field": "winter_energy", "op": ">", "value": 8500}]})
         self.assertEqual(by_type["result"][0]["view_ids"], [self.views["Beta Plaza"].id])
 
+    def test_a_percentile_of_energy_use_keeps_the_buildings_it_ranks(self):
+        # 100.006 kBtu, which rounded to 100.01 (or, for the bottom, to 100.00) would be left out of its own ranking
+        self.add_readings("Alpha Tower", monthly(2023, {6: 33.3353, 7: 33.3353, 8: 33.3354}))
+
+        for op in ("top_percent", "bottom_percent"):
+            with self.subTest(op=op):
+                _, by_type = self.ask({"conditions": [{"field": "summer_energy", "op": op, "value": 10}]})
+                self.assertEqual(by_type["result"][0]["view_ids"], [self.views["Alpha Tower"].id])
+
     def test_the_answer_says_what_the_energy_use_assumes(self):
         for name in ("Alpha Tower", "Beta Plaza"):
             self.add_readings(name, monthly(2023, {6: 500, 7: 500, 8: 500}))

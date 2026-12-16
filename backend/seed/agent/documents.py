@@ -125,12 +125,10 @@ def read_docx(handle) -> list[tuple[str, int | None]]:
                 pages[-1].append(text)
         elif block.tag == f"{_W}tbl":
             for row in block.iter(f"{_W}tr"):
-                cells = [" ".join(_docx_text(paragraph) for paragraph in cell.iter(f"{_W}p")) for cell in row.iter(f"{_W}tc")]
-                # A row is one line, so a page that breaks within it starts the row's page only if the break comes before its text
-                first = next(row.iter(f"{_W}p"), None)
-                if first is not None and _page_pieces(first)[0][0] and pages[-1]:
-                    pages.append([])
-                pages[-1].append(" | ".join(cell.strip() for cell in cells))
+                for starts_page, text in _row_pieces(row):
+                    if starts_page and pages[-1]:
+                        pages.append([])
+                    pages[-1].append(text)
     texts = ["\n".join(line for line in lines if line.strip()) for lines in pages]
     if len(texts) == 1:
         return [(texts[0], None)]
@@ -167,8 +165,24 @@ def _page_pieces(paragraph) -> list[tuple[bool, str]]:
     return [(begin, "".join(texts)) for begin, texts in zip(begins, parts, strict=True)]
 
 
-def _docx_text(paragraph) -> str:
-    return "".join(text for _, text in _page_pieces(paragraph))
+def _row_pieces(row) -> list[tuple[bool, str]]:
+    """
+    (begins a page, text) of the parts of a table row that fall on different pages: a line "cell | cell" for each page, the
+    text after a page break (in any of its cells) being on the next one
+    """
+    begins = [False]
+    pages: list[list[str]] = [[]]  # the text each cell has on each page of the row
+    for cell in row.iter(f"{_W}tc"):
+        pages[-1].append("")
+        for paragraph in cell.iter(f"{_W}p"):
+            for begin, text in _page_pieces(paragraph):
+                if begin and any(cell_text.strip() for cell_text in pages[-1]):
+                    begins.append(True)
+                    pages.append([""])
+                elif begin:
+                    begins[-1] = True
+                pages[-1][-1] = f"{pages[-1][-1]} {text}" if pages[-1][-1] else text
+    return [(begin, " | ".join(cell_text.strip() for cell_text in cells)) for begin, cells in zip(begins, pages, strict=True)]
 
 
 def read_pages(document: InventoryDocument) -> list[tuple[str, int | None]]:
@@ -308,6 +322,7 @@ def index_chunks(
     except AgentLLMError as exc:
         logger.warning("Embedding SEED Agent %s %s failed: %s", kind, owner.pk, exc)
     finally:
+        finish_read(owner)
         meter.record()
     return STATUS_INDEXED
 
@@ -344,6 +359,7 @@ def index_building_file(building_file: BuildingFile, llm: LanguageModel | None =
     except AgentLLMError as exc:
         logger.warning("Embedding SEED Agent file %s failed: %s", building_file.pk, exc)
     finally:
+        finish_read(building_file)
         meter.record()
     return STATUS_INDEXED
 
@@ -384,6 +400,18 @@ def copy_chunks(owner, twin) -> None:
                 batch = []
         chunk_model.objects.bulk_create(batch)
         _save(owner, error="")
+
+
+def finish_read(owner) -> None:
+    """
+    End the read the owner was asked for. Its passages are searchable (`indexed_at`) as soon as they are stored, but it stays
+    marked as requested until embedding ends, so that another reindex does not queue it again meanwhile. A read asked for
+    since keeps its mark.
+    """
+    if owner.index_requested_at is not None:
+        ended = type(owner).objects.filter(pk=owner.pk, index_requested_at=owner.index_requested_at).update(index_requested_at=None)
+        if ended:
+            owner.index_requested_at = None
 
 
 def mark_failed(owner, error: str) -> None:

@@ -21,7 +21,17 @@ import {
   takeUntil,
   tap,
 } from 'rxjs'
-import type { AgentResult, Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings, StoredAgentResult } from '@seed/api'
+import type {
+  AgentFiltersSorts,
+  AgentResult,
+  Column,
+  CurrentUser,
+  Cycle,
+  Label,
+  OrganizationUserResponse,
+  OrganizationUserSettings,
+  StoredAgentResult,
+} from '@seed/api'
 import {
   agentFeatureOn,
   AgentService,
@@ -687,19 +697,25 @@ export class InventoryComponent implements OnDestroy, OnInit {
 
   /*
    * Shows the agent result the user left the list with (only properties have them): its filters and sorts, and its
-   * records if it was for this cycle
+   * records if it was for this cycle. A group's page is not the portfolio's, so it shows the user's own filters and sorts
+   * from before the result, which it leaves for the portfolio's list.
    */
   restoreAgentResult(): void {
-    this._agentResult = this.type === 'properties' && this.orgUserId ? recallAgentResult(this.orgUserId) : null
-    if (!this._agentResult) {
+    const stored = this.type === 'properties' && this.orgUserId ? recallAgentResult(this.orgUserId) : null
+    if (this.groupId) {
+      this._agentResult = null
+      this.agentViewIds = null
+      if (stored) this._replaceSettings(this._propertiesListSettings(stored.before))
+      return
+    }
+
+    this._agentResult = stored
+    if (!stored) {
       this.agentViewIds = null
       return
     }
-    const { shown, viewIds, cycleId } = this._agentResult
-    this._replaceSettings({
-      filters: { ...this.userSettings?.filters, properties: structuredClone(shown.filters) },
-      sorts: { ...this.userSettings?.sorts, properties: [...shown.sorts] },
-    })
+    const { shown, viewIds, cycleId } = stored
+    this._replaceSettings(this._propertiesListSettings(shown))
     this.agentViewIds = cycleId === this.cycleId ? viewIds : null
   }
 
@@ -806,8 +822,16 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this._rememberAgentResult()
   }
 
+  // Not from a group's page, which has no result of its own to keep, and must not forget the portfolio's
   private _rememberAgentResult(): void {
-    if (this.type === 'properties' && this.orgUserId) rememberAgentResult(this.orgUserId, this._agentResult)
+    if (this.type === 'properties' && this.orgUserId && !this.groupId) rememberAgentResult(this.orgUserId, this._agentResult)
+  }
+
+  private _propertiesListSettings({ filters, sorts }: AgentFiltersSorts): Partial<OrganizationUserSettings> {
+    return {
+      filters: { ...this.userSettings?.filters, properties: structuredClone(filters) },
+      sorts: { ...this.userSettings?.sorts, properties: [...sorts] },
+    }
   }
 
   // A new object, so that FilterSortChipsComponent's OnChanges runs. It is also the app's copy, which other pages use.

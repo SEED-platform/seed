@@ -91,6 +91,16 @@ class WordDocumentTests(SimpleTestCase):
 
         self.assertEqual(read_docx(io.BytesIO(docx(f"<w:tbl>{rows}</w:tbl>"))), [("First", 1), ("Second", 2)])
 
+    def test_a_table_row_is_split_where_the_page_breaks_in_it(self):
+        row = (
+            f"<w:tr><w:tc>{paragraph('Chiller')}</w:tc><w:tc>{paragraph_across_pages('Magnetic bearing,', 'continued')}</w:tc>"
+            f"<w:tc>{paragraph('$420,000')}</w:tc></w:tr>"
+        )
+
+        pages = read_docx(io.BytesIO(docx(paragraph("Intro"), f"<w:tbl>{row}</w:tbl>")))
+
+        self.assertEqual(pages, [("Intro\nChiller | Magnetic bearing,", 1), ("continued | $420,000", 2)])
+
     def test_what_is_not_a_word_document_is_refused(self):
         with pytest.raises(UnreadableDocumentError, match="not a Word"):
             read_docx(io.BytesIO(b"%PDF-1.7 not a zip"))
