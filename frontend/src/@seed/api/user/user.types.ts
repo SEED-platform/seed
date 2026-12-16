@@ -1,3 +1,4 @@
+import type { Scheme } from '@seed/services'
 import type { OrganizationUserSettings } from '../organization'
 
 export type UserRole = 'viewer' | 'member' | 'owner'
@@ -11,6 +12,7 @@ export type CurrentUser = {
   is_superuser: boolean;
   id: number;
   pk: number;
+  color_scheme: Scheme;
   two_factor_method: 'disabled' | 'email' | 'token';
   org_id: number;
   org_name: string;

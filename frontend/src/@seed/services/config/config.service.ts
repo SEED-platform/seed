@@ -1,12 +1,27 @@
 import { inject, Injectable } from '@angular/core'
 import { colorSchemeDarkBlue, colorSchemeLight, type Theme, themeAlpine } from 'ag-grid-community'
-import { BehaviorSubject, map, type Observable } from 'rxjs'
+import { BehaviorSubject, combineLatest, distinctUntilChanged, map, type Observable, shareReplay } from 'rxjs'
+import { MediaWatcherService } from '../media-watcher'
 import { SEED_CONFIG } from './config.constants'
 import type { SEEDConfig } from './config.types'
 
 @Injectable({ providedIn: 'root' })
 export class ConfigService {
   private _config = new BehaviorSubject(inject(SEED_CONFIG))
+  private _mediaWatcherService = inject(MediaWatcherService)
+
+  /** The scheme to show, which follows the system preference (including when it changes) if the scheme is set to auto */
+  readonly scheme$: Observable<'dark' | 'light'> = combineLatest([
+    this._config,
+    this._mediaWatcherService.onMediaQueryChange$('(prefers-color-scheme: dark)'),
+  ]).pipe(
+    map(([{ scheme }, { matches: prefersDark }]) => {
+      if (scheme !== 'auto') return scheme
+      return prefersDark ? 'dark' : 'light'
+    }),
+    distinctUntilChanged(),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  )
 
   get config$() {
     return this._config.asObservable()
@@ -21,15 +36,6 @@ export class ConfigService {
 
     // Execute the observable
     this._config.next(config)
-  }
-
-  get scheme$(): Observable<'dark' | 'light'> {
-    // If the scheme is set to auto, we need to check the system preference
-    return this.config$.pipe(
-      map(({ scheme }) => {
-        return scheme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : scheme
-      }),
-    )
   }
 
   get gridTheme$(): Observable<Theme> {
