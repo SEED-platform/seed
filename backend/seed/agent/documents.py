@@ -119,12 +119,17 @@ def read_docx(handle) -> list[tuple[str, int | None]]:
     body = root.find(f"{_W}body")
     for block in body if body is not None else []:
         if block.tag == f"{_W}p":
-            if _breaks_page(block) and pages[-1]:
-                pages.append([])
-            pages[-1].append(_docx_text(block))
+            for starts_page, text in _page_pieces(block):
+                if starts_page and pages[-1]:
+                    pages.append([])
+                pages[-1].append(text)
         elif block.tag == f"{_W}tbl":
             for row in block.iter(f"{_W}tr"):
                 cells = [" ".join(_docx_text(paragraph) for paragraph in cell.iter(f"{_W}p")) for cell in row.iter(f"{_W}tc")]
+                # A row is one line, so a page that breaks within it starts the row's page only if the break comes before its text
+                first = next(row.iter(f"{_W}p"), None)
+                if first is not None and _page_pieces(first)[0][0] and pages[-1]:
+                    pages.append([])
                 pages[-1].append(" | ".join(cell.strip() for cell in cells))
     texts = ["\n".join(line for line in lines if line.strip()) for lines in pages]
     if len(texts) == 1:
@@ -133,23 +138,37 @@ def read_docx(handle) -> list[tuple[str, int | None]]:
     return numbered[: settings.SEED_AGENT_MAX_PDF_PAGES]
 
 
-def _breaks_page(paragraph) -> bool:
-    """Whether a paragraph begins a new page: Word's mark of where it last broke the page, or a hard page break"""
-    return paragraph.find(f".//{_W}lastRenderedPageBreak") is not None or any(
-        brk.get(f"{_W}type") == "page" for brk in paragraph.iter(f"{_W}br")
-    )
+def _is_page_break(node) -> bool:
+    """Whether a run's element is Word's mark of where it last broke the page, or a hard page break"""
+    return node.tag == f"{_W}lastRenderedPageBreak" or (node.tag == f"{_W}br" and node.get(f"{_W}type") == "page")
+
+
+def _page_pieces(paragraph) -> list[tuple[bool, str]]:
+    """
+    (begins a page, text) of the parts of a paragraph that fall on different pages, in the order of its runs: the text after
+    each page break is on the next page, even when the break is in the middle of the paragraph. Breaks with no text between
+    them (a hard break that Word also marked) are one.
+    """
+    begins = [False]
+    parts: list[list[str]] = [[]]
+    for node in paragraph.iter(f"{_W}t", f"{_W}tab", f"{_W}br", f"{_W}lastRenderedPageBreak"):
+        if _is_page_break(node):
+            if "".join(parts[-1]).strip():
+                begins.append(True)
+                parts.append([])
+            else:
+                begins[-1] = True
+        elif node.tag == f"{_W}t":
+            parts[-1].append(node.text or "")
+        elif node.tag == f"{_W}tab":
+            parts[-1].append("\t")
+        else:  # a line break
+            parts[-1].append("\n")
+    return [(begin, "".join(texts)) for begin, texts in zip(begins, parts, strict=True)]
 
 
 def _docx_text(paragraph) -> str:
-    parts = []
-    for node in paragraph.iter(f"{_W}t", f"{_W}tab", f"{_W}br"):
-        if node.tag == f"{_W}t":
-            parts.append(node.text or "")
-        elif node.tag == f"{_W}tab":
-            parts.append("\t")
-        elif node.get(f"{_W}type") != "page":
-            parts.append("\n")
-    return "".join(parts)
+    return "".join(text for _, text in _page_pieces(paragraph))
 
 
 def read_pages(document: InventoryDocument) -> list[tuple[str, int | None]]:

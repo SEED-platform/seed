@@ -49,6 +49,8 @@ export class AgentService {
   private _httpClient = inject(HttpClient)
   private _snackBar = inject(SnackBarService)
   private _status = new ReplaySubject<AgentStatus>(1)
+  // The organization the user is in now, whose status is the one to keep
+  private _orgId: number | undefined
   private _transloco = inject(TranslocoService)
   private _userService = inject(UserService)
 
@@ -56,7 +58,14 @@ export class AgentService {
 
   constructor() {
     // Fetch the status whenever the user's org changes
-    this._userService.currentOrganizationId$.pipe(switchMap((orgId) => this.getStatus(orgId))).subscribe()
+    this._userService.currentOrganizationId$
+      .pipe(
+        tap((orgId) => {
+          this._orgId = orgId
+        }),
+        switchMap((orgId) => this.getStatus(orgId)),
+      )
+      .subscribe()
   }
 
   /**
@@ -68,7 +77,8 @@ export class AgentService {
     return this._httpClient.get<AgentStatus>(url).pipe(
       catchError(() => of(DISABLED)),
       tap((status) => {
-        this._status.next(status)
+        // A reply that comes after the user moved to another organization is not about the one they are in
+        if (this._orgId === undefined || orgId === this._orgId) this._status.next(status)
       }),
     )
   }

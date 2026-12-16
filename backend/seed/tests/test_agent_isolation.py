@@ -195,6 +195,15 @@ class OptedOutTests(IsolationTestCase):
             document = self.upload()
         queue.assert_called_once_with(index_inventory_document, document.pk)
 
+    def test_a_document_of_no_property_is_left_alone_and_does_not_fail_its_save(self):
+        with mock.patch("seed.agent.tasks.run_in_background") as queue, self.captureOnCommitCallbacks(execute=True):
+            document = InventoryDocument.objects.create(
+                filename="a.idf", file_type=InventoryDocument.IDF, file=SimpleUploadedFile("a.idf", b"x")
+            )
+
+        queue.assert_not_called()
+        self.assertIsNone(document.index_requested_at)
+
     def test_reference_files_of_an_organization_that_is_off_are_not_marked_as_being_read(self):
         source = AgentKnowledgeSource.objects.create(
             organization=self.org,

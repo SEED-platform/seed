@@ -64,7 +64,8 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
   private _userService = inject(UserService)
   private readonly _reload$ = new Subject<void>()
   private readonly _unsubscribeAll$ = new Subject<void>()
-
+  // Which organization's page this is, which changes with the organization: what a request left running should do on return
+  private _pageId = 0
   readonly columns = ['name', 'kind', 'origin', 'status', 'contexts', 'tokens', 'embedded', 'created', 'actions']
   // What members can use, each with what it is (keys, which the template translates)
   readonly features: { feature: AgentFeature; label: string; hint: string }[] = [
@@ -145,9 +146,12 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
     this._userService.currentOrganizationId$
       .pipe(
         tap((orgId) => {
+          this._pageId++
           this.orgId = orgId
           this.config.set(null)
           this.loadFailed.set(false)
+          // A save under way is for the organization left, and says nothing about this one
+          this.saving.set(false)
         }),
         // With no agent on the server, the settings and library aren't there to get, so only the status is
         switchMap((orgId) =>
@@ -341,11 +345,14 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
     this._unsubscribeAll$.complete()
   }
 
-  // Shows the change at once, and restores the settings if it can't be saved (which the service reports)
+  // Shows the change at once, and restores the settings if it can't be saved (which the service reports). A save that ends
+  // after the user moved to another organization is for the one left, so it changes nothing of the page shown now.
   private _save(changes: Omit<AgentConfigUpdate, 'orgId'>) {
     const previous = this.config()
     if (!previous || !this.isOwner()) return
 
+    const pageId = this._pageId
+    const onThisPage = () => pageId === this._pageId
     const agent = { ...previous.agent }
     if (changes.enabled !== undefined) agent.enabled = changes.enabled
     if (changes.useReferenceLibrary !== undefined) agent.use_reference_library = changes.useReferenceLibrary
@@ -359,15 +366,15 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
         take(1),
         takeUntil(this._unsubscribeAll$),
         finalize(() => {
-          this.saving.set(false)
+          if (onThisPage()) this.saving.set(false)
         }),
         catchError(() => {
-          this.config.set(previous)
+          if (onThisPage()) this.config.set(previous)
           return EMPTY
         }),
       )
       .subscribe((config) => {
-        this.config.set(config)
+        if (onThisPage()) this.config.set(config)
       })
   }
 

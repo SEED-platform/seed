@@ -7,7 +7,7 @@ import type { Observable } from 'rxjs'
 import { BehaviorSubject, map, NEVER, of, Subject, throwError } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
 import type { AgentResult, CurrentUser, Cycle, FilterGroup, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
-import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, UserService } from '@seed/api'
+import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, rememberAgentResult, UserService } from '@seed/api'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -875,6 +875,8 @@ describe('InventoryComponent agent result', () => {
 
   afterEach(() => {
     sessionStorage.clear()
+    // The result is also kept in memory, which the storage's clearing leaves
+    rememberAgentResult(3, null)
   })
 
   // The list as it is when the user comes back to it, after leaving it, with the user's saved settings

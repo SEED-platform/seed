@@ -108,6 +108,16 @@ describe('parseAgentText', () => {
     expect(parseAgentText('| Measure | Cost |\n| a | b |').map((block) => block.type)).toEqual(['paragraph'])
     expect(parseAgentText('| Measure | Cost |\n| --- |').map((block) => block.type)).toEqual(['table'])
   })
+
+  it('keeps every line of table markup that is not a table, so that none of the answer is hidden', () => {
+    const [block, ...others] = parseAgentText('| Measure | Cost |\n| Boilers | $1 |\n| Chiller | $2 |\n| Roof | $3 |')
+
+    expect(others).toEqual([])
+    expect(block).toEqual({
+      type: 'paragraph',
+      inlines: [{ type: 'text', text: '| Measure | Cost |\n| Boilers | $1 |\n| Chiller | $2 |\n| Roof | $3 |' }],
+    })
+  })
 })
 
 describe('createAgentTextParser', () => {

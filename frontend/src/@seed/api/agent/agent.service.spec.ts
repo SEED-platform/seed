@@ -3,7 +3,7 @@ import { HttpEventType, provideHttpClient } from '@angular/common/http'
 import type { TestRequest } from '@angular/common/http/testing'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
-import { firstValueFrom, lastValueFrom, of, throwError } from 'rxjs'
+import { BehaviorSubject, firstValueFrom, lastValueFrom, of, throwError } from 'rxjs'
 import type { MockedObject } from 'vitest'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -452,5 +452,34 @@ describe('AgentService', () => {
       await expect(result).rejects.toThrow(new Error('Error fetching agent token usage'))
       expect(errorService.handleError).toHaveBeenCalled()
     })
+  })
+})
+
+describe('AgentService when the user moves to another organization', () => {
+  it('keeps the status of the organization the user is in, not a late reply for the one left', async () => {
+    const org$ = new BehaviorSubject(1)
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: UserService, useValue: { currentOrganizationId$: org$ } },
+        { provide: ErrorService, useValue: {} },
+        { provide: SnackBarService, useValue: {} },
+      ],
+    })
+    const service = TestBed.inject(AgentService)
+    const http = TestBed.inject(HttpTestingController)
+    http.expectOne(STATUS_URL).flush({ enabled: true, server_enabled: true })
+
+    // As after saving the settings, which asks for the status again without waiting for it
+    service.getStatus(1).subscribe()
+    const late = http.expectOne(STATUS_URL)
+    org$.next(2)
+    http.expectOne('/api/v4/agent/status/?organization_id=2').flush({ enabled: false, server_enabled: true })
+    late.flush({ enabled: true, server_enabled: true })
+
+    expect(await firstValueFrom(service.status$)).toEqual({ enabled: false, server_enabled: true })
+    http.verify()
   })
 })

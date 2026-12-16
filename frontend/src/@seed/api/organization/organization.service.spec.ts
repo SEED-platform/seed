@@ -93,6 +93,8 @@ describe('OrganizationService user settings', () => {
   afterEach(() => {
     http.verify()
     sessionStorage.clear()
+    // The result is also kept in memory, which the storage's clearing leaves
+    rememberAgentResult(3, null)
   })
 
   it("never saves an inventory agent result's filters, from any page", () => {

@@ -45,6 +45,11 @@ def paragraph(text: str, *, new_page: bool = False) -> str:
     return f"<w:p>{mark}<w:r><w:t>{text}</w:t></w:r></w:p>"
 
 
+def paragraph_across_pages(before: str, after: str, mark: str = "<w:lastRenderedPageBreak/>") -> str:
+    """A paragraph whose page break (Word's mark or a hard break) comes between two runs of its text"""
+    return f"<w:p><w:r><w:t>{before}</w:t></w:r><w:r>{mark}</w:r><w:r><w:t>{after}</w:t></w:r></w:p>"
+
+
 def table(*rows: tuple[str, ...]) -> str:
     cells = "".join("<w:tr>" + "".join(f"<w:tc>{paragraph(cell)}</w:tc>" for cell in row) + "</w:tr>" for row in rows)
     return f"<w:tbl>{cells}</w:tbl>"
@@ -68,6 +73,23 @@ class WordDocumentTests(SimpleTestCase):
 
     def test_a_document_without_page_marks_is_one_unnumbered_page(self):
         self.assertEqual(read_docx(io.BytesIO(docx(paragraph("One"), paragraph("Two")))), [("One\nTwo", None)])
+
+    def test_a_paragraph_is_split_where_the_page_breaks_in_it(self):
+        for mark in ("<w:lastRenderedPageBreak/>", '<w:br w:type="page"/>'):
+            with self.subTest(mark=mark):
+                pages = read_docx(io.BytesIO(docx(paragraph("Intro"), paragraph_across_pages("Ends page one.", "Begins page two.", mark))))
+                self.assertEqual(pages, [("Intro\nEnds page one.", 1), ("Begins page two.", 2)])
+
+    def test_a_hard_break_that_word_also_marked_is_one_page_break(self):
+        both = '<w:br w:type="page"/></w:r><w:r><w:lastRenderedPageBreak/>'
+        pages = read_docx(io.BytesIO(docx(paragraph_across_pages("One", "Two", both))))
+
+        self.assertEqual(pages, [("One", 1), ("Two", 2)])
+
+    def test_a_table_row_that_begins_a_page_is_on_it(self):
+        rows = "".join(f"<w:tr><w:tc>{paragraph(text, new_page=new)}</w:tc></w:tr>" for text, new in (("First", False), ("Second", True)))
+
+        self.assertEqual(read_docx(io.BytesIO(docx(f"<w:tbl>{rows}</w:tbl>"))), [("First", 1), ("Second", 2)])
 
     def test_what_is_not_a_word_document_is_refused(self):
         with pytest.raises(UnreadableDocumentError, match="not a Word"):

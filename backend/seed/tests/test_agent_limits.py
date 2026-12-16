@@ -19,6 +19,7 @@ from django.urls import reverse
 from pypdf import PdfWriter
 
 from seed.agent.documents import read_pdf
+from seed.agent.limits import StreamSlot, acquire_stream, hold_stream, release_stream, renew_stream
 from seed.agent.tasks import index_inventory_document, index_knowledge_source
 from seed.models import AgentKnowledgeSource, Cycle, InventoryDocument
 from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
@@ -88,6 +89,93 @@ class AgentLimitTests(AccessLevelBaseTestCase):
         close_unread(self.ask())
         self.assertEqual(self.ask().status_code, 200)
         self.assertEqual(self.llm.stream_calls, [])  # neither answer was read
+
+
+@override_settings(SEED_AGENT_MAX_STREAMS_PER_ORG=2)
+class StreamSlotTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def take(self, organization_id=1) -> StreamSlot:
+        slot = acquire_stream(organization_id)
+        if slot is None:
+            raise AssertionError("no slot was free")
+        return slot
+
+    def test_each_stream_holds_a_slot_of_its_own_up_to_the_limit(self):
+        first = self.take()
+        self.take()
+
+        self.assertIsNone(acquire_stream(1))
+        self.assertIsNotNone(acquire_stream(2))  # another organization's
+        release_stream(first)
+        self.assertIsNotNone(acquire_stream(1))
+
+    def test_a_slot_expiring_does_not_forget_the_streams_that_hold_the_others(self):
+        first, second = self.take(), self.take()
+        cache.delete(first.key)  # as when its lease ran out
+
+        self.assertIsNotNone(acquire_stream(1))  # takes the slot that expired
+        self.assertIsNone(acquire_stream(1))  # the other is still held
+        release_stream(second)
+        self.assertIsNotNone(acquire_stream(1))
+
+    @override_settings(SEED_AGENT_MAX_STREAMS_PER_ORG=1)
+    def test_a_stream_cannot_release_a_slot_that_another_took_after_its_own_expired(self):
+        old = self.take()
+        cache.delete(old.key)
+        new = self.take()
+
+        release_stream(old)
+
+        self.assertIsNone(acquire_stream(1))
+        release_stream(new)
+        self.assertIsNotNone(acquire_stream(1))
+
+    @override_settings(SEED_AGENT_MAX_STREAMS_PER_ORG=0)
+    def test_no_limit_means_no_slots_to_run_out_of(self):
+        slots = [self.take() for _ in range(5)]
+
+        release_stream(slots[0])
+
+    @override_settings(SEED_AGENT_TIMEOUT_SECONDS=300)
+    def test_a_slot_is_renewed_for_its_stream_only(self):
+        slot = self.take()
+        with mock.patch("seed.agent.limits.cache.touch") as touch:
+            renew_stream(slot)
+            touch.assert_called_once_with(slot.key, 600)
+
+            touch.reset_mock()
+            cache.set(slot.key, "another stream")
+            renew_stream(slot)
+            touch.assert_not_called()
+
+    def test_a_stream_that_goes_on_renews_its_slot_as_the_events_come(self):
+        slot = self.take()
+        # started at 0 seconds, then events at 1 second and at 1,000, which is beyond a quarter of the lease
+        clock = mock.Mock(monotonic=mock.Mock(side_effect=[0, 1, 1000, 1000]))
+        with mock.patch("seed.agent.limits.time", clock), mock.patch("seed.agent.limits.renew_stream") as renew:
+            events = list(hold_stream(slot, (event for event in [{"type": "token"}, {"type": "token"}])))
+
+        self.assertEqual(len(events), 2)
+        renew.assert_called_once_with(slot)
+
+    def test_the_events_are_closed_with_the_stream(self):
+        closed = []
+
+        def events():
+            try:
+                yield {"type": "token"}
+                yield {"type": "token"}
+            finally:
+                closed.append(True)
+
+        held = hold_stream(self.take(), events())
+        next(held)
+        held.close()
+
+        self.assertEqual(closed, [True])
 
 
 def blank_pdf(pages: int) -> bytes:

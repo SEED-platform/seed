@@ -12,7 +12,7 @@ from collections.abc import Generator, Iterator, Sequence
 from datetime import datetime
 from typing import Any
 
-from seed.agent.columns import DEFAULT_COLUMNS, state_value
+from seed.agent.columns import DEFAULT_COLUMNS, display_unit_label, state_value
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
@@ -92,7 +92,10 @@ def property_record_text(property_view: PropertyView) -> str:
         value = state_value(state, column, organization)
         if value is None or value == "":
             continue
-        lines.append(f"{column['display_name']}: {str(value)[:RECORD_VALUE_CHARS]}")
+        # A quantity is in the organization's units, which the model can't tell (m² or ft², kWh/m² or kBtu/ft²) without them
+        is_number = isinstance(value, int | float) and not isinstance(value, bool)
+        unit = display_unit_label(organization, column) if is_number else ""
+        lines.append(f"{column['display_name']}: {str(value)[:RECORD_VALUE_CHARS]}{f' {unit}' if unit else ''}")
         if len(lines) > RECORD_MAX_VALUES:
             break
     return "\n".join(lines)

@@ -24,7 +24,7 @@ from rest_framework.decorators import action
 from seed.agent.advisor import Advisor
 from seed.agent.documents import building_file_state, document_state
 from seed.agent.indexing import ALL, building_files_to_read, documents_to_read, queue_building_files, queue_documents
-from seed.agent.limits import AgentRateThrottle, acquire_stream, release_stream
+from seed.agent.limits import AgentRateThrottle, acquire_stream, hold_stream, release_stream
 from seed.agent.llm import AgentLLM, AgentLLMError
 from seed.agent.metering import UsageMeter
 from seed.agent.org_agent import OrgAgent
@@ -365,12 +365,13 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     def _stream(self, request, meter: UsageMeter, events: Generator[dict]):
         """The events as a streamed response, holding one of the organization's stream slots until it closes"""
         organization_id = meter.organization_id
-        if not acquire_stream(organization_id):
+        slot = acquire_stream(organization_id)
+        if slot is None:
             events.close()
             return error(
                 "The SEED Agent is busy with other questions in this organization. Try again shortly.", status.HTTP_429_TOO_MANY_REQUESTS
             )
-        return ndjson_response(request, metered(meter, events), on_close=lambda: release_stream(organization_id))
+        return ndjson_response(request, hold_stream(slot, metered(meter, events)), on_close=lambda: release_stream(slot))
 
     def _meter(self, request, feature: str) -> UsageMeter:
         """What counts the tokens of a question the request's user asks in the request's organization"""

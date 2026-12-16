@@ -109,6 +109,8 @@ describe('AgentConfigComponent', () => {
   let openDialog: MockInstance<MatDialog['open']>
   let snackBar: MockedObject<SnackBarService>
   let auth$: BehaviorSubject<{ requires_owner: boolean }>
+  // The organization the user is in
+  let org$: BehaviorSubject<number>
   // What the server says about the agent, which the page fetches fresh when it opens
   let serverStatus: AgentStatus
 
@@ -137,6 +139,7 @@ describe('AgentConfigComponent', () => {
 
   beforeEach(async () => {
     auth$ = new BehaviorSubject({ requires_owner: true })
+    org$ = new BehaviorSubject(1)
     serverStatus = healthy
     const status$ = new BehaviorSubject<AgentStatus>(healthy)
     agentService = {
@@ -178,7 +181,7 @@ describe('AgentConfigComponent', () => {
         { provide: AgentService, useValue: agentService },
         { provide: ConfirmationService, useValue: confirmationService },
         { provide: SnackBarService, useValue: snackBar },
-        { provide: UserService, useValue: { currentOrganizationId$: of(1), auth$ } },
+        { provide: UserService, useValue: { currentOrganizationId$: org$, auth$ } },
       ],
     }).compileComponents()
   })
@@ -284,6 +287,44 @@ describe('AgentConfigComponent', () => {
 
       expect(component.config().agent.enabled).toBe(true)
       expect(toggle('Agent enabled').getAttribute('aria-checked')).toBe('true')
+    }))
+
+    it('leaves the page of the organization the user moved to alone when a save for the one left succeeds', fakeAsync(() => {
+      open()
+      const saved = new Subject<AgentConfig>()
+      agentService.updateConfig.mockReturnValue(saved)
+      component.setEnabled(false)
+      expect(component.saving()).toBe(true)
+
+      agentService.getConfig.mockReturnValue(of(makeConfig({ sources: [source(9, { name: 'Other manual' })] })))
+      org$.next(2)
+      settle()
+      expect(component.saving()).toBe(false)
+
+      saved.next(makeConfig({ sources: [source(1, { name: 'First manual' })], enabled: false }))
+      saved.complete()
+      settle()
+
+      expect(component.orgId).toBe(2)
+      expect(component.sources().map(({ name }) => name)).toEqual(['Other manual'])
+      expect(component.config().agent.enabled).toBe(true)
+      expect(component.saving()).toBe(false)
+    }))
+
+    it('does not bring back the settings of the organization left when its save fails', fakeAsync(() => {
+      open({ config: makeConfig({ sources: [source(1, { name: 'First manual' })] }) })
+      const saved = new Subject<AgentConfig>()
+      agentService.updateConfig.mockReturnValue(saved)
+      component.setEnabled(false)
+
+      agentService.getConfig.mockReturnValue(of(makeConfig({ sources: [source(9, { name: 'Other manual' })] })))
+      org$.next(2)
+      settle()
+      saved.error(new Error('Forbidden'))
+      settle()
+
+      expect(component.sources().map(({ name }) => name)).toEqual(['Other manual'])
+      expect(component.config().agent.enabled).toBe(true)
     }))
 
     it("can't be changed by someone who isn't an owner", fakeAsync(() => {

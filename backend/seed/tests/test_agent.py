@@ -20,16 +20,28 @@ from seed.agent.org_agent import (
     Field,
     OrgAgent,
     PlanError,
+    build_fields,
     filter_model,
     grid_condition,
     parse_plan,
     scoped_views,
 )
-from seed.agent.property_agent import PropertyAgent, clean_history, parse_rewrite
+from seed.agent.property_agent import PropertyAgent, clean_history, parse_rewrite, property_record_text
 from seed.agent.redact import redact
 from seed.agent.retrieval import fuse, retrieve, runs
-from seed.lib.superperms.orgs.models import ROLE_VIEWER
-from seed.models import Column, Cycle, InventoryDocument, InventoryDocumentChunk, Meter, MeterReading, OrganizationAgent, User
+from seed.lib.superperms.orgs.models import ROLE_VIEWER, Organization
+from seed.models import (
+    Column,
+    Cycle,
+    InventoryDocument,
+    InventoryDocumentChunk,
+    Meter,
+    MeterReading,
+    OrganizationAgent,
+    PropertyState,
+    PropertyView,
+    User,
+)
 from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.utils.organizations import create_organization
@@ -265,6 +277,23 @@ class PlanValidationTests(SimpleTestCase):
             self.assertTrue(error.value.retry)
             self.assertIn("months", str(error.value))
 
+    def test_an_operator_or_field_that_is_not_text_is_refused_not_a_crash(self):
+        for condition in (
+            {"field": "site_eui_1", "op": []},
+            {"field": "site_eui_1", "op": {}},
+            {"field": ["site_eui_1"], "op": ">"},
+            {"field": {}, "op": ">"},
+        ):
+            with self.subTest(condition=condition), pytest.raises(PlanError) as error:
+                self.plan(condition)
+            # the model is asked again
+            self.assertTrue(error.value.retry)
+
+    def test_a_sort_that_does_not_name_a_field_is_left_out(self):
+        for field in ([], {}, 3, None):
+            with self.subTest(field=field):
+                self.assertIsNone(self.plan({"field": "site_eui_1", "op": ">", "value": 1}, sort={"field": field}).sort)
+
     def test_rejects_replies_that_are_not_a_plan(self):
         for reply in ("no json here", '{"conditions": "all"}', "{"):
             with self.subTest(reply=reply), pytest.raises(PlanError):
@@ -419,6 +448,20 @@ class DocumentTests(TestCase):
         self.assertTrue(any("No documents" in event.get("text", "") for event in events))
         self.assertEqual(events[-1]["type"], "done")
 
+    def test_the_record_gives_the_units_the_organization_shows_quantities_in(self):
+        PropertyState.objects.filter(pk=self.view.state_id).update(gross_floor_area=1000, site_eui=150)
+
+        record = property_record_text(PropertyView.objects.get(pk=self.view.pk))
+        self.assertRegex(record, r"Gross Floor Area: [\d.]+ ft²")
+        self.assertRegex(record, r"Site EUI: [\d.]+ kBtu/ft²/year")
+
+        Organization.objects.filter(pk=self.org.pk).update(display_units_area="m**2", display_units_eui="kWh/m**2/year")
+        record = property_record_text(PropertyView.objects.get(pk=self.view.pk))
+        self.assertRegex(record, r"Gross Floor Area: [\d.]+ m²")
+        self.assertRegex(record, r"Site EUI: [\d.]+ kWh/m²/year")
+        # what is not a quantity has no unit
+        self.assertNotRegex(record, r"Property Name: .* (ft²|m²)")
+
     def test_property_agent_reports_a_model_server_that_is_down(self):
         llm = FakeLLM()
         llm.chat = mock.Mock(side_effect=AgentLLMUnavailableError("Cannot reach the model server"))
@@ -521,6 +564,19 @@ class OrgAgentTests(AccessLevelBaseTestCase):
         self.assertEqual(result["interpretation"][0]["text"], "Site EUI > 100 kBtu/ft²/year")
         self.assertEqual(result["cycle_id"], self.cycle.id)
         self.assertEqual([event["type"] for event in events if event["type"] != "status"], ["result", "token", "token", "done"])
+
+    def test_the_fields_the_model_may_use_come_from_the_conversation_as_well_as_the_question(self):
+        # a follow-up names no column, but the conversation before it does
+        llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": self.eui_id, "op": ">", "value": 100}]})])
+        history = [{"role": "user", "content": "Which buildings have high occupancy?"}, {"role": "assistant", "content": "Twelve do."}]
+
+        with mock.patch("seed.agent.org_agent.build_fields", wraps=build_fields) as fields:
+            list(OrgAgent(llm).ask(self.org, self.org.root, self.cycle, "and only in Denver?", history))
+
+        context = fields.call_args.args[1]
+        self.assertIn("high occupancy", context)
+        self.assertIn("Twelve do.", context)
+        self.assertIn("only in Denver", context)
 
     def test_the_model_only_summarizes_facts(self):
         llm = FakeLLM(chat_replies=[json.dumps({"conditions": [{"field": self.eui_id, "op": ">", "value": 100}]})])

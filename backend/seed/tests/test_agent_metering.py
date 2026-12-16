@@ -34,7 +34,9 @@ CHAT_USAGE = {"prompt_tokens": 120, "completion_tokens": 30, "total_tokens": 150
 class ScriptedModelServer:
     """A model server on this computer that replies as scripted and remembers what it was sent"""
 
-    def __init__(self, test, *, usage=CHAT_USAGE, embedding_usage=None, thinks_up_to=0, answer_ends="stop", fails_with=None):
+    def __init__(
+        self, test, *, usage=CHAT_USAGE, embedding_usage=None, thinks_up_to=0, answer_ends="stop", fails_with=None, drops_stream=False
+    ):
         self.requests = []
         server = self
 
@@ -63,6 +65,8 @@ class ScriptedModelServer:
                         else:
                             for piece in ("Hel", "lo ", "there"):
                                 self.send_event({"choices": [{"delta": {"content": piece}}]})
+                            if drops_stream:  # the connection closes before the server says the answer is finished
+                                return
                             self.send_event({"choices": [{"delta": {}, "finish_reason": answer_ends}]})
                         # Like OpenAI and LM Studio: the usage is the last chunk, and only when it was asked for
                         if usage and body.get("stream_options", {}).get("include_usage"):
@@ -173,6 +177,16 @@ class ModelClientMeteringTests(SimpleTestCase):
         # the usage chunk never arrived, so the call is estimated from the text that did: 100 prompt tokens, 3 characters
         self.assertEqual((self.meter.chat_calls, self.meter.prompt_tokens, self.meter.completion_tokens), (1, 100, 1))
         self.assertEqual(self.meter.estimated_calls, 1)
+
+    def test_a_stream_the_server_closes_before_it_finished_is_an_error_but_is_still_charged(self):
+        stream = ScriptedModelServer(self, drops_stream=True).llm(self.meter).stream(self.messages)
+
+        # what arrived is shown, but is not taken for a whole answer
+        self.assertEqual([next(stream), next(stream), next(stream)], ["Hel", "lo ", "there"])
+        with pytest.raises(AgentLLMError, match="stopped before completing"):
+            next(stream)
+
+        self.assertEqual((self.meter.chat_calls, self.meter.completion_tokens, self.meter.estimated_calls), (1, 3, 1))
 
     def test_a_stream_the_server_refuses_costs_nothing(self):
         llm = AgentLLM(LLMConfig(base_url="http://127.0.0.1:9/v1", chat_model="chat-model"), meter=self.meter)

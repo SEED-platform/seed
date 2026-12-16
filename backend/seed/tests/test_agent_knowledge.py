@@ -177,6 +177,15 @@ class KnowledgeIndexingTests(TestCase):
         with pytest.raises(UnknownDefaultError):
             add_defaults(self.org, ["nope"])
 
+    def test_a_batch_with_an_unknown_default_adds_none_of_them(self):
+        with pytest.raises(UnknownDefaultError):
+            add_defaults(self.org, ["tkbl", "nope"])
+
+        self.assertFalse(AgentKnowledgeSource.objects.filter(organization=self.org).exists())
+        # so that trying again with the right keys adds, and so reads, them
+        created, skipped = add_defaults(self.org, ["tkbl"])
+        self.assertEqual(([source.default_key for source in created], skipped), (["tkbl"], []))
+
     def test_indexing_a_default_catalog(self):
         source = AgentKnowledgeSource.objects.create(organization=self.org, name="TKBL", kind=AgentKnowledgeSource.TKBL, default_key="tkbl")
         self.assertEqual(source_status(source), "pending")
