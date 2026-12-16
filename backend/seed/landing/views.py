@@ -278,9 +278,9 @@ class TwoFactorTokenObtainPairSerializer(TokenObtainPairSerializer):
             # Return a signal dict instead of tokens; the view returns this with HTTP 200.
             return {"two_factor_required": True, "two_factor_method": two_factor_method}
 
-        # Codes are numbers, and generated backup tokens have letters. Don't try both devices, since each would count the other's
-        # tokens as failed attempts, and those lock the backup tokens for longer each time
-        if not otp_token.isdigit():
+        # Codes are 6 digits, and generated backup tokens are 8 letters and digits. Don't try both devices, since each would count
+        # the other's tokens as failed attempts, and those lock the backup tokens for longer each time
+        if not otp_token.isdigit() or len(otp_token) >= 8:
             device = StaticDevice.objects.devices_for_user(self.user, confirmed=True).first() or device
 
         if not device.verify_token(otp_token):

@@ -170,8 +170,13 @@ class BackupTokensTest(TestCase):
     def test_backup_tokens_sign_in_once(self):
         TOTPDevice.objects.create(user=self.user, name="default")
 
-        self.assertIn("access", self._token(otp_token="abcd2345").json())
-        self.assertEqual(self._token(otp_token="abcd2345").status_code, 400)
+        self.backup_tokens.create(token="23456723")  # they are random, so a few have no letters
+
+        for token in ("abcd2345", "23456723"):
+            with self.subTest(token=token):
+                self.assertIn("access", self._token(otp_token=token).json())
+                self.assertNotIn("access", self._token(otp_token=token).json())
+                StaticDevice.objects.update(throttling_failure_count=0)  # reusing it above was a failed attempt
 
     def test_wrong_codes_do_not_lock_the_backup_tokens(self):
         TOTPDevice.objects.create(user=self.user, name="default")
