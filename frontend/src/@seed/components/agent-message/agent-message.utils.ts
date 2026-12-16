@@ -68,7 +68,7 @@ export const parseAgentText = (text: string): AgentBlock[] => {
     const [headerLine, separatorLine, ...rowLines] = tableLines
     tableLines = []
     if (!separatorLine || !tableCells(separatorLine).every((cell) => TABLE_SEPARATOR_CELL_PATTERN.test(cell))) {
-      blocks.push({ type: 'paragraph', inlines: parseAgentInlines([headerLine, separatorLine].filter(Boolean).join('\n')) })
+      blocks.push({ type: 'paragraph', inlines: parseAgentInlines([headerLine, separatorLine, ...rowLines].filter(Boolean).join('\n')) })
       return
     }
 

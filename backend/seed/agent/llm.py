@@ -328,6 +328,9 @@ class AgentLLM:
                     if delta:
                         reply_characters += len(delta)
                         yield delta
+                else:
+                    if not finish_reason:
+                        raise AgentLLMError("The model server stopped before completing its answer. Try again.")
                 return finish_reason, reply_characters
             finally:
                 # Also when the reader stops early: the server has spent tokens on what it generated

@@ -308,7 +308,7 @@ def parse_condition(item: Any, fields: dict[str, Field]) -> Condition:
     if target is None:
         raise PlanError(f"I couldn't match “{item['field'][:60]}” to a field in this organization's inventory.", retry=True)
     op = item.get("op")
-    if op not in ALLOWED_OPS[target.kind]:
+    if not isinstance(op, str) or op not in ALLOWED_OPS[target.kind]:
         raise PlanError(f"I can't use “{str(op)[:20]}” with {target.label}.", retry=True)
     if target.id == ENERGY_USE:
         target = energy_use_field(item.get("months"), fields)
@@ -363,7 +363,7 @@ def parse_plan(reply: str, fields: dict[str, Field]) -> Plan:
     conditions = [parse_condition(item, fields) for item in raw_conditions[:MAX_CONDITIONS]]
     sort = None
     raw_sort = data.get("sort")
-    if isinstance(raw_sort, dict) and raw_sort.get("field") in fields:
+    if isinstance(raw_sort, dict) and isinstance(raw_sort.get("field"), str) and raw_sort["field"] in fields:
         sort = (fields[raw_sort["field"]], "asc" if raw_sort.get("direction") == "asc" else "desc")
     unsupported = data.get("unsupported")
     return Plan(conditions, sort, unsupported.strip()[:300] if isinstance(unsupported, str) else "")
@@ -687,7 +687,8 @@ class OrgAgent:
             raise PlanError(f"{cycle.name} has no buildings that you can see. Choose another cycle.")
         yield {"type": "status", "text": "Understanding the question…"}
         columns = property_columns(organization.id)  # once per question
-        plan = self.plan(llm, question, history, build_fields(organization, question, columns))
+        field_context = "\n".join([message["content"] for message in history[-4:]] + [question])
+        plan = self.plan(llm, question, history, build_fields(organization, field_context, columns))
         if not plan.conditions:
             raise PlanError(plan.unsupported or "I couldn't find anything in that question to filter the buildings by.")
 

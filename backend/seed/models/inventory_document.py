@@ -102,7 +102,7 @@ class InventoryDocumentChunk(AgentChunk):
 @receiver(post_save, sender=InventoryDocument)
 def queue_agent_indexing(sender, instance, created, **kwargs):
     """Have the SEED Agent read a new document, once the upload is saved (never fails the upload)"""
-    if not (created and settings.SEED_AGENT_ENABLED and instance.file):
+    if not (created and settings.SEED_AGENT_ENABLED and instance.property_id and instance.file):
         return
     from seed.agent.indexing import queue_documents
     from seed.models.agent import OrganizationAgent

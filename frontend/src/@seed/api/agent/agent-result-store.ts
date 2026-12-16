@@ -32,8 +32,11 @@ const isStoredAgentResult = (value: unknown): value is StoredAgentResult => {
   )
 }
 
+const activeResults = new Map<number, StoredAgentResult | null>()
+
 /** Keep the result for the tab, or forget it with null */
 export function rememberAgentResult(orgUserId: number, result: StoredAgentResult | null): void {
+  activeResults.set(orgUserId, structuredClone(result))
   try {
     if (result) {
       sessionStorage.setItem(storageKey(orgUserId), JSON.stringify(result))
@@ -41,11 +44,12 @@ export function rememberAgentResult(orgUserId: number, result: StoredAgentResult
       sessionStorage.removeItem(storageKey(orgUserId))
     }
   } catch {
-    // Storage is unavailable, so the result only lasts while the list is open
+    // The in-memory copy still protects the user's saved settings.
   }
 }
 
 export function recallAgentResult(orgUserId: number): StoredAgentResult | null {
+  if (activeResults.has(orgUserId)) return structuredClone(activeResults.get(orgUserId) ?? null)
   try {
     const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey(orgUserId)) ?? 'null')
     return isStoredAgentResult(stored) ? stored : null

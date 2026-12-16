@@ -259,11 +259,13 @@ class UnknownDefaultError(ValueError):
 def add_defaults(organization: Organization, keys: Iterable[str], user=None) -> tuple[list[AgentKnowledgeSource], list[str]]:
     """Give the organization its own copy of the default sources; (the sources created, the keys it already had)"""
     defaults = default_sources()
-    created: list[AgentKnowledgeSource] = []
-    skipped: list[str] = []
-    for key in dict.fromkeys(keys):
+    keys = list(dict.fromkeys(keys))
+    for key in keys:
         if key not in defaults:
             raise UnknownDefaultError(key)
+    created: list[AgentKnowledgeSource] = []
+    skipped: list[str] = []
+    for key in keys:
         source, was_created = AgentKnowledgeSource.objects.get_or_create(
             organization=organization,
             default_key=key,
