@@ -72,42 +72,67 @@ describe('MainLayoutComponent', () => {
     expect(link?.textContent).toContain('Switch to Legacy UI')
   })
 
-  it('asks users without an organization to create one, once', () => {
-    const organizations$ = new Subject<unknown[]>()
+  describe('the prompt to create an organization', () => {
     const close = vi.fn().mockName('close')
-    const open = vi
-      .fn()
-      .mockName('open')
-      .mockReturnValue({ afterClosed: () => NEVER, close })
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: MediaWatcherService, useValue: { onMediaChange$: NEVER } },
-        { provide: NavigationService, useValue: { getNavigation: () => [] } },
-        { provide: VersionService, useValue: { version$: NEVER } },
-        { provide: ConfigService, useValue: { config$: NEVER } },
-        { provide: OrganizationService, useValue: { organizations$ } },
-        { provide: MatDialog, useValue: { open } },
-        { provide: Router, useValue: { events: NEVER } },
-        { provide: ActivatedRoute, useValue: {} },
-      ],
+    const open = vi.fn().mockName('open')
+    let component: MainLayoutComponent
+    let organizations$: Subject<unknown[]>
+
+    beforeEach(() => {
+      organizations$ = new Subject()
+      close.mockReset()
+      open.mockReset().mockReturnValue({ afterClosed: () => NEVER, close })
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: MediaWatcherService, useValue: { onMediaChange$: NEVER } },
+          { provide: NavigationService, useValue: { getNavigation: () => [] } },
+          { provide: VersionService, useValue: { version$: NEVER } },
+          { provide: ConfigService, useValue: { config$: NEVER } },
+          { provide: OrganizationService, useValue: { organizations$ } },
+          { provide: MatDialog, useValue: { open } },
+          { provide: Router, useValue: { events: NEVER } },
+          { provide: ActivatedRoute, useValue: {} },
+        ],
+      })
+      component = TestBed.runInInjectionContext(() => new MainLayoutComponent())
+      component.ngOnInit()
     })
-    const component = TestBed.runInInjectionContext(() => new MainLayoutComponent())
-    component.ngOnInit()
 
-    organizations$.next([{ id: 1 }])
-    expect(open).not.toHaveBeenCalled()
+    it('opens once for users without an organization', () => {
+      organizations$.next([])
+      organizations$.next([])
 
-    organizations$.next([])
-    organizations$.next([])
-    expect(open).toHaveBeenCalledExactlyOnceWith(
-      CreateOrganizationModalComponent,
-      // Neither Escape nor the browser's Back button closes it
-      expect.objectContaining({ ariaLabelledBy: 'create-organization-title', closeOnNavigation: false, disableClose: true }),
-    )
+      expect(open).toHaveBeenCalledExactlyOnceWith(
+        CreateOrganizationModalComponent,
+        // Neither Escape nor the browser's Back button closes it
+        expect.objectContaining({ ariaLabelledBy: 'create-organization-title', closeOnNavigation: false, disableClose: true }),
+      )
+    })
 
-    // E.g., after signing out
-    expect(close).not.toHaveBeenCalled()
-    component.ngOnDestroy()
-    expect(close).toHaveBeenCalledTimes(1)
+    it('closes when the user leaves, e.g., after signing out', () => {
+      organizations$.next([])
+      expect(close).not.toHaveBeenCalled()
+
+      component.ngOnDestroy()
+      expect(close).toHaveBeenCalledTimes(1)
+    })
+
+    it('opens for superusers who only see the organizations of others, but lets them close it to join one', () => {
+      organizations$.next([
+        { id: 1, user_role: null },
+        { id: 2, user_role: null },
+      ])
+
+      expect(open).toHaveBeenCalledExactlyOnceWith(CreateOrganizationModalComponent, expect.objectContaining({ disableClose: false }))
+    })
+
+    it("doesn't open for members of an organization", () => {
+      organizations$.next([
+        { id: 1, user_role: null },
+        { id: 2, user_role: 'viewer' },
+      ])
+
+      expect(open).not.toHaveBeenCalled()
+    })
   })
 })

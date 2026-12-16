@@ -86,15 +86,17 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
 
     this._organizationService.organizations$
       .pipe(
-        filter((organizations) => !organizations.length),
+        // Superusers also get the organizations that they aren't a member of, which have no role
+        filter((organizations) => !organizations.some(({ user_role }) => user_role)),
         take(1),
         takeUntil(this._unsubscribeAll$),
       )
-      .subscribe(() => {
+      .subscribe((organizations) => {
         const dialogRef = this._dialog.open(CreateOrganizationModalComponent, {
           ariaLabelledBy: 'create-organization-title',
           closeOnNavigation: false, // e.g., the browser's Back button
-          disableClose: true,
+          // Superusers can close it to join an existing organization with the organization selector instead
+          disableClose: !organizations.length,
           width: '32rem',
         })
         // Leaving this layout means that the user signed out or their session ended

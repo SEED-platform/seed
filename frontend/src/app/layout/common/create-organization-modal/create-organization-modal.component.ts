@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
+import { MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
 import { switchMap, take } from 'rxjs'
 import { OrganizationService, UserService } from '@seed/api'
@@ -9,7 +10,7 @@ import { AuthService } from 'app/core/auth/auth.service'
 
 /**
  * Asks users without an organization to create one, since they can't use the app until they have one.
- * Open it with `disableClose`.
+ * Open it with `disableClose`, unless there are organizations that they can join instead.
  */
 @Component({
   selector: 'seed-create-organization-modal',
@@ -19,9 +20,16 @@ import { AuthService } from 'app/core/auth/auth.service'
 })
 export class CreateOrganizationModalComponent {
   private _authService = inject(AuthService)
+  private _dialogRef = inject(MatDialogRef<CreateOrganizationModalComponent>)
   private _organizationService = inject(OrganizationService)
   private _userService = inject(UserService)
 
+  // Without this, the header has no close button
+  close = this._dialogRef.disableClose
+    ? undefined
+    : () => {
+        this._dialogRef.close()
+      }
   submitting = false
   form = new FormGroup({
     // Not blank
