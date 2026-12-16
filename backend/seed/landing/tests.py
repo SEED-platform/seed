@@ -22,6 +22,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from seed.landing.models import SEEDUser as User
 from seed.landing.throttling import get_client_ip
+from seed.landing.ui_preference import UI_COOKIE
 from seed.landing.urls import ACCOUNT_LINK_PARAMS
 from seed.landing.views import activate
 
@@ -33,18 +34,26 @@ class AccountActivationTest(TestCase):
 
         self.assertRegex(link, rf"^{ACCOUNT_LINK_PARAMS}$")
 
-    def test_valid_activation_link_activates_and_logs_in(self):
+    def test_valid_activation_link_activates(self):
         user = User.objects.create_user(username="new_user@demo.com", email="new_user@demo.com", is_active=False)
         # The activation route only exists when self-registration is enabled, so call the view directly
         request = RequestFactory().get("/activate/")
         request.user = AnonymousUser()
         request.session = self.client.session
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
 
-        response = activate(request, urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user))
+        response = activate(request, uid, token)
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual((response.status_code, response.url), (302, reverse("landing:landing_page")))
         user.refresh_from_db()
         self.assertTrue(user.is_active)
+        self.assertEqual(activate(request, uid, token).status_code, 200)  # the link only works once
+
+        # The new UI has its own sign-in, so only the legacy UI's users are logged in to Django
+        self.assertNotIn(SESSION_KEY, request.session)
+        request.COOKIES[UI_COOKIE] = "legacy"
+        activate(request, uid, default_token_generator.make_token(user))
         self.assertEqual(request.session[SESSION_KEY], str(user.pk))
 
     def test_invalid_activation_link_shows_an_error_page(self):
@@ -68,6 +77,7 @@ class UserLoginTest(TestCase):
         """
         Happy path login
         """
+        self.client.cookies[UI_COOKIE] = "legacy"
         response = self.client.post(self.login_url, self.user_details, secure=True)
         self.assertTrue(response.status_code == 302)
         self.assertTrue(response.url == "/account/login/")

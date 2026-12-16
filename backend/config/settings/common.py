@@ -224,6 +224,8 @@ LOGGING = {
     },
 }
 
+# Django's own sign-in form starts a session, which the legacy UI and /api/swagger/ use. The Angular UI has its own sign-in
+LOGIN_URL = "two_factor:login"
 LOGIN_REDIRECT_URL = "/app/"
 
 APPEND_SLASH = True

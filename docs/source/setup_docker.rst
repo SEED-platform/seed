@@ -99,8 +99,8 @@ make sure it doesn't overwrite the database or celery configuration!
 
     docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 
-The AngularJS application is available at ``http://localhost/app/``. The new
-Angular application is available at ``http://localhost/ng-app/``. The image build
+``http://localhost/`` opens the Angular application at ``http://localhost/ng-app/``.
+The legacy AngularJS application is available at ``http://localhost/app/``. The image build
 compiles ``frontend/`` into the image, and the dev Compose file mounts only
 ``backend/seed`` and ``backend/config``, so rebuild the image after changing the
 Angular code.

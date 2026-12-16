@@ -605,6 +605,11 @@ msgstr "Pour commencer à utiliser un générateur de jetons, veuillez balayer l
 msgid "Too many attempts"
 msgstr "Trop de tentatives"
 
+#. link: Link on the legacy UI's sign-in page that opens the new UI. (backend/seed/landing/templates/two_factor/core/login.html)
+#, fuzzy
+msgid "Try the New SEED UI"
+msgstr "Essayer la nouvelle interface de SEED"
+
 #. text: Notice on the page shown when a page requires two-factor authentication that the user has not enabled. Also translated by django-two-factor-auth's own catalog, so add it to SEED's django.po only with real translations. (backend/seed/landing/templates/two_factor/core/otp_required.html) + 1 more file(s)
 #, fuzzy
 msgid "Two-factor authentication is not enabled for your account. Enable two-factor authentication for enhanced account security."

@@ -53,6 +53,7 @@ services:
       # Comma-separated host names that SEED serves, plus localhost for the health check
       - ALLOWED_HOSTS
       - COOKIE_EXPIRATION
+      - SALESFORCE_REDIRECT_URI_ENDING
       - SEED_BRAND_LOGO_URL
       - SEED_HOME_HERO_IMAGE_URL
       - SEED_LOGIN_HEADING

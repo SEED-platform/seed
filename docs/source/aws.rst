@@ -176,7 +176,7 @@ Then set the domain that SEED uses for the links in invitation and password rese
 
 .. note::
 
-    Every user must be tied to an organization, visit ``/app/#/profile/admin``
+    Every user must be tied to an organization, visit ``/ng-app/profile/admin``
     as the superuser to create parent organizations and add users to them.
 
 Cache and Message Broker

@@ -83,6 +83,9 @@
         <a class="create_account btn btn-secondary" href="{% url "landing:create_account" %}">{% trans "Create my Account" %}</a>
       </div>
       {% endif %}
+      <div>
+        <a class="new_ui_link" href="{% url "landing:switch_ui" "new" %}">{% trans "Try the New SEED UI" %}</a>
+      </div>
     {% endif %}
   </form>
 

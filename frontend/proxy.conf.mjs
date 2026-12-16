@@ -43,4 +43,11 @@ export default {
     logLevel: 'debug',
     secure: false,
   },
+  // The legacy UI, and the account pages that Django renders
+  '^/(account|account_activation_sent|accounts|activate|app|documentation|password_change|switch-ui)/': {
+    target: process.env.SEED_HOST ?? 'http://127.0.0.1:8000',
+    changeOrigin: true,
+    logLevel: 'debug',
+    secure: false,
+  },
 }

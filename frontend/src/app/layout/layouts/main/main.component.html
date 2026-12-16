@@ -50,7 +50,7 @@
   <div
     class="relative z-49 flex h-12 w-full flex-none items-center bg-card px-4 shadow-sm md:px-6 dark:border-b dark:bg-transparent dark:shadow-none print:hidden"
   >
-    <div class="flex items-center gap-2 pr-2">
+    <div class="flex shrink-0 items-center gap-2 pr-2">
       <!-- Navigation toggle button -->
       <button
         class="inline-flex md:hidden"
@@ -66,9 +66,20 @@
       </div>
     </div>
     <!-- Components -->
-    <div class="ml-auto flex items-center space-x-0.5 pl-2 sm:space-x-2">
+    <div class="ml-auto flex min-w-0 items-center space-x-0.5 pl-2 sm:space-x-2">
       <!--<seed-languages></seed-languages>-->
-      <seed-organization-selector></seed-organization-selector>
+      <!-- Temporary, until the legacy UI is removed. Django makes the legacy UI this browser's default, then opens it -->
+      <a
+        class="shrink-0 font-semibold text-secondary"
+        [attr.aria-label]="'Switch to Legacy UI' | transloco"
+        [matTooltip]="'Switch to Legacy UI' | transloco"
+        href="/switch-ui/legacy/"
+        mat-button
+      >
+        <mat-icon svgIcon="fa-solid:clock-rotate-left"></mat-icon>
+        <span class="ml-2 hidden lg:inline">{{ 'Switch to Legacy UI' | transloco }}</span>
+      </a>
+      <seed-organization-selector class="min-w-0"></seed-organization-selector>
       <seed-user></seed-user>
     </div>
   </div>

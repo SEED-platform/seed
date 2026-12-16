@@ -10,9 +10,9 @@
   </div>
   <div class="logo_container">
     <a class="logo" ui-sref="home" ng-if="!is_active('/documentation/', true)" ng-include="'logo'"></a>
-    <a class="logo" href="/" ng-if="is_active('/documentation/', true)" ng-include="'logo'"></a>
+    <a class="logo" href="{% url 'seed:home' %}" ng-if="is_active('/documentation/', true)" ng-include="'logo'"></a>
   </div>
-  <a href="/ng-app/" class="btn btn-primary new-ui-link">
+  <a href="{% url 'landing:switch_ui' 'new' %}" class="btn btn-primary new-ui-link">
     <em translate>Try the New SEED UI ✨</em>
   </a>
   <div class="add_menu_container">
@@ -92,5 +92,9 @@
         </li>
       </ul>
     </div>
+  </div>
+  <div class="retirement-notice alert-warning">
+    <span translate>This legacy UI will be retired on March 31, 2027.</span>
+    <a href="{% url 'landing:switch_ui' 'new' %}" class="alert-link" translate>Switch to the new UI</a>
   </div>
 </div>

@@ -1,9 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http'
-import { NO_ERRORS_SCHEMA } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
-import { ActivatedRoute, Router, RouterLink } from '@angular/router'
+import { ActivatedRoute, Router } from '@angular/router'
 import { of, throwError } from 'rxjs'
 import type { Mock } from 'vitest'
 import { ConfigService } from '@seed/api'
@@ -25,8 +24,6 @@ describe('AuthSignInComponent Data Terms', () => {
         { provide: TermsService, useValue: { hasAcceptedTerms: () => false, showTermsOfService } },
       ],
     })
-    // The links to other pages don't matter here
-    TestBed.overrideComponent(AuthSignInComponent, { remove: { imports: [RouterLink] }, add: { schemas: [NO_ERRORS_SCHEMA] } })
     const fixture = TestBed.createComponent(AuthSignInComponent)
     fixture.detectChanges()
     const page = fixture.nativeElement as HTMLElement
@@ -89,7 +86,7 @@ describe('AuthSignInComponent', () => {
     fixture.detectChanges()
   }
 
-  it('lets the user sign in again if they are signed back out, e.g., for having no organization', async () => {
+  it('lets the user sign in again if something cancels the navigation after signing in', async () => {
     navigateByUrl.mockResolvedValue(false)
     createComponent()
     component.signInForm.setValue({ email: 'user@example.com', password: 'password', terms: true })
@@ -171,5 +168,29 @@ describe('AuthSignInComponent', () => {
       component.signIn()
       expect(component.alert.message).toBe(message)
     }
+  })
+})
+
+describe('AuthSignInComponent links', () => {
+  it("uses Django's sign-up, password reset, and legacy UI pages", () => {
+    TestBed.configureTestingModule({
+      imports: [AuthSignInComponent, MatIconTestingModule, getTranslocoTestingModule()],
+      providers: [
+        { provide: ActivatedRoute, useValue: {} },
+        { provide: Router, useValue: {} },
+        { provide: ConfigService, useValue: { config$: of({ allow_signup: true }) } },
+        { provide: AuthService, useValue: {} },
+        { provide: TermsService, useValue: { hasAcceptedTerms: () => false } },
+      ],
+    })
+    const fixture = TestBed.createComponent(AuthSignInComponent)
+    fixture.detectChanges()
+
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a[href]')]
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Sign up', '/accounts/create/'],
+      ['Forgot password?', '/accounts/password/reset/'],
+      ['Switch to Legacy UI', '/switch-ui/legacy/'],
+    ])
   })
 })
