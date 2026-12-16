@@ -3232,7 +3232,7 @@ requires-dist = [
     { name = "semantic-version", specifier = "==2.10.0" },
     { name = "sentry-sdk", specifier = "~=3.1.0" },
     { name = "shapely", specifier = "==2.2.0" },
-    { name = "simple-salesforce", specifier = "==1.12.11" },
+    { name = "simple-salesforce", git = "https://github.com/simple-salesforce/simple-salesforce.git?tag=v1.12.12" },
     { name = "street-address", specifier = "==0.4.0" },
     { name = "tblib", specifier = "==3.2.2" },
     { name = "tkbl", specifier = "==0.7" },
@@ -3381,18 +3381,14 @@ wheels = [
 
 [[package]]
 name = "simple-salesforce"
-version = "1.12.11"
-source = { registry = "https://pypi.org/simple" }
+version = "1.12.12"
+source = { git = "https://github.com/simple-salesforce/simple-salesforce.git?tag=v1.12.12#6b81ffdd59cdb47fd39fbd14d33b2a87a5f9ff43" }
 dependencies = [
     { name = "more-itertools" },
     { name = "pyjwt", extra = ["crypto"] },
     { name = "requests" },
     { name = "typing-extensions" },
     { name = "zeep" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/29/2f/8f6f599f23e38173eab1aae50e0a01696e53c60de3cf42e9ba10f232c2b4/simple_salesforce-1.12.11.tar.gz", hash = "sha256:57d7e8618a90bb8daf2bd18900b45a5649c666eaf2ed3d1da2c6b49bac00be01", size = 204300, upload-time = "2026-11-16T03:40:10.509Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ec/6b/829ec505799c30719d7b99a2246019f3e2bb3f5d2ea75de5fc554457ed30/simple_salesforce-1.12.11-py3-none-any.whl", hash = "sha256:b3042cb178fcc9b03f1e69e3277aa883ad5f65127c4da9fef50ad0772c6e7520", size = 192091, upload-time = "2026-11-16T03:40:08.725Z" },
 ]
 
 [[package]]

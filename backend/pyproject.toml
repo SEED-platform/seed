@@ -70,7 +70,7 @@ dependencies = [
     "buildingsync-asset-extractor==0.4.0", # BuildingSync Asset Extractor (includes lxml dependency required by SEED)
     "tkbl==0.7",
     "seed-salesforce==0.2.0",
-    "simple-salesforce==1.12.11",
+    "simple-salesforce==1.12.12",
     # AWS / SES
     "boto3~=1.44.13",
     "django-ses==4.11.0",
@@ -124,3 +124,6 @@ dev = [
 [tool.uv]
 default-groups = ["dev"]
 override-dependencies = ["django>=6.1,<6.2"] # Remove this override once django-celery-beat has been updated beyond 2.9.0
+
+[tool.uv.sources]
+simple-salesforce = { git = "https://github.com/simple-salesforce/simple-salesforce.git", tag = "v1.12.12" } # Remove this source once 1.12.12 has been published to PyPI
