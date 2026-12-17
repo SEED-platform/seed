@@ -121,7 +121,7 @@ seed-page.portfolio-summary-compact-buttons {
   user-select: text;
 }
 
-.access-level-header {
+.access-level-header:not(.ag-floating-filter) {
   background-color: rgb(219 234 254) !important; // blue-100
 }
 
@@ -129,7 +129,7 @@ seed-page.portfolio-summary-compact-buttons {
   background-color: rgb(239 246 255) !important; // blue-50
 }
 
-.dark .access-level-header {
+.dark .access-level-header:not(.ag-floating-filter) {
   background-color: rgb(30 58 138 / 40%) !important; // blue-900/40
 }
 

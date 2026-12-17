@@ -41,6 +41,8 @@ export class PairingComponent implements OnDestroy, OnInit {
   cycleId: number = null
   cycles: Cycle[] = []
   gridTheme$ = this._configService.gridTheme$
+  // Don't let AG Grid infer types from some rows' values (e.g., 'Invalid Number' for text)
+  readonly defaultColDef: ColDef = { cellDataType: false }
   importFile: ImportFile
   leftColumnDefs: ColDef[] = []
   leftGridApi: GridApi

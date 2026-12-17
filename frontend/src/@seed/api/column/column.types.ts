@@ -62,3 +62,15 @@ export type GenericColumn = {
   display_name: string;
   column_name: string;
 }
+
+export const NUMERIC_DATA_TYPES = new Set<Column['data_type']>([
+  'number',
+  'float',
+  'integer',
+  'area',
+  'eui',
+  'ghg',
+  'ghg_intensity',
+  'wui',
+  'water_use',
+])

@@ -38,6 +38,7 @@
         <h3 class="font-medium">{{ t(leftTitle) }}</h3>
         <ag-grid-angular
           [columnDefs]="leftColumnDefs"
+          [defaultColDef]="defaultColDef"
           [rowData]="leftRowData"
           [theme]="gridTheme$ | async"
           [domLayout]="'autoHeight'"
@@ -48,6 +49,7 @@
         <h3 class="font-medium">{{ t(rightTitle) }}</h3>
         <ag-grid-angular
           [columnDefs]="rightColumnDefs"
+          [defaultColDef]="defaultColDef"
           [rowData]="rightRowData"
           [theme]="gridTheme$ | async"
           [domLayout]="'autoHeight'"

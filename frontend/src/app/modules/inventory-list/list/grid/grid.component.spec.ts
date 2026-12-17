@@ -11,6 +11,7 @@ import { OrganizationService } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { FiltersSorts, Pagination } from 'app/modules/inventory/inventory.types'
+import { savedFilterModel } from '../inventory.component'
 import { InventoryGridComponent, serverFilterColDef } from './grid.component'
 
 describe('serverFilterColDef', () => {
@@ -249,7 +250,7 @@ describe('InventoryGridComponent server-side filtering', () => {
       address_line_1_1: { filterType: 'text', type: 'contains', filter: 'nowhere' },
       Building: { filterType: 'text', type: 'contains', filter: 'nowhere' },
       gross_floor_area_2: { filterType: 'number', type: 'equals', filter: 1e9 },
-      year_ending_3: { filterType: 'date', type: 'equals', dateFrom: '1900-01-01 00:00:00', dateTo: null },
+      year_ending_3: { filterType: 'date', type: 'equals', dateFrom: '1900-01-01', dateTo: null },
     }
     expect(component.gridApi.getFilterModel()).toEqual(expected)
     expect(emitted.filters).toEqual(expected)
@@ -261,6 +262,33 @@ describe('InventoryGridComponent server-side filtering', () => {
     await fixture.whenStable()
 
     expect(floatingFilterInput('year_ending_3', '.ag-date-floating-filter-wrapper input').value).toBe('1900-01-01')
+  })
+
+  it('keeps saved filters of another type than their column', async () => {
+    const filters = {
+      address_line_1_1: { filterType: 'date', type: 'equals', dateFrom: '2020-12-31', dateTo: null },
+      gross_floor_area_2: { filterType: 'text', type: 'equals', filter: '2,500' },
+      year_ending_3: {
+        filterType: 'text',
+        operator: 'OR',
+        conditions: [
+          { filterType: 'text', type: 'equals', filter: '2020-12-31' },
+          { filterType: 'text', type: 'blank' },
+        ],
+      },
+    }
+    component.gridApi.setFilterModel(savedFilterModel({ filters, columnDefs: apiColumnDefs, accessLevelNames: [] }))
+    await fixture.whenStable()
+
+    expect(component.gridApi.getFilterModel()).toEqual({
+      address_line_1_1: { ...filters.address_line_1_1, filterType: 'text' },
+      gross_floor_area_2: { ...filters.gross_floor_area_2, filterType: 'number' },
+      year_ending_3: {
+        filterType: 'date',
+        operator: 'OR',
+        conditions: filters.year_ending_3.conditions.map((condition) => ({ ...condition, filterType: 'date' })),
+      },
+    })
   })
 
   it('shows the values the server filters on', () => {
@@ -424,7 +452,7 @@ describe('InventoryGridComponent server-side filtering', () => {
     it('is left out of auto-sizing', async () => {
       const collapsed = width('labels')
       // jsdom has no layout, so give the form that ag-grid measures cloned cells in a width
-      vi.spyOn(HTMLFormElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 300 } as DOMRect)
+      vi.spyOn(HTMLFormElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
 
       component.gridApi.autoSizeAllColumns()
       await fixture.whenStable()

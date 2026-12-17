@@ -771,7 +771,7 @@ describe('InventoryComponent filter and sort changes', () => {
         getAgInventory: vi.fn().mockName('InventoryService.getAgInventory'),
       }
       // With the column outside the previous profile, and without address_line_1_1
-      const columnDefs: ColDef[] = [{ field: 'site_eui_2' }, { field: 'removed_column_3' }]
+      const columnDefs: ColDef[] = [{ field: 'site_eui_2' }, { field: 'removed_column_3', context: { filterType: 'number' } }]
       inventoryService.getAgInventory.mockImplementation(() => of({ results: [], column_defs: structuredClone(columnDefs) }))
       Object.assign(component, {
         _injector: TestBed.inject(Injector),

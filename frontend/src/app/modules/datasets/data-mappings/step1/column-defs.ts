@@ -155,11 +155,12 @@ export const buildColumnDefs = (
       },
     },
     { field: 'from_field', headerName: translate('Data File Header') },
-    { field: 'row1', headerName: translate('Row 1') },
-    { field: 'row2', headerName: translate('Row 2') },
-    { field: 'row3', headerName: translate('Row 3') },
-    { field: 'row4', headerName: translate('Row 4') },
-    { field: 'row5', headerName: translate('Row 5') },
+    // The values' types vary by row, so don't let AG Grid infer one (e.g., text would be blank in a column it treats as dates)
+    { field: 'row1', headerName: translate('Row 1'), cellDataType: false },
+    { field: 'row2', headerName: translate('Row 2'), cellDataType: false },
+    { field: 'row3', headerName: translate('Row 3'), cellDataType: false },
+    { field: 'row4', headerName: translate('Row 4'), cellDataType: false },
+    { field: 'row5', headerName: translate('Row 5'), cellDataType: false },
   ]
 
   const columnDefs = [

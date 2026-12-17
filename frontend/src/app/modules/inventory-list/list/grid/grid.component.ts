@@ -57,7 +57,7 @@ type ServerFilterType = 'text' | 'number' | 'date' | 'boolean'
 type ServerFilterColDef = Pick<ColDef, 'cellDataType' | 'filter' | 'filterParams'>
 
 /*
- * Columns have the server's types, rather than ones AG Grid infers from the first row, which would format other values
+ * Columns have the server's types, rather than ones AG Grid infers from some rows' values, which would format others
  * as that type (e.g., "Invalid Number" for "12", or times in date-only floating filters) and, until the grid has rows,
  * defer restoring filters. Number and date columns show the values the server compares, and booleans show as
  * checkboxes with true/false filter options.
@@ -80,7 +80,7 @@ export const serverFilterColDef = (filterType?: string): ServerFilterColDef => {
 }
 
 // The API's column context: its filter type, and whether it's a derived column (see `CellHeaderMenuComponent`)
-type ApiColumnContext = { filterType?: string; derived?: boolean }
+export type ApiColumnContext = { filterType?: string; derived?: boolean }
 
 @Component({
   selector: 'seed-inventory-grid',

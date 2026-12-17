@@ -27,6 +27,7 @@ import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { naturalSort } from '@seed/utils'
 import type {
+  AgFilter,
   AgFilterResponse,
   FiltersSorts,
   InventoryDependencies,
@@ -46,6 +47,7 @@ import {
 } from './grid'
 import type { LabelSelections } from './grid/filter-group/filter-group-selector.component'
 import type { LabelChip } from './grid/filter-sort-chips.component'
+import type { ApiColumnContext } from './grid/grid.component'
 
 export function applyColumnProfile(profile: Profile, columnDefs: ColDef[]): ColDef[] {
   if (!profile?.columns) return columnDefs
@@ -64,6 +66,16 @@ export function applyColumnProfile(profile: Profile, columnDefs: ColDef[]): ColD
 }
 
 /*
+ * AG Grid drops a filter of another type than its column's (e.g., saved before the column's data type changed), so this
+ * gives it the column's. The server reads the values of either type.
+ */
+const withFilterType = (model: AgFilter, filterType: string): AgFilter => ({
+  ...model,
+  filterType,
+  ...(model.conditions && { conditions: model.conditions.map((condition) => ({ ...condition, filterType })) }),
+})
+
+/*
  * The saved filters the grid can show: AG Grid filter models (rather than the legacy UI's filters, e.g., string values
  * in its filter groups, which only the server applies) on filterable API columns and on access level columns, which are
  * keyed by level name (skipping the root). Returns a copy, since AG Grid keeps references to the model objects.
@@ -79,7 +91,12 @@ export function savedFilterModel({
 }): Record<string, unknown> {
   const colIds = new Set([...columnDefs.filter((c) => c.filter !== false).map((c) => c.field), ...accessLevelNames.slice(1)])
   const isFilterModel = (model: unknown) => typeof model === 'object' && model !== null && !Array.isArray(model)
-  return structuredClone(Object.fromEntries(Object.entries(filters).filter(([colId, model]) => colIds.has(colId) && isFilterModel(model))))
+  const shown = Object.entries(filters).filter(([colId, model]) => colIds.has(colId) && isFilterModel(model)) as [string, AgFilter][]
+
+  // Other columns, including booleans and access levels, have text filters (see `serverFilterColDef`)
+  const filterTypes = new Map(columnDefs.map(({ field, context }) => [field, (context as ApiColumnContext | undefined)?.filterType]))
+  const filterTypeOf = (colId: string) => (['number', 'date'].includes(filterTypes.get(colId)) ? filterTypes.get(colId) : 'text')
+  return structuredClone(Object.fromEntries(shown.map(([colId, model]) => [colId, withFilterType(model, filterTypeOf(colId))])))
 }
 
 /*
