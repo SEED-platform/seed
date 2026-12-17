@@ -1,11 +1,11 @@
 export type AgentInline
   = { type: 'text'; text: string } | { type: 'bold'; text: string } | { type: 'code'; text: string } | { type: 'citation'; n: number }
 
-export type AgentBlock
-  = | { type: 'paragraph'; inlines: AgentInline[] }
-    | { type: 'bullets'; items: AgentInline[][] }
-    | { type: 'numbers'; items: AgentInline[][] }
-    | { type: 'table'; header: AgentInline[][]; rows: AgentInline[][][] }
+export type AgentBlock =
+  | { type: 'paragraph'; inlines: AgentInline[] }
+  | { type: 'bullets'; items: AgentInline[][] }
+  | { type: 'numbers'; items: AgentInline[][] }
+  | { type: 'table'; header: AgentInline[][]; rows: AgentInline[][][] }
 
 // **bold**, `code`, and the [1] or [1, 2] markers that cite the answer's sources
 const INLINE_PATTERN = /\*\*(.+?)\*\*|`([^`]+)`|\[(\d+(?:\s*,\s*\d+)*)\]/g

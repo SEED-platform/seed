@@ -875,7 +875,7 @@ describe('InventoryComponent agent result', () => {
     } as unknown as MockedObject<GridApi>
     gridApi.getFilterModel.mockImplementation(() => structuredClone(gridApi.setFilterModel.mock.lastCall?.[0] ?? {}))
     inventoryService = { getAgInventory: vi.fn().mockName('InventoryService.getAgInventory') }
-    inventoryService.getAgInventory.mockReturnValue(of({ results: [], column_defs: [{ field: 'site_eui_1' }, { field: 'city_2' }] }))
+    inventoryService.getAgInventory.mockReturnValue(of({ results: [], column_defs: [{ field: 'site_eui_1', context: { filterType: 'number' } }, { field: 'city_2' }] }))
     // Without Angular, which these handlers don't use
     component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
       type: 'properties',
@@ -883,7 +883,7 @@ describe('InventoryComponent agent result', () => {
       accessLevelNames: [],
       appliedLabels: [],
       chunk: 100,
-      columnDefs: [{ field: 'site_eui_1' }, { field: 'city_2' }],
+      columnDefs: [{ field: 'site_eui_1', context: { filterType: 'number' } }, { field: 'city_2' }],
       currentUser: { id: 7 },
       orgUserId: 3,
       cycle: { organization: 1 },

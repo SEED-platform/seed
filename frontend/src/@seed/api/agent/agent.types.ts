@@ -152,14 +152,14 @@ export type AgentAdvisorEvent = {
 export type AgentDoneEvent = { type: 'done'; seconds?: number }
 export type AgentErrorEvent = { type: 'error'; message: string }
 
-export type AgentEvent
-  = | AgentStatusEvent
-    | AgentSourcesEvent
-    | AgentTokenEvent
-    | AgentResultEvent
-    | AgentAdvisorEvent
-    | AgentDoneEvent
-    | AgentErrorEvent
+export type AgentEvent =
+  | AgentStatusEvent
+  | AgentSourcesEvent
+  | AgentTokenEvent
+  | AgentResultEvent
+  | AgentAdvisorEvent
+  | AgentDoneEvent
+  | AgentErrorEvent
 
 export type AgentPropertyQuestion = {
   orgId: number;

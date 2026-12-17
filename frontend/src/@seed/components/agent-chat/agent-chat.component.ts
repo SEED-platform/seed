@@ -1,6 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common'
-import type { OnDestroy,
-  TemplateRef } from '@angular/core'
+import type { OnDestroy, TemplateRef } from '@angular/core'
 import {
   afterNextRender,
   ChangeDetectionStrategy,
