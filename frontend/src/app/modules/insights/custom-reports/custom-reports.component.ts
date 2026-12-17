@@ -194,8 +194,12 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
       this._applyScheme()
     })
 
+    // Apart from the data below, since it can change, e.g., after joining an organization
+    this._userService.auth$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((auth) => {
+      this.auth = auth
+    })
+
     combineLatest([
-      this._userService.auth$,
       this._customReportService.customReports$,
       this._cycleService.cycles$,
       this._filterGroupService.filterGroups$,
@@ -205,8 +209,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
     ])
       .pipe(
         take(1),
-        tap(([auth, reports, cycles, filterGroups, propertyCols, taxLotCols, orgId]) => {
-          this.auth = auth
+        tap(([reports, cycles, filterGroups, propertyCols, taxLotCols, orgId]) => {
           this.orgId = orgId
           this.customReports = reports
           this.cycles = cycles

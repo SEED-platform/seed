@@ -16,7 +16,7 @@ describe('MaintenanceComponent', () => {
   const organization = { id: 7, name: 'My Org' }
   const refreshAfterDeletion = vi.fn().mockName('refreshAfterDeletion')
 
-  const createComponent = (auth: UserAuth, dialogResult = false) => {
+  const createComponent = (auth: UserAuth, dialogResult = false, org_id: number | string = organization.id) => {
     vi.clearAllMocks()
     refreshAfterDeletion.mockReturnValue(of({}))
     TestBed.configureTestingModule({
@@ -24,7 +24,7 @@ describe('MaintenanceComponent', () => {
       providers: [
         provideRouter([]),
         { provide: OrganizationService, useValue: { currentOrganization$: of(organization), refreshAfterDeletion } },
-        { provide: UserService, useValue: { auth$: of(auth) } },
+        { provide: UserService, useValue: { auth$: of(auth), currentUser$: of({ org_id }) } },
       ],
     })
     // The alert needs an animations provider
@@ -45,6 +45,14 @@ describe('MaintenanceComponent', () => {
     const { deleteButton, element } = createComponent({ requires_owner: false })
     expect(deleteButton).toBeNull()
     expect(element.textContent).toContain('You must be an organization owner to perform maintenance actions.')
+  })
+
+  it("doesn't offer to delete an organization that is not the user's current one", () => {
+    // e.g., that of another account that was signed in before
+    for (const org_id of [8, '']) {
+      expect(createComponent({ requires_owner: true }, false, org_id).deleteButton).toBeNull()
+      TestBed.resetTestingModule()
+    }
   })
 
   it('leaves the page before switching to another organization', async () => {

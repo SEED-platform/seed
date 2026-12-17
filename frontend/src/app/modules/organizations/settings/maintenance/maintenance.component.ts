@@ -2,7 +2,7 @@ import { AsyncPipe } from '@angular/common'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { Router } from '@angular/router'
-import { filter, switchMap } from 'rxjs'
+import { combineLatest, filter, map, switchMap } from 'rxjs'
 import type { Organization } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
 import { AlertComponent, PageComponent, TableContainerComponent } from '@seed/components'
@@ -22,7 +22,10 @@ export class MaintenanceComponent {
   private _router = inject(Router)
   private _userService = inject(UserService)
   auth$ = this._userService.auth$
-  organization$ = this._organizationService.currentOrganization$
+  // Not a previous organization, or that of another account that was signed in before
+  organization$ = combineLatest([this._organizationService.currentOrganization$, this._userService.currentUser$]).pipe(
+    map(([organization, { org_id }]) => (organization.id === org_id ? organization : null)),
+  )
 
   deleteOrganization(organization: Organization) {
     this._dialog
