@@ -430,7 +430,13 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
             }
           }
 
-          this.scatterChart.options.scales.y.type = allNumericY ? 'linear' : 'category'
+          Object.assign(this.scatterChart.options.scales.y, {
+            type: allNumericY ? 'linear' : 'category',
+            // The zoom plugin discards the labels that Chart.js infers from the data
+            labels: allNumericY ? undefined : [...new Set(data.chart_data.map((d) => d.y))],
+            min: undefined,
+            max: undefined,
+          })
           if (yAxis === 'year_built') {
             this.scatterChart.options.scales.y.ticks = {
               callback: (value) => String(value),

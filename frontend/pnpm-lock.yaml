@@ -235,17 +235,17 @@ importers:
         specifier: ^35.3.1
         version: 35.3.1
       chart.js:
-        specifier: ^4.5.1
-        version: 4.6.2
+        specifier: ^4.6.3
+        version: 4.6.3
       chartjs-chart-sankey:
-        specifier: ^0.14.4
-        version: 0.14.4(chart.js@4.6.2)
+        specifier: ^0.25.1
+        version: 0.25.1(chart.js@4.6.3)
       chartjs-plugin-annotation:
         specifier: ^3.1.0
-        version: 3.1.0(chart.js@4.6.2)
+        version: 3.1.0(chart.js@4.6.3)
       chartjs-plugin-zoom:
-        specifier: ^2.2.0
-        version: 2.2.0(chart.js@4.6.2)
+        specifier: ^3.0.2
+        version: 3.0.2(chart.js@4.6.3)
       crypto-es:
         specifier: ^3.1.3
         version: 3.1.3
@@ -2232,9 +2232,6 @@ packages:
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
 
-  '@types/hammerjs@2.0.46':
-    resolution: {integrity: sha512-ynRvcq6wvqexJ9brDMS4BnBLzmr0e14d6ZJTEShTBWKymQiHwlAyGu0ZPEFI2Fh1U53F7tN9ufClWM5KvqkKOw==}
-
   '@types/jsesc@2.5.1':
     resolution: {integrity: sha512-9VN+6yxLOPLOav+7PwjZbxiID2bVaeq0ED4qSQmdQTdjnXJSaCVKTR58t15oqH1H5t8Ng2ZX1SabJVoN9Q34bw==}
 
@@ -2690,12 +2687,12 @@ packages:
   chardet@2.2.0:
     resolution: {integrity: sha512-rddelWYNPRrXq6PtNEN2S3f6t9ILzvqaN5pVgi4kqt9jHQaXIial9PznB5iSPVlQSLNaaH22ItWz3EJtQ10+OA==}
 
-  chart.js@4.6.2:
-    resolution: {integrity: sha512-xachB+pPHjp0syJi7llUBA1w3kMYl6NF3o7eVrvjnWCT+IB2zMaF2pX5UYDiwbbfsioFEIRnAjreNOMsGj5TIA==}
+  chart.js@4.6.3:
+    resolution: {integrity: sha512-KbF9XJ3USE/eqhh5yNJh5fNIu/yDtVabYaNk2SueG86wpmN4XPAp+EAiOsTMQWdvnhUEDfvqd3RJuM37cWEKXg==}
     engines: {pnpm: '>=12'}
 
-  chartjs-chart-sankey@0.14.4:
-    resolution: {integrity: sha512-TPLDlI+ZizGlsOUOaaGh+7spqbL3jMAonXAUTZWDEarBsO/ezJKaMUF0SDnHZWhyMH1XWx82A0seKvEBnStnSA==}
+  chartjs-chart-sankey@0.25.1:
+    resolution: {integrity: sha512-sfWdDlvy4R17CY1JCn8hVxyzRKU1wprTTgSOGo6LmmnFRbXvsuO0X7NVZFZETCRM7NtiBzzKehqb1m1LODwU+Q==}
     peerDependencies:
       chart.js: '>=3.3.0'
 
@@ -2704,8 +2701,8 @@ packages:
     peerDependencies:
       chart.js: '>=4.0.0'
 
-  chartjs-plugin-zoom@2.2.0:
-    resolution: {integrity: sha512-in6kcdiTlP6npIVLMd4zXZ08PDUXC52gZ4FAy5oyjk1zX3gKarXMAof7B9eFiisf9WOC3bh2saHg+J5WtLXZeA==}
+  chartjs-plugin-zoom@3.0.2:
+    resolution: {integrity: sha512-8/XCJR8zqQYm+Mqszebf0f+/iO2Y9ueuG1WysAVax7zJrkyz9cyRxnm2U0UwQF7mwqGw/+T7DdHCQYdTuXoy4Q==}
     peerDependencies:
       chart.js: '>=3.2.0'
 
@@ -3147,10 +3144,6 @@ packages:
 
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
-
-  hammerjs@2.0.10:
-    resolution: {integrity: sha512-DiE7YOin4llGUKAENkcX6k3fPlTaTocH7kw3bclnavUxQ6z+wRsbf0Dl7EyPi/WluWqVkb6Wn6Lj02gwOJ/TJQ==}
-    engines: {node: '>=0.8.0'}
 
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
@@ -5934,8 +5927,6 @@ snapshots:
 
   '@types/geojson@7946.0.16': {}
 
-  '@types/hammerjs@2.0.46': {}
-
   '@types/jsesc@2.5.1': {}
 
   '@types/json-schema@7.0.15': {}
@@ -6356,23 +6347,21 @@ snapshots:
 
   chardet@2.2.0: {}
 
-  chart.js@4.6.2:
+  chart.js@4.6.3:
     dependencies:
       '@kurkle/color': 0.6.6
 
-  chartjs-chart-sankey@0.14.4(chart.js@4.6.2):
+  chartjs-chart-sankey@0.25.1(chart.js@4.6.3):
     dependencies:
-      chart.js: 4.6.2
+      chart.js: 4.6.3
 
-  chartjs-plugin-annotation@3.1.0(chart.js@4.6.2):
+  chartjs-plugin-annotation@3.1.0(chart.js@4.6.3):
     dependencies:
-      chart.js: 4.6.2
+      chart.js: 4.6.3
 
-  chartjs-plugin-zoom@2.2.0(chart.js@4.6.2):
+  chartjs-plugin-zoom@3.0.2(chart.js@4.6.3):
     dependencies:
-      '@types/hammerjs': 2.0.46
-      chart.js: 4.6.2
-      hammerjs: 2.0.10
+      chart.js: 4.6.3
 
   chokidar@5.0.0:
     dependencies:
@@ -6863,8 +6852,6 @@ snapshots:
       ini: 6.0.0
 
   graceful-fs@4.2.12: {}
-
-  hammerjs@2.0.10: {}
 
   has-flag@4.0.0: {}
 

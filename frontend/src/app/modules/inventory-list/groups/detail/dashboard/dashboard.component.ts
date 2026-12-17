@@ -38,7 +38,7 @@ export class GroupDashboardComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
   private readonly _unsubscribeAll$ = new Subject<void>()
-  private _chart: Chart | null = null
+  private _chart: Chart<'sankey'> | null = null
   private _isDark = false
 
   groupId = parseInt(this._route.parent.snapshot.paramMap.get('groupId'))
@@ -156,19 +156,17 @@ export class GroupDashboardComponent implements OnDestroy, OnInit {
     const labelColor = this._isDark ? '#e5e7eb' : '#1f2937'
 
     this._chart = new Chart(this.sankeyCanvas.nativeElement, {
-      type: 'sankey' as unknown as 'line',
+      type: 'sankey',
       data: {
         datasets: [
           {
-            data: chartData as never,
-            colorFrom: ((c: { dataset: { data: GroupSankeyEntry[] }; dataIndex: number }) =>
-              this._getColor(c.dataset.data[c.dataIndex]?.from)) as never,
-            colorTo: ((c: { dataset: { data: GroupSankeyEntry[] }; dataIndex: number }) =>
-              this._getColor(c.dataset.data[c.dataIndex]?.to)) as never,
+            data: chartData,
+            colorFrom: ({ raw }) => this._getColor(raw.from),
+            colorTo: ({ raw }) => this._getColor(raw.to),
             borderWidth: 2,
             borderColor: 'black',
             color: labelColor,
-          } as never,
+          },
         ],
       },
       options: {
@@ -181,10 +179,7 @@ export class GroupDashboardComponent implements OnDestroy, OnInit {
   private _updateChart() {
     if (!this._chart) return
     const labelColor = this._isDark ? '#e5e7eb' : '#1f2937'
-    const dataset = this._chart.data.datasets[0] as unknown as Record<string, unknown>
-    if (dataset) {
-      dataset.color = labelColor
-    }
+    this._chart.data.datasets[0].color = labelColor
     this._chart.update()
   }
 }
