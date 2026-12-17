@@ -27,6 +27,7 @@ import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { naturalSort } from '@seed/utils'
 import type {
+  AgFilter,
   AgFilterResponse,
   FiltersSorts,
   InventoryDependencies,
@@ -81,7 +82,7 @@ export function savedFilterModel({
   accessLevelNames: string[];
 }): Record<string, unknown> {
   const colIds = new Set([...columnDefs.filter((c) => c.filter !== false).map((c) => c.field), ...accessLevelNames.slice(1)])
-  const isFilterModel = (model: unknown) => typeof model === 'object' && model !== null && !Array.isArray(model)
+  const isFilterModel = (model: unknown): model is AgFilter => typeof model === 'object' && model !== null && !Array.isArray(model)
   const filterTypes = new Map(columnDefs.map(({ field, context }) => [field, (context as ApiColumnContext | undefined)?.filterType]))
   const isShown = ([colId, model]: [string, unknown]) =>
     colIds.has(colId) && isFilterModel(model) && canShowFilter(model, filterTypes.get(colId))
