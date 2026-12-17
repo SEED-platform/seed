@@ -91,6 +91,25 @@ describe('InventoryComponent saved filters', () => {
     })
   })
 
+  it("leaves out filters that a column's filter can't show, e.g., saved before its data type changed", () => {
+    const typedColumnDefs: ColDef[] = ['text', 'number', 'date', 'boolean'].map((filterType) => ({ field: filterType, context: { filterType } }))
+    const contains = { filterType: 'text', type: 'contains', filter: '10' }
+    const above = { filterType: 'number', type: 'greaterThan', filter: 10 }
+    const shown = (saved: Record<string, unknown>) =>
+      Object.keys(savedFilterModel({ filters: saved, columnDefs: typedColumnDefs, accessLevelNames: ['Root', 'Building'] }))
+
+    expect(shown({ number: contains, date: contains, boolean: contains, text: above, Building: above })).toEqual([])
+    expect(shown({ number: above, text: contains, boolean: { filterType: 'text', type: 'true' }, Building: contains })).toEqual([
+      'number',
+      'text',
+      'boolean',
+      'Building',
+    ])
+    // AG Grid would drop both conditions for either one
+    expect(shown({ number: { filterType: 'number', operator: 'OR', conditions: [above, contains] } })).toEqual([])
+    expect(shown({ number: { filterType: 'number', operator: 'OR', conditions: [above, above] } })).toEqual(['number'])
+  })
+
   it('copies the saved filters, which AG Grid would otherwise share', () => {
     const model = savedFilterModel({ filters, columnDefs, accessLevelNames: [] }) as typeof filters
     model.address_line_1_1.filter = 'Oak'
@@ -632,6 +651,15 @@ describe('InventoryComponent filter and sort changes', () => {
       expect(refresh).not.toHaveBeenCalled()
       expect(component.page).toBe(3)
       expect(component.userSettings).toEqual({ filters: { properties: savedFilters }, sorts: { properties: savedSorts } })
+    })
+
+    it("keeps a text filter on a column that is now a number, which the grid can't show", () => {
+      const contains = { filterType: 'text', type: 'contains', filter: '10' }
+      component.columnDefs = [...component.columnDefs, { field: 'score_4', context: { filterType: 'number' } }]
+      component.userSettings.filters.properties = { ...structuredClone(savedFilters), score_4: contains }
+      component.onGridFilterSortChange({ filters, sorts: ['-site_eui_2'] })
+
+      expect(component.filters).toEqual({ ...savedFilters, score_4: contains })
     })
 
     it('keeps them when a visible filter changes', () => {

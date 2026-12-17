@@ -10,9 +10,8 @@ import type { CurrentUser } from '@seed/api'
 import { OrganizationService } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
-import type { FiltersSorts, Pagination } from 'app/modules/inventory/inventory.types'
-import { savedFilterModel } from '../inventory.component'
-import { InventoryGridComponent, serverFilterColDef } from './grid.component'
+import type { AgFilter, FiltersSorts, Pagination } from 'app/modules/inventory/inventory.types'
+import { canShowFilter, InventoryGridComponent, serverFilterColDef } from './grid.component'
 
 describe('serverFilterColDef', () => {
   it('maps each server filter type to its filter', () => {
@@ -264,31 +263,28 @@ describe('InventoryGridComponent server-side filtering', () => {
     expect(floatingFilterInput('year_ending_3', '.ag-date-floating-filter-wrapper input').value).toBe('1900-01-01')
   })
 
-  it('keeps saved filters of another type than their column', async () => {
-    const filters = {
-      address_line_1_1: { filterType: 'date', type: 'equals', dateFrom: '2020-12-31', dateTo: null },
-      gross_floor_area_2: { filterType: 'text', type: 'equals', filter: '2,500' },
-      year_ending_3: {
-        filterType: 'text',
-        operator: 'OR',
-        conditions: [
-          { filterType: 'text', type: 'equals', filter: '2020-12-31' },
-          { filterType: 'text', type: 'blank' },
-        ],
-      },
+  // Whether AG Grid keeps a filter, rather than silently dropping it, decides if the page leaves it to the server
+  it('can show exactly the conditions that AG Grid keeps', () => {
+    const values = {
+      text: { filter: '1' },
+      number: { filter: 1, filterTo: 2 },
+      date: { dateFrom: '2020-12-31', dateTo: '2021-12-31' },
     }
-    component.gridApi.setFilterModel(savedFilterModel({ filters, columnDefs: apiColumnDefs, accessLevelNames: [] }))
-    await fixture.whenStable()
+    const conditions = [
+      ...['contains', 'notContains', 'equals', 'notEqual', 'startsWith', 'endsWith', 'blank', 'notBlank'],
+      ...['greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual', 'inRange', 'empty', 'true', 'false'],
+    ]
+    const columns = { address_line_1_1: 'text', gross_floor_area_2: 'number', year_ending_3: 'date', has_solar_5: 'boolean' } as const
 
-    expect(component.gridApi.getFilterModel()).toEqual({
-      address_line_1_1: { ...filters.address_line_1_1, filterType: 'text' },
-      gross_floor_area_2: { ...filters.gross_floor_area_2, filterType: 'number' },
-      year_ending_3: {
-        filterType: 'date',
-        operator: 'OR',
-        conditions: filters.year_ending_3.conditions.map((condition) => ({ ...condition, filterType: 'date' })),
-      },
-    })
+    for (const [colId, type] of Object.entries(columns)) {
+      const filterType = type === 'boolean' ? 'text' : type
+      for (const condition of conditions) {
+        const model = { filterType, type: condition, ...values[filterType] } as AgFilter
+        component.gridApi.setFilterModel({ [colId]: structuredClone(model) })
+        const kept = Object.hasOwn(component.gridApi.getFilterModel(), colId)
+        expect([type, condition, canShowFilter(model, type)]).toEqual([type, condition, kept])
+      }
+    }
   })
 
   it('shows the values the server filters on', () => {

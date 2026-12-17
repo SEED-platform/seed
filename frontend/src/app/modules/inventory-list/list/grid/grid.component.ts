@@ -9,7 +9,7 @@ import { map } from 'rxjs'
 import type { CurrentUser, Label, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
 import { ConfigService } from '@seed/services'
-import type { FiltersSorts, InventoryType, Pagination, State } from '../../../inventory'
+import type { AgFilter, FiltersSorts, InventoryType, Pagination, State } from '../../../inventory'
 import { CellHeaderMenuComponent } from './cell-header-menu.component'
 import { InventoryGridControlsComponent } from './grid-controls.component'
 import { IconHeaderComponent } from './icon-header.component'
@@ -70,13 +70,33 @@ const SERVER_FILTERS: Record<ServerFilterType, ServerFilterColDef> = {
   boolean: { cellDataType: 'boolean', filter: 'agTextColumnFilter' },
 }
 
+const toServerFilterType = (filterType?: string): ServerFilterType =>
+  Object.hasOwn(SERVER_FILTERS, filterType ?? '') ? (filterType as ServerFilterType) : 'text'
+
 /*
  * The column filter for a server filter type, falling back to text. The grid's filters only build the model sent
  * to the server, which filters each page, so the grid shows every row it receives (see `alwaysPassFilter`).
  */
-export const serverFilterColDef = (filterType?: string): ServerFilterColDef => {
-  const type = Object.hasOwn(SERVER_FILTERS, filterType ?? '') ? (filterType as ServerFilterType) : 'text'
-  return structuredClone(SERVER_FILTERS[type])
+export const serverFilterColDef = (filterType?: string): ServerFilterColDef => structuredClone(SERVER_FILTERS[toServerFilterType(filterType)])
+
+// The conditions that each column filter offers, i.e., AG Grid's defaults
+const FILTER_CONDITIONS: Record<ServerFilterType, string[]> = {
+  text: ['contains', 'notContains', 'equals', 'notEqual', 'startsWith', 'endsWith', 'blank', 'notBlank'],
+  number: ['equals', 'notEqual', 'greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual', 'inRange', 'blank', 'notBlank'],
+  date: ['equals', 'notEqual', 'greaterThan', 'lessThan', 'inRange', 'blank', 'notBlank'],
+  boolean: ['empty', 'true', 'false'],
+}
+
+/*
+ * Whether a column's filter can show a filter model. AG Grid silently drops one with a condition it doesn't offer, and
+ * can drop another type's, e.g., one saved before the column's data type changed.
+ */
+export const canShowFilter = (model: AgFilter, columnFilterType?: string): boolean => {
+  const type = toServerFilterType(columnFilterType)
+  const modelType = type === 'boolean' ? 'text' : type
+  return (model.conditions ?? [model]).every(
+    (condition) => (condition.filterType ?? model.filterType ?? 'text') === modelType && FILTER_CONDITIONS[type].includes(condition.type),
+  )
 }
 
 // The API's column context: its filter type, and whether it's a derived column (see `CellHeaderMenuComponent`)
