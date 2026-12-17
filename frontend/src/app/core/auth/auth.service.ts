@@ -1,8 +1,9 @@
+import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import { Router } from '@angular/router'
 import type { Observable } from 'rxjs'
-import { from, map, of, tap, throwError } from 'rxjs'
+import { catchError, from, map, of, tap, throwError } from 'rxjs'
 import { AuthUtils } from 'app/core/auth/auth.utils'
 import type { TokenResponse } from './auth.types'
 
@@ -11,7 +12,8 @@ export class AuthService {
   private _httpClient = inject(HttpClient)
   private _router = inject(Router)
 
-  private _authenticated = false
+  // The first user whose data this page loaded; the services keep it until the page is loaded again (see `initialDataResolver`)
+  pageUserId?: number
 
   get accessToken(): string {
     return localStorage.getItem('accessToken') ?? ''
@@ -40,11 +42,6 @@ export class AuthService {
   }
 
   signIn(credentials: { username: string; password: string; otp_token?: string }): Observable<TokenResponse> {
-    // Throw error if the user is already logged in
-    if (this._authenticated) {
-      return throwError(() => new Error('User is already logged in.'))
-    }
-
     // Strip empty otp_token so the backend treats a blank field as absent
     const payload: Record<string, string> = { username: credentials.username, password: credentials.password }
     if (credentials.otp_token) payload.otp_token = credentials.otp_token
@@ -71,18 +68,10 @@ export class AuthService {
   handleTokenResponse(response: { access: string; refresh: string }) {
     this.accessToken = response.access
     this.refreshToken = response.refresh
-
-    // Set the authenticated flag to true
-    this._authenticated = true
   }
 
   signOut(): Observable<boolean> {
-    // Remove the tokens from the local storage
-    localStorage.removeItem('accessToken')
-    localStorage.removeItem('refreshToken')
-
-    // Set the authenticated flag to false
-    this._authenticated = false
+    this._removeTokens()
     return from(this._router.navigate(['sign-in']))
   }
 
@@ -92,31 +81,21 @@ export class AuthService {
   }
 
   isAuthenticated(): Observable<boolean> {
-    // Check if the user is logged in
-    if (this._authenticated && !AuthUtils.isTokenExpired(this.accessToken)) {
-      return of(true)
-    }
+    if (!AuthUtils.isTokenExpired(this.accessToken)) return of(true)
+    if (!this.accessToken || AuthUtils.isTokenExpired(this.refreshToken)) return of(false)
 
-    // Check the access token availability
-    if (!this.accessToken) {
-      return of(false)
-    }
-
-    if (!this._authenticated && !AuthUtils.isTokenExpired(this.accessToken)) {
-      this.handleTokenResponse({
-        access: this.accessToken,
-        refresh: this.refreshToken,
-      })
-      return of(true)
-    }
-
-    // Check the token expirations
-    if (AuthUtils.isTokenExpired(this.accessToken)) {
-      if (AuthUtils.isTokenExpired(this.refreshToken)) {
+    return this.refreshAccessToken().pipe(
+      catchError((error: HttpErrorResponse) => {
+        if (error.status !== 401) return throwError(() => error)
+        // The server ended the session, e.g., because its signing key changed
+        this._removeTokens()
         return of(false)
-      }
+      }),
+    )
+  }
 
-      return this.refreshAccessToken()
-    }
+  private _removeTokens() {
+    localStorage.removeItem('accessToken')
+    localStorage.removeItem('refreshToken')
   }
 }
