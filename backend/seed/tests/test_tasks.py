@@ -6,17 +6,30 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import logging
 import pathlib
 from os import path
+from unittest.mock import patch
 
+import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
 from seed import tasks
 from seed.data_importer.models import ImportFile, ImportRecord
 from seed.landing.models import SEEDUser as User
+from seed.lib.progress_data.progress_data import ProgressData
 from seed.lib.superperms.orgs.models import Organization
-from seed.models import DATA_STATE_MATCHING, PORTFOLIO_RAW, SEED_DATA_SOURCES, Column, PropertyState
-from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory
-from seed.utils.organizations import create_organization
+from seed.models import (
+    DATA_STATE_MATCHING,
+    PORTFOLIO_RAW,
+    SEED_DATA_SOURCES,
+    Column,
+    DerivedColumn,
+    DerivedColumnParameter,
+    PropertyState,
+    PropertyView,
+    TaxLotView,
+)
+from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory, FakeTaxLotViewFactory
+from seed.utils.organizations import create_organization, create_suborganization
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +106,50 @@ class TestTasks(TestCase):
         self.assertFalse(Organization.objects.filter(pk=self.fake_org.pk).exists())
         self.assertFalse(ImportRecord.objects.filter(pk=self.import_record.pk).exists())
         self.assertFalse(ImportFile.objects.filter(pk=self.import_file.pk).exists())
+
+    def test_delete_organization_with_sub_organization_data(self):
+        """Inventory and derived columns have protected foreign keys, which would block the cascade to the sub-organization"""
+        _, sub_org, _ = create_suborganization(self.user, self.org, "sub")
+        FakePropertyViewFactory(organization=sub_org, user=self.user).get_property_view()
+        FakeTaxLotViewFactory(organization=sub_org, user=self.user).get_taxlot_view()
+        derived_column = DerivedColumn.objects.create(organization=sub_org, name="derived", expression="$a", inventory_type=0)
+        source_column = Column.objects.filter(organization=sub_org, table_name="PropertyState").first()
+        DerivedColumnParameter.objects.create(derived_column=derived_column, source_column=source_column, parameter_name="a")
+        nested_column = DerivedColumn.objects.create(organization=sub_org, name="nested", expression="$b", inventory_type=0)
+        source_column = Column.objects.get(derived_column=derived_column)
+        DerivedColumnParameter.objects.create(derived_column=nested_column, source_column=source_column, parameter_name="b")
+
+        tasks.delete_organization_and_inventory(self.org.pk)
+
+        self.assertFalse(Organization.objects.filter(pk__in=[self.org.pk, sub_org.pk]).exists())
+        self.assertFalse(PropertyView.objects.filter(property__organization=sub_org.pk).exists())
+        self.assertFalse(TaxLotView.objects.filter(taxlot__organization=sub_org.pk).exists())
+
+    def test_delete_organization_inventory_keeps_sub_organization_inventory(self):
+        _, sub_org, _ = create_suborganization(self.user, self.org, "sub")
+        self.property_factory.get_property()
+        sub_org_view = FakePropertyViewFactory(organization=sub_org, user=self.user).get_property_view()
+
+        tasks.delete_organization_inventory(self.org.pk)
+
+        self.assertFalse(self.org.property_set.exists())
+        self.assertTrue(PropertyView.objects.filter(pk=sub_org_view.pk).exists())
+
+    def test_delete_organization_that_is_already_deleted(self):
+        """e.g., by a second request while the first one's task is running, which has the same progress"""
+        progress_key = tasks.delete_organization_and_inventory(self.fake_org.pk)["progress_key"]
+
+        tasks._evaluate_delete_organization_and_inventory(progress_key, self.fake_org.pk, True)
+
+        self.assertEqual(ProgressData.from_key(progress_key).data["status"], "success")
+
+    def test_delete_organization_failure_sets_final_status(self):
+        progress_data = ProgressData.for_organization("delete_organization_and_inventory", self.fake_org.pk, self.fake_org.pk)
+
+        with patch.object(tasks, "_delete_organization_data", side_effect=RuntimeError), pytest.raises(RuntimeError):
+            tasks._evaluate_delete_organization_and_inventory(progress_data.key, self.fake_org.pk, True)
+
+        self.assertEqual(ProgressData.from_key(progress_data.key).data["status"], "error")
 
     def test_rehash_query_or_structure(self):
         state_1 = self.property_state_factory.get_property_state()

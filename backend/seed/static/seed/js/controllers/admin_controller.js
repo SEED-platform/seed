@@ -267,7 +267,8 @@ angular.module('SEED.controller.admin', []).controller('admin_controller', [
             get_organizations();
           },
           () => {
-            // Do nothing
+            Notification.error('Failed to delete inventory');
+            get_organizations();
           },
           org
         );

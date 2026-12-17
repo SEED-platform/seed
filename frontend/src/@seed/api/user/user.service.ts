@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import { catchError, distinctUntilChanged, map, ReplaySubject, switchMap, take, tap, withLatestFrom } from 'rxjs'
+import { catchError, distinctUntilChanged, EMPTY, filter, map, ReplaySubject, switchMap, take, tap, withLatestFrom } from 'rxjs'
 import type {
   Action,
   CreateUserRequest,
@@ -31,7 +31,8 @@ export class UserService {
   private _errorService = inject(ErrorService)
   private _transloco = inject(TranslocoService)
 
-  currentOrganizationId$ = this._currentOrganizationId.asObservable().pipe(distinctUntilChanged())
+  // Users without an organization have an empty ID, which must not reach the services that load an organization's data
+  currentOrganizationId$ = this._currentOrganizationId.asObservable().pipe(distinctUntilChanged(), filter(Boolean))
   currentUser$ = this._currentUser.asObservable()
   auth$ = this._auth.asObservable()
 
@@ -39,8 +40,14 @@ export class UserService {
     this.currentUser$
       .pipe(
         switchMap(({ id, org_id }) => {
+          // Don't keep the permissions from the previous organization or account
+          const clearPermissions = () => {
+            this._auth.next({})
+            return EMPTY
+          }
+          if (!org_id) return clearPermissions()
           const actions: Action[] = ['can_invite_member', 'can_remove_member', 'requires_owner', 'requires_member', 'requires_superuser']
-          return this.getUserAuthorization(org_id, id, actions)
+          return this.getUserAuthorization(org_id, id, actions).pipe(catchError(clearPermissions))
         }),
       )
       .subscribe()

@@ -13,12 +13,23 @@ import {
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
 import { TranslocoService } from '@jsverse/transloco'
-import { Subject, switchMap, takeUntil } from 'rxjs'
-import type { AccessLevelsByDepth, AdminOrganization, CurrentUser, OrganizationUser, UserBrief, UserRole } from '@seed/api'
+import type { Observable } from 'rxjs'
+import { filter, finalize, last, Subject, switchMap, takeUntil, tap } from 'rxjs'
+import type {
+  AccessLevelsByDepth,
+  AdminOrganization,
+  CurrentUser,
+  OrganizationUser,
+  ProgressResponse,
+  UserBrief,
+  UserRole,
+} from '@seed/api'
 import { OrganizationService, ProgressService, UserService } from '@seed/api'
 import { DeleteModalComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
+import { ConfirmationService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { AdminOrganizationRow, OrgTableRow } from './admin.utils'
 import { buildOrgTableRows, isCycleTableRow, orgNameExists, toAdminOrganizationRow } from './admin.utils'
@@ -35,6 +46,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   private _organizationService = inject(OrganizationService)
   private _userService = inject(UserService)
   private _progressService = inject(ProgressService)
+  private _confirmationService = inject(ConfirmationService)
   private _snackBar = inject(SnackBarService)
   private _dialog = inject(MatDialog)
   private _transloco = inject(TranslocoService)
@@ -68,8 +80,8 @@ export class AdminComponent implements OnInit, OnDestroy {
   // Orgs whose per-cycle counts are expanded
   expandedOrgIds = new Set<number>()
 
-  // Progress tracking for inventory deletion
-  deletingInventory = new Map<number, number>()
+  // Progress of each org whose inventory, or the org itself, is being deleted
+  deletions = new Map<number, number>()
 
   // Search controls for large selects
   orgSearch = new FormControl('')
@@ -180,47 +192,55 @@ export class AdminComponent implements OnInit, OnDestroy {
   // --- Organization Management ---
 
   removeInventory(org: AdminOrganization): void {
-    this.deletingInventory.set(org.id, 0)
-    this._organizationService
-      .deleteOrganizationInventory(org.id)
+    if (this.deletions.has(org.id)) return
+
+    // The confirmation dialog renders its message as HTML
+    const message = [
+      `${this._transloco.translate('This will permanently delete all properties and tax lots in this organization:')} <strong>${escapeHtml(org.name)}</strong>`,
+      this._transloco.translate('This action cannot be undone.'),
+    ].join('<br /><br />')
+    const errorMessage = this._transloco.translate('Failed to remove inventory for {{orgName}}', { orgName: org.name })
+
+    this._confirmationService
+      .open({
+        title: this._transloco.translate('Remove Inventory'),
+        message,
+        actions: { confirm: { label: this._transloco.translate('Yes, Delete Inventory') } },
+      })
+      .afterClosed()
       .pipe(
-        switchMap((response) => {
-          return this._progressService.checkProgressLoop$(response.progress_key)
-        }),
+        filter((result) => result === 'confirmed'),
+        switchMap(() => this._trackDeletion(org, this._organizationService.deleteOrganizationInventory(org.id), errorMessage)),
       )
       .subscribe({
-        next: (progress) => {
-          this.deletingInventory.set(org.id, progress.progress)
-        },
-        error: () => {
-          this.deletingInventory.delete(org.id)
-          this._snackBar.alert(this._transloco.translate('Failed to remove inventory for {{orgName}}', { orgName: org.name }))
-        },
-        complete: () => {
-          this.deletingInventory.delete(org.id)
+        next: () => {
           this._snackBar.success(this._transloco.translate('Inventory removed for {{orgName}}', { orgName: org.name }))
-          this.loadOrganizations()
         },
+        error: () => undefined,
       })
   }
 
   deleteOrganization(org: AdminOrganization): void {
+    if (this.deletions.has(org.id)) return
+
     const dialogRef = this._dialog.open(DeleteModalComponent, {
       width: '400px',
       data: { instance: org.name, model: this._transloco.translate('Organization') },
     })
 
-    dialogRef.afterClosed().subscribe((confirmed) => {
-      if (confirmed) {
-        this._organizationService.deleteOrganization(org.id).subscribe({
-          complete: () => {
-            this._snackBar.success(this._transloco.translate('Organization "{{orgName}}" deleted', { orgName: org.name }))
-            this.loadOrganizations()
-            this._organizationService.getBrief().subscribe()
-          },
-        })
-      }
-    })
+    const errorMessage = this._transloco.translate('Error deleting organization')
+    dialogRef
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this._trackDeletion(org, this._organizationService.deleteOrganization(org.id), errorMessage)),
+        tap(() => {
+          this._snackBar.success(this._transloco.translate('Organization "{{orgName}}" deleted', { orgName: org.name }))
+        }),
+        // The current organization could be the deleted one or one of its sub-organizations
+        switchMap(() => this._organizationService.refreshAfterDeletion()),
+      )
+      .subscribe({ error: () => undefined })
   }
 
   // --- Create Organization ---
@@ -377,6 +397,31 @@ export class AdminComponent implements OnInit, OnDestroy {
       this.expandedOrgIds.add(org.id)
     }
     this._refreshOrgTable()
+  }
+
+  // Shows a deletion's progress, then emits if it succeeded or shows the error message if it failed
+  private _trackDeletion(
+    org: AdminOrganization,
+    deletion$: Observable<ProgressResponse>,
+    errorMessage: string,
+  ): Observable<ProgressResponse> {
+    this.deletions.set(org.id, 0)
+    return deletion$.pipe(
+      switchMap(({ progress_key }) => this._progressService.checkProgressLoop$(progress_key)),
+      tap(({ progress }) => {
+        this.deletions.set(org.id, progress)
+      }),
+      last(),
+      tap(({ status }) => {
+        if (status === 'error') this._snackBar.alert(errorMessage)
+      }),
+      filter(({ status }) => status !== 'error'),
+      finalize(() => {
+        this.deletions.delete(org.id)
+        // Also after a failure, since it can have deleted some of the inventory
+        this.loadOrganizations()
+      }),
+    )
   }
 
   private _refreshOrgTable(): void {

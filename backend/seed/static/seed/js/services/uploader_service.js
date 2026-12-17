@@ -136,10 +136,11 @@ angular.module('SEED.service.uploader', []).factory('uploader_service', [
       uploader_factory.check_progress(progress_key).then((data) => {
         $timeout(() => {
           update_progress_bar_obj(data, { multiplier, offset, progress_bar_obj });
-          if (data.progress < 100) {
-            uploader_factory.check_progress_loop(progress_key, offset, multiplier, success_fn, failure_fn, progress_bar_obj);
-          } else {
+          // Wait for a final status, since tasks can reach 100% before they finish (check_progress rejects errors)
+          if (['success', 'warning'].includes(data.status)) {
             success_fn(data);
+          } else {
+            uploader_factory.check_progress_loop(progress_key, offset, multiplier, success_fn, failure_fn, progress_bar_obj);
           }
         }, 750);
       }, failure_fn);

@@ -89,6 +89,27 @@ describe('AuthSignInComponent', () => {
     fixture.detectChanges()
   }
 
+  it('lets the user sign in again if they are signed back out, e.g., for having no organization', async () => {
+    navigateByUrl.mockResolvedValue(false)
+    createComponent()
+    component.signInForm.setValue({ email: 'user@example.com', password: 'password', terms: true })
+
+    component.signIn()
+    expect(component.signInForm.disabled).toBe(true)
+
+    await fixture.whenStable()
+    expect(component.signInForm.enabled).toBe(true)
+
+    // Also after the two-factor step, which starts over
+    signIn.mockReturnValueOnce(of({ two_factor_required: true, two_factor_method: 'token' }))
+    component.signIn()
+    component.otpForm.setValue({ otp_token: '123456' })
+    component.submitOtp()
+    await fixture.whenStable()
+    expect(component.twoFactorStep).toBe(false)
+    expect(component.otpForm.enabled).toBe(true)
+  })
+
   it('requires terms acceptance when the cached acceptance has expired', () => {
     createComponent()
     component.signInForm.patchValue({ email: 'user@example.com', password: 'password' })
