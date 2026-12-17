@@ -16,25 +16,24 @@
     "node": "^24.15.0 || >=26.0.0",
     "pnpm": ">=12"
   },
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.29.0",
   "private": true,
   "dependencies": {
-    "sass": "1.108.2"
+    "sass": "1.109.0"
   },
   "devDependencies": {
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
-    "@stylistic/eslint-plugin": "^5.10.0",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "eslint": "^10.17.0",
     "eslint-plugin-prefer-arrow": "^1.2.3",
     "globals": "^17.15.0",
     "is-port-reachable": "^4.0.0",
-    "lodash": "^4.18.1",
     "npm-run-all2": "^9.1.0",
-    "prettier": "3.9.9",
-    "puppeteer": "^25.8.0",
-    "stylelint": "^17.14.1",
-    "stylelint-config-standard-scss": "^17.0.0"
+    "prettier": "3.10.3",
+    "puppeteer": "^26.2.0",
+    "stylelint": "^18.2.0",
+    "stylelint-config-standard-scss": "^18.0.0"
   },
   "scripts": {
     "eslint": "eslint \"seed/{docs,static}/**/*.js\"",

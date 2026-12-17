@@ -122,6 +122,7 @@ export default defineConfig(
       // Formatting: airbnb-base settings where customize() differs
       '@stylistic/indent': ['error', 2, { SwitchCase: 1, offsetTernaryExpressions: false }],
       '@stylistic/indent-binary-ops': 'off',
+      '@stylistic/list-style': 'off', // the rules below cover it
       '@stylistic/max-len': ['warn', {
         code: 200,
         tabWidth: 2,
@@ -142,6 +143,7 @@ export default defineConfig(
       '@stylistic/wrap-iife': ['error', 'outside'],
 
       // Formatting: airbnb-base rules that customize() does not enable
+      '@stylistic/array-bracket-spacing': 'error',
       '@stylistic/function-call-argument-newline': ['error', 'consistent'],
       '@stylistic/function-call-spacing': 'error',
       '@stylistic/function-paren-newline': ['error', 'multiline-arguments'],
@@ -151,6 +153,7 @@ export default defineConfig(
       '@stylistic/no-extra-semi': 'error',
       '@stylistic/nonblock-statement-body-position': 'error',
       '@stylistic/object-curly-newline': ['error', { minProperties: 4, multiline: true, consistent: true }],
+      '@stylistic/object-curly-spacing': ['error', 'always'],
       '@stylistic/object-property-newline': ['error', { allowAllPropertiesOnSameLine: true }],
       '@stylistic/one-var-declaration-per-line': ['error', 'always'],
       '@stylistic/semi-style': 'error',
