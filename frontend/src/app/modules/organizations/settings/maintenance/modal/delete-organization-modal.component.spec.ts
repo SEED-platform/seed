@@ -115,6 +115,17 @@ describe('DeleteOrganizationModalComponent', () => {
     expect(component.progress()).toBe(0)
   })
 
+  it('says that the progress is unknown and returns to the form if polling fails', () => {
+    submit()
+    nextPoll().flush(null, { status: 401, statusText: 'Unauthorized' })
+    fixture.detectChanges()
+
+    expect(snackBar.alert).toHaveBeenCalledTimes(1)
+    expect(snackBar.alert.mock.lastCall[0]).toContain('Progress check failed')
+    expect(close).not.toHaveBeenCalled()
+    expect(submitButton().disabled).toBe(false)
+  })
+
   it('returns to the form without polling if the deletion cannot start', () => {
     deleteOrganization.mockReturnValue(throwError(() => new Error('403')))
     submit()

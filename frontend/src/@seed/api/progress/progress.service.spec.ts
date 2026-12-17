@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
+import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
+import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { ProgressService } from './progress.service'
 import type { ProgressStatus } from './progress.types'
 
@@ -9,11 +11,15 @@ describe('ProgressService', () => {
   let statuses: ProgressStatus[]
   const complete = vi.fn().mockName('complete')
   const error = vi.fn().mockName('error')
+  const alert = vi.fn().mockName('alert')
 
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] })
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SnackBarService, useValue: { alert } }],
+    })
     http = TestBed.inject(HttpTestingController)
     statuses = []
     TestBed.inject(ProgressService)
@@ -50,11 +56,14 @@ describe('ProgressService', () => {
 
     expect(statuses).toEqual(['success'])
     expect(error).not.toHaveBeenCalled()
+    expect(alert).not.toHaveBeenCalled()
   })
 
-  it('stops for other errors, e.g., after signing out', () => {
+  it('stops for other errors, e.g., after signing out, and says so', () => {
     nextPoll().flush(null, { status: 401, statusText: 'Unauthorized' })
-    expect(error).toHaveBeenCalledTimes(1)
+    expect(error).toHaveBeenCalledExactlyOnceWith(new Error('Progress check failed'))
+    expect(alert).toHaveBeenCalledTimes(1)
+    expect(alert.mock.lastCall[0]).toContain('Progress check failed')
 
     vi.advanceTimersByTime(3000)
     http.expectNone('/api/v3/progress/key/')
