@@ -6,14 +6,6 @@ allowBuilds:
   lmdb: true
   msgpackr-extract: true
   unrs-resolver: true
-onlyBuiltDependencies:
-  - '@parcel/watcher'
-  - '@scarf/scarf'
-  - core-js
-  - esbuild
-  - lmdb
-  - msgpackr-extract
-  - unrs-resolver
 overrides:
   # @tailwindcss/typography (0.5.20, latest) pins postcss-selector-parser 6.0.10 (GHSA-rj75-hqrm-r3gf).
   # Remove once a typography release depends on >=6.1.5 (tailwindlabs/tailwindcss-typography#431).
