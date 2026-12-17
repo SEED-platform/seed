@@ -3,40 +3,54 @@ Migrations
 
 Django handles the migration of the database very well; however, there are various changes to SEED that may require some custom (manual) migrations. The migration documentation includes the required changes based on deployment and development for each release.
 
-Version Develop
----------------
+Version 3.5.0
+-------------
+This release needs some preparation before running ``./manage.py migrate``. The Docker web container runs the migrations when it starts, so complete these steps before deploying the new version.
 
-In order to support Redis passwords, the configuration of the Redis/Celery settings changed a bit.
-You will need to add the following to your local_untracked.py configuration file. If you are using
-Docker then you will not need to do this.
+**Before upgrading:**
 
-.. code-block:: python
+- Back up the database. The credential encryption migrations can't be reversed, so going back to an earlier version requires restoring the backup.
+- Set your own ``SECRET_KEY``, the same for the web and Celery processes. With the Docker settings, or with ``DEBUG`` off, SEED now refuses to start if the key is unset, a placeholder, or an example that SEED published (including the one in earlier ``docker-compose.yml`` files).
 
-    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+  - The migrations encrypt the stored Audit Template, Salesforce, BETTER, and MapQuest credentials with a key derived from ``SECRET_KEY``, so set the final key before migrating. If you replace the key as part of this upgrade, ``reencrypt_credentials`` isn't needed, and messages about values "signed with a key that is not configured" are expected.
+  - To change the key after migrating, see "Changing the Secret Key" in :doc:`developer_resources`.
+  - If your deployment used a published key, also see "Upgrading from the example key" in :doc:`docker`.
 
-If you are using a password, then in your local_untracked.py configuration, add the password to
-the CELERY_BROKER_URL. Your final configuration should look like the following in your
-local_untracked.py file
+- Check for duplicate columns. An organization can no longer have a canonical column and an extra data column with the same name in the same table, and the migration stops with an error listing the column IDs if it finds any. This query should return no rows:
 
-.. code-block:: python
+  .. code-block:: sql
 
-    CELERY_BROKER_URL = 'redis://:password@127.0.0.1:6379/1'
-    CACHES = {
-        'default': {
-            'BACKEND': 'django_redis.cache.RedisCache',
-            'LOCATION': CELERY_BROKER_URL,
-        }
-    }
+      SELECT organization_id, table_name, column_name, array_agg(id ORDER BY id) AS column_ids
+      FROM seed_column
+      WHERE table_name <> '' AND organization_id IS NOT NULL
+      GROUP BY organization_id, table_name, column_name
+      HAVING COUNT(*) > 1;
 
-    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
-    CELERY_TASK_DEFAULT_QUEUE = 'seed-local'
-    CELERY_TASK_QUEUES = (
-        Queue(
-            CELERY_TASK_DEFAULT_QUEUE,
-            Exchange(CELERY_TASK_DEFAULT_QUEUE),
-            routing_key=CELERY_TASK_DEFAULT_QUEUE
-        ),
-    )
+  If it returns any, rename or delete the extra data column in the organization's column settings before upgrading. Deleting it also deletes its data.
+
+**Docker deployments:**
+
+- ``docker-compose.yml`` no longer includes a ``SECRET_KEY`` or a default admin user. Set ``SECRET_KEY``, ``ALLOWED_HOSTS``, and any other overrides in ``docker-compose.override.yml``, as described in :doc:`docker`. Existing users aren't affected.
+- ``deploy.sh`` was removed. Use ``docker compose`` instead.
+- Postgres is now only published on the host's loopback address.
+- If ``REDIS_PASSWORD`` was percent-encoded, replace it with the plain password, since SEED now encodes it.
+- If there is a load balancer or another proxy in front of SEED's nginx, set ``NUM_PROXIES`` (see :ref:`login-rate-limits`).
+
+**Non-Docker deployments and development:**
+
+- The Django project moved to ``backend/``, and the ``ng_seed/seed-angular`` submodule was replaced by ``frontend/``. Git doesn't move ignored files, so move ``config/settings/local_untracked.py`` to ``backend/config/settings/`` and the contents of ``media/`` (the uploaded files) to ``backend/media/``.
+- Run ``uv sync --frozen`` and ``pnpm install`` from ``backend/``, build the new UI from ``frontend/``, and update any service definitions or scripts that use the old paths. See :doc:`linux`.
+- If SEED is behind a proxy, set ``NUM_PROXIES`` (see :ref:`login-rate-limits`).
+
+**All deployments:**
+
+- Self-registration is now off by default. Set ``INCLUDE_ACCT_REG=true`` to keep allowing it.
+- ``SENTRY_RAVEN_DSN`` is deprecated in favor of ``SENTRY_DSN``, and ``SENTRY_JS_DSN`` is no longer used.
+
+**Migrating:**
+
+- Stop the web and Celery processes of the earlier version, then run ``./manage.py migrate``. Converting the sensor readings to a hypertable locks that table and may take a while if it has many rows.
+- Review the output. It lists any stored credentials that need attention, and any organization memberships that were deleted because their access level belonged to a different organization.
 
 Version 3.4.1
 -------------
@@ -259,6 +273,44 @@ Non-Docker Deployment
 For new deployments, use a managed PostgreSQL service with TimescaleDB support
 or the repository's configured Docker PostgreSQL/PostGIS/TimescaleDB image
 instead of installing TimescaleDB directly on the application host.
+
+Redis and Celery Settings
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+In order to support Redis passwords, the configuration of the Redis/Celery settings changed a bit.
+You will need to add the following to your local_untracked.py configuration file. If you are using
+Docker then you will not need to do this.
+
+.. code-block:: python
+
+    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+
+If you are using a password, then in your local_untracked.py configuration, add the password to
+the CELERY_BROKER_URL. Your final configuration should look like the following in your
+local_untracked.py file
+
+.. code-block:: python
+
+    CELERY_BROKER_URL = 'redis://:password@127.0.0.1:6379/1'
+    CACHES = {
+        'default': {
+            'BACKEND': 'django_redis.cache.RedisCache',
+            'LOCATION': CELERY_BROKER_URL,
+        }
+    }
+
+    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+    CELERY_TASK_DEFAULT_QUEUE = 'seed-local'
+    CELERY_TASK_QUEUES = (
+        Queue(
+            CELERY_TASK_DEFAULT_QUEUE,
+            Exchange(CELERY_TASK_DEFAULT_QUEUE),
+            routing_key=CELERY_TASK_DEFAULT_QUEUE
+        ),
+    )
+
+This example uses the ``django_redis`` backend, which requires Version 2.22.0 or later. Earlier versions use
+``redis_cache.cache.RedisCache``, with the database and password in the ``OPTIONS`` of ``CACHES``.
 
 Version 2.5.2
 -------------
