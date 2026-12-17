@@ -30,7 +30,7 @@ def generate_qr_code(otp_url):
     qr.add_data(otp_url)
     qr.make(fit=True)
 
-    img = qr.make_image(fill="black", back_color="white")
+    img = qr.make_image(fill_color="black", back_color="white")
 
     buffer = io.BytesIO()
     img.save(buffer, format="PNG")
