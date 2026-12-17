@@ -1,0 +1,433 @@
+export type AgentLocation = 'local' | 'remote'
+
+export type AgentLlmStatus = {
+  reachable: boolean;
+  chat_model: string | null;
+  embedding_model: string | null;
+  semantic_search: boolean;
+  location: AgentLocation;
+}
+
+// The parts of the agent an owner can switch on or off for the organization's members
+export type AgentFeature = 'property_questions' | 'inventory_questions' | 'efficiency_advice'
+export type AgentFeatures = Record<AgentFeature, boolean>
+
+export type AgentStatus = {
+  // Whether the agent is on for the organization, which needs it on for the server too
+  enabled: boolean;
+  // Which parts are on, when the agent is; missing from an older server, where all are
+  features?: AgentFeatures | null;
+  // Whether the SEED server has the agent on at all. Without it, there is nothing to configure, and the agent's other
+  // endpoints are not found. Missing when the status could not be fetched, which says nothing about the server.
+  server_enabled?: boolean;
+  llm?: AgentLlmStatus | null;
+  message?: string;
+}
+
+export type AgentDocumentStatus = 'indexed' | 'pending' | 'failed' | 'unsupported'
+
+// An uploaded document of the property, or a BuildingSync or HPXML file of the view, whose ids are apart
+export type AgentDocumentSource = 'document' | 'building_file'
+
+export type AgentDocument = {
+  id: number;
+  source: AgentDocumentSource;
+  // Uploaded documents only: 'Feasibility report' or 'Other'
+  category?: string;
+  filename: string;
+  file_type: string;
+  created: string;
+  status: AgentDocumentStatus;
+  chunk_count: number;
+  indexed_at: string | null;
+  error: string | null;
+}
+
+export type AgentDocumentsResponse = {
+  documents: AgentDocument[];
+}
+
+export type AgentReindexResponse = {
+  queued: number;
+}
+
+export type AgentRole = 'user' | 'assistant'
+
+// The history the backend gets with each question: plain text only
+export type AgentMessage = {
+  role: AgentRole;
+  content: string;
+}
+
+export type AgentSource = {
+  // Matches the [n] citation markers in the answer
+  n: number;
+  // A document, a BuildingSync or HPXML file, or the property record, or general guidance from the reference library
+  kind: 'document' | 'building_file' | 'property' | 'reference';
+  title: string;
+  document_id: number | null;
+  page: number | null;
+  excerpt: string;
+}
+
+// A search is for words in the elements, recorded measures, and documents of the properties
+export type AgentInterpretationKind = 'filter' | 'label' | 'metric' | 'percentile' | 'search'
+
+export type AgentInterpretation = {
+  kind: AgentInterpretationKind;
+  text: string;
+}
+
+export type AgentSort = {
+  colId: string;
+  sort: 'asc' | 'desc';
+}
+
+export type AgentEvidenceKind = 'element' | 'measure' | 'document'
+
+// Something that makes a property match, e.g., an element that is a boiler
+export type AgentEvidenceItem = {
+  kind: AgentEvidenceKind;
+  text: string;
+}
+
+// Why a property matched, for the first few of them
+export type AgentEvidence = {
+  view_id: number;
+  name: string;
+  items: AgentEvidenceItem[];
+}
+
+export type AgentResult = {
+  cycle_id: number;
+  // Matching records, and all those the user can see in the cycle
+  count: number;
+  total: number;
+  view_ids: number[];
+  truncated: boolean;
+  // Whether filter_model alone reproduces view_ids; otherwise the list must also be limited to view_ids
+  exact: boolean;
+  // An AG Grid filter model, as saved in filter groups
+  filter_model: Record<string, Record<string, unknown>>;
+  sort?: AgentSort[] | null;
+  interpretation: AgentInterpretation[];
+  // Without any, or for a question without a search, none
+  evidence?: AgentEvidence[];
+}
+
+export type AgentStatusEvent = { type: 'status'; text: string }
+export type AgentSourcesEvent = { type: 'sources'; sources: AgentSource[] }
+export type AgentTokenEvent = { type: 'token'; text: string }
+export type AgentResultEvent = { type: 'result' } & AgentResult
+// What the measure advisor found about a property: its components, the measures it considered, and what is missing
+export type AgentAdvisorComponent = {
+  code: string;
+  system: string;
+  description: string;
+  installation_date: string | null;
+  remaining_service_life: number | null;
+  condition_index: number | null;
+}
+
+export type AgentAdvisorCandidate = {
+  name: string;
+  category: string;
+  uniformat_code: string;
+  system: string;
+  source: string;
+}
+
+export type AgentAdvisorEvent = {
+  type: 'advisor';
+  property_view_id: number;
+  mode: 'summary' | 'detail';
+  // Whether the components are assumed from the property's type and age, rather than recorded
+  assumed_systems: boolean;
+  components: AgentAdvisorComponent[];
+  candidates: AgentAdvisorCandidate[];
+  recorded_measures: string[];
+  missing: string[];
+}
+
+export type AgentDoneEvent = { type: 'done'; seconds?: number }
+export type AgentErrorEvent = { type: 'error'; message: string }
+
+export type AgentEvent =
+  | AgentStatusEvent
+  | AgentSourcesEvent
+  | AgentTokenEvent
+  | AgentResultEvent
+  | AgentAdvisorEvent
+  | AgentDoneEvent
+  | AgentErrorEvent
+
+export type AgentPropertyQuestion = {
+  orgId: number;
+  viewId: number;
+  question: string;
+  history: AgentMessage[];
+}
+
+export type AgentAdviceRequest = {
+  orgId: number;
+  viewId: number;
+  // The technical report, with an action plan, rather than the summary
+  detail?: boolean;
+}
+
+export type AgentInventoryQuestion = {
+  orgId: number;
+  cycleId: number;
+  question: string;
+  history: AgentMessage[];
+}
+
+export type AgentDocumentsRequest = {
+  orgId: number;
+  viewId: number;
+}
+
+// An answer as its events arrive
+export type AgentTurn = {
+  text: string;
+  status: string;
+  sources: AgentSource[];
+  result: AgentResult | null;
+  error: string | null;
+  done: boolean;
+}
+
+// An organization's knowledge base: the reference library its agent can answer from, and what the agent uses
+
+export type AgentKnowledgeKind = 'TKBL' | 'TRM' | 'Other'
+
+export type AgentKnowledgeStatus = 'pending' | 'indexed' | 'failed'
+
+export type AgentKnowledgeSource = {
+  id: number;
+  name: string;
+  kind: AgentKnowledgeKind;
+  origin: 'default' | 'upload';
+  default_key: string | null;
+  filename: string | null;
+  created: string;
+  status: AgentKnowledgeStatus;
+  // Searchable passages, and an estimate of their tokens
+  contexts: number;
+  tokens: number;
+  embedded_contexts: number;
+  indexed_at: string | null;
+  error: string | null;
+}
+
+// A library the agent offers to add, e.g., the ESTCP TKBL measures
+export type AgentDefaultKnowledge = {
+  key: string;
+  name: string;
+  kind: AgentKnowledgeKind;
+  description: string;
+  added: boolean;
+}
+
+export type AgentUsage = {
+  sources?: number;
+  documents?: number;
+  contexts: number;
+  tokens: number;
+  embedded_contexts: number;
+}
+
+export type AgentConfig = {
+  agent: {
+    enabled: boolean;
+    // Switched off by a superuser, which the owner can't undo
+    admin_disabled: boolean;
+    use_reference_library: boolean;
+  } & AgentFeatures;
+  knowledge: {
+    sources: AgentKnowledgeSource[];
+    totals: AgentUsage & { sources: number };
+  };
+  // The month's tokens against the budget a superuser set; null (or missing from an older server) for no limit
+  budget?: AgentBudget | null;
+  defaults: AgentDefaultKnowledge[];
+  documents: AgentUsage & { documents: number };
+  reading: AgentReading | null;
+}
+
+// How reading the documents of the buildings the user may see went
+export type AgentReading = {
+  counts: Record<AgentDocumentStatus, number>;
+  // Pending documents being read now, as opposed to never read
+  in_progress: number;
+  // The latest failed or stuck ones
+  failed: AgentFailedDocument[];
+}
+
+export type AgentFailedDocument = {
+  id: number;
+  source: AgentDocumentSource;
+  filename: string;
+  property_view_id: number | null;
+  property_name: string | null;
+  error: string;
+  created: string;
+}
+
+// Only what was never read, failed or stuck, or everything
+export type AgentReadMode = 'pending' | 'all'
+
+export type AgentQueuedResponse = { queued: number }
+
+export type AgentConfigUpdate = {
+  orgId: number;
+  enabled?: boolean;
+  useReferenceLibrary?: boolean;
+  features?: Partial<AgentFeatures>;
+}
+
+export type AgentDefaultKnowledgeRequest = {
+  orgId: number;
+  keys: string[];
+}
+
+export type AgentDefaultKnowledgeResponse = {
+  queued: AgentKnowledgeSource[];
+  // The keys already added
+  skipped: string[];
+}
+
+export type AgentKnowledgeUploadKind = 'trm' | 'other'
+
+export type AgentKnowledgeUpload = {
+  orgId: number;
+  file: File;
+  kind: AgentKnowledgeUploadKind;
+  name?: string;
+}
+
+export type AgentKnowledgeSourceRequest = {
+  orgId: number;
+  sourceId: number;
+}
+
+// Every organization's agent, for superusers
+
+export type AgentBudget = {
+  budget: number;
+  spent: number;
+  // spent / budget
+  share: number;
+  // 80% or more spent
+  warning: boolean;
+  // All spent: the agent refuses until next month
+  exhausted: boolean;
+}
+
+export type AgentAdminOrganization = {
+  id: number;
+  name: string;
+  parent_org_id: number | null;
+  agent_enabled: boolean;
+  agent_admin_disabled: boolean;
+  // Set by superusers; null for no limit
+  monthly_token_budget: number | null;
+  spent_this_month: number;
+  knowledge: AgentUsage & { sources: number };
+  documents: AgentUsage & { documents: number };
+  contexts: number;
+  tokens: number;
+}
+
+export type AgentAdminUsage = {
+  organizations: AgentAdminOrganization[];
+  totals: {
+    organizations: number;
+    sources: number;
+    documents: number;
+    contexts: number;
+    tokens: number;
+    embedded_contexts: number;
+  };
+  embedding_model: string | null;
+}
+
+// What the agent has spent in tokens, for superusers
+
+export type AgentTokenSpent = {
+  requests: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  embedding_tokens: number;
+  total_tokens: number;
+  // The requests whose tokens were estimated because the model server did not report them
+  estimated_requests: number;
+  last_used: string | null;
+}
+
+export type AgentTokenFeature = 'property_question' | 'inventory_question' | 'advice' | 'indexing'
+
+export type AgentTokenOrganization = AgentTokenSpent & {
+  id: number;
+  name: string;
+  parent_org_id: number | null;
+  agent_enabled: boolean;
+  // The distinct people who spent tokens
+  users: number;
+}
+
+export type AgentTokenUser = AgentTokenSpent & {
+  organization_id: number;
+  organization_name: string;
+  // No user: work nobody started (such as a document being read), or a user who was deleted
+  user_id: number | null;
+  email: string | null;
+  name: string | null;
+}
+
+export type AgentTokenKind = AgentTokenSpent & {
+  feature: AgentTokenFeature;
+  label: string;
+}
+
+export type AgentTokenUsage = {
+  period: { days: number | null; since: string | null };
+  totals: AgentTokenSpent;
+  organizations: AgentTokenOrganization[];
+  users: AgentTokenUser[];
+  features: AgentTokenKind[];
+}
+
+// The server's setup, for superusers
+
+export type AgentAdminSetting = { name: string; value: string | number | boolean | null }
+
+export type AgentAdminConfig = {
+  settings: AgentAdminSetting[];
+  llm: {
+    reachable: boolean;
+    chat_model?: string | null;
+    embedding_model?: string | null;
+    semantic_search?: boolean;
+    location?: 'local' | 'remote';
+    embedding_id?: string | null;
+    error: string | null;
+  };
+  // Passages with a vector from the embedding model in use, from another model (to read again), and with none
+  embeddings: { current: number; other_model: number; missing: number };
+}
+
+export type AgentConnectionStep = {
+  step: 'configuration' | 'models' | 'embedding' | 'chat';
+  ok: boolean;
+  seconds: number;
+  detail: string;
+}
+
+export type AgentAdminReadRequest = {
+  mode: AgentReadMode;
+  documents?: boolean;
+  knowledge?: boolean;
+}
+
+export type AgentAdminReadResponse = { documents: number; knowledge: number }

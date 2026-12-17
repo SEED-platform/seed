@@ -65,52 +65,96 @@
           (labelSelectionsChanged)="onLabelSelectionsChanged($event)"
         ></seed-filter-group-selector>
       }
+
+      <!-- Agent -->
+      @if (type === 'properties' && !groupId && (agentEnabled || agentResultShown)) {
+        <div class="ml-auto flex items-center gap-2 self-end">
+          <!-- A result is also on the grid after coming back to the list, when the panel has no conversation to clear it from -->
+          @if (agentResultShown) {
+            <button (click)="onAgentCleared()" mat-stroked-button type="button">
+              <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
+              {{ t('Clear agent result') }}
+            </button>
+          }
+          @if (agentEnabled) {
+            <button
+              #agentButton
+              [attr.aria-controls]="'inventory-agent-panel'"
+              [attr.aria-expanded]="agentPanelOpen"
+              (click)="toggleAgentPanel()"
+              mat-stroked-button
+              type="button"
+            >
+              <mat-icon svgIcon="fa-solid:wand-magic-sparkles"></mat-icon>
+              {{ t('Ask the agent') }}
+            </button>
+          }
+        </div>
+      }
     </div>
 
-    <!-- INVENTORY GRID -->
-    <seed-inventory-grid
-      #grid
-      [accessLevelNames]="accessLevelNames"
-      [columnDefs]="columnDefs"
-      [currentUser]="currentUser"
-      [inventoryType]="type"
-      [labelMap]="labelMap"
-      [orgId]="orgId"
-      [orgUserId]="orgUserId"
-      [pagination]="pagination"
-      [rowData]="rowData"
-      [selectedViewIds]="selectedViewIds"
-      [type]="type"
-      [userSettings]="userSettings"
-      (pageChange)="onPageChange($event)"
-      (filterSortChange)="onGridFilterSortChange($event)"
-      (gridReady)="onGridReady($event)"
-      (selectionChanged)="onSelectionChanged()"
-      (selectAllMatching)="selectAllMatching()"
-    >
-      <!-- Access levels (rendered next to the reset grid icon) -->
-      @if (accessLevelColumnNames.length) {
-        <seed-access-levels-toggle
-          [names]="accessLevelColumnNames"
-          [shown]="accessLevelsShown"
-          (toggled)="onToggleAccessLevelInstances()"
-        ></seed-access-levels-toggle>
-      }
+    <div class="flex min-h-0 flex-auto">
+      <!-- INVENTORY GRID -->
+      <seed-inventory-grid
+        class="min-w-0"
+        #grid
+        [accessLevelNames]="accessLevelNames"
+        [columnDefs]="columnDefs"
+        [currentUser]="currentUser"
+        [inventoryType]="type"
+        [labelMap]="labelMap"
+        [orgId]="orgId"
+        [orgUserId]="orgUserId"
+        [pagination]="pagination"
+        [rowData]="rowData"
+        [selectedViewIds]="selectedViewIds"
+        [type]="type"
+        [userSettings]="userSettings"
+        (pageChange)="onPageChange($event)"
+        (filterSortChange)="onGridFilterSortChange($event)"
+        (gridReady)="onGridReady($event)"
+        (selectionChanged)="onSelectionChanged()"
+        (selectAllMatching)="selectAllMatching()"
+      >
+        <!-- Access levels (rendered next to the reset grid icon) -->
+        @if (accessLevelColumnNames.length) {
+          <seed-access-levels-toggle
+            [names]="accessLevelColumnNames"
+            [shown]="accessLevelsShown"
+            (toggled)="onToggleAccessLevelInstances()"
+          ></seed-access-levels-toggle>
+        }
 
-      <!-- Filter, label, and sort badges (rendered next to the reset grid icon) -->
-      @if (gridApi && columnDefs) {
-        <seed-inventory-filter-sort-chips
-          [columns]="columns"
-          [columnDefs]="columnDefs"
-          [gridApi]="gridApi"
-          [labels]="labels"
-          [labelSelections]="labelSelections"
-          [type]="type"
-          [userSettings]="userSettings"
-          (labelRemoved)="onLabelChipRemoved($event)"
-          (savedFilterSortRemoved)="onFilterSortChange($event)"
-        ></seed-inventory-filter-sort-chips>
+        <!-- Filter, label, and sort badges (rendered next to the reset grid icon) -->
+        @if (gridApi && columnDefs) {
+          <seed-inventory-filter-sort-chips
+            [agentViewIdCount]="agentViewIds?.length ?? null"
+            [columns]="columns"
+            [columnDefs]="columnDefs"
+            [gridApi]="gridApi"
+            [labels]="labels"
+            [labelSelections]="labelSelections"
+            [type]="type"
+            [userSettings]="userSettings"
+            (agentRemoved)="onAgentViewIdsRemoved()"
+            (labelRemoved)="onLabelChipRemoved($event)"
+            (savedFilterSortRemoved)="onFilterSortChange($event)"
+          ></seed-inventory-filter-sort-chips>
+        }
+      </seed-inventory-grid>
+
+      <!-- AGENT PANEL, kept (with its conversation) while closed -->
+      @if (agentEnabled && type === 'properties' && !groupId && orgId && cycleId) {
+        <aside class="flex w-104 shrink-0 flex-col" id="inventory-agent-panel" [hidden]="!agentPanelOpen">
+          <seed-inventory-agent-panel
+            [cycleId]="cycleId"
+            [orgId]="orgId"
+            (applied)="onAgentApplied($event)"
+            (cleared)="onAgentCleared()"
+            (closed)="toggleAgentPanel()"
+          ></seed-inventory-agent-panel>
+        </aside>
       }
-    </seed-inventory-grid>
+    </div>
   </div>
 </div>

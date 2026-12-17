@@ -6,8 +6,8 @@ import type { ColDef, GridApi } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
 import { BehaviorSubject, map, NEVER, of, Subject, throwError } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
-import type { CurrentUser, Cycle, FilterGroup, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
-import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, UserService } from '@seed/api'
+import type { AgentResult, CurrentUser, Cycle, FilterGroup, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
+import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, rememberAgentResult, UserService } from '@seed/api'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -842,6 +842,383 @@ describe('InventoryComponent filter and sort changes', () => {
       inventoryService.getAgInventory.mockReturnValue(of({ results: [], column_defs: [] }))
       load()
       expect(gridApi.setFilterModel).toHaveBeenCalledWith({ Building: filters.Building })
+    })
+  })
+})
+
+describe('InventoryComponent agent result', () => {
+  const filterModel = { site_eui_1: { filterType: 'number', type: 'greaterThan', filter: 100 } }
+  const agentResult = (overrides: Partial<AgentResult> = {}): AgentResult => ({
+    cycle_id: 2,
+    count: 3,
+    total: 40,
+    view_ids: [4, 5, 6],
+    truncated: false,
+    exact: true,
+    filter_model: filterModel,
+    sort: [{ colId: 'site_eui_1', sort: 'desc' }],
+    interpretation: [],
+    ...overrides,
+  })
+  const previousFilters = { city_2: { filterType: 'text', type: 'contains', filter: 'Denver' } }
+  let component: InventoryComponent
+  let gridApi: MockedObject<GridApi>
+  let refresh: Mock
+  let inventoryService: { getAgInventory: Mock }
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    gridApi = {
+      setFilterModel: vi.fn().mockName('GridApi.setFilterModel'),
+      applyColumnState: vi.fn().mockName('GridApi.applyColumnState'),
+      getFilterModel: vi.fn().mockName('GridApi.getFilterModel'),
+    } as unknown as MockedObject<GridApi>
+    gridApi.getFilterModel.mockImplementation(() => structuredClone(gridApi.setFilterModel.mock.lastCall?.[0] ?? {}))
+    inventoryService = { getAgInventory: vi.fn().mockName('InventoryService.getAgInventory') }
+    inventoryService.getAgInventory.mockReturnValue(of({ results: [], column_defs: [{ field: 'site_eui_1', context: { filterType: 'number' } }, { field: 'city_2' }] }))
+    // Without Angular, which these handlers don't use
+    component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      type: 'properties',
+      page: 3,
+      accessLevelNames: [],
+      appliedLabels: [],
+      chunk: 100,
+      columnDefs: [{ field: 'site_eui_1', context: { filterType: 'number' } }, { field: 'city_2' }],
+      currentUser: { id: 7 },
+      orgUserId: 3,
+      cycle: { organization: 1 },
+      cycleId: 2,
+      gridApi,
+      labelSelections: { andLabels: [], orLabels: [], excludeLabels: [] },
+      orgId: 1,
+      refreshInventory$: new Subject<number | null>(),
+      userSettings: { filters: { properties: structuredClone(previousFilters) }, sorts: { properties: ['city_2'] } },
+      requestedFilterSorts: { filters: structuredClone(previousFilters), sorts: ['city_2'] },
+      _injector: TestBed.inject(Injector),
+      _inventoryService: inventoryService,
+      _withLoadingOverlay: withLoadingOverlay(() => undefined),
+    })
+    refresh = vi.spyOn(component.refreshInventory$, 'next').mockReturnValue(undefined)
+  })
+
+  afterEach(() => {
+    sessionStorage.clear()
+    // The result is also kept in memory, which the storage's clearing leaves
+    rememberAgentResult(3, null)
+  })
+
+  // The list as it is when the user comes back to it, after leaving it, with the user's saved settings
+  const comeBack = (fields: Record<string, unknown> = {}) => {
+    const returned = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      type: 'properties',
+      orgUserId: 3,
+      cycleId: 2,
+      currentUser: { settings: {} },
+      userSettings: { filters: { properties: structuredClone(previousFilters) }, sorts: { properties: ['city_2'] } },
+      ...fields,
+    })
+    returned.restoreAgentResult()
+    return returned
+  }
+
+  // The body of the latest inventory request
+  const lastRequestBody = () => inventoryService.getAgInventory.mock.lastCall[1] as { include_view_ids?: number[] }
+  const requestBody = () => {
+    component.loadInventory().subscribe()
+    TestBed.tick()
+    return lastRequestBody()
+  }
+
+  describe('coming back to the list', () => {
+    it("shows the result again, limited to its records when its filters alone don't find them", () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      const returned = comeBack()
+      expect(returned.agentViewIds).toEqual([4, 5, 6])
+      expect(returned.filters).toEqual(filterModel)
+      expect(returned.sorts).toEqual(['-site_eui_1'])
+    })
+
+    it('shows the filters of a result that its filters find, without records to limit the inventory to', () => {
+      component.onAgentApplied(agentResult({ exact: true }))
+
+      expect(comeBack().agentViewIds).toBeNull()
+      expect(comeBack().filters).toEqual(filterModel)
+    })
+
+    it('forgets the records when a result that its filters find replaces them', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      component.onAgentApplied(agentResult({ exact: true }))
+
+      expect(comeBack().agentViewIds).toBeNull()
+    })
+
+    it("shows the user's own filters once the result is cleared", () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      component.onAgentCleared()
+
+      const returned = comeBack()
+      expect(returned.agentViewIds).toBeNull()
+      expect(returned.filters).toEqual(previousFilters)
+      expect(returned.sorts).toEqual(['city_2'])
+    })
+
+    it("forgets the records, but not the result's filters, when the chip is removed", () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      component.onAgentViewIdsRemoved()
+      TestBed.tick()
+
+      expect(comeBack().agentViewIds).toBeNull()
+      expect(comeBack().filters).toEqual(filterModel)
+    })
+
+    it('can still be cleared after coming back to the list, when the panel has no conversation to clear it from', () => {
+      component.onAgentApplied(agentResult({ exact: true }))
+
+      const returned = comeBack({ refreshInventory$: new Subject<number | null>() })
+      expect(returned.agentResultShown).toBe(true)
+      returned.onAgentCleared()
+
+      expect(returned.agentResultShown).toBe(false)
+      expect(returned.filters).toEqual(previousFilters)
+      expect(comeBack().agentResultShown).toBe(false)
+    })
+
+    it('forgets the records when the cycle changes', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      Object.assign(component, { cycles: [{ id: 3 }], cycleId$: new Subject<number>(), _fetchAppliedLabels: () => undefined })
+      component.onCycleChange(3)
+
+      expect(comeBack().agentViewIds).toBeNull()
+      expect(comeBack({ cycleId: 3 }).agentViewIds).toBeNull()
+    })
+
+    it('limits the inventory only in the cycle of the records', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      expect(comeBack({ cycleId: 3 }).agentViewIds).toBeNull()
+      expect(comeBack({ cycleId: 3 }).filters).toEqual(filterModel)
+    })
+
+    it('is for the user in this organization, and not for tax lots', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      expect(comeBack({ orgUserId: 4 }).filters).toEqual(previousFilters)
+      expect(comeBack({ orgUserId: 4 }).agentViewIds).toBeNull()
+      const taxlots = comeBack({ type: 'taxlots', userSettings: { filters: { taxlots: {} } } })
+      expect(taxlots.agentViewIds).toBeNull()
+      expect(taxlots.userSettings as unknown).toEqual({ filters: { taxlots: {} } })
+    })
+
+    it('keeps changes made to the filters while the result is shown, until it is cleared', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      const changed = { ...filterModel, city_2: { filterType: 'text', type: 'contains', filter: 'Boulder' } }
+      component.onFilterSortChange({ filters: changed, sorts: ['-site_eui_1'] })
+
+      expect(comeBack().filters).toEqual(changed)
+      expect(comeBack().agentViewIds).toEqual([4, 5, 6])
+
+      component.onAgentCleared()
+      expect(comeBack().filters).toEqual(previousFilters)
+    })
+
+    describe("on a group's page", () => {
+      // The app's copy of the user's settings still has the filters and sorts of the result shown by the list
+      const resultSettings = () => ({ filters: { properties: structuredClone(filterModel) }, sorts: { properties: ['-site_eui_1'] } })
+
+      it("shows the user's own filters, without the portfolio's result or its records", () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+
+        const group = comeBack({ groupId: 9, userSettings: resultSettings() })
+        expect(group.agentViewIds).toBeNull()
+        expect(group.agentResultShown).toBe(false)
+        expect(group.filters).toEqual(previousFilters)
+        expect(group.sorts).toEqual(['city_2'])
+        expect(group.currentUser.settings).toBe(group.userSettings)
+      })
+
+      it("leaves the portfolio's result for its list, even after the group's page changes the cycle", () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+
+        const group = comeBack({
+          groupId: 9,
+          userSettings: resultSettings(),
+          cycles: [{ id: 3 }],
+          cycleId$: new Subject<number>(),
+          _fetchAppliedLabels: () => undefined,
+        })
+        group.onCycleChange(3)
+
+        const list = comeBack({ userSettings: group.userSettings })
+        expect(list.agentViewIds).toEqual([4, 5, 6])
+        expect(list.filters).toEqual(filterModel)
+        expect(list.sorts).toEqual(['-site_eui_1'])
+      })
+
+      it("keeps the group's settings as they are when there is no result", () => {
+        const group = comeBack({ groupId: 9 })
+
+        expect(group.agentViewIds).toBeNull()
+        expect(group.filters).toEqual(previousFilters)
+      })
+    })
+
+    describe('when the list loads', () => {
+      const load = (cycleId: number) => {
+        const returned = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+          type: 'properties',
+          orgId: 1,
+          labelMap: {},
+        })
+        // The saved settings, which never have the result's filters
+        const user = { id: 7, org_user_id: 3, settings: { cycleId, filters: { properties: previousFilters }, profile: { list: {} } } }
+        returned.setDependencies([[], user, [{ id: 2 }, { id: 3 }], [], []] as never)
+        return returned
+      }
+
+      it('shows the result, limited to its records, in the cycle it shows', () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+
+        expect(load(2).agentViewIds).toEqual([4, 5, 6])
+        expect(load(2).filters).toEqual(filterModel)
+      })
+
+      it('shows its filters, without its records, in another cycle', () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+
+        expect(load(3).agentViewIds).toBeNull()
+        expect(load(3).filters).toEqual(filterModel)
+      })
+    })
+
+    it('keeps nothing before the user in the organization is known', () => {
+      Object.assign(component, { orgUserId: undefined })
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      expect(component.agentViewIds).toEqual([4, 5, 6])
+      expect(comeBack().agentViewIds).toBeNull()
+      expect(comeBack().filters).toEqual(previousFilters)
+    })
+  })
+
+  describe('limiting the inventory to its records', () => {
+    it("doesn't limit the inventory without a result", () => {
+      expect(Object.hasOwn(requestBody(), 'include_view_ids')).toBe(false)
+    })
+
+    it('limits the inventory to the records of a result', () => {
+      component.agentViewIds = [4, 5]
+      expect(requestBody().include_view_ids).toEqual([4, 5])
+    })
+
+    it('limits the inventory to the records that the labels also include', () => {
+      component.agentViewIds = [4, 5, 6]
+      component.labelSelections = { andLabels: [9], orLabels: [], excludeLabels: [] }
+      component.appliedLabels = [{ id: 9, is_applied: [5, 6, 7] }] as never
+      expect(requestBody().include_view_ids).toEqual([5, 6])
+    })
+
+    it('limits the inventory to no records when none are in the result, or in the labels too', () => {
+      component.agentViewIds = []
+      expect(requestBody().include_view_ids).toEqual([0])
+
+      component.agentViewIds = [4]
+      component.labelSelections = { andLabels: [9], orLabels: [], excludeLabels: [] }
+      component.appliedLabels = [{ id: 9, is_applied: [7] }] as never
+      expect(requestBody().include_view_ids).toEqual([0])
+    })
+
+    it('stops limiting the inventory when the cycle changes', () => {
+      component.agentViewIds = [4, 5]
+      Object.assign(component, { cycles: [{ id: 3 }], cycleId$: new Subject<number>(), orgId: null })
+      component.onCycleChange(3)
+
+      expect(component.agentViewIds).toBeNull()
+    })
+
+    it('stops limiting the inventory when the chip is removed', () => {
+      component.agentViewIds = [4, 5]
+      component.onAgentViewIdsRemoved()
+      TestBed.tick()
+
+      expect(component.agentViewIds).toBeNull()
+      expect(component.page).toBe(1)
+      expect(Object.hasOwn(lastRequestBody(), 'include_view_ids')).toBe(false)
+    })
+  })
+
+  describe('applying a result', () => {
+    it('shows its filters and sorts on the grid, and loads the first page once', () => {
+      component.onAgentApplied(agentResult())
+
+      expect(gridApi.setFilterModel).toHaveBeenCalledExactlyOnceWith(filterModel)
+      expect(gridApi.applyColumnState).toHaveBeenCalledExactlyOnceWith({
+        state: [{ colId: 'site_eui_1', sort: 'desc', sortIndex: 0 }],
+        defaultState: { sort: null },
+      })
+      expect(component.filters).toEqual(filterModel)
+      expect(component.sorts).toEqual(['-site_eui_1'])
+      expect(component.page).toBe(1)
+      expect(component.agentViewIds).toBeNull()
+      expect(refresh).toHaveBeenCalledTimes(1)
+
+      // As the grid then reports them
+      component.onGridFilterSortChange({ filters: structuredClone(filterModel), sorts: ['-site_eui_1'] })
+      component.onGridFilterSortChange({ filters: structuredClone(filterModel), sorts: ['-site_eui_1'] })
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('limits the inventory to its records when its filters do not find them', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+
+      expect(component.agentViewIds).toEqual([4, 5, 6])
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the records of a search, which has no filters, by limiting the inventory to them', () => {
+      component.onAgentApplied(
+        agentResult({
+          exact: false,
+          filter_model: {},
+          sort: null,
+          interpretation: [{ kind: 'search', text: 'Mentions of “boiler”' }],
+          evidence: [{ view_id: 4, name: '100 Main St', items: [{ kind: 'element', text: 'Boiler' }] }],
+        }),
+      )
+
+      expect(gridApi.setFilterModel).toHaveBeenCalledExactlyOnceWith({})
+      expect(component.filters).toEqual({})
+      expect(component.agentViewIds).toEqual([4, 5, 6])
+      expect(component.sorts).toEqual(['city_2'])
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the sorts when the result has none', () => {
+      component.onAgentApplied(agentResult({ sort: null }))
+
+      expect(component.sorts).toEqual(['city_2'])
+    })
+
+    it('returns the grid to what it showed before the first result when cleared', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      component.onAgentApplied(agentResult({ filter_model: {}, sort: [{ colId: 'city_2', sort: 'asc' }] }))
+      refresh.mockClear()
+      gridApi.setFilterModel.mockClear()
+
+      component.onAgentCleared()
+
+      expect(gridApi.setFilterModel).toHaveBeenCalledExactlyOnceWith(previousFilters)
+      expect(component.filters).toEqual(previousFilters)
+      expect(component.sorts).toEqual(['city_2'])
+      expect(component.agentViewIds).toBeNull()
+      expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the grid alone when cleared without a result applied', () => {
+      component.onAgentCleared()
+
+      expect(gridApi.setFilterModel).not.toHaveBeenCalled()
+      expect(refresh).not.toHaveBeenCalled()
     })
   })
 })

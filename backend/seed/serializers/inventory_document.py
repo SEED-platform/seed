@@ -13,7 +13,9 @@ from seed.serializers.base import ChoiceField
 
 class InventoryDocumentSerializer(serializers.ModelSerializer):
     file_type = ChoiceField(choices=InventoryDocument.FILE_TYPES)
+    category = ChoiceField(choices=InventoryDocument.CATEGORIES, required=False)
 
     class Meta:
         model = InventoryDocument
-        fields = "__all__"
+        # Not the SEED Agent's bookkeeping, which has its own endpoint (/api/v4/agent/.../documents/)
+        exclude = ("indexed_at", "index_requested_at", "index_error")

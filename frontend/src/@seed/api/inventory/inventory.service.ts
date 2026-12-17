@@ -22,6 +22,7 @@ import type {
   Profile,
   ProfileResponse,
   ProfilesResponse,
+  PropertyDocumentCategory,
   PropertyDocumentExtension,
   UpdateInventoryResponse,
   ViewResponse,
@@ -327,11 +328,19 @@ export class InventoryService {
     )
   }
 
-  uploadPropertyDocument(orgId: number, viewId: number, file: File, fileExt: PropertyDocumentExtension): Observable<unknown> {
+  uploadPropertyDocument(
+    orgId: number,
+    viewId: number,
+    file: File,
+    fileExt?: PropertyDocumentExtension,
+    category: PropertyDocumentCategory = 'Other',
+  ): Observable<unknown> {
     const url = `/api/v3/properties/${viewId}/upload_inventory_document/?organization_id=${orgId}`
     const formData = new FormData()
     formData.append('file', file, file.name)
-    formData.append('file_type', fileExt)
+    // Without a type, the server goes by the file's extension
+    if (fileExt) formData.append('file_type', fileExt)
+    formData.append('category', category)
     return this._httpClient.put<unknown>(url, formData).pipe(
       tap(() => {
         this._snackBar.success(this._transloco.translate('Document uploaded successfully'))

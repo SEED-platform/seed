@@ -101,6 +101,7 @@ from seed.utils.merge import merge_properties
 from seed.utils.meters import PropertyMeterReadingsExporter
 from seed.utils.properties import get_changed_fields, pair_unpair_property_taxlot, properties_across_cycles, update_result_with_master
 from seed.utils.salesforce import update_salesforce_properties
+from seed.utils.upload_checks import extension_of, upload_problem
 from seed.views.v3.media import ModelForFileNotFoundError, check_file_permission
 
 logger = logging.getLogger(__name__)
@@ -2066,9 +2067,11 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
         request=AutoSchemaHelper.multipart_body(
-            {"file": "file", "file_type": InventoryDocument.FILE_TYPES},
+            {"file": "file", "file_type": InventoryDocument.FILE_TYPES, "category": InventoryDocument.CATEGORIES},
             required=["file"],
-            description='- file: Document to upload (.pdf, .osm, .idf, or .dxf)\n- file_type: Type of the document (default is "Unknown")',
+            description="- file: Document to upload (.pdf, .docx, .osm, .idf, or .dxf)\n"
+            "- file_type: Type of the document (default: from the file's extension)\n"
+            "- category: `Other` (the default) or `Feasibility report` (a .pdf or .docx)",
         ),
         responses={200: UPDATED_PROPERTY_VIEW_RESPONSE},
     )
@@ -2081,7 +2084,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
     )
     def upload_inventory_document(self, request, pk):
         """
-        Upload an inventory document on a property. Supports PDF, OSM, IDF, and DXF files.
+        Upload an inventory document on a property, such as a feasibility report. Supports PDF, DOCX, OSM, IDF, and DXF files.
         """
         if "file" not in request.FILES:
             return JsonResponse({"success": False, "message": "Must pass file in as a Multipart/Form post"})
@@ -2095,6 +2098,19 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         if file_type is None:
             names = ", ".join(name for _, name in InventoryDocument.FILE_TYPES)
             return JsonResponse({"success": False, "message": f"file_type must be one of {names}"}, status=status.HTTP_400_BAD_REQUEST)
+        if file_type == InventoryDocument.UNKNOWN:
+            file_type = InventoryDocument.file_type_of(the_file.name)
+        category = InventoryDocument.str_to_category(request.data.get("category"))
+        if category is None:
+            names = ", ".join(name for _, name in InventoryDocument.CATEGORIES)
+            return JsonResponse({"success": False, "message": f"category must be one of {names}"}, status=status.HTTP_400_BAD_REQUEST)
+        if category == InventoryDocument.FEASIBILITY_REPORT and file_type not in InventoryDocument.FEASIBILITY_REPORT_TYPES:
+            return JsonResponse(
+                {"success": False, "message": "A feasibility report must be a PDF or Word (.docx) file."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if problem := upload_problem(the_file, extension_of(the_file.name)):
+            return JsonResponse({"success": False, "message": problem}, status=status.HTTP_400_BAD_REQUEST)
 
         # retrieve property ID from property_view
         org_id = self.get_organization(request)
@@ -2103,7 +2119,9 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
 
         # Save File
         try:
-            InventoryDocument.objects.create(file=the_file, filename=the_file.name, file_type=file_type, property_id=property_id)
+            InventoryDocument.objects.create(
+                file=the_file, filename=the_file.name, file_type=file_type, category=category, property_id=property_id
+            )
 
             return JsonResponse(
                 {
@@ -2404,11 +2422,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         ).select_related("state")
         model_views = model_views.annotate(
             has_electric_meters=Exists(Meter.objects.filter(type=Meter.ELECTRICITY, property=OuterRef("property"))),
-            has_water_meters=Exists(
-                Meter.objects.filter(
-                    type__in=[Meter.POTABLE_INDOOR, Meter.POTABLE_OUTDOOR, Meter.POTABLE_MIXED], property=OuterRef("property")
-                )
-            ),
+            has_water_meters=Exists(Meter.objects.filter(type__in=Meter.WATER_TYPES, property=OuterRef("property"))),
             installation=F("property__access_level_instance__path__Installation"),
         )
 

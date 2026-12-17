@@ -11,8 +11,17 @@
     </div>
   </div>
 
-  <div class="m-10">
-    <div class="mb-4 text-secondary">{{ t('Accepted File Types: .dxf, .pdf, .idf, & .osm') }}</div>
+  <div class="m-10 flex flex-col gap-4">
+    <mat-form-field class="w-full" subscriptSizing="dynamic">
+      <mat-label>{{ t('Document type') }}</mat-label>
+      <mat-select [value]="category()" (valueChange)="category.set($event)">
+        @for (option of categories; track option) {
+          <mat-option [value]="option">{{ t(option) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <div class="text-secondary">{{ t('Accepted file types: {{types}}', { types: accept() }) }}</div>
 
     <div class="flex w-full items-center rounded-full border border-gray-300 dark:border-gray-600">
       <input
@@ -20,7 +29,7 @@
         id="file-input"
         #fileInput
         [multiple]="false"
-        [accept]="allowedTypes"
+        [accept]="accept()"
         (change)="onSelectFile(fileInput.files)"
         type="file"
       />
@@ -30,14 +39,18 @@
         <span>{{ t('Choose file') }}</span>
       </button>
       <div class="max-w-84 cursor-default items-center truncate pr-2 pl-3 text-secondary">
-        {{ file?.name ?? t('No file selected') }}
+        {{ file()?.name ?? t('No file selected') }}
       </div>
     </div>
+
+    @if (problem(); as message) {
+      <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ t(message) }}</p>
+    }
   </div>
 
   <div class="flex justify-end">
     <mat-dialog-actions>
-      <button [disabled]="!file" (click)="onUpload()" mat-raised-button color="primary">{{ t('Upload') }}</button>
+      <button [disabled]="!file() || problem()" (click)="onUpload()" mat-raised-button color="primary">{{ t('Upload') }}</button>
     </mat-dialog-actions>
     <mat-dialog-actions>
       <button (click)="dismiss()" mat-stroked-button>{{ t('Dismiss') }}</button>

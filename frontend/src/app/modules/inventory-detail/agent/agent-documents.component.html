@@ -1,0 +1,49 @@
+<section class="flex flex-col gap-3" *transloco="let t" aria-labelledby="agent-documents-heading">
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="text-lg font-semibold" id="agent-documents-heading">{{ t('Documents') }}</h3>
+    <button
+      [disabled]="reindexing() || !documents().length"
+      [attr.aria-busy]="reindexing()"
+      (click)="reindex.emit()"
+      mat-stroked-button
+      type="button"
+    >
+      <mat-icon svgIcon="fa-solid:rotate"></mat-icon>
+      {{ t('Reindex') }}
+    </button>
+  </div>
+
+  @if (!loaded()) {
+    <mat-progress-bar [attr.aria-label]="t('Loading documents')" mode="indeterminate"></mat-progress-bar>
+  } @else if (!documents().length) {
+    <p class="text-sm text-secondary">{{ t('No documents have been uploaded for this property.') }}</p>
+  } @else {
+    <ul class="flex flex-col gap-2">
+      @for (document of documents(); track document.source + document.id) {
+        <li class="flex flex-col gap-1 rounded-sm border p-3">
+          <div class="flex items-start justify-between gap-2">
+            <span class="min-w-0 text-sm font-medium wrap-break-word">{{ document.filename }}</span>
+            <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium" [class]="statusClass(document.status)">
+              {{ t(statusLabel(document.status)) }}
+            </span>
+          </div>
+          <p class="text-xs text-secondary">
+            <span class="uppercase">{{ document.file_type }}</span>
+            @if (document.category === 'Feasibility report') {
+              · {{ t('Feasibility report') }}
+            }
+            @if (document.status === 'indexed') {
+              · {{ t('Chunks: {{count}}', { count: document.chunk_count }) }}
+              @if (document.indexed_at) {
+                · {{ document.indexed_at | date: 'mediumDate' }}
+              }
+            }
+          </p>
+          @if (document.status === 'failed' && document.error) {
+            <p class="text-xs wrap-break-word text-red-700 dark:text-red-300">{{ document.error }}</p>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

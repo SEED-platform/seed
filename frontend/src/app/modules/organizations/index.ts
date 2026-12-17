@@ -1,4 +1,6 @@
 export * from './access-level-tree/access-level-tree.component'
+export * from './agent/agent-config.component'
+export * from './agent-admin/agent-admin.component'
 export * from './column-mappings/column-mappings.component'
 export * from './columns/columns.component'
 export * from './cycles/cycles.component'

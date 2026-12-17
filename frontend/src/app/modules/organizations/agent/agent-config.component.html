@@ -1,0 +1,428 @@
+<seed-page *transloco="let t" [config]="pageConfig">
+  <div class="mx-auto flex w-full max-w-(--breakpoint-xl) flex-col gap-6 p-4 sm:p-6">
+    @if (serverOff()) {
+      <seed-agent-setup-notice [heading]="t('The SEED Agent is not set up on this server')">
+        <ol
+          class="list-decimal pl-5 [&_code]:rounded-sm [&_code]:bg-amber-100 [&_code]:px-1 [&_code]:font-mono [&_code]:text-sm dark:[&_code]:bg-amber-900"
+        >
+          <li>
+            {{
+              t(
+                'Install and start a model server that speaks the OpenAI API on the SEED server (for example LM Studio or Ollama), and load a chat model and an embedding model in it.'
+              )
+            }}
+          </li>
+          <li
+            [innerHTML]="
+              t(
+                'Set <code>SEED_AGENT_ENABLED=true</code> in the environment of the SEED web server. If the model server is not at <code>http://127.0.0.1:1234/v1</code>, also set <code>SEED_AGENT_LLM_URL</code> (and <code>SEED_AGENT_CHAT_MODEL</code> / <code>SEED_AGENT_EMBED_MODEL</code> to choose the models).'
+              )
+            "
+          ></li>
+          <li>{{ t('Restart the SEED web server and its Celery workers so the settings take effect.') }}</li>
+          <li>{{ t('Come back to this page: the organization owner can then add the reference documents.') }}</li>
+        </ol>
+        <p>{{ t('The SEED Agent documentation describes these steps in detail.') }}</p>
+      </seed-agent-setup-notice>
+    } @else {
+      <p class="flex items-start gap-2 text-secondary">
+        <mat-icon class="icon-size-5 shrink-0" aria-hidden="true" svgIcon="fa-solid:circle-info"></mat-icon>
+        <span>
+          {{
+            t(
+              'Documents added here become the reference library of this organization, which the agent searches to answer its members. They are private to this organization and never shared with other organizations.'
+            )
+          }}
+        </span>
+      </p>
+
+      @if (modelServerUnavailable()) {
+        <seed-agent-setup-notice [heading]="t('The SEED Agent cannot reach its model server')" [message]="status()?.message">
+          <ol
+            class="list-decimal pl-5 [&_code]:rounded-sm [&_code]:bg-amber-100 [&_code]:px-1 [&_code]:font-mono [&_code]:text-sm dark:[&_code]:bg-amber-900"
+          >
+            <li>{{ t('Check that the model server is running and has a chat model and an embedding model loaded.') }}</li>
+            <li [innerHTML]="t('Check that <code>SEED_AGENT_LLM_URL</code> points to it.')"></li>
+            <li>{{ t('Restart the SEED web server if the setting was changed.') }}</li>
+          </ol>
+        </seed-agent-setup-notice>
+      }
+
+      @if (config(); as agentConfig) {
+        <!-- SETTINGS -->
+        <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-settings-heading">
+          <h2 class="mb-3 text-lg font-semibold" id="agent-settings-heading">{{ t('Settings') }}</h2>
+          <div class="flex flex-col gap-4">
+            @if (agentConfig.agent.admin_disabled) {
+              <p class="flex items-start gap-2 text-red-700 dark:text-red-400" id="agent-admin-disabled" role="status">
+                <mat-icon class="icon-size-5 shrink-0" aria-hidden="true" svgIcon="fa-solid:ban"></mat-icon>
+                <span>{{ t('A SEED administrator switched the agent off for this organization.') }}</span>
+              </p>
+            }
+            <div class="flex flex-col gap-1">
+              <mat-slide-toggle
+                [checked]="agentConfig.agent.enabled && !agentConfig.agent.admin_disabled"
+                [disabled]="!isOwner() || saving() || agentConfig.agent.admin_disabled"
+                [aria-describedby]="describedBy('agent-enabled-hint')"
+                (change)="setEnabled($event.checked)"
+              >
+                {{ t('Agent enabled') }}
+              </mat-slide-toggle>
+              <p class="text-sm text-secondary" id="agent-enabled-hint">
+                {{ t('Members can ask the agent about a property and about the inventory.') }}
+              </p>
+            </div>
+            <div class="flex flex-col gap-1">
+              <mat-slide-toggle
+                [checked]="agentConfig.agent.use_reference_library"
+                [disabled]="!isOwner() || saving()"
+                [aria-describedby]="describedBy('agent-library-hint')"
+                (change)="setUseReferenceLibrary($event.checked)"
+              >
+                {{ t('Use the reference library in answers') }}
+              </mat-slide-toggle>
+              <p class="text-sm text-secondary" id="agent-library-hint">
+                {{ t('The agent can then cite measure catalogs and technical reference manuals as well as the property.') }}
+              </p>
+            </div>
+            <fieldset class="flex flex-col gap-4" [attr.aria-label]="t('What members can use')">
+              <legend class="mb-2 text-sm font-medium text-secondary">{{ t('What members can use') }}</legend>
+              @for (item of features; track item.feature) {
+                <div class="flex flex-col gap-1">
+                  <mat-slide-toggle
+                    [checked]="agentConfig.agent[item.feature]"
+                    [disabled]="!isOwner() || saving() || !agentConfig.agent.enabled || agentConfig.agent.admin_disabled"
+                    [aria-describedby]="describedBy('agent-' + item.feature + '-hint')"
+                    (change)="setFeature(item.feature, $event.checked)"
+                  >
+                    {{ t(item.label) }}
+                  </mat-slide-toggle>
+                  <p class="text-sm text-secondary" [id]="'agent-' + item.feature + '-hint'">{{ t(item.hint) }}</p>
+                </div>
+              }
+            </fieldset>
+            @if (!isOwner()) {
+              <p class="text-sm text-secondary" id="agent-owner-note">{{ t('Only organization owners can change these settings.') }}</p>
+            }
+          </div>
+        </section>
+
+        <!-- MODEL: set for the whole SEED server, shown so owners know what answers come from -->
+        @if (status()?.llm; as llm) {
+          <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-model-heading">
+            <h2 class="mb-1 text-lg font-semibold" id="agent-model-heading">{{ t('Model') }}</h2>
+            <p class="mb-3 text-sm text-secondary">{{ t('Set by the SEED server administrator for every organization.') }}</p>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt class="text-secondary">{{ t('Chat model') }}</dt>
+              <dd>{{ llm.chat_model || t('Unknown') }}</dd>
+              <dt class="text-secondary">{{ t('Embedding model') }}</dt>
+              <dd>{{ llm.embedding_model || t('None') }}</dd>
+              <dt class="text-secondary">{{ t('Location') }}</dt>
+              <dd>{{ llm.location === 'remote' ? t('Remote') : t('Local') }}</dd>
+              <dt class="text-secondary">{{ t('Semantic search') }}</dt>
+              <dd>{{ llm.semantic_search ? t('On') : t('Off (keyword search only)') }}</dd>
+            </dl>
+            @if (llm.location === 'remote') {
+              <p class="mt-3 text-sm text-secondary">{{ t('Questions and excerpts from the documents are sent to a remote model.') }}</p>
+            }
+          </section>
+        }
+
+        <!-- USAGE -->
+        <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-usage-heading">
+          <h2 class="mb-1 text-lg font-semibold" id="agent-usage-heading">{{ t('Usage') }}</h2>
+          @if (agentConfig.budget; as budget) {
+            <p
+              class="mb-2 text-sm"
+              id="agent-budget"
+              [class.text-red-700]="budget.exhausted"
+              [class.text-amber-700]="budget.warning && !budget.exhausted"
+              [attr.role]="budget.warning ? 'status' : null"
+            >
+              {{
+                t('Tokens this month: {{spent}} of {{budget}} ({{share}})', {
+                  spent: budget.spent | number,
+                  budget: budget.budget | number,
+                  share: budget.share | percent: '1.0-0',
+                })
+              }}
+              @if (budget.exhausted) {
+                {{ t('The budget is spent: the agent will not answer until next month, unless a SEED administrator raises it.') }}
+              } @else if (budget.warning) {
+                {{ t('Most of the budget is spent.') }}
+              }
+            </p>
+          }
+          <p class="mb-3 text-sm text-secondary">
+            {{ t('Contexts are the searchable passages of the sources and documents. Tokens are estimated from their length.') }}
+          </p>
+          <h3 class="mb-2 text-sm font-medium text-secondary" id="agent-library-usage-heading">{{ t('Reference library') }}</h3>
+          <dl class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-labelledby="agent-library-usage-heading">
+            @for (tile of libraryTiles(); track tile.label) {
+              <div class="rounded-lg border p-3">
+                <dt class="text-sm text-secondary">{{ t(tile.label) }}</dt>
+                <dd class="text-2xl font-semibold">{{ tile.value | number }}</dd>
+              </div>
+            }
+          </dl>
+          <h3 class="mb-2 text-sm font-medium text-secondary" id="agent-documents-usage-heading">{{ t('Property documents') }}</h3>
+          <dl class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-labelledby="agent-documents-usage-heading">
+            @for (tile of documentTiles(); track tile.label) {
+              <div class="rounded-lg border p-3">
+                <dt class="text-sm text-secondary">{{ t(tile.label) }}</dt>
+                <dd class="text-2xl font-semibold">{{ tile.value | number }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+
+        <!-- READING PROPERTY DOCUMENTS -->
+        @if (agentConfig.reading; as reading) {
+          <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-reading-heading">
+            <h2 class="mb-1 text-lg font-semibold" id="agent-reading-heading">{{ t('Reading property documents') }}</h2>
+            <p class="mb-3 text-sm text-secondary">
+              {{
+                t(
+                  'The agent reads PDF, OSM and IDF documents uploaded to the buildings you can see. A read that fails or stops can be started again.'
+                )
+              }}
+            </p>
+            <dl class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              @for (tile of readingTiles(); track tile.label) {
+                <div class="rounded-lg border p-3">
+                  <dt class="text-sm text-secondary">{{ t(tile.label) }}</dt>
+                  <dd class="text-2xl font-semibold">{{ tile.value | number }}</dd>
+                </div>
+              }
+            </dl>
+            @if (reading.in_progress) {
+              <p class="mb-3 text-sm text-secondary" role="status">
+                {{ t('Reading {{count}} documents now.', { count: reading.in_progress }) }}
+              </p>
+            }
+            <div class="mb-4 flex flex-wrap gap-3">
+              <button
+                [attr.aria-describedby]="isOwner() ? null : 'agent-owner-note'"
+                [disabled]="!isOwner() || readingBusy()"
+                (click)="readDocuments('pending')"
+                mat-stroked-button
+                type="button"
+              >
+                <mat-icon svgIcon="fa-solid:book-open"></mat-icon>
+                {{ t('Read unread and failed documents') }}
+              </button>
+              <button
+                [attr.aria-describedby]="isOwner() ? null : 'agent-owner-note'"
+                [disabled]="!isOwner() || readingBusy()"
+                (click)="readDocuments('all')"
+                mat-stroked-button
+                type="button"
+              >
+                <mat-icon svgIcon="fa-solid:rotate"></mat-icon>
+                {{ t('Read all documents again') }}
+              </button>
+            </div>
+
+            @if (reading.failed.length) {
+              <h3 class="mb-2 text-sm font-medium text-secondary" id="agent-failed-heading">{{ t('Documents that could not be read') }}</h3>
+              <div class="table-scroll">
+                <table class="w-full" aria-labelledby="agent-failed-heading">
+                  <thead>
+                    <tr class="border-b text-left text-sm text-secondary">
+                      <th class="py-2 pr-3 font-medium" scope="col">{{ t('Document') }}</th>
+                      <th class="py-2 pr-3 font-medium" scope="col">{{ t('Property') }}</th>
+                      <th class="py-2 pr-3 font-medium" scope="col">{{ t('Reason') }}</th>
+                      <th class="py-2 text-right font-medium" scope="col">{{ t('Actions') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (document of reading.failed; track documentKey(document)) {
+                      <tr class="border-b align-top">
+                        <td class="py-2 pr-3 wrap-break-word">{{ document.filename }}</td>
+                        <td class="py-2 pr-3">
+                          @if (document.property_view_id) {
+                            <a class="text-primary underline" [routerLink]="['/properties', document.property_view_id]">
+                              {{ document.property_name || t('Property {{id}}', { id: document.property_view_id }) }}
+                            </a>
+                          }
+                        </td>
+                        <td class="py-2 pr-3 text-sm text-secondary">{{ document.error }}</td>
+                        <td class="py-2 text-right">
+                          <button
+                            [attr.aria-label]="t('Read {{name}} again', { name: document.filename })"
+                            [disabled]="!isOwner() || busyDocuments().has(documentKey(document))"
+                            [matTooltip]="t('Read again')"
+                            (click)="readDocument(document)"
+                            mat-icon-button
+                            type="button"
+                          >
+                            <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:rotate"></mat-icon>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+        }
+
+        <!-- REFERENCE LIBRARY -->
+        <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-library-heading">
+          <h2 class="mb-3 text-lg font-semibold" id="agent-library-heading">{{ t('Reference library') }}</h2>
+
+          @if (sources().length) {
+            <div class="table-scroll">
+              <table class="w-full bg-transparent" [dataSource]="sources()" [trackBy]="trackById" mat-table>
+                <ng-container matColumnDef="name">
+                  <th *matHeaderCellDef mat-header-cell>{{ t('Name') }}</th>
+                  <td class="font-medium wrap-break-word" *matCellDef="let source" mat-cell>{{ source.name }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="kind">
+                  <th *matHeaderCellDef mat-header-cell>{{ t('Kind') }}</th>
+                  <td *matCellDef="let source" mat-cell>
+                    <span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="kindClass(source.kind)">{{ source.kind }}</span>
+                  </td>
+                </ng-container>
+
+                <ng-container matColumnDef="origin">
+                  <th *matHeaderCellDef mat-header-cell>{{ t('Origin') }}</th>
+                  <td *matCellDef="let source" mat-cell>{{ source.origin === 'default' ? t('Default') : t('Uploaded') }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="status">
+                  <th *matHeaderCellDef mat-header-cell>{{ t('Status') }}</th>
+                  <td class="py-2" *matCellDef="let source" mat-cell>
+                    <span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="statusClass(source.status)">
+                      {{ t(statusLabel(source.status)) }}
+                    </span>
+                    @if (source.status === 'failed' && source.error) {
+                      <p class="mt-1 max-w-80 text-xs wrap-break-word text-red-700 dark:text-red-300">{{ source.error }}</p>
+                    }
+                  </td>
+                </ng-container>
+
+                <ng-container matColumnDef="contexts">
+                  <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Contexts') }}</th>
+                  <td class="text-right" *matCellDef="let source" mat-cell>{{ source.contexts | number }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="tokens">
+                  <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Tokens') }}</th>
+                  <td class="text-right" *matCellDef="let source" mat-cell>{{ source.tokens | number }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="embedded">
+                  <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Embedded') }}</th>
+                  <td class="text-right" *matCellDef="let source" mat-cell>
+                    @if (source.contexts) {
+                      <span
+                        [matTooltip]="
+                          t('{{embedded}} of {{contexts}} contexts', { embedded: source.embedded_contexts, contexts: source.contexts })
+                        "
+                      >
+                        {{ embeddedFraction(source) | percent: '1.0-0' }}
+                      </span>
+                    } @else {
+                      <span aria-hidden="true">—</span>
+                      <span class="sr-only">{{ t('None') }}</span>
+                    }
+                  </td>
+                </ng-container>
+
+                <ng-container matColumnDef="created">
+                  <th *matHeaderCellDef mat-header-cell>{{ t('Added') }}</th>
+                  <td *matCellDef="let source" mat-cell>{{ source.created | date: 'mediumDate' }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="actions">
+                  <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
+                  <td class="text-right whitespace-nowrap" *matCellDef="let source" mat-cell>
+                    <button
+                      [attr.aria-label]="t('Reindex {{name}}', { name: source.name })"
+                      [disabled]="!canReindex(source)"
+                      [matTooltip]="t('Reindex')"
+                      (click)="reindex(source)"
+                      mat-icon-button
+                      type="button"
+                    >
+                      <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:rotate"></mat-icon>
+                    </button>
+                    <button
+                      [attr.aria-label]="t('Delete {{name}}', { name: source.name })"
+                      [disabled]="!canDelete(source)"
+                      [matTooltip]="t('Delete')"
+                      (click)="deleteSource(source)"
+                      mat-icon-button
+                      type="button"
+                    >
+                      <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
+                    </button>
+                  </td>
+                </ng-container>
+
+                <thead>
+                  <tr *matHeaderRowDef="columns; sticky: true" mat-header-row></tr>
+                </thead>
+                <tbody>
+                  <tr *matRowDef="let row; columns: columns" mat-row></tr>
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="text-secondary">
+              {{
+                t(
+                  'No documents have been added yet. Add the default TKBL and TRM documents, or upload your own, so that the agent can answer from them.'
+                )
+              }}
+            </p>
+          }
+
+          <!-- ADD DOCUMENTS, under the documents (or the message that there are none) -->
+          <div class="mt-4 flex flex-col items-start gap-3 border-t pt-4">
+            <p class="text-sm text-secondary">
+              {{
+                t(
+                  'Documents you add become the reference library of this organization. When members ask the agent about a property, or ask for energy efficiency measures, it searches them to cite measures, how savings are estimated, and other guidance. They are copied into this organization only: no other organization can see or use them. Each document is split into searchable passages and indexed in the background; the table shows its progress.'
+                )
+              }}
+            </p>
+            <button
+              [attr.aria-describedby]="isOwner() ? null : 'agent-owner-note'"
+              [disabled]="!isOwner()"
+              (click)="openAddDocuments()"
+              color="primary"
+              mat-flat-button
+              type="button"
+            >
+              <mat-icon svgIcon="fa-solid:plus"></mat-icon>
+              {{ t('Add documents') }}
+            </button>
+            @if (sources().length) {
+              <button
+                [attr.aria-describedby]="isOwner() ? null : 'agent-owner-note'"
+                [disabled]="!isOwner() || readingBusy()"
+                (click)="readLibrary()"
+                mat-stroked-button
+                type="button"
+              >
+                <mat-icon svgIcon="fa-solid:rotate"></mat-icon>
+                {{ t('Read the whole library again') }}
+              </button>
+            }
+          </div>
+        </section>
+      } @else if (loadFailed()) {
+        <div class="flex items-center gap-3" role="alert">
+          <p class="text-secondary">{{ t('The agent settings could not be loaded.') }}</p>
+          <button (click)="reload()" mat-stroked-button type="button">{{ t('Retry') }}</button>
+        </div>
+      } @else {
+        <mat-progress-bar [attr.aria-label]="t('Loading')" mode="indeterminate"></mat-progress-bar>
+      }
+    }
+  </div>
+</seed-page>

@@ -370,7 +370,7 @@ class PropertyViewTests(DataMappingBaseTestCase):
                 content_type=MULTIPART_CONTENT,
             )
             self.assertEqual(400, response.status_code, file_type)
-            self.assertEqual(response.json()["message"], "file_type must be one of Unknown, PDF, OSM, IDF, DXF")
+            self.assertEqual(response.json()["message"], "file_type must be one of Unknown, PDF, OSM, IDF, DXF, DOCX")
 
         # Nothing is saved, not even the file
         self.assertFalse(InventoryDocument.objects.filter(property=prprty).exists())
