@@ -1,3 +1,14 @@
+# SEED Version 3.5.1
+
+<!-- Release notes generated using configuration in .github/release.yml at develop -->
+
+## What's Changed
+### New Features 🎉
+* Make the new UI the default, with a way back to the legacy UI by @axelstudios in https://github.com/SEED-platform/seed/pull/5484
+
+
+**Full Changelog**: https://github.com/SEED-platform/seed/compare/v3.5.0...v3.5.1
+
 # SEED Version 3.5.0
 
 <!-- Release notes generated using configuration in .github/release.yml at develop -->

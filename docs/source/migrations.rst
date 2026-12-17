@@ -3,8 +3,8 @@ Migrations
 
 Django handles the migration of the database very well; however, there are various changes to SEED that may require some custom (manual) migrations. The migration documentation includes the required changes based on deployment and development for each release.
 
-Version Develop
----------------
+Version 3.5.1
+-------------
 The Angular UI (``/ng-app/``) is now the default, so ``/`` opens it instead of the legacy AngularJS UI (``/app/``).
 Deployments that don't use the Docker images need to build it, as :doc:`aws` and :doc:`linux` describe. Users can switch
 to the legacy UI with the link on the sign-in page or in the header, and that browser then keeps opening it, until the
