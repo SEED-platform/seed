@@ -363,6 +363,8 @@ export class OrganizationService {
     return this._httpClient.get<AdminOrganizationsResponse>(url).pipe(
       map(({ organizations }) => organizations.toSorted((a, b) => naturalSort(a.name, b.name))),
       catchError((error: HttpErrorResponse) => {
+        // The server answers 401 if there are none
+        if (error.status === 401) return of([])
         return this._errorService.handleError(error, this._transloco.translate('Error fetching all organizations'))
       }),
     )

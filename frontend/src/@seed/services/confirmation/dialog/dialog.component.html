@@ -33,7 +33,12 @@
       <div class="mt-4 flex flex-col items-center space-y-1 text-left sm:mt-0 sm:items-start sm:pr-8">
         <!-- Title -->
         @if (data.title) {
-          <div class="text-xl leading-6 font-medium" [innerHTML]="data.title"></div>
+          <!-- Names the dialog for screen readers; the classes undo Material's styles for dialog titles -->
+          <div
+            class="m-0! mb-1! p-0! text-xl! leading-6! font-medium! tracking-normal! text-inherit! before:content-none!"
+            [innerHTML]="data.title"
+            mat-dialog-title
+          ></div>
         }
 
         <!-- Message -->
