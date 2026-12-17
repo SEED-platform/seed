@@ -59,6 +59,17 @@ describe('OrganizationSelectorComponent', () => {
     fixture.detectChanges()
   }
 
+  it('names the current organization, or invites superusers without one to join one', async () => {
+    const label = () => (fixture.nativeElement as HTMLElement).querySelector('button').textContent.replace(/\s+/g, ' ').trim()
+
+    await setup({ id: 3, org_id: 1, org_name: 'Member Org', ali_name: 'root' })
+    expect(label()).toContain('Member Org|root')
+
+    TestBed.resetTestingModule()
+    await setup({ id: 3, is_superuser: true, org_name: '', ali_name: '' })
+    expect(label()).toBe('Join Organization')
+  })
+
   it('switches to an organization the user is a member of without asking', async () => {
     await setup({ id: 3, is_superuser: true, org_name: 'Member Org' })
 

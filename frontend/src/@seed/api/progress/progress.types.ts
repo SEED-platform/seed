@@ -1,4 +1,14 @@
-export type ProgressStatus = 'not-started' | 'parsing' | 'in-progress' | 'completed' | 'failed' | 'success' | 'error'
+export type ProgressStatus =
+  | 'not-started'
+  | 'waiting'
+  | 'parsing'
+  | 'running'
+  | 'in-progress'
+  | 'completed'
+  | 'failed'
+  | 'success'
+  | 'warning'
+  | 'error'
 
 export type ProgressResponse = {
   func_name: string;

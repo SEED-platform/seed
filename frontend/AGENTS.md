@@ -43,7 +43,7 @@ pnpm update-translations  # pull translations from Lokalise (needs LOKALISE_TOKE
 
 - Dev-server proxy target is the `SEED_HOST` env var (default `http://127.0.0.1:8000`), read by
   `proxy.conf.mjs` from the environment or the repository root's `.env` (see `../.env.example`).
-- Spelling: add legitimate domain-specific words to `.spelling.dic`, not inline ignore comments.
+- Spelling: add legitimate domain-specific words to `../.spelling.dic`, not inline ignore comments.
 - **Lokalise is the source of truth** for translations — `update-translations` only *pulls*, it
   never pushes new keys.
 - To run the specs once and exit, as CI does (and as scripts and agents must, or the command hangs),
@@ -132,7 +132,7 @@ Three linters run in parallel via `pnpm lint` (or `pnpm lint:fix` to auto-fix):
 - `@angular-eslint/component-selector` → element selectors, kebab-case, prefixed `seed`/`auth`/`layout`
 - `@angular-eslint/template/prefer-control-flow` → use `@if`/`@for`/`@switch`, not `*ngIf`/`*ngFor`
 - Spelling is enforced per-file, so a lint failure can be a spelling issue — add words to
-  `.spelling.dic`.
+  `../.spelling.dic`.
 
 **Prettier (`.prettierrc`):** single quotes, no semicolons, 140-char print width, trailing commas,
 2-space indent. Plugins auto-sort Tailwind classes and HTML attributes on fix.

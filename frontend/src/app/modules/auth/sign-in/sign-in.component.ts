@@ -112,17 +112,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
           return
         }
 
-        // Set the redirect url.
-        // The '/signed-in-redirect' is a dummy url to catch the request and redirect the user
-        // to the correct page after a successful sign in. This way, that url can be set via
-        // routing file and we don't have to touch here.
-
-        const redirectURL = this._route.snapshot.queryParamMap.get('redirectURL') || '/signed-in-redirect'
-
-        this._recordTermsAcceptance()
-
-        // Navigate to the redirect url
-        void this._router.navigateByUrl(redirectURL)
+        this._redirect()
       },
       error: (error: HttpErrorResponse) => {
         // Re-enable the form
@@ -153,9 +143,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
     const { otp_token } = this.otpForm.getRawValue()
     this._authService.signIn({ ...this._pendingCredentials, otp_token }).subscribe({
       next: () => {
-        const redirectURL = this._route.snapshot.queryParamMap.get('redirectURL') || '/signed-in-redirect'
-        this._recordTermsAcceptance()
-        void this._router.navigateByUrl(redirectURL)
+        this._redirect()
       },
       error: (error: HttpErrorResponse) => {
         this.otpForm.enable()
@@ -193,6 +181,23 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
     this._pendingCredentials = null
     this.otpForm.reset()
     this.showAlert = false
+  }
+
+  private _redirect(): void {
+    // The '/signed-in-redirect' is a dummy url to catch the request and redirect the user
+    // to the correct page after a successful sign in. This way, that url can be set via
+    // routing file and we don't have to touch here.
+    const redirectURL = this._route.snapshot.queryParamMap.get('redirectURL') || '/signed-in-redirect'
+
+    this._recordTermsAcceptance()
+
+    void this._router.navigateByUrl(redirectURL).then((navigated) => {
+      if (navigated) return
+      // The user was signed back out, e.g., because they have no organization, so let them sign in as someone else
+      this.backToSignIn()
+      this.otpForm.enable()
+      this.signInForm.enable()
+    })
   }
 
   private _recordTermsAcceptance(): void {

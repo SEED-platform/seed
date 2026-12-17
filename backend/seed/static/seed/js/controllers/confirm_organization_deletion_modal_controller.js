@@ -37,6 +37,13 @@ angular.module('SEED.controller.confirm_organization_deletion_modal', []).contro
       $scope.step.number = step;
     };
 
+    const show_failure = (err) => {
+      $log.error(err);
+      $scope.result = 'Failed to remove organization';
+      $scope.state = 'done';
+      $interval.cancel($scope.interval);
+    };
+
     $scope.confirm_and_delete_org = () => {
       $scope.state = 'pending';
       organization_service.delete_organization(org.org_id)
@@ -59,18 +66,11 @@ angular.module('SEED.controller.confirm_organization_deletion_modal', []).contro
               $scope.state = 'done';
               $interval.cancel($scope.interval);
             },
-            () => {
-              // Do nothing
-            },
+            show_failure,
             $scope.progressBar
           );
         })
-        .catch((err) => {
-          $log.error(err);
-          $scope.result = 'Failed to remove organiazation';
-          $scope.state = 'done';
-          $interval.cancel($scope.interval);
-        });
+        .catch(show_failure);
     };
 
     $scope.cancel = () => {

@@ -1,10 +1,11 @@
-import type { AfterViewInit, OnInit } from '@angular/core'
+import type { AfterViewInit, OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild, ViewEncapsulation } from '@angular/core'
 import type { MatDrawer } from '@angular/material/sidenav'
 import { RouterOutlet } from '@angular/router'
-import { ConfigService } from '@seed/api'
+import { Subject, takeUntil } from 'rxjs'
+import { ConfigService, UserService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
-import { DrawerService, VerticalNavigationComponent } from '@seed/components'
+import { DrawerService, SeedNavigationService, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 
@@ -16,10 +17,14 @@ import { MaterialImports } from '@seed/materials'
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MaterialImports, RouterOutlet, ScrollResetDirective, VerticalNavigationComponent],
 })
-export class SettingsComponent implements AfterViewInit, OnInit {
+export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
   @ViewChild('drawer') drawer!: MatDrawer
   private _drawerService = inject(DrawerService)
   private _deploymentConfigService = inject(ConfigService)
+  private _navigationService = inject(SeedNavigationService)
+  private _userService = inject(UserService)
+  private readonly _unsubscribeAll$ = new Subject<void>()
+  private _isOwner = false
 
   readonly settingsNavigationMenu: NavigationItem[] = [
     {
@@ -95,12 +100,14 @@ export class SettingsComponent implements AfterViewInit, OnInit {
         },
         {
           type: 'divider',
+          hidden: () => !this._isOwner,
         },
         {
           id: 'organizations/settings/maintenance',
           link: '/organizations/settings/maintenance',
           title: 'Maintenance',
           type: 'basic',
+          hidden: () => !this._isOwner,
           classes: {
             title: 'text-warn-600 dark:text-warn-400',
           },
@@ -117,9 +124,20 @@ export class SettingsComponent implements AfterViewInit, OnInit {
         )
       }
     })
+
+    this._userService.auth$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((auth) => {
+      this._isOwner = auth?.requires_owner ?? false
+      // The navigation is OnPush, so have it check `hidden` again
+      this._navigationService.getComponent<VerticalNavigationComponent>('settingsNavigation')?.refresh()
+    })
   }
 
   ngAfterViewInit() {
     this._drawerService.setDrawer(this.drawer)
+  }
+
+  ngOnDestroy(): void {
+    this._unsubscribeAll$.next()
+    this._unsubscribeAll$.complete()
   }
 }

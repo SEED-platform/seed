@@ -1,39 +1,40 @@
+import type { HttpErrorResponse } from '@angular/common/http'
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
-import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import { catchError, interval, of, switchMap, takeWhile, throwError } from 'rxjs'
-import type { ProgressResponse } from '.'
+import { catchError, EMPTY, exhaustMap, interval, takeWhile, throwError } from 'rxjs'
+import type { ProgressResponse, ProgressStatus } from '.'
+
+const finalStatuses: ProgressStatus[] = ['success', 'warning', 'error']
 
 @Injectable({ providedIn: 'root' })
 export class ProgressService {
   private _httpClient = inject(HttpClient)
-  private _transloco = inject(TranslocoService)
 
   /*
    * Fetches progress for a given progress key
    */
   checkProgress(progressKey: string): Observable<ProgressResponse> {
-    const url = `/api/v3/progress/${progressKey}/`
-    return this._httpClient.get<ProgressResponse>(url).pipe(
-      catchError((error) => {
-        console.error('Error fetching progress:', error)
-        return of(null)
-      }),
-    )
+    return this._httpClient.get<ProgressResponse>(`/api/v3/progress/${progressKey}/`)
   }
 
   /*
-   * Checks a progress key for updates until it completes
+   * Checks a progress key for updates until its final status, which the last response has. The progress doesn't show
+   * whether a task is done: it can reach 100% before the task finishes, and it is also 100% if the task fails
    */
   checkProgressLoop$(progressKey: string): Observable<ProgressResponse> {
     return interval(750).pipe(
-      switchMap(() => this.checkProgress(progressKey)),
-      takeWhile((response) => response.progress < 100, true),
-      catchError(() => {
-        // TODO the interval needs to continue if the error was network-related
-        return throwError(() => new Error(this._transloco.translate('Progress check failed')))
-      }),
+      // Wait for slow responses instead of canceling them at the next interval
+      exhaustMap(() =>
+        this.checkProgress(progressKey).pipe(
+          catchError((error: HttpErrorResponse) => {
+            // Keep polling through network and server errors, since the task continues regardless, but stop for others,
+            // e.g., once the user signs out
+            return error.status === 0 || error.status >= 500 ? EMPTY : throwError(() => error)
+          }),
+        ),
+      ),
+      takeWhile(({ status }) => !finalStatuses.includes(status), true),
     )
   }
 }

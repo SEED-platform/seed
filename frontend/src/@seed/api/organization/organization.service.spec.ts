@@ -2,7 +2,7 @@ import type { HttpEvent } from '@angular/common/http'
 import { HttpEventType, provideHttpClient } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
-import { NEVER } from 'rxjs'
+import { NEVER, of } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -62,6 +62,62 @@ describe('OrganizationService uploads', () => {
     expect(lastEvent?.type).toBe(HttpEventType.Response)
     if (lastEvent?.type === HttpEventType.Response) {
       expect(lastEvent.body).toEqual(response)
+    }
+  })
+})
+
+describe('OrganizationService refresh after a deletion', () => {
+  // `remaining` is the server's list of organizations (null if there are none), and `next` the one it switches the user to
+  const refresh = (current: number | string, remaining: number[] | null, next: number | string) => {
+    const reload = vi.fn().mockName('reload')
+    vi.stubGlobal('location', { reload })
+    const getCurrentUser = vi
+      .fn()
+      .mockName('getCurrentUser')
+      .mockReturnValue(of({ org_id: next }))
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: UserService, useValue: { currentOrganizationId$: NEVER, currentUser$: of({ org_id: current }), getCurrentUser } },
+        { provide: InventoryService, useValue: {} },
+        { provide: ErrorService, useValue: {} },
+        { provide: SnackBarService, useValue: {} },
+      ],
+    })
+    TestBed.inject(OrganizationService)
+      .refreshAfterDeletion()
+      .subscribe({ error: () => undefined })
+    const request = TestBed.inject(HttpTestingController).expectOne('/api/v3/organizations/?brief=true')
+    if (remaining) {
+      request.flush({ organizations: remaining.map((id) => ({ id, name: `Org ${id}` })) })
+    } else {
+      request.flush({ message: 'No organizations' }, { status: 401, statusText: 'Unauthorized' })
+    }
+    return { getCurrentUser, reload }
+  }
+
+  it('loads the organization that the server switched the user to', () => {
+    const { getCurrentUser, reload } = refresh(4, [5], 5)
+    expect(getCurrentUser).toHaveBeenCalledTimes(1)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('starts over for users without another organization', () => {
+    expect(refresh(4, null, '').reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts over for superusers without another organization, who can still list all of them', () => {
+    expect(refresh(4, [5], '').reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the user alone if their organization was not deleted, or they had none', () => {
+    for (const current of [5, '']) {
+      const { getCurrentUser, reload } = refresh(current, [5, 6], current)
+      expect(getCurrentUser).not.toHaveBeenCalled()
+      expect(reload).not.toHaveBeenCalled()
+      TestBed.resetTestingModule()
     }
   })
 })

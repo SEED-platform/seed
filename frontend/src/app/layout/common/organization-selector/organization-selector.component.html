@@ -1,8 +1,13 @@
-<button class="font-semibold text-secondary" [matMenuTriggerFor]="orgMenu" mat-button>
+<button class="font-semibold text-secondary" *transloco="let t" [matMenuTriggerFor]="orgMenu" mat-button>
   <mat-icon class="" svgIcon="fa-solid:city"></mat-icon>
-  <span class="ml-2">{{ currentUser.org_name }}</span>
-  <span class="mx-1 font-extralight">|</span>
-  <span>{{ currentUser.ali_name }}</span>
+  @if (currentUser.org_id) {
+    <span class="ml-2">{{ currentUser.org_name }}</span>
+    <span class="mx-1 font-extralight">|</span>
+    <span>{{ currentUser.ali_name }}</span>
+  } @else {
+    <!-- Only superusers can use the app without being in an organization -->
+    <span class="ml-2">{{ t('Join Organization') }}</span>
+  }
 </button>
 
 <mat-menu #orgMenu="matMenu" xPosition="before">

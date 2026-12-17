@@ -61,3 +61,29 @@ describe('UserService color scheme', () => {
     expect(currentUser.color_scheme).toBe('light')
   })
 })
+
+describe('UserService without an organization', () => {
+  it('waits for an organization, then loads its ID and the authorization', () => {
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: ErrorService, useValue: {} }],
+    })
+    const service = TestBed.inject(UserService)
+    const http = TestBed.inject(HttpTestingController)
+    const organizationIds: number[] = []
+    service.currentOrganizationId$.subscribe((id) => organizationIds.push(id))
+    const loadUser = (org_id: number | string) => {
+      service.getCurrentUser().subscribe()
+      http.expectOne('/api/v3/users/current/').flush({ id: 1, settings: {}, org_id })
+    }
+
+    // The server sends an empty string
+    loadUser('')
+    http.verify()
+    expect(organizationIds).toEqual([])
+
+    loadUser(5)
+    http.expectOne('/api/v3/users/1/is_authorized/?organization_id=5')
+    expect(organizationIds).toEqual([5])
+  })
+})
