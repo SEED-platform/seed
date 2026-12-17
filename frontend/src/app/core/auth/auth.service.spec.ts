@@ -74,6 +74,21 @@ describe('AuthService', () => {
     expect(service.accessToken).toBe(valid.access)
   })
 
+  it('keeps a newer session, e.g., from another tab, if the server rejects the old refresh token late', () => {
+    localStorage.setItem('accessToken', token(-1))
+    localStorage.setItem('refreshToken', token(60))
+    const next = vi.fn().mockName('next')
+    service.isAuthenticated().subscribe(next)
+
+    localStorage.setItem('accessToken', valid.access)
+    localStorage.setItem('refreshToken', valid.refresh)
+    http.expectOne('/api/token/refresh/').flush(null, { status: 401, statusText: 'Unauthorized' })
+
+    expect(next).toHaveBeenCalledExactlyOnceWith(true)
+    expect(service.accessToken).toBe(valid.access)
+    expect(service.refreshToken).toBe(valid.refresh)
+  })
+
   for (const [reason, tokens] of [
     ['the session expires', { accessToken: token(-1), refreshToken: token(-1) }],
     ['signing out in another tab', {}],

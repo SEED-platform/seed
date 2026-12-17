@@ -84,9 +84,12 @@ export class AuthService {
     if (!AuthUtils.isTokenExpired(this.accessToken)) return of(true)
     if (!this.accessToken || AuthUtils.isTokenExpired(this.refreshToken)) return of(false)
 
+    const { refreshToken } = this
     return this.refreshAccessToken().pipe(
       catchError((error: HttpErrorResponse) => {
         if (error.status !== 401) return throwError(() => error)
+        // Someone signed in or out meanwhile, e.g., in another tab, so check the current tokens instead
+        if (this.refreshToken !== refreshToken) return this.isAuthenticated()
         // The server ended the session, e.g., because its signing key changed
         this._removeTokens()
         return of(false)
