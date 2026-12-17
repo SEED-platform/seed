@@ -10,7 +10,7 @@ import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
 import { catchError, combineLatest, EMPTY, filter, finalize, forkJoin, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { Column, CurrentUser, Cycle, Organization } from '@seed/api'
-import { ColumnService, CycleService, InventoryService, OrganizationService, UserService } from '@seed/api'
+import { ColumnService, CycleService, InventoryService, NUMERIC_DATA_TYPES, OrganizationService, UserService } from '@seed/api'
 import { NotFoundComponent } from '@seed/components'
 import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/components/filter-chips'
 import { MaterialImports } from '@seed/materials'
@@ -26,17 +26,6 @@ import type {
 
 ModuleRegistry.registerModules([AllCommunityModule])
 
-const NUMERIC_DATA_TYPES = new Set<Column['data_type']>([
-  'number',
-  'float',
-  'integer',
-  'area',
-  'eui',
-  'ghg',
-  'ghg_intensity',
-  'wui',
-  'water_use',
-])
 const DECIMAL_DATA_TYPES = new Set<Column['data_type']>(['number', 'float', 'area', 'eui'])
 // Coordinates keep full precision instead of the org's display_decimal_places
 const UNROUNDED_COLUMN_NAMES = new Set(['latitude', 'longitude'])
@@ -381,6 +370,7 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
     }
   }
 
+  // Sets types (except dates) since AG Grid infers them from some rows' values, e.g., 'Invalid Number' for text in others
   applyDataTypeFormatting(colDef: ColDef, dataType?: Column['data_type'], columnName?: string): void {
     if (dataType === 'datetime' || dataType === 'date') {
       colDef.filter = 'agDateColumnFilter'
@@ -392,16 +382,20 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       return
     }
     if (dataType === 'boolean') {
+      colDef.cellDataType = false
       colDef.valueFormatter = ({ value }: { value: boolean }) => (value === true ? 'true' : value === false ? 'false' : '')
       return
     }
     if (dataType && NUMERIC_DATA_TYPES.has(dataType)) {
+      colDef.cellDataType = false
       colDef.filter = 'agNumberColumnFilter'
       if (DECIMAL_DATA_TYPES.has(dataType) && !UNROUNDED_COLUMN_NAMES.has(columnName)) {
         colDef.valueFormatter = ({ value }: { value: number }) =>
           typeof value === 'number' ? value.toFixed(this.org.display_decimal_places) : ''
       }
+      return
     }
+    colDef.cellDataType = 'text'
   }
 
   dateComparator = (filterDate: Date, cellValue: string): number => {

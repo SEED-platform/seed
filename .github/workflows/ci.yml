@@ -33,12 +33,12 @@ jobs:
             .
       # nginx only inherits add_header from the enclosing block when a block sets none of its own, so check that each
       # location sends every security header once. Only nginx runs, so proxied paths get its 502 page
-      - name: Check the production image's security headers
+      - name: Check the production image's security and cache headers
         run: |
           docker run --detach --name seed_nginx --publish 127.0.0.1:8080:80 seedplatform/seed:ci nginx
           for _ in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:8080/ng-app/ && break; sleep 1; done
           failed=0
-          for path in / /api/version/ /ng-app /ng-app/ /static/ng-app/browser/index.html /static/node_modules/missing.html /branding/missing.png /favicon.ico /protected/x; do
+          for path in / /api/version/ /ng-app /ng-app/ /ng-app/index.html /static/ng-app/browser/index.html /static/node_modules/missing.html /branding/missing.png /favicon.ico /protected/x; do
             headers="$(curl -s -o /dev/null -D - "http://127.0.0.1:8080${path}")"
             for header in Content-Security-Policy Cross-Origin-Opener-Policy Cross-Origin-Resource-Policy Permissions-Policy Referrer-Policy Strict-Transport-Security X-Content-Type-Options X-Frame-Options X-XSS-Protection; do
               count="$(grep -ci "^${header}:" <<< "${headers}" || true)"
@@ -47,6 +47,19 @@ jobs:
                 failed=1
               fi
             done
+          done
+          # Browsers must revalidate the Angular app's files, except for those with a content hash in their name. Unknown
+          # paths and missing scripts get index.html
+          script="$(curl -s http://127.0.0.1:8080/ng-app/ | grep -oE 'main-[A-Za-z0-9_-]{8}\.js' | head -n 1)"
+          script="${script:-no-script-in-index.html}"
+          for path in "${script}" "" index.html dashboard i18n/en_US.json main-missing0.js; do
+            expected=1
+            if [ "${path}" = "${script}" ]; then expected=0; fi
+            count="$(curl -s -o /dev/null -D - "http://127.0.0.1:8080/ng-app/${path}" | grep -ci "^cache-control: no-cache" || true)"
+            if [ "${count}" != "${expected}" ]; then
+              echo "::error::/ng-app/${path} sent Cache-Control: no-cache ${count} times instead of ${expected}"
+              failed=1
+            fi
           done
           if [ "${failed}" != "0" ]; then
             docker logs seed_nginx

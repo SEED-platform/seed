@@ -88,20 +88,20 @@ export type AgFilterResponse = {
 
 export type AgFilterModel = Record<string, AgFilter>
 
-export type FilterType
-  = | 'contains'
-    | 'notContains'
-    | 'equals'
-    | 'notEqual'
-    | 'startsWith'
-    | 'endsWith'
-    | 'blank'
-    | 'notBlank'
-    | 'greaterThan'
-    | 'greaterThanOrEqual'
-    | 'lessThan'
-    | 'lessThanOrEqual'
-    | 'inRange'
+export type FilterType =
+  | 'contains'
+  | 'notContains'
+  | 'equals'
+  | 'notEqual'
+  | 'startsWith'
+  | 'endsWith'
+  | 'blank'
+  | 'notBlank'
+  | 'greaterThan'
+  | 'greaterThanOrEqual'
+  | 'lessThan'
+  | 'lessThanOrEqual'
+  | 'inRange'
 
 export type AgFilter = {
   filterType?: string;

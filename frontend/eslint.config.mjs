@@ -6,7 +6,6 @@ import angular from 'angular-eslint'
 import { defineConfig } from 'eslint/config'
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
 import { importX } from 'eslint-plugin-import-x'
-// import perfectionist from 'eslint-plugin-perfectionist'
 import unusedImports from 'eslint-plugin-unused-imports'
 import tseslint from 'typescript-eslint'
 
@@ -55,6 +54,8 @@ export default defineConfig(
       // Existing Eager components retain pre-v22 change detection behavior.
       '@angular-eslint/prefer-on-push-component-change-detection': 'off',
       '@stylistic/lines-between-class-members': 'off',
+      // Prettier wraps call arguments its own way
+      '@stylistic/list-style': ['error', { overrides: { '()': 'off' } }],
       '@stylistic/member-delimiter-style': ['error', {
         multiline: {
           delimiter: 'semi',

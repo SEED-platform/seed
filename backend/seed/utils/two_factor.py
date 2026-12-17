@@ -7,6 +7,17 @@ import base64
 import io
 
 import qrcode
+from django_otp import devices_for_user
+from django_otp.plugins.otp_static.models import StaticDevice
+
+
+def get_two_factor_device(user):
+    """
+    Return the device that the user signs in with (their authenticator app or email), or None without two-factor authentication.
+    `devices_for_user` lists backup tokens (a StaticDevice) first, so those are only returned when there is nothing else.
+    """
+    devices = list(devices_for_user(user))
+    return min(devices, key=lambda device: isinstance(device, StaticDevice), default=None)
 
 
 def generate_qr_code(otp_url):
@@ -19,7 +30,7 @@ def generate_qr_code(otp_url):
     qr.add_data(otp_url)
     qr.make(fit=True)
 
-    img = qr.make_image(fill="black", back_color="white")
+    img = qr.make_image(fill_color="black", back_color="white")
 
     buffer = io.BytesIO()
     img.save(buffer, format="PNG")

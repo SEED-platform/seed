@@ -1,8 +1,9 @@
+import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { config } from '@dotenvx/dotenvx'
 
 // SEED_HOST comes from the environment, or else from the repository root's .env
-config({ path: path.resolve(import.meta.dirname, '..', '.env'), quiet: true })
+const envFile = path.resolve(import.meta.dirname, '..', '.env')
+if (existsSync(envFile)) process.loadEnvFile(envFile)
 
 export default {
   '/api/': {

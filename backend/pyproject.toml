@@ -43,11 +43,11 @@ dependencies = [
     "cryptography~=51.0.1",
     "django-axes==9.1.0",
     "django-two-factor-auth[phonenumbers]==1.18.1",
-    "qrcode[pil]==8.2",
+    "qrcode[pil]==8.3",
     "pyotp==2.12.5",
     # Data formats / parsing / IO
     "markdown>=3.11.4",
-    "pyyaml==6.0.4",
+    "pyyaml==6.0.5",
     "xmltodict==1.1.1",
     "xmlschema==4.3.2",
     "lark==1.3.1",
@@ -56,12 +56,12 @@ dependencies = [
     # Tabular / Excel
     "pandas==3.1.2",
     "openpyxl==3.1.5",
-    "xlsxwriter==3.3.5",
+    "xlsxwriter==3.3.6",
     "xlrd==2.0.2", # .xls via pandas
     # Matching / address parsing
     "jellyfish==1.3.0",
     "street-address==0.4.0",
-    "nameparser==3.2.1",
+    "nameparser==3.2.2",
     "usaddress==0.5.16",
     # Geo / Building data
     "shapely==2.2.0",
@@ -70,9 +70,9 @@ dependencies = [
     "buildingsync-asset-extractor==0.4.0", # BuildingSync Asset Extractor (includes lxml dependency required by SEED)
     "tkbl==0.7",
     "seed-salesforce==0.2.0",
-    "simple-salesforce==1.12.11",
+    "simple-salesforce==1.12.12",
     # AWS / SES
-    "boto3~=1.44.13",
+    "boto3~=1.45.2",
     "django-ses==4.11.0",
     # Server
     "hypercorn==0.18.0",
@@ -97,8 +97,7 @@ dev = [
     "pytest-django>=4.12.0",
     "responses==0.26.3",
     "vcrpy>=9.4.2",
-    "Faker~=40.15.0",
-    "mock==5.2.0",
+    "Faker~=40.69.0",
     "hypothesis>=6.170.34",
     # Coverage / reporting
     "coverage>=7.17.5",
@@ -109,7 +108,7 @@ dev = [
     # Static code analysis / hooks
     "pre-commit>=4.7.0",
     # Documentation & spelling
-    "Sphinx==9.1.0",
+    "Sphinx==9.1.1",
     "sphinxcontrib-spelling==8.0.2",
     "sphinx_rtd_theme==3.1.0",
     "docutils==0.22.4",
@@ -125,3 +124,6 @@ dev = [
 [tool.uv]
 default-groups = ["dev"]
 override-dependencies = ["django>=6.1,<6.2"] # Remove this override once django-celery-beat has been updated beyond 2.9.0
+
+[tool.uv.sources]
+simple-salesforce = { git = "https://github.com/simple-salesforce/simple-salesforce.git", tag = "v1.12.12" } # Remove this source once 1.12.12 has been published to PyPI

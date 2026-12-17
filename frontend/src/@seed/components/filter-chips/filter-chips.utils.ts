@@ -51,8 +51,8 @@ const toColumnFilter = (key: string, model: unknown): [string, AgFilter] => {
 }
 
 /*
- * ag-grid date filters store their values in `dateFrom`/`dateTo` instead of `filter`/`filterTo`, as
- * 'YYYY-MM-DD HH:mm:ss' (or 'YYYY-MM-DDTHH:mm:ss' from the floating filter); show just the date portion.
+ * ag-grid date filters store their values in `dateFrom`/`dateTo` instead of `filter`/`filterTo`, as 'YYYY-MM-DD' or,
+ * for date-time columns and filters saved before ag-grid 36, with a time after a space or 'T'; show just the date portion.
  */
 const toFilterArgs = (condition: AgFilter): FilterArgs => {
   if (condition.dateFrom === undefined && condition.dateTo === undefined) return condition

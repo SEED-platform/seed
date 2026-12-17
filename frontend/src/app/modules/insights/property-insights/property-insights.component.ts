@@ -89,7 +89,8 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
   datasetOrder: InsightDatasetVisibility[] = ['compliant', 'non-compliant', 'unknown', 'whisker']
   datasetVisibility: InsightDatasetVisibility[] = [...this.datasetOrder]
   filterGroups: FilterGroup[] = []
-  gridOptions = { rowClass: 'cursor-pointer' }
+  // Don't let AG Grid infer types from some rows' values (e.g., 'Invalid Number' for text)
+  gridOptions = { rowClass: 'cursor-pointer', defaultColDef: { cellDataType: false } }
   gridTheme$ = this._configService.gridTheme$
   loading = true
   metricTypes = [

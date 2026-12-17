@@ -50,6 +50,7 @@ import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import type {
+  AgFilter,
   AgFilterResponse,
   FiltersSorts,
   InventoryDependencies,
@@ -62,6 +63,7 @@ import { AgentPanelComponent } from './agent'
 import {
   AccessLevelsToggleComponent,
   ActionsComponent,
+  canShowFilter,
   ConfigSelectorComponent,
   FilterGroupSelectorComponent,
   FilterSortChipsComponent,
@@ -70,6 +72,7 @@ import {
 } from './grid'
 import type { LabelSelections } from './grid/filter-group/filter-group-selector.component'
 import type { LabelChip } from './grid/filter-sort-chips.component'
+import type { ApiColumnContext } from './grid/grid.component'
 
 export function applyColumnProfile(profile: Profile, columnDefs: ColDef[]): ColDef[] {
   if (!profile?.columns) return columnDefs
@@ -90,7 +93,8 @@ export function applyColumnProfile(profile: Profile, columnDefs: ColDef[]): ColD
 /*
  * The saved filters the grid can show: AG Grid filter models (rather than the legacy UI's filters, e.g., string values
  * in its filter groups, which only the server applies) on filterable API columns and on access level columns, which are
- * keyed by level name (skipping the root). Returns a copy, since AG Grid keeps references to the model objects.
+ * keyed by level name (skipping the root), that their column's filter offers. Returns a copy, since AG Grid keeps
+ * references to the model objects.
  */
 export function savedFilterModel({
   filters,
@@ -102,8 +106,11 @@ export function savedFilterModel({
   accessLevelNames: string[];
 }): Record<string, unknown> {
   const colIds = new Set([...columnDefs.filter((c) => c.filter !== false).map((c) => c.field), ...accessLevelNames.slice(1)])
-  const isFilterModel = (model: unknown) => typeof model === 'object' && model !== null && !Array.isArray(model)
-  return structuredClone(Object.fromEntries(Object.entries(filters).filter(([colId, model]) => colIds.has(colId) && isFilterModel(model))))
+  const isFilterModel = (model: unknown): model is AgFilter => typeof model === 'object' && model !== null && !Array.isArray(model)
+  const filterTypes = new Map(columnDefs.map(({ field, context }) => [field, (context as ApiColumnContext | undefined)?.filterType]))
+  const isShown = ([colId, model]: [string, unknown]) =>
+    colIds.has(colId) && isFilterModel(model) && canShowFilter(model, filterTypes.get(colId))
+  return structuredClone(Object.fromEntries(Object.entries(filters).filter(isShown)))
 }
 
 /*

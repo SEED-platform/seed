@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http'
+import { NO_ERRORS_SCHEMA } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
-import { ActivatedRoute, Router } from '@angular/router'
+import { MatIconTestingModule } from '@angular/material/icon/testing'
+import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { of, throwError } from 'rxjs'
 import type { Mock } from 'vitest'
 import { ConfigService } from '@seed/api'
@@ -9,6 +11,39 @@ import { TermsService } from '@seed/services'
 import { AuthService } from 'app/core/auth/auth.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AuthSignInComponent } from './sign-in.component'
+
+describe('AuthSignInComponent Data Terms', () => {
+  it('opens from a button that does not toggle the checkbox', () => {
+    const showTermsOfService = vi.fn().mockName('showTermsOfService')
+    TestBed.configureTestingModule({
+      imports: [AuthSignInComponent, MatIconTestingModule, getTranslocoTestingModule()],
+      providers: [
+        { provide: ActivatedRoute, useValue: {} },
+        { provide: Router, useValue: {} },
+        { provide: ConfigService, useValue: { config$: of({ allow_signup: false }) } },
+        { provide: AuthService, useValue: {} },
+        { provide: TermsService, useValue: { hasAcceptedTerms: () => false, showTermsOfService } },
+      ],
+    })
+    // The links to other pages don't matter here
+    TestBed.overrideComponent(AuthSignInComponent, { remove: { imports: [RouterLink] }, add: { schemas: [NO_ERRORS_SCHEMA] } })
+    const fixture = TestBed.createComponent(AuthSignInComponent)
+    fixture.detectChanges()
+    const page = fixture.nativeElement as HTMLElement
+
+    // Links without an href can't be reached with the keyboard
+    const button = page.querySelector<HTMLButtonElement>('button#terms-link')
+    button.click()
+
+    expect(showTermsOfService).toHaveBeenCalledTimes(1)
+    expect(fixture.componentInstance.signInForm.value.terms).toBe(false)
+    expect(button.closest('mat-checkbox')).toBeNull()
+    // The checkbox is still named by the whole sentence
+    const checkbox = page.querySelector('mat-checkbox input')
+    const names = checkbox.getAttribute('aria-labelledby').split(' ')
+    expect(names.map((id) => page.querySelector(`#${id}`)?.textContent.trim())).toEqual(['I agree with the', 'Data Terms'])
+  })
+})
 
 describe('AuthSignInComponent', () => {
   let fixture: ComponentFixture<AuthSignInComponent>

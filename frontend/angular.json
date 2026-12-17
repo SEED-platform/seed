@@ -30,7 +30,7 @@
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "allowedCommonJsDependencies": ["hammerjs", "swagger-ui-dist/swagger-ui-es-bundle"],
+            "allowedCommonJsDependencies": ["swagger-ui-dist/swagger-ui-es-bundle"],
             "assets": [
               {
                 "glob": "**/*",

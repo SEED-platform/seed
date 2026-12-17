@@ -3,12 +3,12 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
-from django_otp import devices_for_user
 from django_otp.plugins.otp_email.models import EmailDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework import serializers
 
 from seed.landing.models import SEEDUser as User
+from seed.utils.two_factor import get_two_factor_device
 from seed.views.main import _get_default_org as get_default_org_for_user
 
 
@@ -20,10 +20,10 @@ class UserSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         ret = super().to_representation(instance)
 
-        two_factor_devices = list(devices_for_user(instance))
-        if two_factor_devices and isinstance(two_factor_devices[0], EmailDevice):
+        two_factor_device = get_two_factor_device(instance)
+        if isinstance(two_factor_device, EmailDevice):
             ret["two_factor_method"] = "email"
-        elif two_factor_devices and isinstance(two_factor_devices[0], TOTPDevice):
+        elif isinstance(two_factor_device, TOTPDevice):
             ret["two_factor_method"] = "token"
         else:
             ret["two_factor_method"] = "disabled"
