@@ -14,8 +14,9 @@ import type {
   FacilitiesPlanRunColumnFilter,
   FacilitiesPlanRunColumnSort,
   FacilitiesPlanRunProperty,
+  SerializedColumn,
 } from '@seed/api'
-import { ColumnService, FacilitiesPlanRunService, FacilitiesPlanService, UserService } from '@seed/api'
+import { ColumnService, FacilitiesPlanRunService, FacilitiesPlanService, NUMERIC_DATA_TYPES, UserService } from '@seed/api'
 import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
@@ -267,15 +268,14 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
         headerName:
           run.property_display_field?.display_name || run.property_display_field?.column_name || this._transloco.translate('Property'),
         field: `${run.property_display_field?.column_name}_${run.property_display_field?.id}`,
+        cellDataType: 'text',
       },
       ...Object.entries(run.columns ?? {})
         .filter(([k]) => k !== 'compliance_cycle_year_column')
         .map(([, col]) => ({
-          headerName: col.display_name || col.column_name,
-          field: `${col.column_name}_${col.id}`,
+          ...this._buildColumnDef(col),
           ...(col.data_type === 'boolean'
             ? {
-                cellDataType: 'text' as const,
                 valueFormatter: (params: { value: unknown }) => {
                   if (params.value === true) return 'true'
                   if (params.value === false) return 'false'
@@ -315,15 +315,20 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
     ]
 
     if (run.columns?.compliance_cycle_year_column) {
-      const col = run.columns.compliance_cycle_year_column
-      cols.push({ headerName: col.display_name || col.column_name, field: `${col.column_name}_${col.id}` })
+      cols.push(this._buildColumnDef(run.columns.compliance_cycle_year_column))
     }
 
-    for (const col of run.display_columns ?? []) {
-      cols.push({ headerName: col.display_name || col.column_name, field: `${col.column_name}_${col.id}` })
-    }
+    cols.push(...(run.display_columns ?? []).map((col) => this._buildColumnDef(col)))
 
     this.columnDefs = cols
+  }
+
+  // Sets types (except dates) since AG Grid infers them from some rows' values, e.g., 'Invalid Number' for text in others
+  private _buildColumnDef({ id, column_name, display_name, data_type }: SerializedColumn): ColDef {
+    const colDef: ColDef = { headerName: display_name || column_name, field: `${column_name}_${id}` }
+    if (data_type === 'date' || data_type === 'datetime') return colDef
+    if (NUMERIC_DATA_TYPES.has(data_type)) return { ...colDef, cellDataType: false, filter: 'agNumberColumnFilter' }
+    return { ...colDef, cellDataType: 'text' }
   }
 
   private _refreshGrid(): void {

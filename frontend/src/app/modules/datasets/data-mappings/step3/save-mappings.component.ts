@@ -121,7 +121,8 @@ export class SaveMappingsComponent implements OnChanges, OnDestroy {
       (acc, { name, display_name }) => ({ ...acc, [name]: display_name }),
       {},
     )
-    const inventoryColumnDefs = keys.map((key) => ({ field: key, headerName: columnNameMap[key] || key }))
+    // Imported values can have several types, so don't let AG Grid infer one (e.g., 'Invalid Number' for text)
+    const inventoryColumnDefs = keys.map((key) => ({ field: key, headerName: columnNameMap[key] || key, cellDataType: false }))
 
     const columnDefs = [...hiddenColumnDefs, ...aliColumnDefs, ...inventoryColumnDefs]
     return columnDefs

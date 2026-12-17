@@ -57,6 +57,8 @@ export class DQCResultsModalComponent implements OnDestroy, OnInit {
     const matchingColDefs = keys.map((key) => ({
       field: key,
       headerName: key.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
+      // Don't let AG Grid infer a type from some rows' values (e.g., text would be blank in a column it treats as dates)
+      cellDataType: false,
     }))
 
     const styleLookup: Record<string, string> = {

@@ -627,7 +627,7 @@ export class SummaryComponent implements OnDestroy, OnInit {
     }
 
     const dateStamp = new Date().toISOString().slice(0, 10)
-    this.gridApi.exportDataAsCsv({
+    void this.gridApi.exportDataAsCsv({
       fileName: `summary-${this.type}-${dateStamp}.csv`,
     })
   }

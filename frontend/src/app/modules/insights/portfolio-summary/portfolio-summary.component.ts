@@ -112,6 +112,8 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   readonly defaultColDef: ColDef = {
     suppressMovable: true,
     floatingFilter: true,
+    // The formatter of a type that AG Grid infers would replace this one
+    cellDataType: false,
     valueFormatter: (params) => {
       const v = params.value as string | number | null | undefined
       return v === null || v === undefined ? '\u2014' : String(v)

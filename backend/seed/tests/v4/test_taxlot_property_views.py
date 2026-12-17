@@ -751,7 +751,7 @@ class FilterTests(AccessLevelBaseTestCase):
 
     @staticmethod
     def date_filter(name, filter_type, date_from=None, date_to=None):
-        """A filter as AG Grid's date filter sends it, with `dateFrom` and `dateTo` formatted as YYYY-MM-DD hh:mm:ss"""
+        """A filter as AG Grid's date filter sends it, with `dateFrom` and `dateTo` as YYYY-MM-DD, or YYYY-MM-DD hh:mm:ss before v36"""
         return {name: {"filterType": "date", "type": filter_type, "dateFrom": date_from, "dateTo": date_to}}
 
     def test_date_filters(self):
@@ -766,8 +766,9 @@ class FilterTests(AccessLevelBaseTestCase):
         def count(filter_type, date_from=None, date_to=None):
             return len(self.get_request_results(self.date_filter(year_ending_name, filter_type, date_from, date_to)))
 
+        self.assertEqual(count("equals", "2002-12-31"), 15)
         self.assertEqual(count("equals", "2002-12-31 00:00:00"), 15)
-        self.assertEqual(count("equals", "2002-12-31T00:00:00"), 15)  # as the floating filter sends it
+        self.assertEqual(count("equals", "2002-12-31T00:00:00"), 15)  # as the floating filter sent it
         self.assertEqual(count("notEqual", "2002-12-31 00:00:00"), 45)  # not blanks
         self.assertEqual(count("greaterThan", "2002-12-31 00:00:00"), 30)
         self.assertEqual(count("lessThan", "2002-12-31 00:00:00"), 15)

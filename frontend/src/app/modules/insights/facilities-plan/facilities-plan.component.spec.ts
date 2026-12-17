@@ -404,9 +404,10 @@ describe('FacilitiesPlanComponent', () => {
       expect(fmt({ value: undefined })).toBe('')
     })
 
-    it('should NOT add cellDataType to non-boolean columns', () => {
+    it('should not let AG Grid infer the type of number columns', () => {
       const numCol = component.columnDefs.find((c) => c.field === `${mockNumberColumn.column_name}_${mockNumberColumn.id}`)
-      expect(numCol?.cellDataType).toBeUndefined()
+      expect(numCol?.cellDataType).toBe(false)
+      expect(numCol?.filter).toBe('agNumberColumnFilter')
     })
 
     it('should NOT add valueFormatter to non-boolean columns', () => {

@@ -3,7 +3,7 @@ import type { OnChanges, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { ColDef, GridApi, GridReadyEvent, ITooltipParams } from 'ag-grid-community'
+import type { ColDef, GridApi, GridReadyEvent, TooltipCallbackParams } from 'ag-grid-community'
 import { forkJoin, map } from 'rxjs'
 import type { PropertyElement, UniformatLookup } from '@seed/api'
 import { PropertyElementService, UniformatService } from '@seed/api'
@@ -63,7 +63,7 @@ export class BuildingElementsGridComponent implements OnChanges {
         headerName: this._transloco.translate('Uniformat Category'),
         flex: 2,
         valueGetter: ({ data }: { data: PropertyElement }) => uniformat[data?.code]?.category ?? data?.code,
-        tooltipValueGetter: ({ data }: ITooltipParams<PropertyElement>) => `${this.buildHierarchy(data?.code, uniformat)} (${data?.code})`,
+        tooltip: ({ data }: TooltipCallbackParams<PropertyElement>) => `${this.buildHierarchy(data?.code, uniformat)} (${data?.code})`,
       },
       { field: 'description', headerName: this._transloco.translate('Description'), flex: 2 },
       { field: 'installation_date', headerName: this._transloco.translate('Installation Date'), flex: 1 },

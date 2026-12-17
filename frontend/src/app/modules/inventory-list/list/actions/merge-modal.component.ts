@@ -14,6 +14,8 @@ import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import type { FilterResponse, InventoryType, State } from 'app/modules/inventory/inventory.types'
+import type { ApiColumnContext } from '../grid/grid.component'
+import { serverFilterColDef } from '../grid/grid.component'
 
 @Component({
   selector: 'seed-merge-modal',
@@ -111,7 +113,12 @@ export class MergeModalComponent implements OnInit, OnDestroy {
       width: 70,
       pinned: 'left',
     }
-    this.colDefs = [dragRow, ...this.inventory.column_defs]
+    // The server's types, rather than ones AG Grid infers from some rows' values (see `serverFilterColDef`)
+    const columnDefs = this.inventory.column_defs.map((colDef) => ({
+      ...colDef,
+      cellDataType: serverFilterColDef((colDef.context as ApiColumnContext | undefined)?.filterType).cellDataType,
+    }))
+    this.colDefs = [dragRow, ...columnDefs]
     this.postData = [this.preData[0]]
   }
 

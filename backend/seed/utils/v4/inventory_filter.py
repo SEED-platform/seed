@@ -547,7 +547,7 @@ class InventoryFilter:
 
     @staticmethod
     def parse_day(value, field_type):
-        """A date filter's day (from "YYYY-MM-DD hh:mm:ss", ignoring the time), or None if it has none"""
+        """A date filter's day (from "YYYY-MM-DD", or "YYYY-MM-DD hh:mm:ss", ignoring the time), or None if it has none"""
         if value is None:
             return None
         try:
