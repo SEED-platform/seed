@@ -3,6 +3,18 @@ Migrations
 
 Django handles the migration of the database very well; however, there are various changes to SEED that may require some custom (manual) migrations. The migration documentation includes the required changes based on deployment and development for each release.
 
+Version Develop
+---------------
+The Angular UI (``/ng-app/``) is now the default, so ``/`` opens it instead of the legacy AngularJS UI (``/app/``).
+Deployments that don't use the Docker images need to build it, as :doc:`aws` and :doc:`linux` describe. Users can switch
+to the legacy UI with the link on the sign-in page or in the header, and that browser then keeps opening it, until the
+legacy UI is retired on March 31, 2027. The two UIs have separate sign-ins, so users who are signed in to the legacy UI
+need to sign in again.
+
+Better Buildings Salesforce logins that start in the Angular UI still return to the legacy UI, where users have to sign in
+too. To return to the Angular UI, register its callback URL on the Salesforce app and set the
+``SALESFORCE_REDIRECT_URI_ENDING`` environment variable to ``/ng-app/salesforce-login``. This setting applies to both UIs.
+
 Version 3.5.0
 -------------
 This release needs some preparation before running ``./manage.py migrate``. The Docker web container runs the migrations when it starts, so complete these steps before deploying the new version.

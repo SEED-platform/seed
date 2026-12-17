@@ -81,11 +81,11 @@ Edit ``config/settings/local_untracked.py`` to point at those services. Then run
 
 Run Django management commands through ``uv`` as ``uv run manage.py <command>``.
 
-The AngularJS application runs at http://127.0.0.1:8000/app/.
+http://127.0.0.1:8000/ opens the Angular application at
+http://127.0.0.1:8000/ng-app/, which needs its static files built first. For
+active Angular development, see ``frontend/README.md``.
 
-To see the new Angular application at http://127.0.0.1:8000/ng-app/, build its
-static files and run the Django server. For active Angular development, see
-``frontend/README.md``.
+The legacy AngularJS application runs at http://127.0.0.1:8000/app/.
 
 Docker Postgres and Redis with Local Django
 -------------------------------------------
@@ -246,7 +246,8 @@ and start only Django:
     export DJANGO_SETTINGS_MODULE=config.settings.dev
     uv run manage.py runserver
 
-Open http://127.0.0.1:8000/app/ and log in with the user created above.
+Open http://127.0.0.1:8000/ and log in with the user created above. If you
+haven't built the Angular UI, open http://127.0.0.1:8000/app/ instead.
 
 Running an Async Celery Worker
 ------------------------------

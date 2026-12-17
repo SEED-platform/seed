@@ -1,4 +1,4 @@
-import type { HttpEvent } from '@angular/common/http'
+import type { HttpErrorResponse, HttpEvent } from '@angular/common/http'
 import { HttpEventType, provideHttpClient } from '@angular/common/http'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
@@ -11,7 +11,7 @@ import { UserService } from '../user'
 import { OrganizationService } from './organization.service'
 import type { UploadAccessLevelInstancesResponse } from './organization.types'
 
-describe('OrganizationService uploads', () => {
+describe('OrganizationService', () => {
   let service: OrganizationService
   let http: HttpTestingController
 
@@ -33,6 +33,26 @@ describe('OrganizationService uploads', () => {
 
   afterEach(() => {
     http.verify()
+  })
+
+  it('reports no organizations for users without one, who get a 401', () => {
+    const results: unknown[] = []
+    service.organizations$.subscribe((organizations) => results.push(organizations))
+    service.getBrief().subscribe((organizations) => results.push(organizations))
+
+    http.expectOne('/api/v3/organizations/?brief=true').flush({ status: 'error' }, { status: 401, statusText: 'Unauthorized' })
+
+    expect(results).toEqual([[], []])
+  })
+
+  it('does not mistake other errors for having no organizations', () => {
+    const results: unknown[] = []
+    service.organizations$.subscribe((organizations) => results.push(organizations))
+    service.getBrief().subscribe({ error: ({ status }: HttpErrorResponse) => results.push(status) })
+
+    http.expectOne('/api/v3/organizations/?brief=true').flush(null, { status: 500, statusText: 'Server Error' })
+
+    expect(results).toEqual([500])
   })
 
   it('requests upload progress and forwards progress events and the upload response', () => {

@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import { catchError, combineLatest, filter, map, of, ReplaySubject, switchMap, tap, withLatestFrom } from 'rxjs'
+import { catchError, combineLatest, filter, map, of, ReplaySubject, switchMap, tap, throwError, withLatestFrom } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
@@ -390,22 +390,15 @@ export class OrganizationService {
 
   /**
    * Refresh the user's organizations after a deletion. If the current one was deleted, the server switches the user to
-   * another one, so load that. If there is no other, start over, so that nothing keeps using the deleted one (see
-   * `initialDataResolver`)
+   * another one, so load that. If there is no other, start over, so that nothing keeps using the deleted one. The main
+   * layout then asks the user to create one
    */
   refreshAfterDeletion(): Observable<CurrentUser> {
     return this.getBrief().pipe(
-      tap({
-        error: ({ status }: HttpErrorResponse) => {
-          // No organizations are left
-          if (status === 401) location.reload()
-        },
-      }),
       withLatestFrom(this._userService.currentUser$),
       filter(([organizations, { org_id }]) => Boolean(org_id) && !organizations.some(({ id }) => id === org_id)),
       switchMap(() => this._userService.getCurrentUser()),
       tap(({ org_id }) => {
-        // Superusers can still list the other organizations
         if (!org_id) location.reload()
       }),
     )
@@ -462,6 +455,11 @@ export class OrganizationService {
   private _get(brief = false): Observable<(BriefOrganization | Organization)[]> {
     const url = brief ? '/api/v3/organizations/?brief=true' : '/api/v3/organizations/'
     return this._httpClient.get<OrganizationsResponse>(url).pipe(
+      catchError((error: HttpErrorResponse) => {
+        // The API responds with a 401 to users who have no organizations. The main layout asks them to create one
+        if (!brief || error.status !== 401) return throwError(() => error)
+        return of<OrganizationsResponse>({ organizations: [] })
+      }),
       map(({ organizations }) => {
         return organizations.toSorted((a, b) => naturalSort(a.name, b.name))
       }),

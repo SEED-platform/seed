@@ -41,6 +41,8 @@ $grayLightest: $gray_lightest;
 $be-light-grey: $gray_lighter;
 $grayDark: lighten($gray_dark, 10%);
 $headerHeight: 55px;
+$retirementNoticeHeight: 30px;
+$pageHeight: calc(100vh - #{$headerHeight} - #{$retirementNoticeHeight});
 $pairingCellWidth: 200px;
 
 * {
@@ -198,9 +200,9 @@ a:not([href]) {
 .ui-view-container {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - #{$headerHeight});
-  max-height: calc(100vh - #{$headerHeight});
-  min-height: calc(100vh - #{$headerHeight});
+  height: $pageHeight;
+  max-height: $pageHeight;
+  min-height: $pageHeight;
   overflow-x: auto;
 }
 
@@ -343,12 +345,25 @@ a:not([href]) {
     .header {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      height: $headerHeight;
+      grid-template-rows: calc(#{$headerHeight} - 1px) minmax($retirementNoticeHeight, auto);
       border-bottom: 1px solid $gray_lighter;
       white-space: nowrap;
 
       .new-ui-link {
         place-self: center;
+      }
+
+      // In the header because pages size their grids by subtracting its height
+      .retirement-notice {
+        grid-column: 1 / -1;
+        align-content: center;
+        padding: 0 20px;
+        text-align: center;
+        white-space: normal;
+
+        a {
+          text-decoration: underline;
+        }
       }
 
       @media (width < 820px) {
@@ -3115,7 +3130,7 @@ tags-input .tags .tag-item .remove-button {
 }
 
 #swagger-ui {
-  height: calc(100vh - #{$headerHeight});
+  height: $pageHeight;
   width: 100%;
 }
 

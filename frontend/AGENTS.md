@@ -31,7 +31,7 @@ Package manager is **pnpm** (a `preinstall` script fails under npm/yarn). Node 2
 
 ```bash
 pnpm i                    # install
-pnpm start                # dev server at localhost:4200 (proxies /api/ and /media/ to Django)
+pnpm start                # dev server at localhost:4200 (proxies Django's paths; see proxy.conf.mjs)
 pnpm watch                # build to ../backend/collected_static/ng-app, served by Django at /ng-app/
 pnpm build                # production build (AoT + template typecheck)
 pnpm lint                 # eslint + prettier check + stylelint, in parallel

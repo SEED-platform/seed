@@ -2,10 +2,11 @@
   @if (!twoFactorStep) {
     <!-- Title -->
     <div class="mt-8 text-4xl leading-tight font-extrabold tracking-tight">{{ t('Sign in') }}</div>
+    <!-- Django serves sign-up and password reset, since this app's own pages for them have no API yet -->
     @if (allowSignUp) {
       <div class="mt-0.5 flex items-baseline font-medium">
         <div>{{ t("Don't have an account?") }}</div>
-        <a class="ml-1 text-primary-500 hover:underline focus:underline" [routerLink]="['/sign-up']">{{ t('Sign up') }}</a>
+        <a class="ml-1 text-primary-500 hover:underline focus:underline" href="/accounts/create/">{{ t('Sign up') }}</a>
       </div>
     }
 
@@ -59,7 +60,7 @@
 
       <!-- Actions -->
       <div class="mt-1.5 inline-flex w-full items-center justify-end">
-        <a class="text-md font-medium text-primary-500 hover:underline focus:underline" [routerLink]="['/forgot-password']">{{
+        <a class="text-md font-medium text-primary-500 hover:underline focus:underline" href="/accounts/password/reset/">{{
           t('Forgot password?')
         }}</a>
       </div>
@@ -107,6 +108,13 @@
           <mat-progress-spinner [diameter]="24" mode="indeterminate"></mat-progress-spinner>
         }
       </button>
+
+      <!-- Temporary, until the legacy UI is removed -->
+      <div class="mt-8 text-center">
+        <a class="text-md font-medium text-primary-500 hover:underline focus:underline" href="/switch-ui/legacy/">{{
+          t('Switch to Legacy UI')
+        }}</a>
+      </div>
     </form>
   } @else {
     <!-- Title -->

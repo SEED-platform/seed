@@ -4,7 +4,7 @@ API
 Authentication
 --------------
 Authentication is handled via an encoded authorization token set in a HTTP header.
-To request an API token, go to ``/app/#/profile/developer`` and click 'Get a New API Key'.
+To request an API token, go to ``/ng-app/profile/developer`` and click 'Get a New API Key'.
 
 Authenticate every API request with your username (email, all lowercase) and the API key via `Basic Auth`_.
 The header is sent in the form of ``Authorization: Basic <credentials>``, where credentials is the base64 encoding of the email and key joined by a single colon ``:``.
@@ -66,9 +66,10 @@ API Endpoints
 A list of interactive endpoints are available by accessing the API menu item on the left navigation
 pane within your account on your SEED instance.
 
-Every running SEED server also serves swagger documentation at ``/api/swagger/``. Sign in first: signed out, it
-leaves out most endpoints, though it still lists many that need an account. Signed in, it lists every endpoint,
-including ones your organizations and roles don't let you call. To get the full schema without an account, run
+Every running SEED server also serves swagger documentation at ``/api/swagger/``. Sign in with its Login link first, since
+signing in to the Angular UI doesn't sign you in there: signed out, it leaves out most endpoints, though it still lists
+many that need an account. Signed in, it lists every endpoint, including ones your organizations and roles don't let you
+call. To get the full schema without an account, run
 ``uv run python manage.py spectacular --file schema.yml`` from ``backend/`` in a SEED development environment.
 The OpenAPI 3 schema itself is available at ``/api/schema/`` (YAML by default, or JSON with ``?format=json``).
 

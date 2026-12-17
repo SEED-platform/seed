@@ -2,7 +2,7 @@ import type { HttpErrorResponse } from '@angular/common/http'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
-import { ActivatedRoute, Router, RouterLink } from '@angular/router'
+import { ActivatedRoute, Router } from '@angular/router'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import { Animations } from '@seed/animations'
@@ -22,7 +22,7 @@ const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes before t
   encapsulation: ViewEncapsulation.None,
   animations: Animations,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink, TranslocoDirective],
+  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class AuthSignInComponent implements OnInit, OnDestroy {
   private _route = inject(ActivatedRoute)
@@ -193,7 +193,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
 
     void this._router.navigateByUrl(redirectURL).then((navigated) => {
       if (navigated) return
-      // The user was signed back out, e.g., because they have no organization, so let them sign in as someone else
+      // Something canceled the navigation, so let the user sign in again
       this.backToSignIn()
       this.otpForm.enable()
       this.signInForm.enable()

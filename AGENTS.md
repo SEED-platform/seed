@@ -114,8 +114,11 @@ pnpm lint
 - The **new Angular app** serves `/ng-app/` and lives in `frontend/`. Its build
   writes to `backend/collected_static/ng-app`, which Django serves in
   development.
-- Both UIs are live. Do not assume implementing an Angular page redirects users
-  away from AngularJS. Do not remove or change legacy behavior during a migration
+- Both UIs are live, and the Angular app is the default. `/` opens it unless the
+  browser switched to the legacy UI with the link in the Angular app, which
+  `backend/seed/landing/ui_preference.py` remembers in a cookie. Links to `/app/`
+  still open AngularJS, so do not assume implementing an Angular page redirects
+  users away from it. Do not remove or change legacy behavior during a migration
   unless explicitly requested. Shared API changes may affect both clients.
 - A change that spans the backend API and the Angular app belongs in one pull
   request, so both sides are reviewed and tested together.

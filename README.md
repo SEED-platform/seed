@@ -66,9 +66,11 @@ deployments should run Celery as a separate worker/task. For that mode, set
 uv run celery -A seed worker -l INFO -c 4 --max-tasks-per-child 1000 -EBS django_celery_beat.schedulers:DatabaseScheduler
 ```
 
-The legacy AngularJS app is served at `/app/`. The newer Angular app is served
-at `/ng-app/` after its static assets have been built with `pnpm build` (or
-`pnpm watch`) in `frontend/`.
+The Angular app is the default UI: `/` redirects to it at `/ng-app/`. Build its
+static assets first with `pnpm build` (or `pnpm watch`) in `frontend/`. The legacy
+AngularJS app is still served at `/app/`, until it is retired on March 31, 2027. Each
+UI has a link that opens the other one and makes it that browser's default (in a
+`seed_ui` cookie).
 
 ### Deployment appearance
 
