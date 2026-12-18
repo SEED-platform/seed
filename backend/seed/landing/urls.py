@@ -4,7 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 from django.conf import settings
-from django.contrib.auth.views import LogoutView, PasswordChangeDoneView, PasswordChangeView
+from django.contrib.auth.views import LogoutView
 from django.urls import path, re_path
 
 from seed.landing.ui_preference import switch_ui
@@ -34,8 +34,6 @@ urlpatterns = [
         name="password_reset_complete",
     ),
     re_path(rf"^accounts/setup/{ACCOUNT_LINK_PARAMS}/$", signup, name="signup"),
-    path("password_change/", PasswordChangeView.as_view(), {"template_name": "landing/password_change_form.html"}, name="password_change"),
-    path("password_change/done/", PasswordChangeDoneView.as_view(), {"template_name": "landing/password_change_done.html"}),
 ]
 
 if settings.INCLUDE_ACCT_REG:

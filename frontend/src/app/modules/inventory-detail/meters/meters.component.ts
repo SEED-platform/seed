@@ -7,9 +7,9 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
 import { Chart } from 'chart.js/auto'
-import { filter, type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
+import { catchError, EMPTY, filter, type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset, GroupService, Meter, MeterUsage } from '@seed/api'
-import { CycleService, DatasetService, GroupsService, MeterService, OrganizationService, UserService } from '@seed/api'
+import { CycleService, DatasetService, GroupsService, InventoryService, MeterService, OrganizationService, UserService } from '@seed/api'
 import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
@@ -31,6 +31,7 @@ export class MetersComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
   private _datasetService = inject(DatasetService)
   private _groupsService = inject(GroupsService)
+  private _inventoryService = inject(InventoryService)
   private _meterService = inject(MeterService)
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
@@ -84,7 +85,6 @@ export class MetersComponent implements OnDestroy, OnInit {
   ngOnInit(): void {
     this.getUrlParams()
       .pipe(
-        takeUntil(this._unsubscribeAll$),
         switchMap(() => this._userService.currentOrganizationId$),
         tap((orgId) => {
           this.orgId = orgId
@@ -92,6 +92,9 @@ export class MetersComponent implements OnDestroy, OnInit {
         tap(() => {
           this.setStreams()
         }),
+        // switchMap drops a slower response for a previous view
+        switchMap(() => this.loadGroups()),
+        takeUntil(this._unsubscribeAll$),
       )
       .subscribe()
   }
@@ -108,7 +111,6 @@ export class MetersComponent implements OnDestroy, OnInit {
   setStreams() {
     this._meterService.list(this.orgId, this.viewId)
     this._meterService.listReadings(this.orgId, this.viewId, this.interval, this.excludedIds)
-    this._groupsService.listForInventory(this.orgId, [this.viewId], 'properties')
 
     this._meterService.meters$
       .pipe(
@@ -157,6 +159,17 @@ export class MetersComponent implements OnDestroy, OnInit {
         }),
       )
       .subscribe()
+  }
+
+  // Groups are filtered by property ID, not view ID
+  loadGroups() {
+    return this._inventoryService.getView(this.orgId, this.viewId, 'properties').pipe(
+      tap((view) => {
+        this.view = view
+        this._groupsService.listForInventory(this.orgId, [view.property.id], 'properties')
+      }),
+      catchError(() => EMPTY),
+    )
   }
 
   setMeterGrid() {

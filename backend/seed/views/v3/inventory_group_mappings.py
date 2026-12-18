@@ -34,7 +34,15 @@ class InventoryGroupMappingViewSet(viewsets.ViewSet):
             status.HTTP_422_UNPROCESSABLE_ENTITY, "add_group_ids and remove_group_ids cannot contain elements in common"
         ),
         "missing_org": ErrorState(status.HTTP_422_UNPROCESSABLE_ENTITY, "missing organization_id"),
+        "invalid_input": ErrorState(
+            status.HTTP_400_BAD_REQUEST,
+            "inventory_ids, add_group_ids, and remove_group_ids must be lists of IDs, and inventory_type must be property or tax_lot",
+        ),
     }
+
+    @staticmethod
+    def is_id_list(value):
+        return isinstance(value, list) and all(isinstance(item, int) for item in value)
 
     def combine_group_ids(self, add_group_ids, remove_group_ids):
         """
@@ -191,14 +199,19 @@ class InventoryGroupMappingViewSet(viewsets.ViewSet):
         """
         Adds or removes group mappings.
         """
-        add_group_ids = request.data.get("add_group_ids", [])
-        remove_group_ids = request.data.get("remove_group_ids", [])
-        view_ids = request.data.get("inventory_ids", None)
-        inventory_type = request.data.get("inventory_type", None)
+        data = request.data if isinstance(request.data, dict) else {}
+        add_group_ids = data.get("add_group_ids", [])
+        remove_group_ids = data.get("remove_group_ids", [])
+        view_ids = data.get("inventory_ids", None)
+        inventory_type = data.get("inventory_type", None)
         organization = request.query_params.get("organization_id")
         error = None
 
-        if not set(add_group_ids).isdisjoint(remove_group_ids):
+        if inventory_type not in self.inventory_models or not all(
+            self.is_id_list(ids) for ids in (add_group_ids, remove_group_ids, view_ids)
+        ):
+            error = self.errors["invalid_input"]
+        elif not set(add_group_ids).isdisjoint(remove_group_ids):
             error = self.errors["disjoint"]
         elif not organization:
             error = self.errors["missing_org"]

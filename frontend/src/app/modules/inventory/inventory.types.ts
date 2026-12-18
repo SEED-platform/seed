@@ -275,7 +275,6 @@ export type FormCreateResponse = {
   view_id: number | null;
 }
 
-export type PropertyDocumentType = 'application/pdf' | 'application/dxf' | 'text/plain' | 'application/octet-stream'
 export type PropertyDocumentExtension = 'PDF' | 'DXF' | 'IDF' | 'OSM'
 
 export type CrossCyclesResponse = Record<string, Record<string, unknown>[]>

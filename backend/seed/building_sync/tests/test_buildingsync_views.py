@@ -297,10 +297,9 @@ class InventoryViewTests(DeleteModelsTestCase):
         filename = path.join(path.dirname(__file__), "data", "ex_1_and_buildingsync_ex01_measures.zip")
         response = self.upload("files.zip", pathlib.Path(filename).read_bytes(), file_type=None)
         self.assertEqual(response.status_code, 400)
-        errors = response.json()["message"]["errors"]
-        self.assertEqual(len(errors), 2)
-        for error in errors:
-            self.assertIn("File format was not one of: HPXML, BuildingSync", error)
+        self.assertEqual(response.json()["message"]["errors"], ["file_type must be BuildingSync or HPXML"])
+        # nothing was read or stored
+        self.assertFalse(BuildingFile.objects.exists())
 
     @override_settings(ZIP_UPLOAD_MAX_MEMBER_SIZE=1000)
     def test_upload_zip_over_the_limits(self):

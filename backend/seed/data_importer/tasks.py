@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import collections
+import contextlib
 import copy
 import hashlib
 import json
@@ -97,7 +98,7 @@ from seed.utils.goals import get_state_pairs
 from seed.utils.import_file import get_import_file_table_mappings
 from seed.utils.match import update_sub_progress_total
 from seed.utils.ubid import decode_unique_ids
-from seed.utils.xml import read_zip_member, zip_xml_members
+from seed.utils.xml import open_zip, read_zip_member, zip_xml_members
 
 _log = get_task_logger(__name__)
 
@@ -393,8 +394,10 @@ def map_row_chunk(ids, file_pk, source_type, prog_key, **kwargs):
             False,
         )
     # *** END BREAK OUT ***
+    # if the user uploaded a zip archive of BuildingSync files, open it once for all the properties
+    from_zipfile = source_type == BUILDINGSYNC_RAW and import_file.uploaded_filename.endswith(".zip")
     try:
-        with transaction.atomic():
+        with transaction.atomic(), open_zip(import_file.file) if from_zipfile else contextlib.nullcontext() as openzip:
             # yes, there are three cascading for loops here. sorry :(
             for table, mappings in table_mappings.items():
                 if not table:
@@ -488,13 +491,11 @@ def map_row_chunk(ids, file_pk, source_type, prog_key, **kwargs):
                                     "Expected ImportFile to have the raw PropertyStates id in its raw_property_state_to_filename dict"
                                 )
 
-                            from_zipfile = import_file.uploaded_filename.endswith(".zip")
                             # if user uploaded a zipfile, find the xml file related to this property and use it
                             # else, the user uploaded a sole xml file and we can just use that one.
-                            if from_zipfile:
-                                with zipfile.ZipFile(import_file.file, "r", zipfile.ZIP_STORED) as openzip:
-                                    content = read_zip_member(openzip, openzip.getinfo(xml_filename))
-                                    new_file = SimpleUploadedFile(name=xml_filename, content=content, content_type="application/xml")
+                            if openzip is not None:
+                                content = read_zip_member(openzip, openzip.getinfo(xml_filename))
+                                new_file = SimpleUploadedFile(name=xml_filename, content=content, content_type="application/xml")
                             else:
                                 xml_filename = import_file.uploaded_filename
                                 if xml_filename == "":
@@ -2029,7 +2030,7 @@ def _validate_use_cases(file_pk, progress_key):
 
         # if this is a zip, ensure all zipped versions are the same...
         if zipfile.is_zipfile(import_file.file.name):
-            with zipfile.ZipFile(import_file.file, "r") as zip_file:
+            with open_zip(import_file.file) as zip_file:
                 for info in zip_xml_members(zip_file):
                     bs = BuildingSync()
                     bs.import_file(BytesIO(read_zip_member(zip_file, info)))

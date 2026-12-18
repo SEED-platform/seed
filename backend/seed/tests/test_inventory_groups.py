@@ -186,6 +186,71 @@ class InventoryGroupViewTests(AccessLevelBaseTestCase):
         assert sorted(mapped_property_ids) == sorted(org_property_ids)
         assert org2_property.id not in mapped_property_ids
 
+    def test_group_mappings_reject_malformed_input(self):
+        url = reverse_lazy("api:v3:inventory_group_mappings-put") + f"?organization_id={self.org.id}"
+        valid = {
+            "inventory_ids": [self.view3.id],
+            "add_group_ids": [self.property_group.id],
+            "remove_group_ids": [],
+            "inventory_type": "property",
+        }
+        invalid_bodies = [
+            ["inventory_ids"],
+            {key: value for key, value in valid.items() if key != "inventory_ids"},
+            {**valid, "inventory_ids": None},
+            {**valid, "inventory_ids": self.view3.id},
+            {**valid, "inventory_ids": ["abc"]},
+            {**valid, "inventory_type": "taxlot"},
+            {**valid, "add_group_ids": [], "remove_group_ids": [self.property_group.id], "inventory_type": None},
+            {**valid, "add_group_ids": self.property_group.id},
+            {**valid, "remove_group_ids": {"id": self.property_group.id}},
+        ]
+        for data in invalid_bodies:
+            with self.subTest(data=data):
+                response = self.client.put(url, data=json.dumps(data), content_type="application/json")
+                assert response.status_code == 400
+                assert response.json()["status"] == "error"
+        assert self.property_group.group_mappings.count() == 2
+
+    def test_filter_groups_by_inventory_type(self):
+        url = reverse_lazy("api:v3:inventory_groups-filter")
+        taxlot_view = self.taxlot_view_factory.get_taxlot_view()
+        self._put_group_mappings([self.taxlot_group.id], [taxlot_view.id], "tax_lot")
+        empty_group = InventoryGroup.objects.create(
+            name="test3", organization=self.org, inventory_type=VIEW_LIST_PROPERTY, access_level_instance=self.org.root
+        )
+
+        def filter_groups(inventory_type, selected):
+            params = f"?organization_id={self.org.id}" + (f"&inventory_type={inventory_type}" if inventory_type else "")
+            return self.client.post(url + params, data=json.dumps({"selected": selected}), content_type="application/json")
+
+        # Action & Assertion - both UIs' spellings are accepted, and only groups of that type are returned
+        for inventory_type in ["property", "properties"]:
+            with self.subTest(inventory_type=inventory_type):
+                response = filter_groups(inventory_type, [])
+                assert response.status_code == 200
+                assert [group["id"] for group in response.json()] == [self.property_group.id, empty_group.id]
+
+                response = filter_groups(inventory_type, [self.view1.property_id])
+                assert [group["id"] for group in response.json()] == [self.property_group.id]
+
+        for inventory_type in ["tax_lot", "taxlots"]:
+            with self.subTest(inventory_type=inventory_type):
+                response = filter_groups(inventory_type, [])
+                assert response.status_code == 200
+                assert [group["id"] for group in response.json()] == [self.taxlot_group.id]
+
+                # selected IDs are matched against tax lots, not properties
+                response = filter_groups(inventory_type, [taxlot_view.taxlot_id])
+                assert [group["id"] for group in response.json()] == [self.taxlot_group.id]
+
+        # Action & Assertion - a missing or unknown inventory_type, or malformed selected IDs, are rejected
+        for inventory_type, selected in [(None, []), ("Property", []), ("property", self.view1.property_id), ("property", ["abc"])]:
+            with self.subTest(inventory_type=inventory_type, selected=selected):
+                response = filter_groups(inventory_type, selected)
+                assert response.status_code == 400
+                assert response.json()["status"] == "error"
+
     def test_merge_group_duplicates(self):
         view = self.property_view_factory.get_property_view()
         self._put_group_mappings([self.property_group.id], [view.id], "property")

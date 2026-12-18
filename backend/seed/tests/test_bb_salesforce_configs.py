@@ -193,3 +193,22 @@ class BBSalesforceConfigViewSetTests(AccessLevelBaseTestCase):
         assert response.json()["organization"] == self.org.id
         assert BBSalesforceConfig.objects.filter(organization=self.org).exists()
         assert not BBSalesforceConfig.objects.filter(organization=other_org).exists()
+
+    def test_non_object_bodies_are_rejected(self):
+        # Set Up
+        self.login_as_root_owner()
+        update_url = reverse_lazy("api:v3:bb_salesforce-configs-update-config") + f"?organization_id={self.org.id}"
+        create_url = reverse_lazy("api:v3:bb_salesforce-configs-list") + f"?organization_id={self.org.id}"
+
+        # Action & Assertion - update_config returns its usual error shape
+        response = self.client.put(update_url, ["client_id", "2"], content_type="application/json")
+        assert response.status_code == 400
+        assert response.json()["status"] == "error"
+        self.bb_salesforce_config.refresh_from_db()
+        assert self.bb_salesforce_config.client_id == "1"
+
+        # Action & Assertion - so does create
+        BBSalesforceConfig.objects.filter(organization=self.org).delete()
+        response = self.client.post(create_url, ["client_id", "2"], content_type="application/json")
+        assert response.status_code == 400
+        assert not BBSalesforceConfig.objects.filter(organization=self.org).exists()

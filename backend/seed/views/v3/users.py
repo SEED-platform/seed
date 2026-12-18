@@ -17,6 +17,7 @@ from django_otp.plugins.otp_email.models import EmailDevice
 from drf_spectacular.utils import extend_schema, extend_schema_serializer
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.settings import api_settings
 from rest_framework.status import HTTP_400_BAD_REQUEST
 
 from seed.decorators import ajax_request
@@ -26,7 +27,7 @@ from seed.lib.superperms.orgs.decorators import PERMS, has_perm
 from seed.lib.superperms.orgs.models import ROLE_MEMBER, ROLE_OWNER, AccessLevelInstance, Organization, OrganizationUser
 from seed.lib.superperms.orgs.permissions import get_org_or_id
 from seed.models.data_quality import Rule
-from seed.serializers.users import UserUpdateSerializer
+from seed.serializers.users import UserCreateSerializer, UserUpdateSerializer
 from seed.tasks import invite_to_organization, invite_to_seed
 from seed.utils.api import OrgMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
@@ -72,6 +73,15 @@ def _get_severity_from_js(severity):
     """
     d = {v: k for k, v in dict(Rule.SEVERITY).items()}
     return d.get(severity)
+
+
+def _validation_error_response(serializer):
+    """A 400 response with a serializer's validation errors, e.g., "Last name: This field is required." """
+    messages = []
+    for field, details in serializer.errors.items():
+        detail = " ".join(str(d) for d in details)
+        messages.append(detail if field == api_settings.NON_FIELD_ERRORS_KEY else f"{serializer.fields[field].label}: {detail}")
+    return JsonResponse({"status": "error", "message": " ".join(messages), "errors": serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class EmailAndIDSerializer(serializers.Serializer):
@@ -186,6 +196,10 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         # WARNING: we aren't using the OrgMixin here to validate the organization
         # It is assumed the org authorization logic implemented in this view is
         # consistent with our permissions checking (has_perm decorator)
+        # Validate the user's details before anything else, so that rejected requests do not leave users or orgs behind
+        serializer = UserCreateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return _validation_error_response(serializer)
         body = request.data
         org_name = body.get("org_name")
         # Resolve the org from the query params exactly as `has_perm` does, so that it is the org that was authorized
@@ -200,13 +214,12 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
                 {"status": "error", "message": "Only superusers can create a new organization"}, status=status.HTTP_403_FORBIDDEN
             )
 
-        first_name = body["first_name"]
-        last_name = body["last_name"]
-        email = body["email"]
-        username = body["email"]
+        first_name = serializer.validated_data["first_name"]
+        last_name = serializer.validated_data["last_name"]
+        email = serializer.validated_data["email"]
+        username = email
         access_level_instance_id = body.get("access_level_instance_id")
 
-        # Validate the request before creating anything, so that rejected requests do not leave users or orgs behind
         try:
             role = get_role_from_js(body.get("role", "owner"))
         except Exception:
@@ -215,14 +228,21 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
             )
 
         if org_id:
-            org = Organization.objects.get(pk=org_id)
+            # Superusers skip the org lookup in `has_perm`, so the org may not exist
+            org = Organization.objects.filter(pk=org_id).first()
+            if org is None:
+                return JsonResponse({"status": "error", "message": "Organization does not exist"}, status=status.HTTP_404_NOT_FOUND)
             org_created = False
             if access_level_instance_id is None:
                 return JsonResponse(
                     {"status": "error", "message": "if using an existing org, you must provide a `access_level_instance_id`"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            if not AccessLevelInstance.objects.filter(organization=org, pk=access_level_instance_id).exists():
+            try:
+                access_level_instance_exists = AccessLevelInstance.objects.filter(organization=org, pk=access_level_instance_id).exists()
+            except (ValueError, TypeError):
+                access_level_instance_exists = False
+            if not access_level_instance_exists:
                 return JsonResponse({"status": "error", "message": "No such access_level_instance"}, status=status.HTTP_400_BAD_REQUEST)
         elif org_name_conflicts_with_columns(org_name):
             return JsonResponse(
@@ -266,10 +286,12 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
 
         if created:
             user.email = email
-            user.first_name = first_name
-            user.last_name = last_name
             if org.require_2fa:
                 EmailDevice.objects.create(user=user, name="default")
+        if needs_setup:
+            # Fill in only missing names, e.g., of a member whose creation failed partway, and keep any others
+            user.first_name = user.first_name or first_name
+            user.last_name = user.last_name or last_name
         user.save()
 
         domain = get_current_site(request).domain
@@ -349,17 +371,21 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         """
         Updates a user's role within an organization.
         """
-        body = request.data
-        role = get_role_from_js(body["role"])
+        try:
+            role = get_role_from_js(request.data["role"])
+        except (KeyError, TypeError):
+            return JsonResponse(
+                {"status": "error", "message": "valid arguments for role are [viewer, member, owner]"}, status=status.HTTP_400_BAD_REQUEST
+            )
 
-        user_id = int(pk)
         organization_id = self.get_organization(request)
 
         requester = OrganizationUser.objects.get(user=request.user, organization_id=organization_id)
 
         try:
+            user_id = int(pk)
             user = OrganizationUser.objects.get(user_id=user_id, organization_id=organization_id)
-        except OrganizationUser.DoesNotExist:
+        except (ValueError, OrganizationUser.DoesNotExist):
             return JsonResponse({"status": "error", "message": "no relationship to organization"}, status=status.HTTP_400_BAD_REQUEST)
 
         # Non-superuser members can only change their own role, and it must have the same or less permissions
@@ -407,22 +433,21 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
         """
         Updates a user's access level instance within an organization.
         """
-        user_id = int(pk)
         organization_id = self.get_organization(request)
 
         # get user
         try:
-            user = OrganizationUser.objects.get(user_id=user_id, organization_id=organization_id)
-        except OrganizationUser.DoesNotExist:
+            user = OrganizationUser.objects.get(user_id=int(pk), organization_id=organization_id)
+        except (ValueError, OrganizationUser.DoesNotExist):
             return JsonResponse({"status": "error", "message": "No such user"}, status=status.HTTP_400_BAD_REQUEST)
 
         # get ali
-        access_level_instance_id = request.data.get("access_level_instance_id")
+        access_level_instance_id = request.data.get("access_level_instance_id") if isinstance(request.data, dict) else None
         if access_level_instance_id is None:
             return JsonResponse({"status": "error", "message": "Must be an `access_level_instance_id`"}, status=status.HTTP_400_BAD_REQUEST)
         try:
             access_level_instance = AccessLevelInstance.objects.get(organization_id=organization_id, id=access_level_instance_id)
-        except AccessLevelInstance.DoesNotExist:
+        except (ValueError, TypeError, AccessLevelInstance.DoesNotExist):
             return JsonResponse({"status": "error", "message": "No such access_level_instance"}, status=status.HTTP_400_BAD_REQUEST)
         if user.role_level == ROLE_OWNER and access_level_instance != user.organization.root:
             return JsonResponse({"status": "error", "message": "Owners must belong to the root ali."}, status=status.HTTP_400_BAD_REQUEST)
@@ -507,9 +532,7 @@ class UserViewSet(viewsets.ViewSet, OrgMixin):
             return content
         serializer = UserUpdateSerializer(data=request.data)
         if not serializer.is_valid():
-            return JsonResponse(
-                {"status": "error", "message": "Bad request", "errors": serializer.errors}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return _validation_error_response(serializer)
         email = serializer.validated_data["email"]
         # the email is also the (unique) username
         if User.objects.filter(username=email.lower()).exclude(pk=user.pk).exists():

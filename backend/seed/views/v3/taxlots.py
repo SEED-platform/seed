@@ -590,10 +590,7 @@ class TaxlotViewSet(viewsets.ViewSet, OrgMixin, ProfileIdMixin):
         """
         Pair a property to this taxlot
         """
-        organization_id = int(self.get_organization(request))
-        property_id = int(request.query_params.get("property_id"))
-        taxlot_id = int(pk)
-        return pair_unpair_property_taxlot(property_id, taxlot_id, organization_id, True, request.access_level_instance_id)
+        return self._pair_unpair(request, pk, True)
 
     @extend_schema(
         parameters=[
@@ -619,10 +616,17 @@ class TaxlotViewSet(viewsets.ViewSet, OrgMixin, ProfileIdMixin):
         """
         Unpair a property from this taxlot
         """
+        return self._pair_unpair(request, pk, False)
+
+    def _pair_unpair(self, request, pk, pair):
+        try:
+            property_id = int(request.query_params["property_id"])
+        except (KeyError, ValueError):
+            return JsonResponse(
+                {"status": "error", "message": "Query param `property_id` is either missing or invalid"}, status=status.HTTP_400_BAD_REQUEST
+            )
         organization_id = int(self.get_organization(request))
-        property_id = int(request.query_params.get("property_id"))
-        taxlot_id = int(pk)
-        return pair_unpair_property_taxlot(property_id, taxlot_id, organization_id, False, request.access_level_instance_id)
+        return pair_unpair_property_taxlot(property_id, int(pk), organization_id, pair, request.access_level_instance_id)
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],

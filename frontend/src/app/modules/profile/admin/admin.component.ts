@@ -96,8 +96,8 @@ export class AdminComponent implements OnInit, OnDestroy {
 
   // Create User form
   createUserForm = new FormGroup({
-    firstName: new FormControl('', Validators.required),
-    lastName: new FormControl('', Validators.required),
+    firstName: new FormControl('', [Validators.required, Validators.maxLength(30)]),
+    lastName: new FormControl('', [Validators.required, Validators.maxLength(30)]),
     email: new FormControl('', [Validators.required, Validators.email]),
     // Legacy parity: superusers can create the user in a brand-new org, which the user then owns
     orgMode: new FormControl<CreateUserOrgMode>('existing', { nonNullable: true }),

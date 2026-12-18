@@ -15,7 +15,6 @@ from numbers import Number
 from pathlib import Path
 
 import numpy as np
-from celery import shared_task
 from django.conf import settings
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.postgres.aggregates.general import ArrayAgg
@@ -31,6 +30,7 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
 from xlsxwriter import Workbook
 
 from seed import tasks
@@ -77,7 +77,7 @@ from seed.utils.api_schema import AutoSchemaHelper
 from seed.utils.cache import get_cache_raw, set_cache_raw
 from seed.utils.encrypt import MAX_SECRET_LENGTH, decrypt_secret, encrypt_if_changed
 from seed.utils.geocode import geocode_buildings
-from seed.utils.match import get_matching_criteria_column_names, match_merge_link, whole_org_match_merge_link
+from seed.utils.match import get_matching_criteria_column_names, match_merge_link, whole_org_match_merge_link_task
 from seed.utils.merge import merge_properties
 from seed.utils.organizations import create_organization, create_suborganization, org_name_conflicts_with_columns, set_default_2fa_method
 from seed.utils.properties import pair_unpair_property_taxlot
@@ -295,12 +295,23 @@ def _get_match_merge_link_key(org_id, identifier):
     return f"org_match_merge_link_result__{org_id}__{identifier}"
 
 
-@shared_task(serializer="pickle", ignore_result=True)
-def cache_match_merge_link_result(summary, result_key, progress_key):
-    set_cache_raw(result_key, summary)
+class _CreateOrganizationSerializer(serializers.Serializer):
+    organization_name = serializers.CharField(max_length=Organization._meta.get_field("name").max_length)
+    user_id = serializers.IntegerField()
 
-    progress_data = ProgressData.from_key(progress_key)
-    progress_data.finish_with_success()
+
+class _CreateSubOrganizationSerializer(serializers.Serializer):
+    sub_org_name = serializers.CharField(max_length=Organization._meta.get_field("name").max_length)
+    sub_org_owner_email = serializers.CharField()
+
+
+def _validation_error_response(errors):
+    """A 400 response with a serializer's validation errors, e.g., "organization_name: This field is required." """
+    messages = []
+    for field, details in errors.items():
+        detail = " ".join(str(d) for d in details)
+        messages.append(detail if field == api_settings.NON_FIELD_ERRORS_KEY else f"{field}: {detail}")
+    return JsonResponse({"status": "error", "message": " ".join(messages)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 def _choice_values_schema(choices, value_type="string"):
@@ -563,9 +574,7 @@ class OrganizationViewSet(viewsets.ViewSet):
         progress_data = ProgressData.for_organization("org_match_merge_link", identifier, int(org_id))
         progress_data.delete()
 
-        whole_org_match_merge_link.apply_async(
-            args=(org_id, state_class_name, proposed_columns), link=cache_match_merge_link_result.s(result_key, progress_data.key)
-        )
+        whole_org_match_merge_link_task.delay(org_id, state_class_name, proposed_columns, result_key, progress_data.key)
 
         return progress_data.key
 
@@ -740,15 +749,17 @@ class OrganizationViewSet(viewsets.ViewSet):
         """
         Creates a new organization.
         """
-        body = request.data
+        serializer = _CreateOrganizationSerializer(data=request.data)
+        if not serializer.is_valid():
+            return _validation_error_response(serializer.errors)
+        user_id, org_name = serializer.validated_data["user_id"], serializer.validated_data["organization_name"]
         # Authorize before looking the user up so that responses don't reveal which user IDs exist
-        if not request.user.is_superuser and str(body.get("user_id")) != str(request.user.id):
+        if not request.user.is_superuser and user_id != request.user.id:
             return JsonResponse({"status": "error", "message": "not authorized"}, status=status.HTTP_403_FORBIDDEN)
         try:
-            user = User.objects.get(pk=body["user_id"])
+            user = User.objects.get(pk=user_id)
         except User.DoesNotExist:
             return JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
-        org_name = body["organization_name"]
 
         if Organization.objects.filter(name=org_name).exists():
             return JsonResponse({"status": "error", "message": "Organization name already exists"}, status=status.HTTP_409_CONFLICT)
@@ -1191,9 +1202,11 @@ class OrganizationViewSet(viewsets.ViewSet):
         """
         Creates a child org of a parent org.
         """
-        body = request.data
+        serializer = _CreateSubOrganizationSerializer(data=request.data)
+        if not serializer.is_valid():
+            return _validation_error_response(serializer.errors)
         org = Organization.objects.get(pk=pk)
-        email = body["sub_org_owner_email"].lower()
+        email = serializer.validated_data["sub_org_owner_email"].lower()
         # Owners can only choose a member of the organization: choosing any account would reveal which emails exist, and
         # silently add other users' accounts to an organization the owner controls
         if request.user.is_superuser:
@@ -1205,7 +1218,7 @@ class OrganizationViewSet(viewsets.ViewSet):
         except User.DoesNotExist:
             return JsonResponse({"status": "error", "message": missing}, status=status.HTTP_400_BAD_REQUEST)
 
-        created, mess_or_org, _ = create_suborganization(user, org, body["sub_org_name"], ROLE_OWNER)
+        created, mess_or_org, _ = create_suborganization(user, org, serializer.validated_data["sub_org_name"], ROLE_OWNER)
         if created:
             return JsonResponse({"status": "success", "organization_id": mess_or_org.pk})
         else:
@@ -1342,6 +1355,11 @@ class OrganizationViewSet(viewsets.ViewSet):
             )
 
         proposed_columns = current_columns.union(add).difference(remove)
+        # whole_org_match_merge_link would run (and commit) a real match-merge-link with no proposed columns
+        if not proposed_columns:
+            return JsonResponse(
+                {"status": "error", "message": "There must be at least one matching criteria column."}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         progress_key = self._start_whole_org_match_merge_link(org.id, state_class_name, list(proposed_columns))
 

@@ -4,12 +4,15 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import gzip
+import itertools
+import struct
 import tempfile
 import tracemalloc
 import zipfile
 from datetime import UTC, datetime
 from io import BufferedReader, BytesIO
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -20,7 +23,7 @@ from seed.lib.mcm.cleaners import date_cleaner
 from seed.utils.generic import split_model_fields
 from seed.utils.strings import titlecase
 from seed.utils.time_utils import convert_datestr
-from seed.utils.xml import parse_untrusted_xml, read_zip_member, secure_objectify_parser, secure_xml_parser, zip_xml_members
+from seed.utils.xml import open_zip, parse_untrusted_xml, read_zip_member, secure_objectify_parser, secure_xml_parser, zip_xml_members
 
 
 class DummyClass:
@@ -201,3 +204,69 @@ class TestXMLUtils(SimpleTestCase):
         archive = zipfile.ZipFile(BytesIO(bytes(corrupt)))
         with pytest.raises(zipfile.BadZipFile, match=r"^a\.xml: "):
             read_zip_member(archive, archive.getinfo("a.xml"))
+
+    @staticmethod
+    def zip_bytes(count, comment=b"", zip64=False):
+        data = BytesIO()
+        # zipfile writes the ZIP64 end records for more files than ZIP_FILECOUNT_LIMIT
+        limit = 0 if zip64 else zipfile.ZIP_FILECOUNT_LIMIT
+        with patch.object(zipfile, "ZIP_FILECOUNT_LIMIT", limit), zipfile.ZipFile(data, "w") as archive:
+            for i in range(count):
+                archive.writestr(f"f{i:04}.txt", "")
+            archive.comment = comment
+        return bytearray(data.getvalue())
+
+    @override_settings(ZIP_UPLOAD_MAX_MEMBERS=1)
+    def test_open_zip_limits_the_size_of_the_central_directory(self):
+        # each entry takes 46 bytes and its 9-byte name, and 1 XML file allows 2 KB: 30 entries fit, but not 40
+        for zip64, comment in itertools.product((False, True), (b"", b"a comment")):
+            with self.subTest(zip64=zip64, comment=comment):
+                assert len(open_zip(BytesIO(self.zip_bytes(30, comment, zip64))).filelist) == 30
+                with pytest.raises(zipfile.BadZipFile, match=r"^The archive's list of files is larger than 2\.0 KB$"):
+                    open_zip(BytesIO(self.zip_bytes(40, comment, zip64)))
+
+        # an end record that claims a comment the file doesn't have, which ZipFile still finds and reads
+        data = self.zip_bytes(40)
+        data[-2:] = b"\x01\x00"
+        assert len(zipfile.ZipFile(BytesIO(data)).filelist) == 40
+        with pytest.raises(zipfile.BadZipFile, match=r"^The archive's list of files is larger than 2\.0 KB$"):
+            open_zip(BytesIO(data))
+
+        for data in (b"", b"PK\x05\x06", b"<r/>" * 100):
+            with self.subTest(data=data), pytest.raises(zipfile.BadZipFile, match="File is not a zip file"):
+                open_zip(BytesIO(data))
+
+    @override_settings(ZIP_UPLOAD_MAX_MEMBERS=1)
+    def test_open_zip_reads_the_size_that_zipfile_uses_from_the_zip64_end_record(self):
+        def with_size(data, size):
+            # in the end of central directory record, which ZipFile ignores when there's a ZIP64 end record
+            data[-10:-6] = struct.pack("<L", size)
+            return BytesIO(data)
+
+        assert len(open_zip(with_size(self.zip_bytes(30, zip64=True), 0xFFFFFFFF)).filelist) == 30
+        # with data before the archive, the locator doesn't point to the ZIP64 end record, and ZipFile looks before it
+        assert len(open_zip(with_size(bytearray(b"junk") + self.zip_bytes(30, zip64=True), 0xFFFFFFFF)).filelist) == 30
+        for data in (self.zip_bytes(40, zip64=True), bytearray(b"junk") + self.zip_bytes(40, zip64=True)):
+            with pytest.raises(zipfile.BadZipFile, match="list of files is larger"):
+                open_zip(with_size(data, 0))
+
+    @override_settings(ZIP_UPLOAD_MAX_MEMBERS=1)
+    def test_open_zip_reads_the_size_that_older_pythons_use_with_a_zip64_locator(self):
+        # Before 3.12.12, 3.13.9, and 3.14.1, ZipFile uses the end of central directory record's own size when there's
+        # a ZIP64 locator but no ZIP64 end record just before it, and ignores any record where the locator points
+        def with_locator(record=None):
+            data = BytesIO()
+            with zipfile.ZipFile(data, "w") as archive:
+                for i in range(40):
+                    archive.writestr(f"f{i:04}.txt", record if i == 0 and record else b"")
+                # the last entry's comment ends just before the end of central directory record
+                record_position = 30 + len("f0000.txt") if record else 0
+                archive.filelist[-1].comment = struct.pack("<4sLQL", b"PK\x06\x07", 0, record_position, 1)
+            return data
+
+        # a ZIP64 end record that claims a central directory of 100 bytes, inside the first file
+        record = struct.pack("<4sQ2H2L4Q", b"PK\x06\x06", 44, 45, 45, 0, 0, 1, 1, 100, 0)
+        for with_record in (False, True):
+            data = with_locator(record if with_record else None)
+            with self.subTest(with_record=with_record), pytest.raises(zipfile.BadZipFile, match="list of files is larger"):
+                open_zip(data)

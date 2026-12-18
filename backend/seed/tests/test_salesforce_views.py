@@ -323,6 +323,33 @@ class SalesforceViewTests(DataMappingBaseTestCase):
                 assert response.status_code == 200
                 assert mock_test_connection.call_args.args[0].get("domain") == expected_domain
 
+    @patch("seed.views.v3.salesforce_configs.test_connection", return_value=(True, None, None))
+    def test_non_object_bodies_are_rejected(self, mock_test_connection):
+        org_params = f"?organization_id={self.org.id}"
+        connection_url = reverse("api:v3:salesforce_configs-salesforce-connection") + org_params
+        malformed = {"status": "error", "message": "malformed request"}
+
+        # Action & Assertion - salesforce_connection needs an object body with an object salesforce_config
+        for body in [["salesforce_config"], {"salesforce_config": ["user@example.com"]}, {"salesforce_config": "x"}]:
+            with self.subTest(body=body):
+                response = self.client.post(connection_url, data=body, content_type="application/json")
+                assert response.status_code == 400
+                assert response.json() == malformed
+        mock_test_connection.assert_not_called()
+
+        # Action & Assertion - create and update need an object body
+        create_url = reverse("api:v3:salesforce_configs-list") + org_params
+        response = self.client.post(create_url, data=["status_fieldname"], content_type="application/json")
+        assert response.status_code == 400
+        assert response.json() == malformed
+
+        update_url = reverse("api:v3:salesforce_configs-detail", args=[self.sf_config.id]) + org_params
+        response = self.client.put(update_url, data=["status_fieldname"], content_type="application/json")
+        assert response.status_code == 400
+        assert response.json() == malformed
+        self.sf_config.refresh_from_db()
+        assert self.sf_config.status_fieldname == "Status__c"
+
     @skipUnless(HAS_LIVE_SALESFORCE_CREDENTIALS, "Salesforce integration credentials are not configured for this test environment")
     def test_salesforce_connection_success(self):
         # test salesforce connection

@@ -230,14 +230,14 @@
         <div class="flex flex-col gap-x-4 sm:flex-row">
           <mat-form-field class="flex-auto">
             <mat-label>{{ t('First Name') }}</mat-label>
-            <input matInput formControlName="firstName" />
+            <input matInput formControlName="firstName" maxlength="30" />
             @if (createUserForm.controls.firstName.hasError('required')) {
               <mat-error>{{ t('First Name required') }}</mat-error>
             }
           </mat-form-field>
           <mat-form-field class="flex-auto">
             <mat-label>{{ t('Last Name') }}</mat-label>
-            <input matInput formControlName="lastName" />
+            <input matInput formControlName="lastName" maxlength="30" />
             @if (createUserForm.controls.lastName.hasError('required')) {
               <mat-error>{{ t('Last Name required') }}</mat-error>
             }

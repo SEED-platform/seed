@@ -3,6 +3,15 @@ Migrations
 
 Django handles the migration of the database very well; however, there are various changes to SEED that may require some custom (manual) migrations. The migration documentation includes the required changes based on deployment and development for each release.
 
+Version Develop
+---------------
+Celery now accepts only JSON messages, so deploy the web, Celery worker, and beat processes together. A whole-organization
+match, merge, and link (or its preview) started during the deploy may never finish, since new workers drop the pickle
+messages of the earlier version and earlier workers don't know the task that replaced them. Save the matching criteria
+again to rerun it. Remove any ``CELERY_ACCEPT_CONTENT`` or pickle ``CELERY_TASK_SERIALIZER`` setting from
+``local_untracked.py``, and switch any custom tasks to JSON arguments. Redis access still means code execution, because
+the cache stores values with pickle, so keep it private and password-protected (see :doc:`docker`).
+
 Version 3.5.1
 -------------
 The Angular UI (``/ng-app/``) is now the default, so ``/`` opens it instead of the legacy AngularJS UI (``/app/``).

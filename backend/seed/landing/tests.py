@@ -6,6 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 from base64 import b32encode
 
 import pyotp
+import pytest
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.contrib.auth.models import AnonymousUser
@@ -13,7 +14,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client, RequestFactory, TestCase, override_settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django_otp.plugins.otp_email.models import EmailDevice
@@ -319,3 +320,13 @@ class ClientIpTest(TestCase):
         self.assertEqual(client_ip("::ffff:203.0.113.5"), "203.0.113.5")
         self.assertEqual(client_ip("2001:db8:1:2::1"), client_ip("2001:db8:1:2:ffff::2"))
         self.assertNotEqual(client_ip("2001:db8:1:2::1"), client_ip("2001:db8:1:3::1"))
+
+
+class PasswordChangeRoutesTest(TestCase):
+    def test_django_password_change_views_are_not_routed(self):
+        """They rendered admin templates that fail outside DEBUG; users change their password with the users API instead"""
+        for path in ("/password_change/", "/password_change/done/"):
+            with self.subTest(path=path), pytest.raises(Resolver404):
+                resolve(path)
+        with pytest.raises(NoReverseMatch):
+            reverse("landing:password_change")

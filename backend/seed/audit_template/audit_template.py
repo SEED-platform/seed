@@ -967,10 +967,10 @@ def _get_city_submission_xml(org_id, city_id, custom_id_1, progress_key, access_
         return progress_data.finish_with_error("No such resource.")
 
     progress_data.step("Getting XML for submissions...")
-    if view:
-        xml, _ = audit_template.get_submission(sub["id"], "xml")
-        if hasattr(xml, "text"):
-            xmls = [{"property_view": view.id, "matching_field": custom_id_1, "xml": xml.text, "updated_at": sub["updated_at"]}]
+    xml, _ = audit_template.get_submission(sub["id"], "xml")
+    if not hasattr(xml, "text"):
+        return progress_data.finish_with_error("Could not get the submission's XML from Audit Template")
+    xmls = [{"property_view": view.id, "matching_field": custom_id_1, "xml": xml.text, "updated_at": sub["updated_at"]}]
 
     from seed.views.v3.properties import PropertyViewSet
 
