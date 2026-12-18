@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import type { AgentEvent, AgentEvidenceKind, AgentResult } from '@seed/api'
+import type { AgentEvent, AgentEvidenceKind, AgentInconsistencyBasis, AgentResult } from '@seed/api'
 import { AgentService } from '@seed/api'
 import type { AgentChatRequest } from '@seed/components'
 import { AgentChatComponent } from '@seed/components'
@@ -12,6 +12,12 @@ const EVIDENCE_LABELS: Record<AgentEvidenceKind, string> = {
   element: 'Element',
   measure: 'Recorded measure',
   document: 'Document',
+}
+
+const BASIS_LABELS: Record<AgentInconsistencyBasis, string> = {
+  formatting: 'Formatting',
+  spelling: 'Spelling',
+  meaning: 'Same meaning',
 }
 
 /**
@@ -44,6 +50,8 @@ export class AgentPanelComponent {
     'Which buildings have large summer energy use?',
     'Which buildings have boilers?',
     'Which buildings are labeled Compliant and larger than 100,000 sqft?',
+    'Give me a breakdown of property types at each access level',
+    'List inconsistencies in property type across all the access levels',
   ]
 
   private readonly _chat = viewChild(AgentChatComponent)
@@ -73,6 +81,10 @@ export class AgentPanelComponent {
 
   evidenceLabel(kind: AgentEvidenceKind): string {
     return EVIDENCE_LABELS[kind] ?? kind
+  }
+
+  basisLabel(basis: AgentInconsistencyBasis): string {
+    return BASIS_LABELS[basis] ?? basis
   }
 
   apply(result: AgentResult) {

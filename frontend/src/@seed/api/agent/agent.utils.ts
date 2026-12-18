@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http'
 import type { AgentConfig, AgentEvent, AgentFeature, AgentStatus, AgentTurn } from './agent.types'
 
-const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'advisor', 'done', 'error'])
+const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'report', 'advisor', 'done', 'error'])
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -15,6 +15,8 @@ const isAgentEvent = (value: unknown): value is AgentEvent => {
       return typeof value.text === 'string'
     case 'sources':
       return Array.isArray(value.sources)
+    case 'report':
+      return value.kind === 'breakdown' ? Array.isArray(value.tables) : value.kind === 'inconsistencies' && Array.isArray(value.groups)
     case 'error':
       return typeof value.message === 'string'
     default:
@@ -56,7 +58,7 @@ export const parseAgentEventChunk = ({
   return { events, rest }
 }
 
-export const newAgentTurn = (): AgentTurn => ({ text: '', status: '', sources: [], result: null, error: null, done: false })
+export const newAgentTurn = (): AgentTurn => ({ text: '', status: '', sources: [], result: null, report: null, error: null, done: false })
 
 /**
  * Adds an event to the answer being streamed. Doesn't change the turn it is given.
@@ -82,6 +84,14 @@ export const applyAgentEvent = (turn: AgentTurn, event: AgentEvent): AgentTurn =
           interpretation: result.interpretation ?? [],
           evidence: result.evidence ?? [],
         },
+      }
+    }
+    case 'report': {
+      const { type: _type, ...report } = event
+      // The lists are optional in what the template uses
+      return {
+        ...turn,
+        report: { ...report, interpretation: report.interpretation ?? [], assumptions: report.assumptions ?? [] },
       }
     }
     case 'advisor':

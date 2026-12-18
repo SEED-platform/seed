@@ -119,6 +119,80 @@ export type AgentStatusEvent = { type: 'status'; text: string }
 export type AgentSourcesEvent = { type: 'sources'; sources: AgentSource[] }
 export type AgentTokenEvent = { type: 'token'; text: string }
 export type AgentResultEvent = { type: 'result' } & AgentResult
+
+// What both reports say about their question: the field, and the records counted in the cycle
+type AgentReportBase = {
+  cycle_id: number;
+  field: string;
+  // The records counted, after any conditions of the question, and all those the user can see in the cycle
+  count: number;
+  total: number;
+  interpretation: AgentInterpretation[];
+  // What the report assumed, or could not do
+  assumptions: string[];
+}
+
+export type AgentBreakdownRow = {
+  // An instance of the access level, named with the instances above it when two share a name
+  name: string;
+  total: number;
+  // The records with each of the table's values, and with the values it does not show
+  counts: number[];
+  other: number;
+}
+
+// The values of a field across, and the instances of one access level down
+export type AgentBreakdownTable = {
+  level: string;
+  // An empty value is a record without one
+  values: string[];
+  rows: AgentBreakdownRow[];
+  // Instances that are not shown
+  more_rows: number;
+  totals: { total: number; counts: number[]; other: number };
+  // Records assigned above the level, so in none of its instances
+  not_at_level: number;
+}
+
+export type AgentBreakdown = AgentReportBase & { kind: 'breakdown'; tables: AgentBreakdownTable[] }
+
+// Why values count as one thing written differently: the same words, near spellings, or the model's reading of their meaning
+export type AgentInconsistencyBasis = 'formatting' | 'spelling' | 'meaning'
+
+// Where a value is used among the instances of a level, the most used first
+export type AgentVariantPlaces = {
+  level: string;
+  places: string[];
+  // Places that are not named
+  more: number;
+}
+
+export type AgentVariant = {
+  value: string;
+  buildings: number;
+  where: AgentVariantPlaces[];
+}
+
+// Values written differently for what looks like the same thing, the most used first
+export type AgentInconsistencyGroup = {
+  basis: AgentInconsistencyBasis[];
+  buildings: number;
+  variants: AgentVariant[];
+}
+
+export type AgentInconsistencies = AgentReportBase & {
+  kind: 'inconsistencies';
+  levels: string[];
+  distinct: number;
+  // Records without a value
+  blank: number;
+  groups: AgentInconsistencyGroup[];
+  // Groups that are not shown
+  more_groups: number;
+}
+
+export type AgentReport = AgentBreakdown | AgentInconsistencies
+export type AgentReportEvent = { type: 'report' } & AgentReport
 // What the measure advisor found about a property: its components, the measures it considered, and what is missing
 export type AgentAdvisorComponent = {
   code: string;
@@ -157,6 +231,7 @@ export type AgentEvent =
   | AgentSourcesEvent
   | AgentTokenEvent
   | AgentResultEvent
+  | AgentReportEvent
   | AgentAdvisorEvent
   | AgentDoneEvent
   | AgentErrorEvent
@@ -193,6 +268,8 @@ export type AgentTurn = {
   status: string;
   sources: AgentSource[];
   result: AgentResult | null;
+  // A breakdown or inconsistencies of a field, which is not a list of properties to apply to the grid
+  report: AgentReport | null;
   error: string | null;
   done: boolean;
 }

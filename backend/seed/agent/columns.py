@@ -126,6 +126,14 @@ def number_expression(organization, column: dict):
     return inventory_filter.get_number(column, value, text, field_type)
 
 
+def value_expression(organization, column: dict):
+    """A database expression for the column's stored value on a property view's state (text for a text column)"""
+    inventory_filter = InventoryFilter(request=None)
+    inventory_filter.org = organization
+    inventory_filter.inventory_type = "property"
+    return inventory_filter.get_value(column, "state__")
+
+
 class PercentileCont(Aggregate):
     """PostgreSQL's continuous percentile (linear interpolation, like numpy's default) of a fraction between 0 and 1"""
 

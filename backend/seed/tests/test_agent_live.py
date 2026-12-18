@@ -693,6 +693,76 @@ class LiveInventoryAgentTests(LiveAgentTestCase):
         self.assertTrue(events[-1]["type"] == "error" or (results and results[0]["count"] == 0), events[-1])
 
 
+class LiveReportTests(LiveAgentTestCase):
+    """Breakdowns and inconsistencies of a text field across the access levels, asked in the words a user would use"""
+
+    def setUp(self):
+        super().setUp()
+        self.org.access_level_names = ["root", "X1", "X2"]
+        self.org.save()
+        north = self.org.add_new_access_level_instance(self.org.root.id, "North")
+        south = self.org.add_new_access_level_instance(self.org.root.id, "South")
+        sites = {
+            "North Hub": self.org.add_new_access_level_instance(north.id, "North Hub"),
+            "North Yard": self.org.add_new_access_level_instance(north.id, "North Yard"),
+            "South Park": self.org.add_new_access_level_instance(south.id, "South Park"),
+        }
+        for site, property_type in (
+            ("North Hub", "Office"),
+            ("North Hub", "Office"),
+            ("North Yard", "Offices"),
+            ("North Yard", "Retail Store"),
+            ("South Park", "office"),
+            ("South Park", "Multi-Family Housing"),
+            ("South Park", "Multifamily"),
+            ("South Park", "Warehouse"),
+        ):
+            self.add_view(f"{site} {property_type}", access_level_instance=sites[site], property_type=property_type)
+
+    def ask(self, question, *, until):
+        for _ in range(2):
+            events = list(OrgAgent().ask(self.org, self.org.root, self.cycle, question, []))
+            self.assertEqual(events[-1]["type"], "done", events[-1])
+            report = next((event for event in events if event["type"] == "report"), None)
+            if report and until(report):
+                break
+        self.assertIsNotNone(report, events)
+        return events, report
+
+    def test_a_breakdown_at_one_level_is_a_table_of_that_level_only(self):
+        events, report = self.ask(
+            "At the X1 access level, give me a breakdown of property types",
+            until=lambda report: report["kind"] == "breakdown" and [table["level"] for table in report["tables"]] == ["X1"],
+        )
+
+        table = report["tables"][0]
+        self.assertEqual(sorted(row["name"] for row in table["rows"]), ["North", "South"])
+        self.assertEqual({row["name"]: row["total"] for row in table["rows"]}, {"North": 4, "South": 4})
+        self.assertEqual(table["totals"]["total"], 8)
+        self.assertTrue(answer_of(events).strip())
+
+    def test_property_types_at_each_access_level_is_a_table_for_every_level(self):
+        _, report = self.ask(
+            "List the property types at each access level",
+            until=lambda report: report["kind"] == "breakdown" and [table["level"] for table in report["tables"]] == ["X1", "X2"],
+        )
+
+        x2 = report["tables"][1]
+        self.assertEqual(sorted(row["name"] for row in x2["rows"]), ["North Hub", "North Yard", "South Park"])
+
+    def test_inconsistent_names_are_found_across_the_levels(self):
+        events, report = self.ask(
+            "List inconsistencies in property type fields across all the access levels",
+            until=lambda report: report["kind"] == "inconsistencies" and report["levels"] == ["X1", "X2"],
+        )
+
+        office = next(group for group in report["groups"] if any(item["value"] == "Office" for item in group["variants"]))
+        self.assertEqual({item["value"] for item in office["variants"]}, {"Office", "Offices", "office"})
+        self.assertEqual(office["variants"][0]["value"], "Office")
+        self.assertEqual({place["level"] for place in office["variants"][0]["where"]}, {"X1", "X2"})
+        self.assertTrue(answer_of(events).strip())
+
+
 class LiveEndToEndTests(LiveAgentTestCase):
     """Through the HTTP API, with its permissions, streaming, background reading, and the usage the admin page shows"""
 

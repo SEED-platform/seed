@@ -148,6 +148,23 @@ Inventory questions
     several labels, none of them, or several that must all apply. Searches, labels and meter
     metrics are shown in the grid as the buildings found, with the column conditions as its filter.
 
+Reports across access levels
+    A question can instead ask for a report on one text column (property type, or any other text
+    column of the organization), by access level. A *breakdown* ("at the X1 access level, give me a
+    breakdown of property types", "list the property types at each access level") counts the
+    column's values for each instance of a level, one table for a named level or one for every
+    level below the root. A building is counted in the instance of the level that it is in, as the
+    grid's access level columns show; buildings assigned above the level are counted apart, not in
+    its table. *Inconsistencies* ("list inconsistencies in property type across all the access
+    levels") finds the values written differently for what looks like the same thing, and the
+    instances that use each way of writing it. SEED finds differences in case, punctuation,
+    spacing, plurals, word order and near spellings itself; the model only says which of the
+    remaining values mean the same ("Multifamily" and "Multi-Family Housing"), and a reply that
+    names a value it was not given is ignored. Without a model that can answer, the formatting and
+    spelling differences are still reported, with a note. The model never counts: SEED does, from
+    the buildings the user's own access level can see, narrowed by any conditions in the question
+    ("buildings over 100,000 ft²"). A report is shown as tables, not as a filter of the grid.
+
 Efficiency advice
     The building's Uniformat elements give its systems, ordered by remaining life; the TKBL gives
     their candidate measures, with no model involved; the documents and library give the evidence.
@@ -165,7 +182,9 @@ Data isolation
   copied to each organization that adds it. The library is shared within the organization across
   access levels, so owners should not add material meant for part of it.
 * Model replies are validated, never executed; document text is untrusted in every prompt, and
-  credentials are masked before text is embedded or sent.
+  credentials are masked before text is embedded or sent. An inconsistencies report sends the
+  model only the distinct values of one column (not their counts, buildings or places), masked in
+  the same way.
 * An organization with the agent off sends nothing to the model server.
 * Errors never show the model server's address, key or replies to users; only owners and
   superusers are told why the agent is unavailable. Logs and token usage keep counts, never text.

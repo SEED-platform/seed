@@ -134,6 +134,35 @@ describe('applyAgentEvent', () => {
     expect(turn.result).toEqual(expect.objectContaining({ view_ids: [], filter_model: {}, interpretation: [], evidence: [], count: 2 }))
   })
 
+  it('keeps a report without its event type, filling in the lists it leaves out, and has no result for the grid', () => {
+    const report = {
+      type: 'report' as const,
+      kind: 'breakdown' as const,
+      field: 'Property Type',
+      cycle_id: 1,
+      count: 12,
+      total: 12,
+      tables: [],
+    }
+    const turn = apply([report as unknown as AgentEvent, { type: 'done' }])
+    const { type: _type, ...expected } = report
+
+    expect(turn.result).toBeNull()
+    expect(turn.report).toEqual({ ...expected, interpretation: [], assumptions: [] })
+    expect(turn.report).not.toHaveProperty('type')
+  })
+
+  it('accepts a report that has its lists and refuses one without', () => {
+    const breakdown = { type: 'report', kind: 'breakdown', tables: [] }
+    const inconsistencies = { type: 'report', kind: 'inconsistencies', groups: [] }
+
+    expect(parseAgentEventLine(JSON.stringify(breakdown))).toEqual(breakdown)
+    expect(parseAgentEventLine(JSON.stringify(inconsistencies))).toEqual(inconsistencies)
+    expect(parseAgentEventLine(JSON.stringify({ type: 'report', kind: 'breakdown' }))).toBeNull()
+    expect(parseAgentEventLine(JSON.stringify({ type: 'report', kind: 'inconsistencies', tables: [] }))).toBeNull()
+    expect(parseAgentEventLine(JSON.stringify({ type: 'report', kind: 'chart', tables: [], groups: [] }))).toBeNull()
+  })
+
   it('ends an answer with an error, keeping its text', () => {
     const turn = apply([
       { type: 'token', text: 'Partial' },

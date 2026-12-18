@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 Answers portfolio questions by filtering the inventory: the model picks fields and operators from fixed lists (it never
 writes queries), and SEED validates the plan, turns relative words into numbers and filters through `InventoryFilter`.
+A question can instead ask for a report on one text field across the access levels (see `reports`), which SEED counts.
 """
 
 import json
@@ -19,6 +20,7 @@ import numpy as np
 from django.core.exceptions import ValidationError
 from django.db.utils import DataError
 
+from seed.agent import reports
 from seed.agent.columns import (
     column_percentile,
     display_unit_label,
@@ -103,10 +105,13 @@ WORDS = {
 PLAN_SYSTEM = """\
 You turn a question about the buildings in an organization's SEED inventory into a JSON filter. Reply with JSON only, in this shape:
 {{"conditions": [{{"field": "<id>", "op": "<operator>", "value": <number or text or list of text>, "value_to": <number, only for \
-between>, "months": <list of month numbers 1-12, only for energy_use>}}], "sort": {{"field": "<id>", "direction": "desc"}} or null, "unsupported": "<what you could not express, or empty>"}}
+between>, "months": <list of month numbers 1-12, only for energy_use>}}], "sort": {{"field": "<id>", "direction": "desc"}} or null, "report": \
+{{"kind": "breakdown" or "inconsistencies", "field": "<id>", "level": "<access level name or all>"}} or null, "unsupported": "<what you could not express, or empty>"}}
 
 Fields (id | label | type (unit)):
 {fields}
+
+Access levels of the organization, from the top: {levels}
 
 Operators: > >= < <= = != between contains contains_any starts_with ends_with is_blank not_blank is_true is_false top_percent \
 bottom_percent mentions not_mentions has_label not_label
@@ -138,6 +143,14 @@ example "EUI" fits the site, source, modeled and weather normalized EUI fields),
 question names another. For "A or B" on one text field use ONE condition with contains_any and a list of words, for example \
 {{"field": "<id>", "op": "contains_any", "value": ["office", "hospital"]}}. Never repeat a field to mean "or".
 - Leave out what cannot be expressed and describe it in "unsupported".
+- Use "report" instead of listing buildings when the question asks how the values of a TEXT field are spread over the access levels \
+("a breakdown", "list the property types at each access level", "by access level"): kind "breakdown". Use it too when the question \
+asks where the values of a text field are written inconsistently ("inconsistencies", "inconsistent", "naming conventions that \
+don't align", "different spellings of the same thing"): kind "inconsistencies". "field" is the id of a text field above, and \
+"level" is the one access level the question names ("at the X1 access level"), copied exactly from the list above, or "all" when it \
+names none or says "each", "every" or "across all". For example {{"kind": "breakdown", "field": "property_type_12", "level": "X1"}}. \
+A report may have conditions that narrow the buildings, and has none ("conditions": []) when the question names none. Otherwise \
+"report" is null.
 - A follow-up question refines the conversation's earlier filter: repeat the earlier conditions that still apply, unchanged (the same \
 field, operator and value), and add the new ones.
 - Do not explain. Do not use markdown."""
@@ -186,6 +199,7 @@ class Plan:
     conditions: list[Condition]
     sort: tuple[Field, str] | None = None
     unsupported: str = ""
+    report: reports.ReportRequest | None = None
 
 
 @dataclass
@@ -350,13 +364,44 @@ def parse_condition(item: Any, fields: dict[str, Field]) -> Condition:
     return Condition(target, op, value, value_to)
 
 
-def parse_plan(reply: str, fields: dict[str, Field]) -> Plan:
+def parse_level(value: Any, levels: Sequence[str]) -> str | None:
+    """The access level a report is about: one of the organization's levels, or None for all of them"""
+    if not levels:
+        raise PlanError("This organization has no access levels below its root, so there is nothing to report on by access level.")
+    text = " ".join(str(value or "").strip(" “”\"'").split()).casefold()
+    for name in levels:
+        if " ".join(name.split()).casefold() == text:
+            return name
+    if text in {"", "all", "every", "each", "*"}:
+        return None
+    raise PlanError(f"This organization has no access level “{str(value)[:60]}”. Use one of: {', '.join(levels)}, or all.", retry=True)
+
+
+def parse_report(item: Any, fields: dict[str, Field], levels: Sequence[str]) -> reports.ReportRequest | None:
+    """The report a plan asks for, which is on one text field and one access level (or all of them)"""
+    if item is None or item is False:
+        return None
+    if not isinstance(item, dict) or item.get("kind") not in reports.REPORT_KINDS:
+        raise PlanError(
+            f"A report is a {' or '.join(reports.REPORT_KINDS)} of a text field. Reply again with that, or with report null.", retry=True
+        )
+    target = fields.get(item["field"]) if isinstance(item.get("field"), str) else None
+    if target is None or target.kind != "text" or not target.column:
+        raise PlanError(
+            "A report is on a text field of the buildings, such as the property type. Use one of the listed text fields.", retry=True
+        )
+    return reports.ReportRequest(item["kind"], target.column, target.label, parse_level(item.get("level"), levels))
+
+
+def parse_plan(reply: str, fields: dict[str, Field], levels: Sequence[str] = ()) -> Plan:
     """The validated plan in the model's JSON reply. Raises PlanError for anything that isn't a usable filter."""
     try:
         data = json.loads(reply[reply.index("{") : reply.rindex("}") + 1])
         raw_conditions = data.get("conditions")
     except (ValueError, AttributeError):
         raise PlanError("I couldn't turn that question into a search. Try rephrasing it.", retry=True) from None
+    if raw_conditions is None and isinstance(data.get("report"), dict):
+        raw_conditions = []  # a report of all the buildings has no conditions
     if not isinstance(raw_conditions, list):
         raise PlanError("I couldn't turn that question into a search. Try rephrasing it.", retry=True)
 
@@ -366,7 +411,12 @@ def parse_plan(reply: str, fields: dict[str, Field]) -> Plan:
     if isinstance(raw_sort, dict) and isinstance(raw_sort.get("field"), str) and raw_sort["field"] in fields:
         sort = (fields[raw_sort["field"]], "asc" if raw_sort.get("direction") == "asc" else "desc")
     unsupported = data.get("unsupported")
-    return Plan(conditions, sort, unsupported.strip()[:300] if isinstance(unsupported, str) else "")
+    return Plan(
+        conditions,
+        sort,
+        unsupported.strip()[:300] if isinstance(unsupported, str) else "",
+        parse_report(data.get("report"), fields, levels),
+    )
 
 
 def grid_condition(kind: str, op: str, value: Any, value_to: Any = None) -> list[dict]:
@@ -436,16 +486,19 @@ class OrgAgent:
         self.llm = llm
         self.meter = meter
 
-    def plan(self, llm: LanguageModel, question: str, history: Sequence[dict], fields: dict[str, Field]) -> Plan:
-        system = PLAN_SYSTEM.format(fields=fields_text(fields), percent=DEFAULT_PERCENT)
+    def plan(
+        self, llm: LanguageModel, question: str, history: Sequence[dict], fields: dict[str, Field], levels: Sequence[str] = ()
+    ) -> Plan:
+        shown = json.dumps(list(levels), ensure_ascii=False) if levels else "none"
+        system = PLAN_SYSTEM.format(fields=fields_text(fields), percent=DEFAULT_PERCENT, levels=shown)
         messages = [{"role": "system", "content": system}, *history[-4:], {"role": "user", "content": question}]
         try:
-            return parse_plan(llm.chat(messages, max_tokens=500), fields)
+            return parse_plan(llm.chat(messages, max_tokens=500), fields, levels)
         except PlanError as exc:
             if not exc.retry:
                 raise
             reminder = {"role": "user", "content": f"{exc} Reply again with the JSON only, using only the listed field ids."}
-            return parse_plan(llm.chat([*messages, reminder], max_tokens=500), fields)
+            return parse_plan(llm.chat([*messages, reminder], max_tokens=500), fields, levels)
 
     def resolve(self, plan: Plan, views, organization: Organization, cycle: Cycle) -> Resolved:
         """Turn the plan's conditions into grid conditions and metric ranges, with percentages made into numbers"""
@@ -689,7 +742,11 @@ class OrgAgent:
         yield {"type": "status", "text": "Understanding the question…"}
         columns = property_columns(organization.id)  # once per question
         field_context = "\n".join([message["content"] for message in history[-4:]] + [question])
-        plan = self.plan(llm, question, history, build_fields(organization, field_context, columns))
+        plan = self.plan(llm, question, history, build_fields(organization, field_context, columns), reports.levels_of(organization))
+        if plan.report:
+            scope = {"organization": organization, "cycle": cycle, "views": views, "columns": columns, "total": total}
+            yield from self._report(llm, plan, plan.report, scope, question, started)
+            return
         if not plan.conditions:
             raise PlanError(plan.unsupported or "I couldn't find anything in that question to filter the buildings by.")
 
@@ -730,16 +787,53 @@ class OrgAgent:
             ],
         }
 
+        yield from self._summarize(llm, self.summary_messages(question, facts), self.fallback_summary(facts))
+        yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+
+    def _summarize(self, llm: LanguageModel, messages: list[dict], fallback: str) -> Iterator[dict]:
+        """The model's summary as token events, or the plain `fallback` if it can't write one"""
         try:
             yield {"type": "status", "text": f"Summarizing with {llm.chat_model()}…"}
-            stream = llm.stream(self.summary_messages(question, facts), max_tokens=500)
+            stream = llm.stream(messages, max_tokens=500)
             try:
                 yield from ({"type": "token", "text": piece} for piece in stream)
             finally:
                 stream.close()
         except AgentLLMError:
-            # The filter is already delivered; a plain summary still tells the user what it found
-            yield {"type": "token", "text": self.fallback_summary(facts)}
+            # What was found is already delivered; a plain summary still tells the user what it was
+            yield {"type": "token", "text": fallback}
+
+    def _report(
+        self, llm: LanguageModel, plan: Plan, request: reports.ReportRequest, scope: dict, question: str, started: float
+    ) -> Iterator[dict]:
+        """A breakdown of a text field's values by access level, or the inconsistencies in how they are written"""
+        organization, cycle, views = scope["organization"], scope["cycle"], scope["views"]
+        resolved = self.resolve(plan, views, organization, cycle)
+        if plan.conditions:
+            yield {"type": "status", "text": "Finding buildings: " + "; ".join(item["text"] for item in resolved.interpretation)}
+            rows = self.match(views, resolved, organization, scope["columns"])
+            views = views.filter(id__in=[view_id for view_id, _ in rows])
+        count = views.count()
+        if not count:
+            raise PlanError("No building matches those conditions, so there is nothing to report on.")
+
+        yield {"type": "status", "text": f"Comparing {request.label} across the access levels…"}
+        payload, notes = reports.build_report(request, views, organization, llm)
+        yield {
+            "type": "report",
+            **payload,
+            "cycle_id": cycle.id,
+            "count": count,
+            "total": scope["total"],
+            "interpretation": resolved.interpretation,
+            "assumptions": [*resolved.assumptions, *notes],
+        }
+
+        facts = {**reports.summary_facts(payload, count), "criteria": [item["text"] for item in resolved.interpretation], "notes": notes}
+        # The facts hold stored values and names, which may include credentials a remote server must not get
+        prompt = redact(f"Question: {question}\n\nFacts:\n{json.dumps(facts, default=str)}")
+        messages = [{"role": "system", "content": reports.SUMMARY_SYSTEMS[request.kind]}, {"role": "user", "content": prompt}]
+        yield from self._summarize(llm, messages, reports.fallback_summary(payload, count))
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
 
 
