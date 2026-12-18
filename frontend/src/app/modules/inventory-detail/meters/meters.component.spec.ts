@@ -1,9 +1,11 @@
+import type { Provider } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import type { ParamMap } from '@angular/router'
 import { ActivatedRoute, convertToParamMap } from '@angular/router'
 import { TranslocoService } from '@jsverse/transloco'
 import { NEVER, of, Subject } from 'rxjs'
+import type { InventoryGroup, Meter } from '@seed/api'
 import { CycleService, DatasetService, GroupsService, InventoryService, MeterService, OrganizationService, UserService } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import type { ViewResponse } from 'app/modules/inventory/inventory.types'
@@ -14,7 +16,7 @@ describe('MetersComponent', () => {
   let listForInventory: ReturnType<typeof vi.fn>
   let paramMap$: Subject<ParamMap>
 
-  const createComponent = () => {
+  const createComponent = (overrides: Provider[] = []) => {
     TestBed.configureTestingModule({
       providers: [
         { provide: ActivatedRoute, useValue: { parent: { paramMap: paramMap$ } } },
@@ -28,6 +30,7 @@ describe('MetersComponent', () => {
         { provide: OrganizationService, useValue: { getViewDisplayField: () => NEVER } },
         { provide: TranslocoService, useValue: { translate: (key: string) => key } },
         { provide: UserService, useValue: { currentOrganizationId$: of(1) } },
+        ...overrides,
       ],
     })
     return TestBed.runInInjectionContext(() => new MetersComponent())
@@ -66,6 +69,26 @@ describe('MetersComponent', () => {
     expect(getView).toHaveBeenNthCalledWith(2, 1, 8, 'properties')
     expect(listForInventory).toHaveBeenCalledExactlyOnceWith(1, [43], 'properties')
     expect(component.view.property.id).toBe(43)
+    component.ngOnDestroy()
+  })
+
+  it('rebuilds the meter grid when the groups arrive after the meters', () => {
+    getView.mockReturnValue(of(view(42)))
+    const groups$ = new Subject<InventoryGroup[]>()
+    const meters$ = new Subject<Meter[]>()
+    const component = createComponent([
+      { provide: GroupsService, useValue: { groups$, listForInventory } },
+      { provide: MeterService, useValue: { list: vi.fn(), listReadings: vi.fn(), meters$, meterReadings$: NEVER } },
+    ])
+
+    component.ngOnInit()
+    paramMap$.next(convertToParamMap({ id: '7' }))
+    meters$.next([{ id: 1, config: { direction: 'Imported', service_id: 5 } } as unknown as Meter])
+    expect(component.meterData[0].service).toBeFalsy()
+
+    groups$.next([{ id: 3, systems: [{ services: [{ id: 5, name: 'Heating' }] }] } as unknown as InventoryGroup])
+
+    expect(component.meterData[0].service).toBe('Heating')
     component.ngOnDestroy()
   })
 })

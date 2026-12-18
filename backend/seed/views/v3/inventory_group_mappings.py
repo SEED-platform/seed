@@ -207,8 +207,10 @@ class InventoryGroupMappingViewSet(viewsets.ViewSet):
         organization = request.query_params.get("organization_id")
         error = None
 
-        if inventory_type not in self.inventory_models or not all(
-            self.is_id_list(ids) for ids in (add_group_ids, remove_group_ids, view_ids)
+        if (
+            not isinstance(inventory_type, str)
+            or inventory_type not in self.inventory_models
+            or not all(self.is_id_list(ids) for ids in (add_group_ids, remove_group_ids, view_ids))
         ):
             error = self.errors["invalid_input"]
         elif not set(add_group_ids).isdisjoint(remove_group_ids):

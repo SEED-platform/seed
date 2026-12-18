@@ -201,6 +201,8 @@ class InventoryGroupViewTests(AccessLevelBaseTestCase):
             {**valid, "inventory_ids": self.view3.id},
             {**valid, "inventory_ids": ["abc"]},
             {**valid, "inventory_type": "taxlot"},
+            {**valid, "inventory_type": []},
+            {**valid, "inventory_type": {}},
             {**valid, "add_group_ids": [], "remove_group_ids": [self.property_group.id], "inventory_type": None},
             {**valid, "add_group_ids": self.property_group.id},
             {**valid, "remove_group_ids": {"id": self.property_group.id}},

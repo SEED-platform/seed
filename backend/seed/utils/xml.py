@@ -110,8 +110,8 @@ def _central_directory_size(file):
     returns the largest size that any of them would use.
     """
     try:
-        file.seek(0, os.SEEK_END)
-        tail_start = max(file.tell() - 0xFFFF - _END_RECORD.size, 0)
+        file_size = file.seek(0, os.SEEK_END)
+        tail_start = max(file_size - 0xFFFF - _END_RECORD.size, 0)
         file.seek(tail_start)
         tail = file.read()
         start = len(tail) - _END_RECORD.size
@@ -132,7 +132,8 @@ def _central_directory_size(file):
             return size
         sizes = [size, 0]
         for i, position in enumerate((locator_position - _ZIP64_END_RECORD.size, record_position)):
-            if position >= 0:
+            # a position past the end can't hold a record, and seeking to some of them raises OverflowError
+            if 0 <= position <= file_size - _ZIP64_END_RECORD.size:
                 file.seek(position)
                 record = file.read(_ZIP64_END_RECORD.size)
                 if len(record) == _ZIP64_END_RECORD.size and record.startswith(b"PK\x06\x06"):

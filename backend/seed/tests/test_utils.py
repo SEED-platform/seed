@@ -270,3 +270,12 @@ class TestXMLUtils(SimpleTestCase):
             data = with_locator(record if with_record else None)
             with self.subTest(with_record=with_record), pytest.raises(zipfile.BadZipFile, match="list of files is larger"):
                 open_zip(data)
+
+    def test_open_zip_rejects_a_zip64_locator_that_points_past_the_end(self):
+        data = self.zip_bytes(1)
+        end_record = data.rfind(b"PK\x05\x06")
+        for record_position in (len(data), 2**63, 2**64 - 1):
+            locator = struct.pack("<4sLQL", b"PK\x06\x07", 0, record_position, 1)
+            forged = BytesIO(data[:end_record] + locator + data[end_record:])
+            with self.subTest(record_position=record_position), pytest.raises(zipfile.BadZipFile):
+                open_zip(forged)

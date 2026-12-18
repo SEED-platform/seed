@@ -140,6 +140,8 @@ export class MetersComponent implements OnDestroy, OnInit {
             .flat()
             .map((sys) => sys.services || [])
             .flat()
+          // the meters can arrive first, and their grid shows the service names and the Edit button
+          if (this.meters) this.setMeterGrid()
         }),
       )
       .subscribe()
