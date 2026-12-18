@@ -10,21 +10,6 @@ import { AgentChatComponent } from '@seed/components'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentPanelComponent } from './agent-panel.component'
 
-// The keys with a parameter, which the testing module shows as they are unless they are translated
-const INTERPOLATED_KEYS = [
-  '{{field}} by access level',
-  'Inconsistencies in {{field}}',
-  '{{count}} of {{total}} properties counted',
-  'By {{level}}',
-  '{{count}} more not shown',
-  '{{count}} properties are assigned above {{level}}, so they are not in this table',
-  'No inconsistencies were found among {{count}} distinct values',
-  '{{count}} properties',
-  'and {{count}} more',
-  '{{count}} more sets not shown',
-  '{{count}} properties have no value',
-]
-
 const result: AgentResult = {
   cycle_id: 5,
   count: 12,
@@ -65,11 +50,7 @@ describe('AgentPanelComponent', () => {
       imports: [
         AgentPanelComponent,
         MatIconTestingModule,
-        getTranslocoTestingModule({
-          ...Object.fromEntries(INTERPOLATED_KEYS.map((key) => [key, key])),
-          '{{count}} of {{total}} properties match': '{{count}} of {{total}} properties match',
-          Close: 'Close',
-        }),
+        getTranslocoTestingModule(),
       ],
       providers: [{ provide: AgentService, useValue: agentService }],
     }).compileComponents()
@@ -300,6 +281,15 @@ describe('AgentPanelComponent', () => {
       expect(text()).toContain('2 more sets not shown')
       expect(text()).toContain('1 properties have no value')
       expect(text()).toContain('The model could not compare what the values mean.')
+    })
+
+    it.each([
+      ['a breakdown', breakdown],
+      ['inconsistencies', inconsistencies],
+    ])('shows no placeholders for %s, even for text a language has no translation for', (_name, report) => {
+      askForReport(report)
+
+      expect(text()).not.toContain('{{')
     })
 
     it('says when no values are written differently', () => {
