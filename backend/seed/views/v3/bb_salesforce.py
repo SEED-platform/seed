@@ -80,8 +80,15 @@ def _get_redirect_uri():
 
 
 def _get_pkce(bb_salesforce_config):
-    response = requests.get(f"{bb_salesforce_config.salesforce_url}/oauth2/pkce/generator", allow_redirects=False, timeout=10)
-    return response.json()["code_verifier"], response.json()["code_challenge"]
+    """Return a (code_verifier, code_challenge) pair from the Salesforce PKCE generator, or None if it fails"""
+    try:
+        response = requests.get(f"{bb_salesforce_config.salesforce_url}/oauth2/pkce/generator", allow_redirects=False, timeout=10)
+        response.raise_for_status()
+        pkce = response.json()
+        return pkce["code_verifier"], pkce["code_challenge"]
+    except (requests.RequestException, ValueError, KeyError, TypeError) as e:
+        logger.warning(f"Could not get a PKCE pair from the BB Salesforce PKCE generator: {type(e).__name__}")
+        return None
 
 
 def _status_response(**fields):
@@ -115,7 +122,13 @@ class BBSalesforceViewSet(viewsets.ViewSet, OrgMixin):
 
         org_id = get_org_id(request)
 
-        code_verifier, code_challenge = _get_pkce(bb_salesforce_config)
+        pkce = _get_pkce(bb_salesforce_config)
+        if pkce is None:
+            return JsonResponse(
+                {"status": "error", "response": "Could not reach Salesforce. Double check the Salesforce login URL."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        code_verifier, code_challenge = pkce
         set_cache_raw(f"code_verifier_{org_id}", code_verifier)
 
         redirect_uri = _get_redirect_uri()  # Get the redirect URI dynamically

@@ -207,6 +207,10 @@ class SEEDOrgPermissions(BasePermission):
         if getattr(view, "swagger_fake_view", False) is True:
             return True
 
+        # Authorize before calling get_queryset, which can have side effects (e.g., creating data quality checks)
+        if not (request.user and (is_authenticated(request.user) or not self.authenticated_users_only) and self.has_perm(request)):
+            return False
+
         # Workaround to ensure this is not applied to the root view when using DefaultRouter.
         value_error = False
         try:
@@ -225,7 +229,7 @@ class SEEDOrgPermissions(BasePermission):
                 f"Cannot apply {view.__class__} on a view that does not set `.queryset` or have a `.get_queryset()` method."
             )
 
-        return request.user and (is_authenticated(request.user) or not self.authenticated_users_only) and self.has_perm(request)
+        return True
 
 
 class SEEDPublicPermissions(SEEDOrgPermissions):

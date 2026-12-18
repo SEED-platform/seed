@@ -140,6 +140,30 @@ class GetDatasetsViewsTests(TestCase):
         self.assertEqual("success", response.json()["status"])
         self.assertTrue(ImportRecord.objects.filter(pk=import_record.pk, name="new").exists())
 
+    def test_create_and_update_dataset_require_a_name(self):
+        import_record = ImportRecord.objects.create(
+            owner=self.user, access_level_instance=self.org.root, super_organization=self.org, name="old"
+        )
+        org_params = f"?organization_id={self.org.pk}"
+        create_url = reverse_lazy("api:v3:datasets-list") + org_params
+        update_url = reverse_lazy("api:v3:datasets-detail", args=[import_record.pk]) + org_params
+        bad_names = [None, "", "   ", 5, "x" * 256]
+
+        for body in [{}, ["name"], *({"name": name} for name in bad_names)]:
+            with self.subTest(body=body):
+                response = self.client.post(create_url, data=json.dumps(body), content_type="application/json")
+                self.assertEqual(400, response.status_code)
+                self.assertEqual("error", response.json()["status"])
+        self.assertEqual(1, ImportRecord.objects.filter(super_organization=self.org).count())
+
+        for body in [{}, ["dataset"], *({"dataset": name} for name in bad_names)]:
+            with self.subTest(body=body):
+                response = self.client.put(update_url, data=json.dumps(body), content_type="application/json")
+                self.assertEqual(400, response.status_code)
+                self.assertEqual("error", response.json()["status"])
+        import_record.refresh_from_db()
+        self.assertEqual("old", import_record.name)
+
 
 class DatasetPermissionsTests(AccessLevelBaseTestCase):
     def setUp(self):
@@ -165,7 +189,7 @@ class DatasetPermissionsTests(AccessLevelBaseTestCase):
 
     def test_dataset_update(self):
         url = reverse_lazy("api:v3:datasets-detail", args=[self.root_import_record.pk]) + f"?organization_id={self.org.id}"
-        params = json.dumps({"dataset": None})
+        params = json.dumps({"dataset": "new name"})
 
         self.login_as_child_member()
         resp = self.client.put(url, params, content_type="application/json")

@@ -12,6 +12,7 @@ from django.db.models.aggregates import Count
 from seed.lib.progress_data.progress_data import ProgressData
 from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import Column, Cycle, Property, PropertyState, PropertyView, TaxLot, TaxLotState, TaxLotView
+from seed.utils.cache import set_cache_raw
 from seed.utils.merge import merge_states_with_views
 from seed.utils.properties import properties_across_cycles
 from seed.utils.taxlots import taxlots_across_cycles
@@ -303,7 +304,6 @@ def match_merge_link(state, highest_ali, cycle, matching_criteria_column_names=N
     return merge_count, link_count, view
 
 
-@shared_task(serializer="pickle", ignore_result=True)
 def whole_org_match_merge_link(org_id, state_class_name, proposed_columns=None):
     """
     For a given organization, run a match merge round for each cycle in
@@ -479,6 +479,17 @@ def whole_org_match_merge_link(org_id, state_class_name, proposed_columns=None):
             transaction.set_rollback(True)
 
     return summary
+
+
+@shared_task(ignore_result=True)
+def whole_org_match_merge_link_task(org_id, state_class_name, proposed_columns, result_key, progress_key):
+    """Run `whole_org_match_merge_link` in the background and cache its summary for the result endpoint
+
+    The summary is cached here, in the worker, because a preview's summary can hold dates, which the JSON task
+    serializer can't encode. It's written before the progress finishes, since clients fetch it as soon as it does.
+    """
+    set_cache_raw(result_key, whole_org_match_merge_link(org_id, state_class_name, proposed_columns))
+    ProgressData.from_key(progress_key).finish_with_success()
 
 
 def update_sub_progress_total(total, sub_progress_key=None, finish=False):

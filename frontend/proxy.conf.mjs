@@ -45,7 +45,7 @@ export default {
     secure: false,
   },
   // The legacy UI, and the account pages that Django renders
-  '^/(account|account_activation_sent|accounts|activate|app|documentation|password_change|switch-ui)/': {
+  '^/(account|account_activation_sent|accounts|activate|app|documentation|switch-ui)/': {
     target,
     changeOrigin: true,
     logLevel: 'debug',

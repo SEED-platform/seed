@@ -62,9 +62,9 @@ class BuildingFileViewSet(SEEDOrgReadOnlyModelViewSet):
             AutoSchemaHelper.query_integer_field("cycle_id", required=True, description="Cycle to upload to"),
         ],
         request=AutoSchemaHelper.multipart_body(
-            {"file": "file", "file_type": BuildingFile.BUILDING_FILE_TYPES},
-            required=["file"],
-            description='- file: XML file (or a .zip of XML files) to upload\n- file_type: Defaults to "Unknown"',
+            {"file": "file", "file_type": ((BuildingFile.BUILDINGSYNC, "BuildingSync"), (BuildingFile.HPXML, "HPXML"))},
+            required=["file", "file_type"],
+            description="- file: XML file (or a .zip of XML files) to upload\n- file_type: Type of the file(s)",
         ),
         responses={
             200: AutoSchemaHelper.schema_factory(
@@ -93,7 +93,13 @@ class BuildingFileViewSet(SEEDOrgReadOnlyModelViewSet):
             return JsonResponse({"success": False, "message": "Must pass file in as a Multipart/Form post"})
 
         the_file = request.data["file"]
-        file_type = BuildingFile.str_to_file_type(request.data.get("file_type", "Unknown"))
+        # reject unprocessable types before the file is stored
+        file_type = BuildingFile.str_to_file_type(request.data.get("file_type"))
+        if file_type not in BuildingFile.BUILDING_FILE_PARSERS:
+            return JsonResponse(
+                {"success": False, "status": "error", "message": {"errors": ["file_type must be BuildingSync or HPXML"], "warnings": []}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         organization_id = self.get_organization(self.request)
         cycle = request.query_params.get("cycle_id", None)
@@ -101,7 +107,10 @@ class BuildingFileViewSet(SEEDOrgReadOnlyModelViewSet):
         if not cycle:
             return JsonResponse({"success": False, "message": "Cycle ID is not defined"})
         else:
-            cycle = Cycle.objects.filter(pk=cycle, organization_id=organization_id).first()
+            try:
+                cycle = Cycle.objects.filter(pk=cycle, organization_id=organization_id).first()
+            except ValueError:
+                return JsonResponse({"success": False, "message": "Cycle ID must be an integer"}, status=status.HTTP_400_BAD_REQUEST)
             if cycle is None:
                 return JsonResponse({"success": False, "message": "Cycle does not exist"}, status=status.HTTP_400_BAD_REQUEST)
 

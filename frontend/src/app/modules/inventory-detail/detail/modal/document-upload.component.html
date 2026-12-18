@@ -20,7 +20,7 @@
         id="file-input"
         #fileInput
         [multiple]="false"
-        [accept]="allowedTypes"
+        [accept]="accept"
         (change)="onSelectFile(fileInput.files)"
         type="file"
       />
@@ -33,6 +33,10 @@
         {{ file?.name ?? t('No file selected') }}
       </div>
     </div>
+
+    @if (invalidFile) {
+      <div class="mt-2 text-sm text-warn" role="alert">{{ t('INVALID_DOC_FILE_EXTENSION_ALERT') }}</div>
+    }
   </div>
 
   <div class="flex justify-end">

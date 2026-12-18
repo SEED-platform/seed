@@ -107,3 +107,27 @@ describe('AdminComponent deletions', () => {
     expect(snackBar.success).not.toHaveBeenCalled()
   })
 })
+
+describe('AdminComponent create user form', () => {
+  it('limits first and last names to the 30 characters the server stores', () => {
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [
+        { provide: ConfirmationService, useValue: {} },
+        { provide: MatDialog, useValue: {} },
+        { provide: OrganizationService, useValue: {} },
+        { provide: ProgressService, useValue: {} },
+        { provide: SnackBarService, useValue: {} },
+        { provide: UserService, useValue: {} },
+      ],
+    })
+    const { createUserForm } = TestBed.runInInjectionContext(() => new AdminComponent())
+
+    for (const name of ['firstName', 'lastName'] as const) {
+      createUserForm.controls[name].setValue('x'.repeat(30))
+      expect(createUserForm.controls[name].valid).toBe(true)
+      createUserForm.controls[name].setValue('x'.repeat(31))
+      expect(createUserForm.controls[name].valid).toBe(false)
+    }
+  })
+})

@@ -8,6 +8,8 @@ the zip archives of XML files that users upload.
 """
 
 import contextlib
+import os
+import struct
 import zipfile
 import zlib
 from types import SimpleNamespace
@@ -92,12 +94,72 @@ def parse_untrusted_xml(source, parser, error):
         raise error(str(e)) from e
 
 
+# the end of central directory record, and the ZIP64 locator and record that precede it in larger archives
+_END_RECORD = struct.Struct("<4s4H2LH")
+_ZIP64_LOCATOR = struct.Struct("<4sLQL")
+_ZIP64_END_RECORD = struct.Struct("<4sQ2H2L4Q")
+
+
+def _central_directory_size(file):
+    """Return the size of the central directory that ZipFile would read, or 0 if there's no end record
+
+    This finds the end records as ZipFile does: the end of central directory record at the end of the file, or else
+    the last one in the last 64 KB (the most that a comment can take). If a ZIP64 locator precedes it, the newest
+    patch releases of Python use the size in the ZIP64 end record where the locator points, or else just before the
+    locator, while older ones use the record just before the locator, or else the end record's own size. So this
+    returns the largest size that any of them would use.
+    """
+    try:
+        file_size = file.seek(0, os.SEEK_END)
+        tail_start = max(file_size - 0xFFFF - _END_RECORD.size, 0)
+        file.seek(tail_start)
+        tail = file.read()
+        start = len(tail) - _END_RECORD.size
+        if start < 0:
+            return 0
+        if not (tail.startswith(b"PK\x05\x06", start) and tail.endswith(b"\0\0")):
+            # ZipFile takes the last signature anywhere in the tail, and can't read one too close to the end
+            start = tail.rfind(b"PK\x05\x06")
+            if not 0 <= start <= len(tail) - _END_RECORD.size:
+                return 0
+        size = _END_RECORD.unpack_from(tail, start)[5]
+        locator_position = tail_start + start - _ZIP64_LOCATOR.size
+        if locator_position < 0:
+            return size
+        file.seek(locator_position)
+        signature, _, record_position, _ = _ZIP64_LOCATOR.unpack(file.read(_ZIP64_LOCATOR.size))
+        if signature != b"PK\x06\x07":
+            return size
+        sizes = [size, 0]
+        for i, position in enumerate((locator_position - _ZIP64_END_RECORD.size, record_position)):
+            # a position past the end can't hold a record, and seeking to some of them raises OverflowError
+            if 0 <= position <= file_size - _ZIP64_END_RECORD.size:
+                file.seek(position)
+                record = file.read(_ZIP64_END_RECORD.size)
+                if len(record) == _ZIP64_END_RECORD.size and record.startswith(b"PK\x06\x06"):
+                    sizes[i] = _ZIP64_END_RECORD.unpack(record)[8]
+        return max(sizes)
+    except OSError:
+        return 0
+
+
 def open_zip(file):
-    """Open a zip archive, raising BadZipFile for any that zipfile can't read
+    """Open a zip archive, raising BadZipFile for any that zipfile can't read or whose list of files is too large
+
+    ZipFile reads every entry of the central directory (the archive's list of files) when it opens, before
+    zip_xml_members can check any limit, and an upload's worth of tiny entries takes hundreds of MB. So this checks the
+    central directory's size first, allowing 2 KB for each XML file that zip_xml_members accepts, with room for long
+    names, __MACOSX copies, and other files. ZipFile ignores the number of entries that the end record declares, so
+    that isn't checked.
 
     zipfile raises UnicodeDecodeError for a name marked as UTF-8 that isn't, and NotImplementedError for a zip version
     it doesn't support.
+
+    :param file: a seekable binary file object
     """
+    max_size = settings.ZIP_UPLOAD_MAX_MEMBERS * 2048
+    if _central_directory_size(file) > max_size:
+        raise zipfile.BadZipFile(f"The archive's list of files is larger than {_size(max_size)}")
     try:
         return zipfile.ZipFile(file)
     except (UnicodeDecodeError, NotImplementedError) as e:

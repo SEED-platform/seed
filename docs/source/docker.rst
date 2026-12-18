@@ -109,10 +109,12 @@ Ubuntu Server (a currently supported LTS release) on an m7i.2xlarge for a produc
   the stored credentials as described in `Changing the Secret Key`_ (the old key is the one in your previous
   ``docker-compose.yml``), and review the superusers and API keys.
 
-* **Redis:** ``docker-compose.yml`` doesn't publish Redis, so a password matters most for a shared or external Redis
-  (``REDIS_HOST``). To set one, add the same password to db-redis and to the web and Celery containers, and restart
-  all three together. Set ``REDIS_PASSWORD`` to the password as is: SEED URL-encodes it, so remove any percent-encoding
-  added for earlier versions.
+* **Redis:** SEED's cache and its Celery broker share one Redis database, and the cache stores values with pickle, so
+  anyone who can write to Redis can run code in SEED's web and Celery processes. Keep Redis on a private network.
+  ``docker-compose.yml`` doesn't publish Redis, so a password matters most for a shared or external Redis
+  (``REDIS_HOST``), which should also use TLS. To set one, add the same password to db-redis and to the web and Celery
+  containers, and restart all three together. Set ``REDIS_PASSWORD`` to the password as is: SEED URL-encodes it, so
+  remove any percent-encoding added for earlier versions.
 
 .. code-block:: yaml
 

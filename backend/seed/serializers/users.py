@@ -3,6 +3,9 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
+from django.utils.translation import gettext_lazy as _
 from django_otp.plugins.otp_email.models import EmailDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework import serializers
@@ -59,3 +62,16 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             "last_name": {"required": True},
             "email": {"required": True, "allow_blank": False},
         }
+
+
+class UserCreateSerializer(UserUpdateSerializer):
+    # Existing accounts can have addresses that EmailValidator rejects, e.g., with single-label domains
+    email = serializers.CharField(label=_("email address").capitalize(), max_length=254)
+
+    def validate_email(self, value):
+        if not User.objects.filter(username=value.lower()).exists():
+            try:
+                validate_email(value)
+            except DjangoValidationError as e:
+                raise serializers.ValidationError(e.messages) from e
+        return value

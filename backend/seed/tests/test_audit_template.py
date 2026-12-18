@@ -299,13 +299,29 @@ class AuditTemplateAccessLevelTests(AccessLevelBaseTestCase):
 
         # a property outside of the user's access level instance subtree is not found
         response = self.client.get(url, {"organization_id": self.org.id, "view_id": self.root_view.id})
-        assert response.status_code == 400
+        assert response.status_code == 404
         assert response.json()["success"] is False
 
         self.login_as_root_member()
         response = self.client.get(url, {"organization_id": self.org.id, "view_id": self.root_view.id})
         assert response.status_code == 200
         assert mock_export.call_count == 2
+
+    @mock.patch("seed.views.v3.audit_template.AuditTemplate.export_to_audit_template", return_value=("<xml/>", []))
+    def test_export_buildingsync_at_file_rejects_missing_or_malformed_view_id(self, mock_export):
+        url = reverse("api:v3:audit_template-export-buildingsync-at-file")
+        self.login_as_root_member()
+
+        for params in ({}, {"view_id": ""}, {"view_id": "abc"}):
+            with self.subTest(params=params):
+                response = self.client.get(url, {"organization_id": self.org.id, **params})
+                assert response.status_code == 400
+                assert response.json() == {"success": False, "message": "Query param `view_id` is either missing or invalid"}
+
+        response = self.client.get(url, {"organization_id": self.org.id, "view_id": 999999999})
+        assert response.status_code == 404
+        assert response.json() == {"success": False, "message": "Cannot match a PropertyView with pk=999999999"}
+        mock_export.assert_not_called()
 
     @mock.patch(
         "seed.views.v3.audit_template.AuditTemplate.batch_export_to_audit_template", return_value=({"progress_key": "fake key"}, [])

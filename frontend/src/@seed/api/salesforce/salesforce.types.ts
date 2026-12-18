@@ -57,11 +57,6 @@ export type BbSalesforceConfig = {
   client_secret: string;
 }
 
-export type BbSalesforceConfigResponse = {
-  status: string;
-  bb_salesforce_config: BbSalesforceConfig;
-}
-
 export type BbSalesforceConfigsResponse = {
   status: string;
   bb_salesforce_configs: BbSalesforceConfig;

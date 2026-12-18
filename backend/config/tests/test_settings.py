@@ -14,8 +14,10 @@ from unittest import mock
 
 from django.conf import settings
 from django.test import SimpleTestCase
+from kombu.serialization import prepare_accept_content
 
 from config.settings import common
+from seed import celery_app
 
 # Variables these tests set, so the ones of the environment running the tests don't leak in
 SETTINGS_VARIABLES = {
@@ -136,3 +138,15 @@ class TestSettingsTests(SimpleTestCase):
     def test_media_root_is_temporary(self):
         # Files that tests upload don't go into backend/media
         self.assertFalse(Path(settings.MEDIA_ROOT).resolve().is_relative_to(Path(settings.BASE_DIR).resolve()))
+
+
+class CelerySerializerTests(SimpleTestCase):
+    def test_celery_accepts_and_sends_only_json(self):
+        # Eager tests encode task arguments but accept any content type, so only this catches a task that workers would drop
+        celery_app.loader.import_default_modules()
+        self.assertEqual(prepare_accept_content(celery_app.conf.accept_content), {"application/json"})
+        # Result backends fall back to accept_content only when result_accept_content is unset
+        result_accept_content = celery_app.conf.result_accept_content or celery_app.conf.accept_content
+        self.assertEqual(prepare_accept_content(result_accept_content), {"application/json"})
+        self.assertEqual(celery_app.conf.result_serializer, "seed_json")
+        self.assertEqual([name for name, task in celery_app.tasks.items() if task.serializer != "seed_json"], [])

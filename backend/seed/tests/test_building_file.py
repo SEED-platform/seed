@@ -3,10 +3,12 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import os
+import tempfile
 from os import path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from config.settings.common import BASE_DIR
@@ -35,6 +37,14 @@ class TestBuildingFiles(TestCase):
         self.assertEqual(BuildingFile.str_to_file_type("BUILDINGSYNC"), 1)
         self.assertEqual(BuildingFile.str_to_file_type("Unknown"), 0)
         self.assertEqual(BuildingFile.str_to_file_type("hpxml"), 3)
+
+    def test_file_type_lookup_rejects_unknown_types(self):
+        self.assertEqual(BuildingFile.str_to_file_type(0), 0)
+        self.assertEqual(BuildingFile.str_to_file_type("0"), 0)
+        self.assertEqual(BuildingFile.str_to_file_type(3), 3)
+        for file_type in ("2", "99", "-1", 2, "html", "1.5", [1]):
+            with self.subTest(file_type=file_type):
+                self.assertIsNone(BuildingFile.str_to_file_type(file_type))
 
     def test_buildingsync_constructor(self):
         filename = path.join(BASE_DIR, "seed", "building_sync", "tests", "data", "ex_1.xml")
@@ -420,3 +430,25 @@ class TestBuildingFilesPermission(AccessLevelBaseTestCase):
         assert response.status_code == 400
         assert response.json() == {"success": False, "message": "Cycle does not exist"}
         assert not other_cycle.propertyview_set.exists()
+
+    def test_create_rejects_bad_file_type_or_cycle_before_storing_the_file(self):
+        url = reverse("api:v3:building_files-list") + f"?organization_id={self.org.id}"
+        files_before = BuildingFile.objects.count()
+        self.login_as_root_member()
+
+        with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
+            for file_type in (None, "", "Unknown", "0", "2", "99", "html"):
+                with self.subTest(file_type=file_type), open(self.filename, "rb") as f:
+                    data = {"file": f} if file_type is None else {"file": f, "file_type": file_type}
+                    response = self.client.post(url + f"&cycle_id={self.cycle.id}", data)
+                    assert response.status_code == 400
+                    assert response.json()["message"] == {"errors": ["file_type must be BuildingSync or HPXML"], "warnings": []}
+
+            with open(self.filename, "rb") as f:
+                response = self.client.post(url + "&cycle_id=abc", {"file": f, "file_type": "BuildingSync"})
+            assert response.status_code == 400
+            assert response.json() == {"success": False, "message": "Cycle ID must be an integer"}
+
+            # nothing was stored
+            assert BuildingFile.objects.count() == files_before
+            assert not any(files for _, _, files in os.walk(media_root))

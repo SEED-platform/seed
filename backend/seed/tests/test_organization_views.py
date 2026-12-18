@@ -5,7 +5,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from io import BytesIO
 from unittest import mock
 
@@ -751,3 +751,103 @@ class TestOrganizationPreviewViews(DataMappingBaseTestCase):
 
         # Check that preview shows links would be created
         self.assertEqual(summary[str(self.cycle_1.id)][0]["id"], summary[str(self.cycle_2.id)][0]["id"])
+
+    def test_whole_org_match_merge_link_preview_endpoint_requires_a_column(self):
+        # Two views that the organization's matching criteria would merge
+        view_factory = FakePropertyViewFactory(organization=self.org, user=self.user, cycle=self.cycle_1)
+        views = [view_factory.get_property_view(pm_property_id="12345", custom_id_1="A1") for _ in range(2)]
+
+        # Removing every criterion leaves nothing to preview, rather than running (and committing) a real match-merge-link
+        url = reverse("api:v3:organizations-match-merge-link-preview", args=[self.org.id])
+        post_params = json.dumps({"inventory_type": "properties", "add": [], "remove": ["pm_property_id", "custom_id_1"]})
+        raw_result = self.client.post(url, post_params, content_type="application/json")
+        self.assertEqual(400, raw_result.status_code)
+        self.assertEqual({"status": "error", "message": "There must be at least one matching criteria column."}, raw_result.json())
+        self.assertEqual(2, PropertyView.objects.filter(pk__in=[view.pk for view in views]).count())
+
+    def test_whole_org_match_merge_link_preview_endpoint_caches_dates(self):
+        # A preview's summary has dates, which the JSON task serializer can't encode, so the task caches it in the worker
+        for import_file, pm_property_id in [(self.import_file_1, "1st Non-Match Set"), (self.import_file_2, "2nd Non-Match Set")]:
+            self.property_state_factory.get_property_state(
+                pm_property_id=pm_property_id,
+                property_name="Match Set",
+                year_ending=date(2020, 12, 31),
+                import_file_id=import_file.id,
+                data_state=DATA_STATE_MAPPING,
+                no_default_data=False,
+                raw_access_level_instance_id=self.org.root.id,
+            )
+            import_file.mapping_done = True
+            import_file.save()
+            geocode_and_match_buildings_task(import_file.id)
+
+        url = reverse("api:v3:organizations-match-merge-link-preview", args=[self.org.id])
+        post_params = json.dumps({"inventory_type": "properties", "add": ["property_name"], "remove": ["pm_property_id"]})
+        raw_result = self.client.post(url, post_params, content_type="application/json")
+        self.assertEqual(200, raw_result.status_code)
+
+        progress_data = ProgressData.from_key(raw_result.json()["progress_key"])
+        self.assertEqual("success", progress_data.data["status"])
+        identifier = progress_data.data["unique_id"]
+        raw_summary = get_cache_raw(f"org_match_merge_link_result__{self.org.id}__{identifier}")
+        self.assertIn(date(2020, 12, 31), raw_summary[self.cycle_1.id][0].values())
+
+        result_url = reverse("api:v3:organizations-match-merge-link-result", args=[self.org.id])
+        summary = self.client.get(result_url, {"match_merge_link_id": identifier}).json()
+        self.assertIn("2020-12-31", summary[str(self.cycle_1.id)][0].values())
+
+
+class TestOrganizationCreateValidation(AccessLevelBaseTestCase):
+    def test_create_requires_organization_name(self):
+        url = reverse("api:v3:organizations-list")
+        self.login_as_root_member()
+        own_id = self.root_member_user.id
+        for body, message in [
+            ({"user_id": own_id}, "organization_name: This field is required."),
+            ({"user_id": own_id, "organization_name": ""}, "organization_name: This field may not be blank."),
+            ({"user_id": own_id, "organization_name": "x" * 101}, "organization_name: Ensure this field has no more than 100 characters."),
+            ({"organization_name": "New Org"}, "user_id: This field is required."),
+            ([own_id, "New Org"], "Invalid data. Expected a dictionary, but got list."),
+        ]:
+            resp = self.client.post(url, json.dumps(body), content_type="application/json")
+            self.assertEqual(400, resp.status_code, body)
+            self.assertEqual({"status": "error", "message": message}, resp.json())
+        self.assertFalse(Organization.objects.filter(users=self.root_member_user).exclude(pk=self.org.pk).exists())
+
+        # Users still can't create organizations for others
+        resp = self.client.post(
+            url, json.dumps({"user_id": self.superuser.id, "organization_name": "New Org"}), content_type="application/json"
+        )
+        self.assertEqual(403, resp.status_code)
+
+        resp = self.client.post(url, json.dumps({"user_id": str(own_id), "organization_name": "New Org"}), content_type="application/json")
+        self.assertEqual(200, resp.status_code)
+        self.assertEqual("New Org", Organization.objects.get(pk=resp.json()["organization"]["id"]).name)
+
+    def test_create_requires_integer_user_id_for_superusers(self):
+        url = reverse("api:v3:organizations-list")
+        for body, message in [
+            ({"organization_name": "New Org"}, "user_id: This field is required."),
+            ({"user_id": "abc", "organization_name": "New Org"}, "user_id: A valid integer is required."),
+        ]:
+            resp = self.client.post(url, json.dumps(body), content_type="application/json")
+            self.assertEqual(400, resp.status_code, body)
+            self.assertEqual({"status": "error", "message": message}, resp.json())
+        self.assertFalse(Organization.objects.filter(name="New Org").exists())
+
+
+class TestSubOrganizationValidation(AccessLevelBaseTestCase):
+    def test_sub_org_requires_name_and_owner_email(self):
+        url = reverse("api:v3:organizations-sub-org", args=[self.org.pk])
+        email = self.root_member_user.username
+        self.login_as_root_owner()
+        for body, message in [
+            ({"sub_org_owner_email": email}, "sub_org_name: This field is required."),
+            ({"sub_org_name": "child org"}, "sub_org_owner_email: This field is required."),
+            ({"sub_org_name": "child org", "sub_org_owner_email": [email]}, "sub_org_owner_email: Not a valid string."),
+            ({"sub_org_name": "x" * 101, "sub_org_owner_email": email}, "sub_org_name: Ensure this field has no more than 100 characters."),
+        ]:
+            resp = self.client.post(url, json.dumps(body), content_type="application/json")
+            self.assertEqual(400, resp.status_code, body)
+            self.assertEqual({"status": "error", "message": message}, resp.json())
+        self.assertFalse(Organization.objects.filter(parent_org=self.org).exists())

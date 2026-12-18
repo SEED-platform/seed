@@ -64,23 +64,16 @@ class BuildingFile(models.Model):
         convert an integer or string of the file_type to the integer that will be saved
 
         :param file_type: integer or string, file type name
-        :return: integer, enum integer
+        :return: integer, enum integer, or None if it isn't one of BUILDING_FILE_TYPES
         """
-        if not file_type:
+        if file_type is None or file_type == "":
             return None
 
-        # If it is already an integer, then move along.
         try:
-            if int(file_type):
-                return int(file_type)
-        except ValueError:
-            pass
-
-        value = [y[0] for x, y in enumerate(cls.BUILDING_FILE_TYPES) if y[1].lower() == file_type.lower()]
-        if len(value) == 1:
-            return value[0]
-        else:
-            return None
+            value = int(file_type)
+        except (TypeError, ValueError):
+            return next((value for value, name in cls.BUILDING_FILE_TYPES if name.lower() == str(file_type).lower()), None)
+        return value if value in dict(cls.BUILDING_FILE_TYPES) else None
 
     def _create_property_state(self, organization_id, data):
         """given data parsed from a file, it creates the property state
@@ -200,6 +193,9 @@ class BuildingFile(models.Model):
 
         except (ParsingError, HPXMLError) as e:
             return False, None, None, {"errors": [str(e)], "warnings": []}
+        except (ValueError, TypeError) as e:
+            # a mapping formatter (e.g., to_int or to_float) could not convert an element's value
+            return False, None, None, {"errors": [f"Invalid value in the file: {e}"], "warnings": []}
 
         if len(messages["errors"]) > 0 or not data:
             return False, None, None, messages

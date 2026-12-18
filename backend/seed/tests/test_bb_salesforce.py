@@ -3,6 +3,7 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from typing import Any
 from unittest.mock import patch
 from urllib.parse import quote_plus
 
@@ -548,3 +549,30 @@ class BBSalesforceViewSetTests(AccessLevelBaseTestCase):
         assert response.status_code == 200
         assert get_cache_raw(f"access_token_{self.org.id}") is None
         assert get_cache_raw(f"access_token_{other_org.id}") == "other access token"
+
+    @responses.activate
+    def test_login_url_pkce_generator_failure(self):
+        # Set Up
+        pkce_url = f"{self.salesforce_url}/oauth2/pkce/generator"
+        url = reverse_lazy("api:v3:bb_salesforce-login-url") + "?organization_id=" + str(self.org.id)
+        upstream_replies: list[dict[str, Any]] = [
+            {"body": "<html>upstream secret page</html>", "status": 200},
+            {"json": ["upstream", "list"], "status": 200},
+            {"json": {"code_verifier": "missing challenge"}, "status": 200},
+            {"json": {"error": "upstream secret error"}, "status": 500},
+            {"body": requests.ConnectionError("upstream unreachable")},
+        ]
+        for reply in upstream_replies:
+            with self.subTest(reply=reply):
+                responses.upsert(responses.GET, pkce_url, **reply)
+
+                # Action
+                response = self.client.get(url, content_type="application/json")
+
+                # Assertion - a clean error that does not echo the upstream reply
+                assert response.status_code == 502
+                assert response.json() == {
+                    "status": "error",
+                    "response": "Could not reach Salesforce. Double check the Salesforce login URL.",
+                }
+                assert get_cache_raw(f"code_verifier_{self.org.id}") is None

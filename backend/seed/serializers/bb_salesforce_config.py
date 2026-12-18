@@ -26,7 +26,6 @@ class BBSalesforceConfigSerializer(serializers.ModelSerializer):
         if not value:
             return value
         if not is_salesforce_api_url(value):
-            # The Angular app adds line breaks at commas and spaces after colons, so the message has neither
             raise serializers.ValidationError("The Salesforce URL must be an HTTPS address ending in .salesforce.com/services")
         # API paths are appended to it
         return value.rstrip("/")

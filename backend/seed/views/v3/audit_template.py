@@ -179,7 +179,12 @@ class AuditTemplateViewSet(viewsets.ViewSet, OrgMixin):
         Return the BuildingSync XML file that would be sent over to Audit Template.
         Mostly for testing or manual upload.
         """
-        pk = request.GET.get("view_id", None)
+        try:
+            pk = int(request.GET["view_id"])
+        except (KeyError, ValueError):
+            return JsonResponse(
+                {"success": False, "message": "Query param `view_id` is either missing or invalid"}, status=status.HTTP_400_BAD_REQUEST
+            )
         org_id = self.get_organization(self.request)
         access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id)
 
@@ -192,7 +197,7 @@ class AuditTemplateViewSet(viewsets.ViewSet, OrgMixin):
             )
         except PropertyView.DoesNotExist:
             return JsonResponse(
-                {"success": False, "message": f"Cannot match a PropertyView with pk={pk}"}, status=status.HTTP_400_BAD_REQUEST
+                {"success": False, "message": f"Cannot match a PropertyView with pk={pk}"}, status=status.HTTP_404_NOT_FOUND
             )
 
         try:
