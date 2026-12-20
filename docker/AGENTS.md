@@ -28,6 +28,10 @@ docker buildx build --progress=plain --file Dockerfile-dev --target dev --tag se
   `docker/nginx/` together when changing compression or asset delivery.
 - Preserve CSP on HTML responses and the referrer policy needed by
   OpenStreetMap tiles in both UIs.
+- The Angular maps load tiles from OpenStreetMap and from Esri World Imagery
+  (the satellite base map), so both hosts stay in the `img-src` of
+  `nginx/seed-csp.conf`. A new tile source needs its host added there; the map
+  defaults are in [frontend/AGENTS.md](../frontend/AGENTS.md).
 
 Further reference: [container notes](README.md) and
 [Docker setup](../docs/source/setup_docker.rst).

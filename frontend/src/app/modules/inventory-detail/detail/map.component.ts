@@ -1,312 +1,189 @@
-import type { AfterViewInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core'
+import type { AfterViewInit, ElementRef, OnChanges, OnDestroy, SimpleChanges } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, effect, inject, Input, viewChild } from '@angular/core'
 import { TranslocoDirective } from '@jsverse/transloco'
-import { defaults as defaultControls } from 'ol/control'
+import { platformModifierKeyOnly } from 'ol/events/condition'
+import Feature from 'ol/Feature'
 import WKT from 'ol/format/WKT'
-import TileLayer from 'ol/layer/Tile'
+import Point from 'ol/geom/Point'
+import { defaults as defaultInteractions, MouseWheelZoom } from 'ol/interaction'
 import VectorLayer from 'ol/layer/Vector'
 import Map from 'ol/Map'
 import { fromLonLat } from 'ol/proj'
-import Cluster from 'ol/source/Cluster'
-import OSM from 'ol/source/OSM'
 import VectorSource from 'ol/source/Vector'
+import Circle from 'ol/style/Circle'
+import Fill from 'ol/style/Fill'
 import Stroke from 'ol/style/Stroke'
 import Style from 'ol/style/Style'
 import View from 'ol/View'
 import { MaterialImports } from '@seed/materials'
+import type { BaseMapId } from '@seed/services/map'
+import {
+  BASE_MAPS,
+  createBaseMapLayers,
+  geometryLocation,
+  MAP_DATA_PROJECTION,
+  MAP_DEFAULT_CENTER,
+  MAP_DEFAULT_ZOOM,
+  MAP_LOCATION_ZOOM,
+  MAP_MAX_ZOOM,
+  MAP_VIEW_PROJECTION,
+  MapService,
+  stripSrid,
+} from '@seed/services/map'
 import type { InventoryType, State } from 'app/modules/inventory/inventory.types'
 
+// What a feature is, which decides how it is drawn: the outline of the building or lot, the bounding box and the centroid of
+// its UBID, and where it is
+type FeatureKind = 'footprint' | 'boundingBox' | 'centroid' | 'location'
+
+const COLORS = { property: '#185189', taxlot: '#10A0A0', footprint: 'rgb(245 158 11)', footprintFill: 'rgb(245 158 11 / 25%)', halo: '#ffffff' }
+// The closest a map zooms to fit an outline, so a small one is not blown up past what the imagery shows
+const FIT_MAX_ZOOM = 18
+const FIT_PADDING = [24, 24, 24, 24]
+
+/**
+ * A small map of one property or tax lot: where it is, its outline and the bounding box and centroid of its UBID when it has
+ * them, on a map or satellite imagery the user can switch between, zoom and pan. It fills the element it is in. The default
+ * mapping configuration (projections, base maps, zoom) is in `@seed/services/map`.
+ */
 @Component({
   selector: 'seed-inventory-detail-map',
   templateUrl: './map.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
+  host: { class: 'block h-full w-full' },
   imports: [MaterialImports, TranslocoDirective],
 })
-export class MapComponent implements AfterViewInit {
+export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
+  private _baseLayers = createBaseMapLayers()
+  private _mapService = inject(MapService)
+  private _source = new VectorSource<Feature>()
+  // The styles of the kinds of feature, made when first drawn
+  private _styles: Partial<Record<FeatureKind, Style>> = {}
+  private readonly _target = viewChild.required<ElementRef<HTMLElement>>('target')
+
   @Input() state: State
   @Input() type: InventoryType
 
-  baseLayer: TileLayer
-  boundingBox: unknown
-  buildingBBLayer: VectorLayer
-  buildingCentroidLayer: VectorLayer
-  buildingStyle: Style
-  centroid: unknown
-  clusterSource: Cluster
-  geocodedData: State[]
-  geocodedProperties: State[]
-  geocodedTaxLots: State[]
-  layers: Record<string, { zIndex: number; visible: number }>
+  readonly baseMap = this._mapService.baseMap
+  readonly baseMaps = BASE_MAPS
+  readonly attribution = computed(() => BASE_MAPS.find(({ id }) => id === this.baseMap()).attribution)
   map: Map
-  taxlotBBLayer: VectorLayer
-  taxlotCentroidLayer: VectorLayer
-  taxlotStyle: Style
-  unGeocodedData: State[]
+
+  constructor() {
+    // The map shows the base map the user chose, and keeps the others' tiles for when they choose again
+    effect(() => {
+      const chosen = this.baseMap()
+      for (const [id, layer] of Object.entries(this._baseLayers)) layer.setVisible(id === chosen)
+    })
+  }
 
   ngAfterViewInit() {
+    this.map = new Map({
+      target: this._target().nativeElement,
+      layers: [...Object.values(this._baseLayers), new VectorLayer({ source: this._source, style: (feature) => this._style(feature.get('kind') as FeatureKind) })],
+      view: new View({ center: fromLonLat(MAP_DEFAULT_CENTER), zoom: MAP_DEFAULT_ZOOM, maxZoom: MAP_MAX_ZOOM }),
+      // The controls are the component's own buttons
+      controls: [],
+      // A page that scrolls would zoom the map instead when the pointer is over it, so the wheel zooms with Ctrl or Command
+      interactions: defaultInteractions({ mouseWheelZoom: false, altShiftDragRotate: false, pinchRotate: false }).extend([
+        new MouseWheelZoom({ condition: platformModifierKeyOnly }),
+      ]),
+    })
     this.initMap()
   }
 
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes.state && !changes.state.firstChange && this.map) this.initMap()
+  }
+
+  ngOnDestroy() {
+    this.map?.setTarget(undefined)
+  }
+
+  /**
+   * Shows the state on the map again and goes back to it: when it changes, and for the button that resets a map the user moved
+   */
   initMap() {
-    this.resetMap()
-    this.buildGeocodedInventory()
-    this.setGeocodedData()
-    this.buildLayers()
-    this.setBaseLayer()
-    this.setCluster()
-    this.setStyles()
-    this.setLayers()
-    this.renderMap()
-    this.zoomCenter(this.clusterSource.getSource())
-    this.styleMap()
+    if (!this.map) return
+
+    // The colors are of the type of the record, which a page that shows another record can change
+    this._styles = {}
+    this._source.clear()
+    this._source.addFeatures(this._features())
+    this._fitView()
   }
 
-  resetMap() {
-    if (this.map) {
-      this.map.setTarget(null)
+  setBaseMap(id: BaseMapId) {
+    this._mapService.baseMap.set(id)
+  }
+
+  zoomBy(delta: number) {
+    const view = this.map?.getView()
+    if (view) view.animate({ zoom: view.getZoom() + delta, duration: 150 })
+  }
+
+  // Fits the outline (or else the UBID's bounding box), or goes to where the record is and zooms to about a city block
+  private _fitView() {
+    const view = this.map.getView()
+    const shape = this._find('footprint') ?? this._find('boundingBox')
+    if (shape) {
+      view.fit(shape.getGeometry().getExtent(), { size: this.map.getSize(), padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM })
+      return
+    }
+
+    const place = this._find('location') ?? this._find('centroid')
+    if (place) {
+      view.setCenter((place.getGeometry() as Point).getCoordinates())
+      view.setZoom(MAP_LOCATION_ZOOM)
     }
   }
 
-  buildGeocodedInventory() {
-    if (this.type === 'properties') {
-      this.geocodedProperties = this.state.bounding_box ? [this.state] : []
-      this.geocodedTaxLots = this.geocodedRelated([this.state], 'bounding_box')
-    } else {
-      this.geocodedProperties = this.geocodedRelated([this.state], 'bounding_box')
-      this.geocodedTaxLots = this.state.bounding_box ? [this.state] : []
-    }
+  private _find(kind: FeatureKind): Feature | undefined {
+    return this._source.getFeatures().find((feature) => feature.get('kind') === kind)
   }
 
-  geocodedRelated(data: State[], field: string): State[] {
-    const related: State[] = []
+  private _features(): Feature[] {
+    const [state, format] = [this.state, new WKT()]
+    const features: Feature[] = []
+    const read = (kind: FeatureKind, wkt: unknown) => {
+      const text = stripSrid(wkt)
+      if (!text) return
 
-    for (const record of data) {
-      if (record.related?.length) {
-        related.push(...record.related.filter((r) => r[field]))
+      try {
+        const feature = format.readFeature(text, { dataProjection: MAP_DATA_PROJECTION, featureProjection: MAP_VIEW_PROJECTION })
+        feature.set('kind', kind)
+        features.push(feature)
+      } catch {
+        // A geometry that cannot be read is left off the map, as there may be others
       }
     }
 
-    // group by id
-    const seen = new Set()
-    return related.filter((item) => {
-      if (seen.has(item.id)) return false
-      seen.add(item.id)
-      return true
-    })
-  }
-
-  setGeocodedData() {
-    this.geocodedData = this.state.long_lat ? [this.state] : []
-    this.unGeocodedData = this.state.long_lat ? [] : [this.state]
-    this.boundingBox = this.state.bounding_box.replace(/^SRID=\d+;/, '')
-    this.centroid = this.state.centroid.replace(/^SRID=\d+;/, '')
-  }
-
-  buildLayers() {
-    this.layers = {
-      pointsLayer: { zIndex: 2, visible: 1 },
-      buildingBBLayer: { zIndex: 3, visible: this.type === 'taxlots' ? 0 : 1 },
-      buildingCentroidLayer: { zIndex: 4, visible: this.type === 'taxlots' ? 0 : 1 },
-      taxlotBBLayer: { zIndex: 5, visible: this.type === 'taxlots' ? 1 : 0 },
-      taxlotCentroidLayer: { zIndex: 6, visible: this.type === 'taxlots' ? 1 : 0 },
-      baseLayer: { zIndex: 0, visible: 1 },
+    read('footprint', this.type === 'taxlots' ? state.taxlot_footprint : state.property_footprint)
+    read('boundingBox', state.bounding_box)
+    read('centroid', state.centroid)
+    const location = geometryLocation(state)
+    if (location) {
+      const feature = new Feature(new Point(fromLonLat(location)))
+      feature.set('kind', 'location')
+      features.push(feature)
     }
+    return features
   }
 
-  setBaseLayer() {
-    this.baseLayer = new TileLayer({
-      source: new OSM(),
-      zIndex: this.layers.baseLayer.zIndex,
-    })
+  private _style(kind: FeatureKind): Style {
+    this._styles[kind] ??= this._createStyle(kind)
+    return this._styles[kind]
   }
 
-  buildingBoundingBox() {
-    const format = new WKT()
-    const feature = format.readFeature(this.boundingBox, {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    })
-
-    feature.setProperties(this.state)
-    return feature
-  }
-
-  buildingSources() {
-    const features = [this.buildingBoundingBox()]
-    return new VectorSource({ features })
-  }
-
-  // Define building UBID bounding box
-  buildingBB() {
-    const format = new WKT()
-
-    const feature = format.readFeature(this.boundingBox, {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    })
-    feature.setProperties(this.state)
-    return feature
-  }
-
-  // Define building UBID centroid box
-  buildingCentroid() {
-    const format = new WKT()
-
-    const feature = format.readFeature(this.centroid, {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    })
-
-    feature.setProperties(this.state)
-    return feature
-  }
-
-  buildingBBSources() {
-    const features = [this.buildingBB()]
-    return new VectorSource({ features })
-  }
-
-  buildingCentroidSources = () => {
-    const features = [this.buildingCentroid()]
-    return new VectorSource({ features })
-  }
-
-  // Define taxlot UBID bounding box
-  taxlotBB() {
-    const format = new WKT()
-
-    const feature = format.readFeature(this.boundingBox, {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    })
-
-    feature.setProperties(this.state)
-    return feature
-  }
-
-  // Define taxlot UBID centroid box
-  taxlotCentroid() {
-    const format = new WKT()
-
-    const feature = format.readFeature(this.centroid, {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    })
-    feature.setProperties(this.state)
-    return feature
-  }
-
-  taxlotBBSources() {
-    const features = [this.taxlotBB()]
-    return new VectorSource({ features })
-  }
-
-  taxlotCentroidSources() {
-    const features = [this.taxlotCentroid()]
-    return new VectorSource({ features })
-  }
-
-  setCluster() {
-    this.clusterSource = new Cluster({
-      source: this.buildingSources(),
-      distance: 45,
-    })
-  }
-
-  setStyles() {
-    // style for building ubid bounding and centroid boxes
-    this.buildingStyle = new Style({
-      stroke: new Stroke({
-        color: '#185189',
-        width: 2,
-      }),
-    })
-
-    // style for taxlot ubid bounding and centroid boxes
-    this.taxlotStyle = new Style({
-      stroke: new Stroke({
-        color: '#10A0A0',
-        width: 2,
-      }),
-    })
-  }
-
-  setLayers() {
-    this.buildingBBLayer = new VectorLayer({
-      source: this.buildingBBSources(),
-      zIndex: this.layers.buildingBBLayer.zIndex,
-      style: this.buildingStyle,
-    })
-
-    this.buildingCentroidLayer = new VectorLayer({
-      source: this.buildingCentroidSources(),
-      zIndex: this.layers.buildingCentroidLayer.zIndex,
-      style: this.buildingStyle,
-    })
-
-    this.taxlotBBLayer = new VectorLayer({
-      source: this.taxlotBBSources(),
-      zIndex: this.layers.taxlotBBLayer.zIndex,
-      style: this.taxlotStyle,
-    })
-
-    this.taxlotCentroidLayer = new VectorLayer({
-      source: this.taxlotCentroidSources(),
-      zIndex: this.layers.taxlotCentroidLayer.zIndex,
-      style: this.taxlotStyle,
-    })
-  }
-
-  renderMap() {
-    const layers
-      = this.type === 'properties'
-        ? [this.baseLayer, this.buildingBBLayer, this.buildingCentroidLayer]
-        : [this.baseLayer, this.taxlotBBLayer, this.taxlotCentroidLayer]
-    this.map = new Map({
-      target: 'map',
-      layers,
-      controls: defaultControls({
-        zoom: false,
-        attribution: false,
-        rotate: false,
-      }),
-    })
-  }
-
-  // Zoom and center based on provided points (none, all, or a subset)
-  zoomCenter = (boundingBoxSource: VectorSource, extraViewOptions: Record<string, unknown> = {}) => {
-    if (boundingBoxSource.isEmpty()) {
-      // Default view with no points is the middle of US
-      const emptyView = new View({
-        center: fromLonLat([-99.066067, 39.390897]),
-        zoom: 4.5,
-      })
-      this.map.setView(emptyView)
-    } else {
-      const extent = boundingBoxSource.getExtent()
-
-      const viewOptions = {
-        size: this.map.getSize(),
-        padding: [50, 50, 50, 50],
-        ...extraViewOptions,
-      }
-      this.map.getView().fit(extent, viewOptions)
-    }
-  }
-
-  styleMap() {
-    const viewport = this.map.getViewport()
-
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-    const frame = viewport.querySelector('.ol-viewport') as HTMLElement
-    if (frame) {
-      frame.style.border = '1px solid gray'
-      frame.style.borderRadius = '3px'
-    }
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-    const overlay = viewport.querySelector('.ol-overlaycontainer') as HTMLElement
-    if (overlay) {
-      overlay.style.display = 'none'
+  private _createStyle(kind: FeatureKind): Style {
+    const color = this.type === 'taxlots' ? COLORS.taxlot : COLORS.property
+    switch (kind) {
+      case 'footprint':
+        return new Style({ stroke: new Stroke({ color: COLORS.footprint, width: 2 }), fill: new Fill({ color: COLORS.footprintFill }) })
+      case 'location':
+        return new Style({ image: new Circle({ radius: 7, fill: new Fill({ color }), stroke: new Stroke({ color: COLORS.halo, width: 2 }) }) })
+      default:
+        return new Style({ stroke: new Stroke({ color, width: 2 }) })
     }
   }
 }
