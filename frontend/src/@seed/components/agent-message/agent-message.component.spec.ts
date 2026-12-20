@@ -99,11 +99,11 @@ describe('AgentMessageComponent tables', () => {
     fixture.detectChanges()
   })
 
-  it('saves a table as a CSV file, named for the property and the question', async () => {
+  it('saves a table as a CSV file, named for the property and what its columns are', async () => {
     buttons()[0].click()
 
     expect(await saved()).toEqual({
-      name: 'main-street-tower-what-measures-are-recommended-table.csv',
+      name: 'main-street-tower-measure-cost-table.csv',
       content: ['"Measure","Cost"', '"LED retrofit","$1,000"', '"Boiler","$5,000 [2]"'].join('\n'),
     })
   })
@@ -115,7 +115,16 @@ describe('AgentMessageComponent tables', () => {
     expect(buttons()).toHaveLength(2)
     buttons()[1].click()
 
-    expect((await saved()).name).toBe('main-street-tower-what-measures-are-recommended-table-2.csv')
+    expect((await saved()).name).toBe('main-street-tower-year-cost-table-2.csv')
+  })
+
+  it('names the file for the question when the table has no column names', async () => {
+    fixture.componentRef.setInput('text', '| | |\n| --- | --- |\n| LED | $1 |')
+    fixture.detectChanges()
+
+    buttons()[0].click()
+
+    expect((await saved()).name).toBe('main-street-tower-what-measures-are-recommended-table.csv')
   })
 
   it('does not offer a table that is still being written', () => {

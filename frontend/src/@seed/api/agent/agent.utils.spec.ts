@@ -400,9 +400,10 @@ describe('agentFileBase', () => {
     expect(agentFileBase(['', 'Café (kBtu/ft²)'])).toBe('cafe-kbtu-ft2')
   })
 
-  it('cuts a long part short, and falls back to a name when there are no words', () => {
+  it('cuts a long part short at a whole word, and falls back to a name when there are no words', () => {
     const question = 'Which of the buildings in this portfolio that were built before 1980 use the most energy per square foot?'
-    expect(agentFileBase([question, 'table'])).toBe('which-of-the-buildings-in-this-portfolio-that-were-built-bef-table')
+    expect(agentFileBase([question, 'table'])).toBe('which-of-the-buildings-in-this-portfolio-that-were-built-table')
+    expect(agentFileBase(['a'.repeat(70)])).toBe('a'.repeat(60))
     expect(agentFileBase(['???'])).toBe('seed-agent')
     expect(agentFileBase([])).toBe('seed-agent')
   })

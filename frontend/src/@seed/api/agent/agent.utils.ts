@@ -227,15 +227,22 @@ const filenameWords = (text: string): string => {
     .replaceAll(/^-+|-+$/g, '')
 }
 
+// A long part is cut short at a whole word, unless its first word is already longer than that
+const shortenWords = (words: string): string => {
+  if (words.length <= FILENAME_PART_CHARS) return words
+
+  const cut = words.slice(0, FILENAME_PART_CHARS)
+  const lastHyphen = cut.lastIndexOf('-')
+  const wholeWords = words[FILENAME_PART_CHARS] === '-' || lastHyphen < 1 ? cut : cut.slice(0, lastHyphen)
+  return wholeWords.replace(/-+$/, '')
+}
+
 /**
  * What the name of a file of the agent's (without its extension) starts as: its parts (a property, a field, a question) as
  * lower case words joined by hyphens, so the name says what is in the file. A long part is cut short.
  */
 export const agentFileBase = (parts: string[]): string => {
-  const words = parts
-    .map((part) => filenameWords(part).slice(0, FILENAME_PART_CHARS).replace(/-+$/, ''))
-    .filter(Boolean)
-    .join('-')
+  const words = parts.map((part) => shortenWords(filenameWords(part))).filter(Boolean).join('-')
   return words || 'seed-agent'
 }
 

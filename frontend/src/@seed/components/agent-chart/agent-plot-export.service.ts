@@ -126,8 +126,8 @@ export class AgentPlotExportService {
         maintainAspectRatio: false,
         animation: false,
         devicePixelRatio: IMAGE.scale,
-        // So that nothing, such as the labels of the last axis, is at the edge of the image
-        layout: { padding: 16 },
+        // So that nothing, such as the label of the last tick, which is as wide as its text, is at the edge of the image
+        layout: { padding: { top: 16, right: 60, bottom: 16, left: 24 } },
         plugins: {
           ...config.options?.plugins,
           title: { display: true, text: title, color: IMAGE_TEXT, font: { size: 18 } },

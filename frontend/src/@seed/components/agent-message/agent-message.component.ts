@@ -6,7 +6,7 @@ import { agentFileBase } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { csvDownloadRows } from '@seed/utils'
 import type { AgentBlock, AgentTableBlock } from './agent-message.utils'
-import { agentTableRows, createAgentTextParser } from './agent-message.utils'
+import { agentInlinesText, agentTableRows, createAgentTextParser } from './agent-message.utils'
 
 /**
  * A message in a conversation with the agent. The text is shown as text, never as HTML, since a model's output can't
@@ -26,7 +26,7 @@ export class AgentMessageComponent {
   role = input.required<AgentRole>()
   sources = input<AgentSource[]>([])
   text = input('')
-  // What the names of the files of a table start with: the property (if any) and the question that was asked
+  // What the names of the files of a table start with: the property (if any), and the question that was asked when a table has no header
   subject = input('')
   question = input('')
   // The answer has all its text: a table still being written is not saved
@@ -50,12 +50,17 @@ export class AgentMessageComponent {
     return typeof source.page === 'number'
   }
 
-  // The table is the first, second, ... of the answer, which numbers the files when there are several
+  // The table is the first, second, ... of the answer, which numbers the files when there are several. Its name comes from
+  // what its columns are, or else from the question.
   downloadTable({ table, index }: { table: AgentTableBlock; index: number }) {
     const number = this.blocks()
       .slice(0, index + 1)
       .filter((block) => block.type === 'table').length
-    const parts = [this.subject(), this.question(), 'table', ...(this.tableCount() > 1 ? [`${number}`] : [])]
+    const columns = table.header
+      .map((cell) => agentInlinesText(cell))
+      .join(' ')
+      .trim()
+    const parts = [this.subject(), columns || this.question(), 'table', ...(this.tableCount() > 1 ? [`${number}`] : [])]
     csvDownloadRows({ title: agentFileBase(parts), rows: agentTableRows(table) })
   }
 
