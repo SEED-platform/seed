@@ -54,9 +54,9 @@ export const hasMapGeometry = (fields: MapGeometryFields | null | undefined): bo
 
   return (
     !!geometryLocation(fields)
-    || !!stripSrid(fields.bounding_box)
-    || !!stripSrid(fields.centroid)
-    || !!stripSrid(fields.property_footprint)
-    || !!stripSrid(fields.taxlot_footprint)
+    || [fields.bounding_box, fields.centroid, fields.property_footprint, fields.taxlot_footprint].some((wkt) => {
+      const text = stripSrid(wkt)
+      return !!text && !/\bEMPTY\s*$/i.test(text)
+    })
   )
 }

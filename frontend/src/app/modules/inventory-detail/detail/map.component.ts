@@ -140,7 +140,8 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     const place = this._find('location') ?? this._find('centroid')
     if (place) {
-      view.setCenter((place.getGeometry() as Point).getCoordinates())
+      const extent = place.getGeometry().getExtent()
+      view.setCenter([(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2])
       view.setZoom(MAP_LOCATION_ZOOM)
     }
   }
@@ -158,6 +159,7 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
       try {
         const feature = format.readFeature(text, { dataProjection: MAP_DATA_PROJECTION, featureProjection: MAP_VIEW_PROJECTION })
+        if (!feature.getGeometry()?.getExtent().every(Number.isFinite)) return
         feature.set('kind', kind)
         features.push(feature)
       } catch {
