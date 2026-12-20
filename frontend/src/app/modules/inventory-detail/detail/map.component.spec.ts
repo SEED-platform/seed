@@ -163,14 +163,29 @@ describe('MapComponent', () => {
   })
 
   describe('controls', () => {
+    // The view is not drawn in jsdom, so what an animation would have done is what is checked, not a frame of it
     it('zooms in and out by one level', () => {
       open()
-      const animate = vi.spyOn(component.map.getView(), 'animate')
+      const animate = vi.spyOn(component.map.getView(), 'animate').mockReturnValue(undefined)
 
       button('Zoom in').click()
       button('Zoom out').click()
 
       expect(animate.mock.calls.map(([options]) => (options as { zoom: number }).zoom)).toEqual([18, 16])
+    })
+
+    it('goes on from where an animation is going when a button is clicked again, and not past the closest zoom', () => {
+      open()
+      const view = component.map.getView()
+      const animate = vi.spyOn(view, 'animate').mockReturnValue(undefined)
+      vi.spyOn(view, 'getAnimating').mockReturnValue(true)
+
+      button('Zoom in').click()
+      button('Zoom in').click()
+      button('Zoom in').click()
+
+      // From 17: 18, 19, and 19 again, which is as close as the imagery goes
+      expect(animate.mock.calls.map(([options]) => (options as { zoom: number }).zoom)).toEqual([18, 19, 19])
     })
 
     it('goes back to the record after the user moved the map', () => {

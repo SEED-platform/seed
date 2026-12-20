@@ -57,6 +57,8 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private _baseLayers = createBaseMapLayers()
   private _mapService = inject(MapService)
   private _source = new VectorSource<Feature>()
+  // Where the zoom is going, while a button's animation runs
+  private _zoomTarget: number | undefined
   // The styles of the kinds of feature, made when first drawn
   private _styles: Partial<Record<FeatureKind, Style>> = {}
   private readonly _target = viewChild.required<ElementRef<HTMLElement>>('target')
@@ -119,7 +121,12 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   zoomBy(delta: number) {
     const view = this.map?.getView()
-    if (view) view.animate({ zoom: view.getZoom() + delta, duration: 150 })
+    if (!view) return
+
+    // While an animation runs the view is part of the way there, so clicking again goes on from where it is going
+    const from = view.getAnimating() && this._zoomTarget !== undefined ? this._zoomTarget : view.getZoom()
+    this._zoomTarget = view.getConstrainedZoom(from + delta)
+    view.animate({ zoom: this._zoomTarget, duration: 150 })
   }
 
   // Fits the outline (or else the UBID's bounding box), or goes to where the record is and zooms to about a city block
