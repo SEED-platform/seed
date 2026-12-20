@@ -21,7 +21,7 @@
       </mat-select>
     </mat-form-field>
 
-    <div class="text-secondary">{{ t('Accepted file types: {{types}}', { types: accept() }) }}</div>
+    <div class="text-secondary">{{ t('Accepted file types: {{types}}', { types: accepted() }) }}</div>
 
     <div class="flex w-full items-center rounded-full border border-gray-300 dark:border-gray-600">
       <input
@@ -43,8 +43,8 @@
       </div>
     </div>
 
-    @if (problem(); as message) {
-      <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ t(message) }}</p>
+    @if (problem(); as problem) {
+      <p class="text-sm text-red-700 dark:text-red-300" role="alert">{{ t(problem.message, problem.params) }}</p>
     }
   </div>
 

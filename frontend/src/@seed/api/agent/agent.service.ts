@@ -3,7 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/ht
 import { inject, Injectable } from '@angular/core'
 import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import { catchError, concat, defer, EMPTY, from, map, mergeMap, of, ReplaySubject, switchMap, tap } from 'rxjs'
+import { catchError, concat, defer, EMPTY, filter, from, map, mergeMap, of, ReplaySubject, switchMap, tap } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { UserService } from '../user'
@@ -25,11 +25,15 @@ import type {
   AgentErrorEvent,
   AgentEvent,
   AgentFeatures,
+  AgentInconsistencyExportRequest,
+  AgentInventoryExamplesRequest,
+  AgentInventoryExamplesResponse,
   AgentInventoryQuestion,
   AgentKnowledgeSource,
   AgentKnowledgeSourceRequest,
   AgentKnowledgeUpload,
   AgentPropertyQuestion,
+  AgentQuestionMap,
   AgentQueuedResponse,
   AgentReadMode,
   AgentReindexResponse,
@@ -113,6 +117,19 @@ export class AgentService {
     return this._httpClient.get<AgentConfig>(url).pipe(
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error fetching agent settings'))
+      }),
+    )
+  }
+
+  /**
+   * The map of questions the agent is built and tested against: those about the whole portfolio and those about one
+   * building, by topic, with what each needs of the organization's data and whether it has it. Only owners can.
+   */
+  getQuestionMap(orgId: number): Observable<AgentQuestionMap> {
+    const url = `${BASE_URL}/questions/?organization_id=${orgId}`
+    return this._httpClient.get<AgentQuestionMap>(url).pipe(
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error fetching the agent questions'))
       }),
     )
   }
@@ -303,11 +320,41 @@ export class AgentService {
   }
 
   /**
-   * Streams the answer to a question about the portfolio, with the filter it found. Unsubscribing cancels the request.
+   * Streams the answer to a question about the portfolio, with the filter it found, and with `suggest` the questions to ask
+   * next. With `list`, only the records the inventory list shows are looked at. Unsubscribing cancels the request.
    */
-  askInventory({ orgId, cycleId, question, history }: AgentInventoryQuestion): Observable<AgentEvent> {
+  askInventory({ orgId, cycleId, question, history, suggest, list }: AgentInventoryQuestion): Observable<AgentEvent> {
     const url = `${BASE_URL}/inventory/ask/?organization_id=${orgId}`
-    return this._stream({ url, body: { question, cycle_id: cycleId, inventory_type: 'properties', history } })
+    return this._stream({
+      url,
+      body: { question, cycle_id: cycleId, inventory_type: 'properties', history, ...(suggest ? { suggest } : {}), ...(list ? { list } : {}) },
+    })
+  }
+
+  /**
+   * Questions to try, among those the agent answers, that the properties of the cycle have the data for: none about energy use
+   * when few have meter readings, none about boilers when no record mentions them. The user is not told when there are none to
+   * offer, or when they can't be fetched.
+   */
+  getInventoryExamples({ orgId, cycleId }: AgentInventoryExamplesRequest): Observable<string[]> {
+    const url = `${BASE_URL}/inventory/examples/?organization_id=${orgId}&cycle_id=${cycleId}`
+    return this._httpClient.get<AgentInventoryExamplesResponse>(url).pipe(
+      map((response) => response.questions ?? []),
+      catchError(() => of([])),
+    )
+  }
+
+  /**
+   * The properties that have the values of an inconsistencies report, as a CSV file to fix them from: with the property
+   * view id and what identifies each property, its access levels, the value it has and the one to keep.
+   */
+  exportInconsistencies({ orgId, cycleId, data }: AgentInconsistencyExportRequest): Observable<Blob> {
+    const url = `${BASE_URL}/inventory/export_inconsistencies/?organization_id=${orgId}`
+    return this._httpClient.post(url, { cycle_id: cycleId, ...data }, { responseType: 'blob' }).pipe(
+      catchError((error: HttpErrorResponse) => {
+        return this._errorService.handleError(error, this._transloco.translate('Error exporting the values'))
+      }),
+    )
   }
 
   private _queue(url: string, body: object): Observable<AgentQueuedResponse> {
@@ -333,6 +380,8 @@ export class AgentService {
       let parsed = 0
       let pending = ''
       let finished = false
+      // An answer that is done can be followed by more, such as the questions to ask next, but not by an error that spoils it
+      let answered = false
 
       const events$ = this._httpClient.post(url, body, { observe: 'events', reportDownloadProgress: true, responseType: 'text' }).pipe(
         mergeMap((httpEvent) => {
@@ -349,7 +398,9 @@ export class AgentService {
           return from(events)
         }),
         catchError((error: unknown) => of(this._errorEvent(error))),
+        filter((event) => !(answered && event.type === 'error')),
         tap((event) => {
+          answered ||= event.type === 'done'
           finished ||= event.type === 'done' || event.type === 'error'
         }),
       )

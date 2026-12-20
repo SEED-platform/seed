@@ -32,6 +32,7 @@ from seed.agent.indexing import (
 )
 from seed.agent.knowledge import ALLOWED_EXTENSIONS, UnknownDefaultError, add_defaults
 from seed.agent.metering import budget_status
+from seed.agent.question_map import question_map
 from seed.agent.usage import admin_usage, config_summary, source_summary, token_usage
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
@@ -72,6 +73,39 @@ CONFIG_SCHEMA = {
     "budget": {"budget": "integer", "spent": "integer", "share": "number", "warning": "boolean", "exhausted": "boolean"},
     "defaults": [{"key": "string", "name": "string", "kind": "string", "description": "string", "added": "boolean"}],
     "documents": {"documents": "integer", **USAGE_FIELDS},
+}
+QUESTION_COUNTS = {"questions": "integer", "available": "integer", "needs_data": "integer", "planned": "integer"}
+QUESTIONS_SCHEMA = {
+    "data": [{"fact": "string", "has": "boolean"}],
+    "scopes": [
+        {
+            "agent": "string",
+            "counts": QUESTION_COUNTS,
+            "topics": [
+                {
+                    "id": "string",
+                    "title": "string",
+                    "summary": "string",
+                    "counts": QUESTION_COUNTS,
+                    "questions": [
+                        {
+                            "id": "string",
+                            "text": "string",
+                            "intent": "string",
+                            "support": "string",
+                            "interest": "string",
+                            "source": "string",
+                            "state": "string",
+                            "requires": ["string"],
+                            "missing": ["string"],
+                            "notes": "string",
+                            "leads_to": [{"id": "string", "text": "string", "why": "string"}],
+                        }
+                    ],
+                }
+            ],
+        }
+    ],
 }
 ADMIN_USAGE_SCHEMA = {
     "organizations": [
@@ -197,6 +231,19 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
     def _config(self, request) -> JsonResponse:
         organization = self.get_organization(request, return_obj=True)
         return JsonResponse(config_summary(organization, self._access_level_instance(request)))
+
+    @extend_schema(parameters=[AutoSchemaHelper.query_org_id_field()], responses={200: AutoSchemaHelper.schema_factory(QUESTIONS_SCHEMA)})
+    @method_decorator([api_endpoint, has_perm("requires_owner")])
+    @action(detail=False, methods=["GET"], url_path="questions")
+    @requires_agent()
+    def questions(self, request):
+        """
+        The map of questions the agent is built and tested against, in two scopes (the whole portfolio, and one building) by
+        topic, with what each needs of the organization's data and whether the organization has it (owners). It describes
+        the agent; the agent does not read it to answer.
+        """
+        organization = self.get_organization(request, return_obj=True)
+        return JsonResponse(question_map(organization))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],

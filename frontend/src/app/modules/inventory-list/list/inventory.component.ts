@@ -23,6 +23,7 @@ import {
 } from 'rxjs'
 import type {
   AgentFiltersSorts,
+  AgentListScope,
   AgentResult,
   Column,
   CurrentUser,
@@ -42,7 +43,9 @@ import {
   LabelService,
   OrganizationService,
   recallAgentResult,
+  recallAgentSession,
   rememberAgentResult,
+  rememberAgentSession,
   UserService,
 } from '@seed/api'
 import { PageComponent } from '@seed/components'
@@ -191,6 +194,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
   accessLevelNames: string[] = []
   agentEnabled = false
   agentPanelOpen = false
+  // The panel fills the page, in place of the grid, instead of being at its side
+  agentExpanded = false
   // The records of an agent result that its filters alone don't find, which the inventory is also limited to
   agentViewIds: number[] | null = null
   chunk = 100
@@ -364,7 +369,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycle = this.cycles.find((c) => c.id === this.userSettings?.cycleId) ?? this.cycles[0]
     this.cycleId = this.cycle?.id
     this.restoreAgentResult()
-
+    this.restoreAgentPanel()
     this.propertyProfiles = profiles.filter((p) => p.inventory_type === 0)
     this.taxlotProfiles = profiles.filter((p) => p.inventory_type === 1)
 
@@ -495,6 +500,30 @@ export class InventoryComponent implements OnDestroy, OnInit {
   get agentResultShown(): boolean {
     return this._agentResult !== null
   }
+
+  // Whether the grid shows fewer records than all the cycle has, by its filters, its labels or an agent result's records
+  get agentListNarrowed(): boolean {
+    const { andLabels, orLabels, excludeLabels } = this.labelSelections
+    return Object.keys(this.filters).length > 0 || andLabels.length + orLabels.length + excludeLabels.length > 0 || !!this.agentViewIds
+  }
+
+  // What narrows the grid's records, as the grid sends it to filter its rows, or null if nothing does
+  agentListScope(): AgentListScope | null {
+    const { filters, include_view_ids, exclude_view_ids } = this._inventoryFilterData() as Pick<
+      AgentListScope,
+      'filters' | 'include_view_ids' | 'exclude_view_ids'
+    >
+    if (!Object.keys(filters).length && !include_view_ids?.length && !exclude_view_ids?.length) return null
+
+    return {
+      filters: structuredClone(filters),
+      ...(include_view_ids ? { include_view_ids } : {}),
+      ...(exclude_view_ids ? { exclude_view_ids } : {}),
+    }
+  }
+
+  // The agent reads it when it is asked a question, so that it is what the grid shows then
+  readonly agentListScopeNow = () => this.agentListScope()
 
   onToggleAccessLevelInstances() {
     // The organization's settings haven't loaded yet, e.g., after switching
@@ -677,6 +706,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
   // Moves the focus with the panel, which the user can't otherwise reach by keyboard
   toggleAgentPanel(): void {
     this.agentPanelOpen = !this.agentPanelOpen
+    // A closed panel has nothing to fill the page with
+    if (!this.agentPanelOpen) this.agentExpanded = false
+    this._rememberAgentPanel()
     afterNextRender(
       () => {
         if (this.agentPanelOpen) {
@@ -689,6 +721,22 @@ export class InventoryComponent implements OnDestroy, OnInit {
     )
   }
 
+  // The panel fills the page in place of the grid (still on the inventory page), or goes back to the side
+  onAgentExpandToggled(expanded: boolean): void {
+    this.agentExpanded = expanded
+    this._rememberAgentPanel()
+  }
+
+  /*
+   * Shows the panel as the user left it (only the portfolio's list has one), for when they come back from another page
+   */
+  restoreAgentPanel(): void {
+    const session
+      = this.type === 'properties' && !this.groupId && this.orgUserId && this.orgId ? recallAgentSession({ orgUserId: this.orgUserId, orgId: this.orgId }) : null
+    this.agentPanelOpen = session?.open ?? false
+    this.agentExpanded = (session?.open && session.expanded) ?? false
+  }
+
   /*
    * Shows an agent result: its filters and sorts on the grid, and, when its filters alone don't find its records, the
    * inventory limited to them
@@ -699,6 +747,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
     // What "Clear" restores, and what is saved meanwhile: the user's own, from before the first result
     const before = this._agentResult?.before ?? structuredClone({ filters: this.filters, sorts: this.sorts })
     this._agentResult = { cycleId: this.cycleId, viewIds: null, shown, before }
+    // The result is on the grid, which a full screen panel hides
+    this.agentExpanded = false
+    this._rememberAgentPanel()
     this._applyFilterSorts({ ...shown, agentViewIds: result.exact ? null : result.view_ids })
   }
 
@@ -819,6 +870,17 @@ export class InventoryComponent implements OnDestroy, OnInit {
       include_related: 'true',
       organization_id: this.orgId.toString(),
       inventory_type: this.type === 'properties' ? 'property' : 'taxlot',
+    })
+  }
+
+  // Keeps the panel (open, and whether it fills the page) for when the user comes back to the list
+  private _rememberAgentPanel(): void {
+    if (this.type !== 'properties' || !this.orgUserId || !this.orgId || this.groupId) return
+
+    rememberAgentSession({
+      orgUserId: this.orgUserId,
+      orgId: this.orgId,
+      changes: { open: this.agentPanelOpen, expanded: this.agentExpanded },
     })
   }
 

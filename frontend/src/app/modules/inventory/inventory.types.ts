@@ -276,8 +276,9 @@ export type FormCreateResponse = {
   view_id: number | null;
 }
 
-export type PropertyDocumentExtension = 'PDF' | 'DOCX' | 'DXF' | 'IDF' | 'OSM'
-export type PropertyDocumentCategory = 'Other' | 'Feasibility report'
+export type PropertyDocumentExtension = 'PDF' | 'DOCX' | 'DXF' | 'IDF' | 'OSM' | 'XML' | 'TXT' | 'MD'
+// What a document is: keep all four
+export type PropertyDocumentCategory = 'Building energy model' | 'Feasibility Report' | 'Audit Report' | 'Other'
 
 export type CrossCyclesResponse = Record<string, Record<string, unknown>[]>
 

@@ -29,7 +29,7 @@ describe('DetailLayoutComponent navigation', () => {
       'Cross Cycles',
       'Meters',
       'Notes',
-      'Query Agent',
+      'Agent-Assisted Analysis',
       'Sensors',
       'Timeline',
       'UBIDs',
@@ -37,7 +37,7 @@ describe('DetailLayoutComponent navigation', () => {
   })
 
   it('does not link to the agent when it is off', () => {
-    expect(titles(menu({ type: 'properties', agentEnabled: false }))).not.toContain('Query Agent')
+    expect(titles(menu({ type: 'properties', agentEnabled: false }))).not.toContain('Agent-Assisted Analysis')
   })
 
   it('does not link to the agent for tax lots', () => {

@@ -5,21 +5,35 @@ import { InventoryService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import type { PropertyDocumentCategory, PropertyDocumentExtension } from 'app/modules/inventory/inventory.types'
 
-// The file type of each extension SEED accepts for a property's documents
+// The file type of each extension SEED keeps for a property's documents
 export const DOCUMENT_EXTENSIONS: Record<string, PropertyDocumentExtension> = {
   pdf: 'PDF',
   docx: 'DOCX',
   dxf: 'DXF',
   idf: 'IDF',
   osm: 'OSM',
+  xml: 'XML',
+  txt: 'TXT',
+  md: 'MD',
 }
-// A feasibility report is a report to read
-export const FEASIBILITY_REPORT_EXTENSIONS: PropertyDocumentExtension[] = ['PDF', 'DOCX']
 
-export const documentExtension = (filename: string): PropertyDocumentExtension | undefined => {
+// What a document can be, in the order they are offered, and the files each takes: keep all four, with these names and extensions
+export const DOCUMENT_CATEGORIES: { category: PropertyDocumentCategory; extensions: string[] }[] = [
+  { category: 'Building energy model', extensions: ['idf', 'osm'] },
+  { category: 'Feasibility Report', extensions: ['docx', 'pdf'] },
+  { category: 'Audit Report', extensions: ['xml', 'pdf', 'docx'] },
+  { category: 'Other', extensions: ['txt', 'md', 'docx', 'pdf'] },
+]
+
+export const extensionOf = (filename: string): string => {
   const dot = filename.lastIndexOf('.')
-  return dot < 0 ? undefined : DOCUMENT_EXTENSIONS[filename.slice(dot + 1).toLowerCase()]
+  return dot < 0 ? '' : filename.slice(dot + 1).toLowerCase()
 }
+
+export const documentExtension = (filename: string): PropertyDocumentExtension | undefined => DOCUMENT_EXTENSIONS[extensionOf(filename)]
+
+// A message for the user, which the template translates, and what fills its blanks
+export type DocumentProblem = { message: string; params?: Record<string, string> }
 
 @Component({
   selector: 'seed-detail-document-upload',
@@ -31,27 +45,37 @@ export class DocumentUploadModalComponent {
   private _dialogRef = inject(MatDialogRef<DocumentUploadModalComponent>)
   private _inventoryService = inject(InventoryService)
 
-  readonly categories: PropertyDocumentCategory[] = ['Other', 'Feasibility report']
+  readonly categories = DOCUMENT_CATEGORIES.map(({ category }) => category)
   category = signal<PropertyDocumentCategory>('Other')
   file = signal<File | undefined>(undefined)
   data = inject(MAT_DIALOG_DATA) as { orgId: number; viewId: number }
 
-  // A feasibility report can only be a PDF or a Word document
-  accept(): string {
-    const extensions = Object.entries(DOCUMENT_EXTENSIONS)
-      .filter(([, type]) => this.category() === 'Other' || FEASIBILITY_REPORT_EXTENSIONS.includes(type))
-      .map(([extension]) => `.${extension}`)
-    return extensions.join(',')
+  // The extensions of the files that the chosen kind of document takes
+  extensions(): string[] {
+    return DOCUMENT_CATEGORIES.find(({ category }) => category === this.category())?.extensions ?? []
   }
 
-  // Why the chosen file can't be uploaded as the chosen category, or null
-  problem(): string | null {
+  // For the file picker
+  accept(): string {
+    return this.extensions()
+      .map((extension) => `.${extension}`)
+      .join(',')
+  }
+
+  // For the user
+  accepted(): string {
+    return this.extensions()
+      .map((extension) => `.${extension}`)
+      .join(', ')
+  }
+
+  // Why the chosen file can't be uploaded as the chosen kind of document, or null
+  problem(): DocumentProblem | null {
     const file = this.file()
     if (!file) return null
-    const type = documentExtension(file.name)
-    if (!type) return "This type of file can't be uploaded."
-    if (this.category() === 'Feasibility report' && !FEASIBILITY_REPORT_EXTENSIONS.includes(type)) {
-      return 'A feasibility report must be a PDF or Word (.docx) file.'
+    if (!documentExtension(file.name)) return { message: "This type of file can't be uploaded." }
+    if (!this.extensions().includes(extensionOf(file.name))) {
+      return { message: '{{category}} files must be {{types}}.', params: { category: this.category(), types: this.accepted() } }
     }
     return null
   }

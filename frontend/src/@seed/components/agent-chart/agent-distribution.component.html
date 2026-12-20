@@ -1,0 +1,60 @@
+<figure class="flex w-full min-w-0 flex-col gap-2 rounded-lg border bg-card p-3 sm:max-w-5/6" *transloco="let t">
+  <figcaption class="flex flex-col gap-0.5 text-sm">
+    <span class="font-medium wrap-break-word">
+      {{ t('{{metric}} among {{buildings}}', { metric: distribution().metric, buildings: distribution().benchmark.compared_with }) }}
+    </span>
+    <span class="text-xs text-secondary">
+      @if (distribution().benchmark.year) {
+        {{
+          t('{{source}}, {{year}}: {{sample}} buildings', {
+            source: distribution().benchmark.source,
+            year: distribution().benchmark.year,
+            sample: distribution().benchmark.sample,
+          })
+        }}
+      } @else {
+        {{ t('{{source}}: {{sample}} buildings', { source: distribution().benchmark.source, sample: distribution().benchmark.sample }) }}
+      }
+    </span>
+  </figcaption>
+  <div class="relative h-64">
+    <canvas
+      #canvas
+      [attr.aria-label]="
+        t('{{metric}} among {{buildings}}', { metric: distribution().metric, buildings: distribution().benchmark.compared_with })
+      "
+      role="img"
+    ></canvas>
+  </div>
+  <details class="text-sm">
+    <summary class="cursor-pointer text-secondary">{{ t('Show values') }}</summary>
+    <table class="mt-2 w-full border-collapse text-left">
+      <thead>
+        <tr>
+          <th class="border-b px-2 py-1 font-semibold" scope="col">{{ t('Percentile') }}</th>
+          <th class="border-b px-2 py-1 text-right font-semibold" scope="col">{{ distribution().unit || t('Value') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (percent of percents; track percent) {
+          <tr>
+            <th class="border-b px-2 py-1 font-normal" scope="row">{{ t('{{percent}}th', { percent }) }}</th>
+            <td class="border-b px-2 py-1 text-right tabular-nums">{{ distribution().percentiles[percent] | number: '1.0-2' }}</td>
+          </tr>
+        }
+        @if (distribution().marker; as marker) {
+          <tr>
+            <th class="border-b px-2 py-1 font-semibold" scope="row">{{ marker.name }}</th>
+            <td class="border-b px-2 py-1 text-right font-semibold tabular-nums">{{ marker.value | number: '1.0-2' }}</td>
+          </tr>
+        }
+        @if (distribution().buildings; as buildings) {
+          <tr>
+            <th class="border-b px-2 py-1 font-semibold" scope="row">{{ t('Median of your buildings') }}</th>
+            <td class="border-b px-2 py-1 text-right font-semibold tabular-nums">{{ buildings.median | number: '1.0-2' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </details>
+</figure>

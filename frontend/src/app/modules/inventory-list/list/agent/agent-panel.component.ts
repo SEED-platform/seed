@@ -1,11 +1,14 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked, viewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core'
+import { toObservable, toSignal } from '@angular/core/rxjs-interop'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import type { AgentEvent, AgentEvidenceKind, AgentInconsistencyBasis, AgentResult } from '@seed/api'
-import { AgentService } from '@seed/api'
-import type { AgentChatRequest } from '@seed/components'
+import { finalize, of, switchMap } from 'rxjs'
+import type { AgentEvent, AgentEvidenceKind, AgentInconsistencies, AgentInconsistencyBasis, AgentListScope, AgentResult } from '@seed/api'
+import { AgentService, inconsistenciesFilename, recallAgentSession, rememberAgentSession } from '@seed/api'
+import type { AgentChatRequest, AgentChatStore } from '@seed/components'
 import { AgentChatComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
+import { downloadBlob } from '@seed/utils'
 
 // The labels are keys, which the template translates
 const EVIDENCE_LABELS: Record<AgentEvidenceKind, string> = {
@@ -36,42 +39,83 @@ export class AgentPanelComponent {
 
   cycleId = input.required<number>()
   orgId = input.required<number>()
+  // The user in the organization, whose conversation is kept for the tab while they look at another page. Without one, none is.
+  orgUserId = input<number | null>(null)
+  // The panel fills the page, not just its right side
+  expanded = input(false)
+  // Whether the list is narrowed by filters or labels, so that asking about only its records differs from asking about all
+  listNarrowed = input(false)
+  // The list's filters and the records its labels keep or leave out, as they are when asked
+  listScope = input<() => AgentListScope | null>(() => null)
   // The user wants these filters and sorts on the grid
   applied = output<AgentResult>()
   // The user is done with the agent's result, which the grid may have
   cleared = output()
   closed = output()
+  // The user wants the panel to fill the page (true), or to go back to the side (false)
+  expandToggled = output<boolean>()
+  // The file of an export is being made
+  readonly exporting = signal(false)
+  // Questions are about the records the list shows, which is what the user expects once they have narrowed it
+  readonly withinList = signal(true)
 
-  // Keys, which the chat translates
-  readonly examples = [
-    'Which buildings have EUI > 100?',
-    'Which buildings have source EUI > 150?',
-    'Which buildings are larger than 1,000,000 sqft?',
-    'Which buildings have large summer energy use?',
-    'Which buildings have boilers?',
-    'Which buildings are labeled Compliant and larger than 100,000 sqft?',
-    'Give me a breakdown of property types at each access level',
-    'List inconsistencies in property type across all the access levels',
-  ]
+  // Keys, which the chat translates: the questions the properties of the cycle have the data to answer, as the backend finds
+  readonly examples = toSignal(
+    toObservable(computed(() => ({ orgId: this.orgId(), cycleId: this.cycleId() }))).pipe(
+      switchMap(({ orgId, cycleId }) => (cycleId ? this._agentService.getInventoryExamples({ orgId, cycleId }) : of([]))),
+    ),
+    { initialValue: [] as string[] },
+  )
 
   private readonly _chat = viewChild(AgentChatComponent)
+  private _orgId: number | null = null
+
+  // Where the conversation is kept, which is the user's in this organization only
+  readonly store = computed<AgentChatStore | null>(() => {
+    const [orgUserId, orgId] = [this.orgUserId(), this.orgId()]
+    if (!orgUserId) return null
+
+    return {
+      load: () => recallAgentSession({ orgUserId, orgId })?.messages ?? [],
+      save: (messages) => {
+        rememberAgentSession({ orgUserId, orgId, changes: { messages } })
+      },
+    }
+  })
 
   constructor() {
-    // Answers are for an organization's records
+    // Answers are for an organization's records: the conversation is not for another's (when the page first knows its
+    // organization, nothing is forgotten)
     effect(() => {
-      this.orgId()
+      const orgId = this.orgId()
       untracked(() => {
-        this._chat()?.reset()
+        if (this._orgId !== null && this._orgId !== orgId) this._chat()?.reset()
+        this._orgId = orgId
       })
     })
   }
 
   ask = (request: AgentChatRequest): Observable<AgentEvent> => {
-    return this._agentService.askInventory({ orgId: this.orgId(), cycleId: this.cycleId(), ...request })
+    const list = this.listNarrowed() && this.withinList() ? this.listScope()() : null
+    return this._agentService.askInventory({
+      orgId: this.orgId(),
+      cycleId: this.cycleId(),
+      ...request,
+      suggest: true,
+      ...(list ? { list } : {}),
+    })
   }
 
   focus() {
     this._chat()?.focusInput()
+  }
+
+  // Escape goes back from full screen to the side, unless it was for something else (an open menu, say)
+  onEscape(event: Event) {
+    if (!this.expanded() || event.defaultPrevented) return
+
+    event.preventDefault()
+    this.expandToggled.emit(false)
   }
 
   // The result's records are in a cycle, which the grid must also show
@@ -85,6 +129,26 @@ export class AgentPanelComponent {
 
   basisLabel(basis: AgentInconsistencyBasis): string {
     return BASIS_LABELS[basis] ?? basis
+  }
+
+  // The properties to fix, as a file that SEED can import or an agent can read; the service shows what went wrong
+  exportValues(report: AgentInconsistencies) {
+    if (!report.export || this.exporting()) return
+
+    this.exporting.set(true)
+    this._agentService
+      .exportInconsistencies({ orgId: this.orgId(), cycleId: report.cycle_id, data: report.export })
+      .pipe(
+        finalize(() => {
+          this.exporting.set(false)
+        }),
+      )
+      .subscribe({
+        next: (file) => {
+          downloadBlob(new Blob([file], { type: 'text/csv;charset=utf-8' }), inconsistenciesFilename(report.field))
+        },
+        error: () => undefined,
+      })
   }
 
   apply(result: AgentResult) {

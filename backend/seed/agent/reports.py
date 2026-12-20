@@ -12,12 +12,12 @@ import difflib
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from django.db.models import Count
 
-from seed.agent.columns import value_expression
+from seed.agent.columns import filter_type, state_value, value_expression
 from seed.agent.llm import AgentLLMError, LanguageModel
 from seed.agent.redact import redact
 
@@ -34,6 +34,10 @@ MAX_COMPARED = 150  # distinct values the model compares for their meaning
 MAX_VALUE_CHARS = 100
 SIMILAR = 0.9  # how alike the letters of two values must be for one to be a misspelling of the other
 MIN_SIMILAR_CHARS = 6
+MAX_EXPORT_SETS = 1000  # sets of differently written values an export can fix
+MAX_EXPORT_VALUES = 5000  # values in those sets
+MAX_EXPORT_VIEWS = 20_000  # buildings a narrowed report can be exported for
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")  # a spreadsheet runs a cell that starts so, unless it is quoted
 SUMMARY_VALUES = 6
 SUMMARY_ROWS = 5
 SUMMARY_GROUPS = 8
@@ -316,8 +320,27 @@ def inconsistencies(
         "blank": blank,
         "groups": groups[:MAX_GROUPS],
         "more_groups": max(0, len(groups) - MAX_GROUPS),
+        "export": None,
     }
+    if sets:
+        # Every set, not only those shown, so that the values can be fixed
+        exported = export_sets([(found, bases) for _, found, bases in sets])
+        report["export"] = {"sets": exported}
+        if len(exported) < len(sets):
+            notes.append(f"Only the {len(exported):,} sets with the most buildings are in the export.")
     return report, notes
+
+
+def export_sets(sets: Sequence[tuple[list[str], list[str]]]) -> list[dict]:
+    """The sets (most buildings first) an export can hold, each as its values (the most used first) and why they go together"""
+    exported: list[dict] = []
+    values = 0
+    for found, bases in sets:
+        if len(exported) >= MAX_EXPORT_SETS or values + len(found) > MAX_EXPORT_VALUES:
+            break
+        values += len(found)
+        exported.append({"basis": bases, "values": found})
+    return exported
 
 
 def variant(value: str, totals: Counter, used: dict, names: dict) -> dict:
@@ -331,14 +354,137 @@ def variant(value: str, totals: Counter, used: dict, names: dict) -> dict:
     return {"value": value, "buildings": totals[value], "where": where}
 
 
-def build_report(request: ReportRequest, views, organization, llm: LanguageModel) -> tuple[dict, list[str]]:
-    """The report's payload for the property views, and notes on what it could not do"""
+def build_report(request: ReportRequest, views, organization, llm: LanguageModel, narrowed: bool = False) -> tuple[dict, list[str]]:
+    """
+    The report's payload for the property views, and notes on what it could not do. When conditions `narrowed` the views, an
+    export holds the ids of the buildings it is for, as it cannot find them again from the conditions.
+    """
     levels = levels_of(organization)
     shown = [request.level] if request.level else levels
     counts = value_counts(views, organization, request.column)
     if request.kind == BREAKDOWN:
         return {"kind": BREAKDOWN, "field": request.label, "tables": [breakdown_table(counts, levels, level) for level in shown]}, []
-    return inconsistencies(counts, levels, shown, request.label, llm)
+    report, notes = inconsistencies(counts, levels, shown, request.label, llm)
+    export = report["export"]
+    if export:
+        export["field"] = request.column["name"]
+        export["view_ids"] = None
+        if narrowed:
+            fixable = views.annotate(report_value=value_expression(organization, request.column)).filter(
+                report_value__in={value for item in export["sets"] for value in item["values"]}
+            )
+            view_ids = list(fixable.order_by("id").values_list("id", flat=True)[: MAX_EXPORT_VIEWS + 1])
+            if len(view_ids) > MAX_EXPORT_VIEWS:
+                report["export"] = None
+                notes.append(
+                    f"There are more than {MAX_EXPORT_VIEWS:,} buildings to fix, so the report cannot be exported for these conditions."
+                )
+            else:
+                export["view_ids"] = view_ids
+    return report, notes
+
+
+@dataclass(frozen=True)
+class ExportRequest:
+    column: dict
+    sets: list[dict]  # each: basis, and values (the one to keep first)
+    view_ids: list[int] | None = None  # the buildings of a report narrowed by conditions, or None for every one the user can see
+
+
+def parse_export(body: Mapping, columns: Sequence[dict]) -> ExportRequest:
+    """What an export asks for, as the report event gave it; a ValueError says what is wrong"""
+    column = next((item for item in columns if not item["related"] and item["name"] == body.get("field")), None)
+    if column is None or filter_type(column) != "text":
+        raise ValueError("Choose a text field of the properties to export.")
+
+    raw = body.get("sets")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("There are no values to export.")
+    sets: list[dict] = []
+    total = 0
+    for item in raw:
+        values = item.get("values") if isinstance(item, Mapping) else None
+        if not isinstance(values, list) or len(values) < 2 or not all(isinstance(value, str) and value for value in values):
+            raise ValueError("Each set must hold two or more values.")
+        total += len(values)
+        basis = item.get("basis")
+        sets.append({"basis": [name for name in BASIS_ORDER if isinstance(basis, list) and name in basis], "values": values})
+    if len(sets) > MAX_EXPORT_SETS or total > MAX_EXPORT_VALUES:
+        raise ValueError(f"An export can hold up to {MAX_EXPORT_SETS:,} sets and {MAX_EXPORT_VALUES:,} values.")
+
+    view_ids = body.get("view_ids")
+    if view_ids is not None and (
+        not isinstance(view_ids, list)
+        or len(view_ids) > MAX_EXPORT_VIEWS
+        or not all(isinstance(view_id, int) and not isinstance(view_id, bool) for view_id in view_ids)
+    ):
+        raise ValueError(f"The buildings must be a list of up to {MAX_EXPORT_VIEWS:,} ids.")
+    return ExportRequest(column, sets, view_ids)
+
+
+def spreadsheet_safe(value) -> str:
+    """A cell's text, quoted if a spreadsheet would run it as a formula"""
+    text = "" if value is None else str(value)
+    return f"'{text}" if text.startswith(FORMULA_STARTS) else text
+
+
+def export_table(views, organization, export: ExportRequest, columns: Sequence[dict]) -> tuple[list[str], list[list[str]]]:
+    """
+    The header and the rows of the buildings that hold a value of a set, for fixing the values in SEED (the view id) or by
+    importing the file again (the columns that match a building). Every building of a set has a row, with the value to keep
+    of its set, so that another value can be kept by changing the rows of the others.
+    """
+    placed: dict[str, tuple[int, int]] = {}  # value -> its set, and its place in the set
+    for number, item in enumerate(export.sets):
+        for position, value in enumerate(item["values"]):
+            placed.setdefault(value, (number, position))
+
+    if export.view_ids is not None:
+        views = views.filter(id__in=export.view_ids)
+    found = (
+        views.annotate(report_value=value_expression(organization, export.column))
+        .filter(report_value__in=list(placed))
+        .select_related("state", "property__access_level_instance")
+    )
+    # What identifies a building, as an import matches them
+    identifying = [item for item in columns if item["is_matching_criteria"] and not item["related"]]
+    if not any(item["column_name"] == "property_name" for item in identifying):
+        identifying += [item for item in columns if item["column_name"] == "property_name" and not item["related"]]
+    levels = levels_of(organization)
+    header = [
+        "Property View ID",
+        "Property ID",
+        *(item["display_name"] for item in identifying),
+        *levels,
+        "Field",
+        "Current Value",
+        "Suggested Value",
+        "Change Needed",
+        "Set",
+        "Why Grouped",
+    ]
+
+    rows = []
+    for view in found:
+        current = view.report_value
+        number, position = placed[current]
+        item = export.sets[number]
+        suggested = item["values"][0]
+        path = view.property.access_level_instance.path or {}
+        row = [
+            str(view.id),
+            str(view.property_id),
+            *(spreadsheet_safe(state_value(view.state, column, organization)) for column in identifying),
+            *(spreadsheet_safe(path.get(level)) for level in levels),
+            spreadsheet_safe(export.column["display_name"]),
+            spreadsheet_safe(current),
+            spreadsheet_safe(suggested),
+            "No" if current == suggested else "Yes",
+            str(number + 1),
+            "; ".join(item["basis"]),
+        ]
+        rows.append(((number, position, (view.state.property_name or "").casefold(), view.id), row))
+    return header, [row for _, row in sorted(rows, key=lambda entry: entry[0])]
 
 
 def shown_value(value: str) -> str:

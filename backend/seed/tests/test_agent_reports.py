@@ -6,16 +6,21 @@ Inventory questions that ask for a report on a text field across the access leve
 inconsistencies in how they are written
 """
 
+import csv
+import io
 import json
 from datetime import date
+from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
+from django.urls import reverse
 
 from seed.agent import reports
+from seed.agent.columns import property_columns
 from seed.agent.llm import AgentLLMError
-from seed.agent.org_agent import LABEL_FIELD, Field, OrgAgent, PlanError, parse_plan
+from seed.agent.org_agent import LABEL_FIELD, Field, OrgAgent, PlanError, parse_plan, scoped_views
 from seed.lib.superperms.orgs.models import AccessLevelInstance
-from seed.models import Column, Cycle
+from seed.models import Column, Cycle, PropertyView
 from seed.test_helpers.fake import FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.test_agent import FakeLLM
 from seed.tests.util import AccessLevelBaseTestCase
@@ -166,7 +171,9 @@ class VariantTests(SimpleTestCase):
                 self.assertIsNone(reports.parse_meaning_groups(reply, offered))
 
 
-class ReportQuestionTests(AccessLevelBaseTestCase):
+class ReportBuildingsTestCase(AccessLevelBaseTestCase):
+    """An organization with two access levels below its root, and twelve buildings with a property type in them"""
+
     def setUp(self):
         super().setUp()
         self.org.access_level_names = ["root", "X1", "X2"]
@@ -221,6 +228,8 @@ class ReportQuestionTests(AccessLevelBaseTestCase):
     def breakdown(self, level="X1", **extra):
         return {"report": {"kind": "breakdown", "field": self.type_id, "level": level}, **extra}
 
+
+class ReportQuestionTests(ReportBuildingsTestCase):
     def test_the_model_is_told_the_access_levels_and_how_to_ask_for_a_report(self):
         _, llm = self.ask(self.breakdown())
         system = llm.chat_calls[0][0]["content"]
@@ -396,3 +405,210 @@ class ReportQuestionTests(AccessLevelBaseTestCase):
         _, llm = self.ask(self.breakdown("X1"))
         self.assertNotIn("hunter2xyz", json.dumps(llm.stream_calls))
         self.assertIn("[REDACTED]", json.dumps(llm.stream_calls))
+
+
+class InconsistenciesExportTests(ReportBuildingsTestCase):
+    """The buildings that hold the values of an inconsistencies report, as the file to fix them from"""
+
+    MEANING = json.dumps({"groups": [["Multi-family", "Multi-Family Housing"]]})
+
+    def inconsistencies(self, **extra):
+        return {"report": {"kind": "inconsistencies", "field": self.type_id, "level": "X1"}, **extra}
+
+    def export_of(self, plan=None, meaning=MEANING):
+        """What the report event offers to export"""
+        return self.report(self.ask(plan or self.inconsistencies(), meaning)[0])["export"]
+
+    def body(self, **overrides):
+        export = self.export_of()
+        return {"cycle_id": self.cycle.id, "field": export["field"], "sets": export["sets"], "view_ids": export["view_ids"], **overrides}
+
+    def table(self, ali=None, **overrides):
+        columns = property_columns(self.org.id)
+        export = reports.parse_export(self.body(**overrides), columns)
+        header, rows = reports.export_table(scoped_views(self.org, ali or self.org.root, self.cycle), self.org, export, columns)
+        return header, [dict(zip(header, row, strict=True)) for row in rows]
+
+    def post(self, body):
+        url = reverse("api:v4:agent-export-inconsistencies") + f"?organization_id={self.org.id}"
+        with override_settings(SEED_AGENT_ENABLED=True):
+            return self.client.post(url, data=json.dumps(body), content_type="application/json")
+
+    def test_the_report_offers_every_set_of_values_with_the_one_to_keep_first(self):
+        self.assertEqual(
+            self.export_of(),
+            {
+                "field": self.type_id,
+                "view_ids": None,
+                "sets": [
+                    {"basis": ["formatting"], "values": ["Office", "Offices", "office"]},
+                    {"basis": ["formatting", "meaning"], "values": ["Multi-Family Housing", "Multi-family", "Multifamily"]},
+                ],
+            },
+        )
+
+    def test_the_sets_are_not_cut_short_like_the_groups_shown(self):
+        with mock.patch.object(reports, "MAX_GROUPS", 1):
+            events, _ = self.ask(self.inconsistencies(), self.MEANING)
+
+        report = self.report(events)
+        self.assertEqual((len(report["groups"]), report["more_groups"]), (1, 1))
+        self.assertEqual(len(report["export"]["sets"]), 2)
+
+    def test_conditions_that_narrow_the_buildings_limit_the_export_to_the_buildings_to_fix(self):
+        plan = self.inconsistencies(conditions=[{"field": f"gross_floor_area_{self.gfa.id}", "op": ">", "value": 100_000}])
+        export = self.export_of(plan)
+
+        names = set(PropertyView.objects.filter(id__in=export["view_ids"]).values_list("state__property_name", flat=True))
+        self.assertEqual(names, {"A1", "A3", "B1", "N1"})  # the hotel over 100,000 sqft has no value written two ways
+
+    def test_there_is_nothing_to_export_when_no_values_are_written_differently(self):
+        Column.objects.create(organization=self.org, table_name="PropertyState", column_name="campus", is_extra_data=True)
+        column = Column.objects.get(organization=self.org, column_name="campus")
+        plan = {"report": {"kind": "inconsistencies", "field": f"campus_{column.id}", "level": "X1"}}
+
+        self.assertIsNone(self.report(self.ask(plan, question="inconsistencies in campus")[0])["export"])
+
+    def test_a_breakdown_has_nothing_to_fix(self):
+        self.assertNotIn("export", self.report(self.ask(self.breakdown("X1"))[0]))
+
+    def test_a_report_of_more_buildings_than_an_export_can_name_is_not_exportable_and_says_so(self):
+        plan = self.inconsistencies(conditions=[{"field": f"gross_floor_area_{self.gfa.id}", "op": ">", "value": 100_000}])
+        with mock.patch.object(reports, "MAX_EXPORT_VIEWS", 2):
+            report = self.report(self.ask(plan, self.MEANING)[0])
+
+        self.assertIsNone(report["export"])
+        self.assertTrue(any("cannot be exported" in note for note in report["assumptions"]))
+
+    def test_only_the_sets_with_the_most_buildings_are_exported_when_there_are_too_many(self):
+        with mock.patch.object(reports, "MAX_EXPORT_SETS", 1):
+            report = self.report(self.ask(self.inconsistencies(), self.MEANING)[0])
+
+        self.assertEqual([item["values"][0] for item in report["export"]["sets"]], ["Office"])
+        self.assertIn("Only the 1 sets with the most buildings are in the export.", report["assumptions"])
+
+    def test_every_building_of_a_set_has_a_row_with_the_value_to_keep(self):
+        header, rows = self.table()
+
+        self.assertEqual(header[:2], ["Property View ID", "Property ID"])
+        self.assertIn("Property Name", header)
+        self.assertEqual(
+            header[header.index("X1") :], ["X1", "X2", "Field", "Current Value", "Suggested Value", "Change Needed", "Set", "Why Grouped"]
+        )
+        # not the retail, the hotel or the building without a type: their values are written one way, or not at all
+        self.assertEqual([row["Property Name"] for row in rows], ["A1", "A2", "B1", "A3", "N1", "G2", "N2", "G1"])
+        a3 = next(row for row in rows if row["Property Name"] == "A3")
+        self.assertEqual(
+            {key: a3[key] for key in header[header.index("X1") :]},
+            {
+                "X1": "child",
+                "X2": "Alpha",
+                "Field": "Property Type",
+                "Current Value": "Offices",
+                "Suggested Value": "Office",
+                "Change Needed": "Yes",
+                "Set": "1",
+                "Why Grouped": "formatting",
+            },
+        )
+        self.assertEqual(a3["Property View ID"], str(PropertyView.objects.get(state__property_name="A3").id))
+        self.assertEqual(a3["Property ID"], str(PropertyView.objects.get(state__property_name="A3").property_id))
+
+    def test_a_building_that_has_the_value_to_keep_needs_no_change(self):
+        _, rows = self.table()
+
+        needs = {row["Property Name"]: row["Change Needed"] for row in rows}
+        self.assertEqual(needs, {"A1": "No", "A2": "No", "B1": "No", "A3": "Yes", "N1": "Yes", "G2": "No", "N2": "Yes", "G1": "Yes"})
+        second = next(row for row in rows if row["Property Name"] == "G1")
+        self.assertEqual(
+            (second["Set"], second["Why Grouped"], second["Suggested Value"]), ("2", "formatting; meaning", "Multi-Family Housing")
+        )
+
+    def test_a_building_a_user_cannot_see_is_not_in_the_file_whatever_the_request_names(self):
+        everything = [view.id for view in PropertyView.objects.all()]
+        _, rows = self.table(ali=self.child, view_ids=everything)
+
+        self.assertEqual(sorted(row["Property Name"] for row in rows), ["A1", "A2", "A3", "B1"])
+
+    def test_the_export_of_a_narrowed_report_is_only_for_its_buildings(self):
+        _, rows = self.table(view_ids=[PropertyView.objects.get(state__property_name="A3").id])
+
+        self.assertEqual([row["Property Name"] for row in rows], ["A3"])
+
+    def test_values_are_exported_as_stored_and_never_run_as_formulas(self):
+        self.add_building("=HYPERLINK(1)", "Office ", self.child, 1)
+        sets = [{"basis": ["formatting"], "values": ["Office", "Office "]}]
+
+        _, rows = self.table(sets=sets)
+
+        (row,) = (row for row in rows if "HYPERLINK" in row["Property Name"])
+        self.assertEqual(row["Property Name"], "'=HYPERLINK(1)")  # quoted, as a spreadsheet would otherwise run it
+        self.assertEqual(row["Current Value"], "Office ")  # a trailing space is what to fix
+        self.assertEqual((row["Suggested Value"], row["Change Needed"]), ("Office", "Yes"))
+
+    def test_cells_are_quoted_only_when_a_spreadsheet_would_run_them(self):
+        for text in ("=1+1", "+1", "-1", "@SUM(A1)", "\tcmd"):
+            self.assertEqual(reports.spreadsheet_safe(text), f"'{text}")
+        for text in ("Office", "1-2", "a=b", "", None):
+            self.assertEqual(reports.spreadsheet_safe(text), text or "")
+
+    def test_an_export_that_is_not_what_the_report_offered_is_refused(self):
+        columns = property_columns(self.org.id)
+        two_or_more = "two or more values"
+        cases = {
+            "not a text field": ({"field": f"gross_floor_area_{self.gfa.id}"}, "text field"),
+            "no such field": ({"field": "nothing_9"}, "text field"),
+            "no sets": ({"sets": []}, "no values to export"),
+            "sets that are not a list": ({"sets": "Office"}, "no values to export"),
+            "a set of one value": ({"sets": [{"basis": [], "values": ["Office"]}]}, two_or_more),
+            "a set that is not an object": ({"sets": ["Office"]}, two_or_more),
+            "values that are not text": ({"sets": [{"basis": [], "values": ["Office", 3]}]}, two_or_more),
+            "a blank value": ({"sets": [{"basis": [], "values": ["Office", ""]}]}, two_or_more),
+            "view ids that are not a list": ({"view_ids": "1"}, "list of up to"),
+            "view ids that are not numbers": ({"view_ids": [1, "2"]}, "list of up to"),
+            "view ids that are booleans": ({"view_ids": [True]}, "list of up to"),
+        }
+        for name, (change, message) in cases.items():
+            with self.subTest(name), self.assertRaisesMessage(ValueError, message):
+                reports.parse_export({**self.body(), **change}, columns)
+        body = self.body()
+        with mock.patch.object(reports, "MAX_EXPORT_SETS", 1), self.assertRaisesMessage(ValueError, "up to 1 sets"):
+            reports.parse_export(body, columns)
+
+    def test_only_the_reasons_the_report_gives_are_kept(self):
+        sets = [{"basis": ["spelling", "bogus", "formatting"], "values": ["Office", "Offices"]}]
+        export = reports.parse_export({**self.body(), "sets": sets}, property_columns(self.org.id))
+        self.assertEqual(export.sets[0]["basis"], ["formatting", "spelling"])
+
+    def test_the_file_is_a_csv_of_the_rows_for_the_user_who_asks(self):
+        self.login_as_root_owner()
+        response = self.post(self.body())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        self.assertEqual(response["Content-Disposition"], 'attachment; filename="property-type-inconsistencies.csv"')
+        rows = list(csv.DictReader(io.StringIO(response.content.decode())))
+        self.assertEqual(len(rows), 8)
+        self.assertEqual(
+            {row["Current Value"] for row in rows}, {"Office", "Offices", "office", "Multi-Family Housing", "Multi-family", "Multifamily"}
+        )
+
+    def test_a_user_of_a_lower_access_level_gets_only_their_buildings(self):
+        self.login_as_child_member()
+        rows = list(csv.DictReader(io.StringIO(self.post(self.body()).content.decode())))
+
+        self.assertEqual(sorted(row["Property Name"] for row in rows), ["A1", "A2", "A3", "B1"])
+
+    def test_the_endpoint_refuses_what_it_cannot_use(self):
+        self.login_as_root_owner()
+        self.assertEqual(self.post({**self.body(), "cycle_id": 0}).status_code, 404)
+        self.assertEqual(self.post({**self.body(), "sets": []}).status_code, 400)
+        self.assertEqual(self.post({**self.body(), "field": "nothing_9"}).status_code, 400)
+        self.assertEqual(self.post({**self.body(), "view_ids": ["x"]}).status_code, 400)
+
+    def test_the_endpoint_is_off_with_the_agent(self):
+        self.login_as_root_owner()
+        url = reverse("api:v4:agent-export-inconsistencies") + f"?organization_id={self.org.id}"
+        with override_settings(SEED_AGENT_ENABLED=False):
+            response = self.client.post(url, data=json.dumps(self.body()), content_type="application/json")
+        self.assertEqual(response.status_code, 404)

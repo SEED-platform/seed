@@ -19,12 +19,8 @@ from seed.decorators import ajax_request, require_organization_id
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.utils.api import api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
+from seed.utils.benchmark_data import SITE_EUI_DATASETS as _SITE_EUI_DATASETS
 
-_DATA_DIR = Path(__file__).resolve().parent / "data"
-_SITE_EUI_DATASETS = {
-    "category": _DATA_DIR / "energystar_site_eui_by_category.csv",
-    "subcategory": _DATA_DIR / "energystar_site_eui_by_subcategory.csv",
-}
 _FLOAT_FIELDS = {
     "fifth_percentile",
     "twenty_fifth_percentile",

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common'
-import type { OnDestroy, TemplateRef } from '@angular/core'
+import type { OnDestroy, OnInit, TemplateRef } from '@angular/core'
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -20,6 +20,7 @@ import type { Observable, Subscription } from 'rxjs'
 import type { AgentEvent, AgentMessage, AgentRole, AgentTurn } from '@seed/api'
 import { applyAgentEvent, newAgentTurn } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
+import { AgentChartComponent, AgentDistributionComponent } from '../agent-chart'
 import { AgentMessageComponent } from '../agent-message'
 
 export type AgentChatMessage = AgentTurn & {
@@ -46,6 +47,12 @@ export type AgentChatMessageContext = {
   $implicit: AgentChatMessage;
 }
 
+// Where a conversation is kept, so that the user finds it as they left it when they come back to the page
+export type AgentChatStore = {
+  load: () => AgentChatMessage[];
+  save: (messages: AgentChatMessage[]) => void;
+}
+
 // The latest messages the backend gets as the conversation so far
 export const AGENT_HISTORY_LIMIT = 6
 
@@ -61,9 +68,17 @@ const STICK_TO_BOTTOM_PX = 48
   templateUrl: './agent-chat.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex min-h-0 min-w-0 flex-auto flex-col' },
-  imports: [AgentMessageComponent, MaterialImports, NgTemplateOutlet, ReactiveFormsModule, TranslocoDirective],
+  imports: [
+    AgentChartComponent,
+    AgentDistributionComponent,
+    AgentMessageComponent,
+    MaterialImports,
+    NgTemplateOutlet,
+    ReactiveFormsModule,
+    TranslocoDirective,
+  ],
 })
-export class AgentChatComponent implements OnDestroy {
+export class AgentChatComponent implements OnInit, OnDestroy {
   private _injector = inject(Injector)
   private _nextId = 1
   // Which request's events are shown, so those of one that was stopped or reset never are, even if its stream goes on
@@ -78,6 +93,8 @@ export class AgentChatComponent implements OnDestroy {
   label = input('Ask a question')
   // Whether a question can be typed; without it, the chat only runs its actions
   typing = input(true)
+  // Keeps the conversation when an answer ends, and brings it back when the chat is shown again
+  store = input<AgentChatStore | null>(null)
   messageTemplate = contentChild<TemplateRef<AgentChatMessageContext>>('agentMessage')
 
   question = new FormControl('', { nonNullable: true })
@@ -91,6 +108,11 @@ export class AgentChatComponent implements OnDestroy {
   private readonly _stopButton = viewChild<string, ElementRef<HTMLButtonElement>>('stopButton', { read: ElementRef })
 
   canSend = computed(() => !this.streaming() && !this.disabled() && this._draft().trim().length > 0)
+  // The questions the latest answer suggests, which are not offered while another is being answered
+  suggestions = computed(() => {
+    const latest = this.messages().at(-1)
+    return !this.streaming() && latest?.role === 'assistant' && !latest.error ? latest.suggestions : []
+  })
   // The latest answer's progress, e.g., "Searching: ..."
   statusText = computed(() => this.messages().findLast((message) => message.role === 'assistant')?.status ?? '')
 
@@ -129,6 +151,7 @@ export class AgentChatComponent implements OnDestroy {
   reset() {
     this.stop()
     this.messages.set([])
+    this._persist()
   }
 
   clear() {
@@ -160,8 +183,21 @@ export class AgentChatComponent implements OnDestroy {
     this._stickToBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < STICK_TO_BOTTOM_PX
   }
 
+  ngOnInit() {
+    const kept = this.store()?.load() ?? []
+    if (!kept.length) return
+
+    this.messages.set(kept)
+    this._nextId = Math.max(...kept.map((message) => message.id)) + 1
+    this._scrollToEnd()
+  }
+
   ngOnDestroy() {
+    // The request goes with the chat: an answer that was coming is kept as far as it got, as one that was stopped
+    const last = this.messages().at(-1)
+    if (this.streaming() && last) this._update({ id: last.id, changes: { stopped: true, done: true, status: '' } })
     this._subscription?.unsubscribe()
+    this._persist()
   }
 
   private _start({ text, ask }: { text: string; ask: (request: AgentChatRequest) => Observable<AgentEvent> }) {
@@ -218,6 +254,11 @@ export class AgentChatComponent implements OnDestroy {
     this._subscription = null
     this.question.enable()
     this.focusInput()
+    this._persist()
+  }
+
+  private _persist() {
+    this.store()?.save(this.messages())
   }
 
   private _update({ id, changes }: { id: number; changes: Partial<AgentChatMessage> }) {

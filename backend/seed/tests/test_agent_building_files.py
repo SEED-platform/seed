@@ -206,6 +206,8 @@ class BuildingFileTests(AgentAdminTestCase):
             {"filename": MEASURES, "file_type": "BuildingSync", "status": "indexed", "source": "building_file"},
         )
         self.assertGreater(documents[0]["chunk_count"], 0)
+        # where to get the file, which the media endpoint serves to those who may see it
+        self.assertRegex(documents[0]["file"], r"^/api/v3/media/buildingsync_files/")
 
     def test_reading_a_propertys_documents_again_includes_its_files(self):
         building_file = self.read(self.root_view)

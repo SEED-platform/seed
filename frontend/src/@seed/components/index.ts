@@ -1,3 +1,4 @@
+export * from './agent-chart'
 export * from './agent-chat'
 export * from './agent-message'
 export * from './analyses'

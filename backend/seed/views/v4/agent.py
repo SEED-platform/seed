@@ -4,10 +4,12 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import asyncio
+import csv
 import hashlib
 import json
 import logging
 import os
+import re
 from collections.abc import AsyncIterator, Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 
@@ -15,19 +17,22 @@ from django.conf import settings
 from django.core.cache import cache
 from django.db import connections
 from django.db.models import Count
-from django.http import JsonResponse, StreamingHttpResponse
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 
+from seed.agent import coverage, reports
 from seed.agent.advisor import Advisor
+from seed.agent.columns import property_columns
 from seed.agent.documents import building_file_state, document_state
 from seed.agent.indexing import ALL, building_files_to_read, documents_to_read, queue_building_files, queue_documents
 from seed.agent.limits import AgentRateThrottle, acquire_stream, hold_stream, release_stream
+from seed.agent.list_scope import ListError, ListScope
 from seed.agent.llm import AgentLLM, AgentLLMError
 from seed.agent.metering import UsageMeter
-from seed.agent.org_agent import OrgAgent
+from seed.agent.org_agent import OrgAgent, scoped_views
 from seed.agent.property_agent import PropertyAgent
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm, requires_owner
 from seed.lib.superperms.orgs.models import AccessLevelInstance, OrganizationUser
@@ -40,7 +45,9 @@ logger = logging.getLogger(__name__)
 
 MAX_QUESTION_CHARS = 1000
 PROPERTY_VIEW_ID = AutoSchemaHelper.path_id_field("Property view ID", name="property_view_id")
-STREAM_RESPONSE = OpenApiResponse(description="Newline-delimited JSON events: status, sources, token, result, advisor, done, or error")
+STREAM_RESPONSE = OpenApiResponse(
+    description="Newline-delimited JSON events: status, sources, token, result, report, chart, suggestions, advisor, done, or error"
+)
 HISTORY_FIELD = {"history": [{"role": "string", "content": "string"}]}
 
 
@@ -110,6 +117,14 @@ def _question_and_history(request) -> tuple[str | None, list]:
 
 
 NOT_AVAILABLE = "The SEED Agent is not available right now. An organization owner can see why on the Agent Documents page."
+
+
+def _cycle_of(body, organization) -> Cycle | None:
+    """The cycle a request names, if it is one of the organization's"""
+    try:
+        return Cycle.objects.get(pk=int(body.get("cycle_id") or 0), organization_id=organization.id)
+    except (Cycle.DoesNotExist, TypeError, ValueError):
+        return None
 
 
 def cached_llm_status() -> tuple[dict | None, str | None]:
@@ -211,6 +226,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                             "error": "string",
                             "source": "string",
                             "category": "string",
+                            "file": "string",
                         }
                     ]
                 }
@@ -223,7 +239,8 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     def documents(self, request, property_view_id):
         """
         The documents uploaded for a property and the BuildingSync or HPXML files of the view (`source`: document or
-        building_file), and whether the agent has read them
+        building_file), and whether the agent has read them. `file` is where to get one, from the media endpoint, which checks
+        who may.
         """
         property_view = self._property_view(request, property_view_id)
         if property_view is None:
@@ -244,6 +261,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                     "indexed_at": document.indexed_at,
                     "error": problem or None,
                     "source": "document",
+                    "file": document.file.url if document.file else None,
                 }
             )
         files = property_view.state.building_files.annotate(chunk_count=Count("chunks")).order_by("-created", "-id")
@@ -260,6 +278,7 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
                     "indexed_at": building_file.indexed_at,
                     "error": problem or None,
                     "source": "building_file",
+                    "file": building_file.file.url if building_file.file else None,
                 }
             )
         return JsonResponse({"documents": listed})
@@ -333,9 +352,19 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
         request=AutoSchemaHelper.json_body(
-            {"question": "string", "cycle_id": "integer", "inventory_type": "string", **HISTORY_FIELD},
+            {
+                "question": "string",
+                "cycle_id": "integer",
+                "inventory_type": "string",
+                "suggest": "boolean",
+                "list": {"filters": "object", "include_view_ids": ["integer"], "exclude_view_ids": ["integer"]},
+                **HISTORY_FIELD,
+            },
             description="Properties:\n- question: What to ask about the buildings (up to 1000 characters)\n"
             "- cycle_id: The cycle whose buildings are searched\n- inventory_type: Only `properties` is supported\n"
+            "- suggest: Send a `suggestions` event of questions to ask next after the `done` event (one more model call)\n"
+            "- list: Ask about only the buildings of the inventory list: its AG Grid `filters` (as the list sends them), and the "
+            "buildings it keeps (`include_view_ids`) or leaves out (`exclude_view_ids`); leave out for every building the user can see\n"
             "- history: Earlier messages of the conversation, as {role: user or assistant, content}",
         ),
         responses={200: STREAM_RESPONSE},
@@ -353,14 +382,93 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
             return error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
 
         organization = self.get_organization(request, return_obj=True)
+        cycle = _cycle_of(body, organization)
+        if cycle is None:
+            return error("No such cycle.", status.HTTP_404_NOT_FOUND)
         try:
-            cycle = Cycle.objects.get(pk=int(body.get("cycle_id") or 0), organization_id=organization.id)
-        except (Cycle.DoesNotExist, TypeError, ValueError):
+            in_list = ListScope.parse(body.get("list"))
+        except ListError as exc:
+            return error(str(exc))
+        access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
+        logger.info(
+            "SEED Agent inventory question: user=%s organization=%s cycle=%s in_list=%s",
+            request.user.pk,
+            organization.pk,
+            cycle.pk,
+            in_list is not None,
+        )
+        meter = UsageMeter(organization.id, request.user.pk, AgentUsage.INVENTORY_QUESTION)
+        events = OrgAgent(meter=meter).ask(
+            organization, access_level_instance, cycle, question, history, suggest=body.get("suggest") is True, in_list=in_list
+        )
+        return self._stream(request, meter, events)
+
+    @extend_schema(
+        parameters=[
+            AutoSchemaHelper.query_org_id_field(),
+            AutoSchemaHelper.query_integer_field("cycle_id", True, "The cycle whose buildings are looked at"),
+        ],
+        responses={200: AutoSchemaHelper.schema_factory({"questions": ["string"]})},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_viewer")])
+    @action(detail=False, methods=["GET"], url_path=r"inventory/examples")
+    @requires_agent(organization=True, feature="inventory_questions")
+    def inventory_examples(self, request):
+        """
+        Questions to try, among those the agent answers, that the buildings of the cycle that the user may see have the data
+        for: none about energy use when few buildings have meter readings, none about boilers when no record mentions them
+        """
+        organization = self.get_organization(request, return_obj=True)
+        cycle = _cycle_of(request.query_params, organization)
+        if cycle is None:
             return error("No such cycle.", status.HTTP_404_NOT_FOUND)
         access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
-        logger.info("SEED Agent inventory question: user=%s organization=%s cycle=%s", request.user.pk, organization.pk, cycle.pk)
-        meter = UsageMeter(organization.id, request.user.pk, AgentUsage.INVENTORY_QUESTION)
-        return self._stream(request, meter, OrgAgent(meter=meter).ask(organization, access_level_instance, cycle, question, history))
+        insight = coverage.insight_of(organization, access_level_instance, cycle, property_columns(organization.id))
+        return JsonResponse({"questions": coverage.starters(insight)})
+
+    @extend_schema(
+        parameters=[AutoSchemaHelper.query_org_id_field()],
+        request=AutoSchemaHelper.json_body(
+            {"cycle_id": "integer", "field": "string", "sets": [{"basis": ["string"], "values": ["string"]}], "view_ids": ["integer"]},
+            description="What an inconsistencies report holds in its `export`, with the report's `cycle_id`:\n"
+            "- cycle_id: The cycle of the report\n- field: The id of the text field\n"
+            "- sets: Sets of values written differently, each with the value to keep first\n"
+            "- view_ids: The buildings of a report that conditions narrowed; leave out for every building the user can see",
+        ),
+        responses={200: OpenApiResponse(description="A CSV file with a row for each building that has a value of a set")},
+    )
+    @method_decorator([api_endpoint, has_perm("requires_viewer")])
+    @action(detail=False, methods=["POST"], url_path=r"inventory/export_inconsistencies")
+    @requires_agent(organization=True, feature="inventory_questions")
+    def export_inconsistencies(self, request):
+        """The buildings that have the values of an inconsistencies report, as a CSV to fix them by, in SEED or by importing it"""
+        body = body_of(request)
+        organization = self.get_organization(request, return_obj=True)
+        cycle = _cycle_of(body, organization)
+        if cycle is None:
+            return error("No such cycle.", status.HTTP_404_NOT_FOUND)
+        columns = property_columns(organization.id)
+        try:
+            export = reports.parse_export(body, columns)
+        except ValueError as exc:
+            return error(str(exc))
+
+        access_level_instance = AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization.id)
+        header, rows = reports.export_table(scoped_views(organization, access_level_instance, cycle), organization, export, columns)
+        logger.info(
+            "SEED Agent inconsistencies export: user=%s organization=%s cycle=%s rows=%s",
+            request.user.pk,
+            organization.pk,
+            cycle.pk,
+            len(rows),
+        )
+        name = re.sub(r"[^a-z0-9]+", "-", export.column["display_name"].lower()).strip("-") or "field"
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="{name}-inconsistencies.csv"'
+        writer = csv.writer(response)
+        writer.writerow(header)
+        writer.writerows(rows)
+        return response
 
     def _stream(self, request, meter: UsageMeter, events: Generator[dict]):
         """The events as a streamed response, holding one of the organization's stream slots until it closes"""

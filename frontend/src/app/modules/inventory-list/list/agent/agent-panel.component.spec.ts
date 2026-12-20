@@ -2,10 +2,10 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { By } from '@angular/platform-browser'
-import { Subject } from 'rxjs'
+import { of, Subject, throwError } from 'rxjs'
 import type { MockedObject } from 'vitest'
 import type { AgentEvent, AgentReport, AgentResult } from '@seed/api'
-import { AgentService } from '@seed/api'
+import { AgentService, forgetAgentSession } from '@seed/api'
 import { AgentChatComponent } from '@seed/components'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentPanelComponent } from './agent-panel.component'
@@ -22,6 +22,14 @@ const result: AgentResult = {
   interpretation: [{ kind: 'filter', text: 'Site EUI > 100 kBtu/ft²/yr' }],
   evidence: [],
 }
+
+const EXAMPLES = [
+  'Which buildings have EUI > 100?',
+  'Which buildings have source EUI > 150?',
+  'Which buildings are larger than 1,000,000 sqft?',
+  'Which buildings have large summer energy use?',
+  'Which buildings have boilers?',
+]
 
 describe('AgentPanelComponent', () => {
   let fixture: ComponentFixture<AgentPanelComponent>
@@ -44,8 +52,13 @@ describe('AgentPanelComponent', () => {
 
   beforeEach(async () => {
     answer = new Subject<AgentEvent>()
-    agentService = { askInventory: vi.fn().mockName('AgentService.askInventory') } as unknown as MockedObject<AgentService>
+    agentService = {
+      askInventory: vi.fn().mockName('AgentService.askInventory'),
+      getInventoryExamples: vi.fn().mockName('AgentService.getInventoryExamples'),
+      exportInconsistencies: vi.fn().mockName('AgentService.exportInconsistencies'),
+    } as unknown as MockedObject<AgentService>
     agentService.askInventory.mockReturnValue(answer)
+    agentService.getInventoryExamples.mockReturnValue(of(EXAMPLES))
     await TestBed.configureTestingModule({
       imports: [
         AgentPanelComponent,
@@ -66,15 +79,55 @@ describe('AgentPanelComponent', () => {
     const history = [{ role: 'user' as const, content: 'Earlier' }]
     component.ask({ question: 'Which are large?', history }).subscribe()
 
-    expect(agentService.askInventory).toHaveBeenCalledExactlyOnceWith({ orgId: 1, cycleId: 5, question: 'Which are large?', history })
+    expect(agentService.askInventory).toHaveBeenCalledExactlyOnceWith({ orgId: 1, cycleId: 5, question: 'Which are large?', history, suggest: true })
   })
 
-  it('offers example questions', () => {
-    expect(element().textContent).toContain('Which buildings have EUI > 100?')
-    expect(element().textContent).toContain('Which buildings have source EUI > 150?')
-    expect(element().textContent).toContain('Which buildings are larger than 1,000,000 sqft?')
-    expect(element().textContent).toContain('Which buildings have large summer energy use?')
-    expect(element().textContent).toContain('Which buildings have boilers?')
+  describe('example questions', () => {
+    it('are the questions the properties of the cycle have the data for', () => {
+      expect(agentService.getInventoryExamples).toHaveBeenCalledExactlyOnceWith({ orgId: 1, cycleId: 5 })
+      for (const question of EXAMPLES) expect(element().textContent).toContain(question)
+    })
+
+    it('leave out what the backend does not offer, such as boilers when no record mentions them', () => {
+      agentService.getInventoryExamples.mockReturnValue(of(['Which buildings have EUI > 100?']))
+      fixture = TestBed.createComponent(AgentPanelComponent)
+      fixture.componentRef.setInput('orgId', 1)
+      fixture.componentRef.setInput('cycleId', 6)
+      fixture.detectChanges()
+
+      expect(element().textContent).toContain('Which buildings have EUI > 100?')
+      expect(element().textContent).not.toContain('Which buildings have boilers?')
+      expect(element().textContent).not.toContain('Which buildings have large summer energy use?')
+    })
+
+    it('are asked for again when the cycle changes', () => {
+      agentService.getInventoryExamples.mockReturnValue(of(['Which buildings have boilers?']))
+      fixture.componentRef.setInput('cycleId', 6)
+      fixture.detectChanges()
+
+      expect(agentService.getInventoryExamples).toHaveBeenLastCalledWith({ orgId: 1, cycleId: 6 })
+      expect(element().textContent).toContain('Which buildings have boilers?')
+      expect(element().textContent).not.toContain('Which buildings have EUI > 100?')
+    })
+
+    it('are not asked for before there is a cycle, and none are shown', () => {
+      agentService.getInventoryExamples.mockClear()
+      fixture.componentRef.setInput('cycleId', 0)
+      fixture.detectChanges()
+
+      expect(agentService.getInventoryExamples).not.toHaveBeenCalled()
+      expect(element().textContent).not.toContain('Try asking')
+    })
+
+    it('are not shown when they cannot be found, and the chat still works', () => {
+      agentService.getInventoryExamples.mockReturnValue(of([] as string[]))
+      fixture.componentRef.setInput('cycleId', 7)
+      fixture.detectChanges()
+
+      expect(element().textContent).not.toContain('Try asking')
+      component.ask({ question: 'Which are large?', history: [] }).subscribe()
+      expect(agentService.askInventory).toHaveBeenCalled()
+    })
   })
 
   it('shows the result with its summary and how the question was read', () => {
@@ -83,6 +136,64 @@ describe('AgentPanelComponent', () => {
     expect(element().textContent).toContain('Twelve buildings.')
     expect(element().textContent).toContain('12 of 340 properties match')
     expect(element().textContent).toContain('Site EUI > 100 kBtu/ft²/yr')
+    expect(element().textContent).not.toContain('looked at')
+  })
+
+  describe('asking about the list', () => {
+    const list = { filters: { city_2: { filterType: 'text', type: 'contains', filter: 'Denver' } }, exclude_view_ids: [4] }
+    const checkbox = () => element().querySelector<HTMLInputElement>('mat-checkbox input')
+    const lastAsked = () => agentService.askInventory.mock.lastCall[0]
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('listNarrowed', true)
+      fixture.componentRef.setInput('listScope', () => list)
+      fixture.detectChanges()
+    })
+
+    it('offers to look at only the buildings of the list once it is narrowed, and is on by default', () => {
+      expect(element().textContent).toContain('Only the buildings in the current list')
+      expect(checkbox().checked).toBe(true)
+
+      fixture.componentRef.setInput('listNarrowed', false)
+      fixture.detectChanges()
+      expect(checkbox()).toBeNull()
+    })
+
+    it('asks about the list as the grid has it when the question is asked', () => {
+      component.ask({ question: 'Which are large?', history: [] }).subscribe()
+
+      expect(lastAsked()).toEqual({ orgId: 1, cycleId: 5, question: 'Which are large?', history: [], suggest: true, list })
+    })
+
+    it('asks about every building when the user turns it off, and again about the list when on', () => {
+      checkbox().click()
+      fixture.detectChanges()
+      component.ask({ question: 'Which are large?', history: [] }).subscribe()
+      expect(lastAsked()).not.toHaveProperty('list')
+
+      checkbox().click()
+      fixture.detectChanges()
+      component.ask({ question: 'Which are large?', history: [] }).subscribe()
+      expect(lastAsked()).toHaveProperty('list', list)
+    })
+
+    it('asks about every building when the list is not narrowed, whatever the checkbox says', () => {
+      fixture.componentRef.setInput('listNarrowed', false)
+      component.ask({ question: 'Which are large?', history: [] }).subscribe()
+      expect(lastAsked()).not.toHaveProperty('list')
+
+      fixture.componentRef.setInput('listNarrowed', true)
+      fixture.componentRef.setInput('listScope', () => null)
+      component.ask({ question: 'Which are large?', history: [] }).subscribe()
+      expect(lastAsked()).not.toHaveProperty('list')
+    })
+
+    it('says on the result that only the list was looked at', () => {
+      askAndAnswer({ in_list: true, total: 40 })
+
+      expect(element().textContent).toContain('12 of 40 properties match')
+      expect(element().textContent).toContain('Only the buildings in the list were looked at.')
+    })
   })
 
   describe('evidence', () => {
@@ -214,6 +325,7 @@ describe('AgentPanelComponent', () => {
       ],
       more_groups: 2,
       assumptions: ['The model could not compare what the values mean.'],
+      export: { field: 'property_type_2', sets: [{ basis: ['formatting', 'meaning'], values: ['Office', 'Offices'] }], view_ids: null },
     }
 
     const askForReport = (report: AgentReport) => {
@@ -283,6 +395,81 @@ describe('AgentPanelComponent', () => {
       expect(text()).toContain('The model could not compare what the values mean.')
     })
 
+    describe('export', () => {
+      let downloads: { name: string; blob: Blob }[]
+
+      beforeEach(() => {
+        downloads = []
+        vi.useFakeTimers() // keeps the deferred revoke of the file's address from outliving the spies
+        vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+          downloads.push({ name: '', blob: blob as Blob })
+          return 'blob:test'
+        })
+        vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+          downloads[downloads.length - 1].name = this.download
+        })
+      })
+
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it('is offered for the values written differently, with nothing to fix in a breakdown or a report without sets', () => {
+        askForReport(breakdown)
+        expect(button('Export CSV')).toBeUndefined()
+
+        askForReport({ ...inconsistencies, export: null })
+        expect(button('Export CSV')).toBeUndefined()
+
+        askForReport(inconsistencies)
+        expect(button('Export CSV')).toBeDefined()
+      })
+
+      it('saves the properties of every set of the report, named for its field', async () => {
+        agentService.exportInconsistencies.mockReturnValue(of(new Blob(['Property View ID\n1'])))
+        askForReport(inconsistencies)
+
+        button('Export CSV').click()
+
+        expect(agentService.exportInconsistencies).toHaveBeenCalledExactlyOnceWith({
+          orgId: 1,
+          cycleId: 5,
+          data: inconsistencies.export,
+        })
+        expect(downloads.map(({ name }) => name)).toEqual(['property-type-inconsistencies.csv'])
+        expect(await downloads[0].blob.text()).toBe('Property View ID\n1')
+      })
+
+      it('cannot be asked again while the file is being made', () => {
+        const file = new Subject<Blob>()
+        agentService.exportInconsistencies.mockReturnValue(file)
+        askForReport(inconsistencies)
+
+        button('Export CSV').click()
+        fixture.detectChanges()
+        expect(button('Export CSV').disabled).toBe(true)
+        button('Export CSV').click()
+        expect(agentService.exportInconsistencies).toHaveBeenCalledTimes(1)
+
+        file.next(new Blob(['x']))
+        file.complete()
+        fixture.detectChanges()
+        expect(button('Export CSV').disabled).toBe(false)
+      })
+
+      it('saves nothing, and can be asked again, when the file cannot be made', () => {
+        agentService.exportInconsistencies.mockReturnValue(throwError(() => new Error('down')))
+        askForReport(inconsistencies)
+
+        button('Export CSV').click()
+        fixture.detectChanges()
+
+        expect(downloads).toEqual([])
+        expect(button('Export CSV').disabled).toBe(false)
+      })
+    })
+
     it.each([
       ['a breakdown', breakdown],
       ['inconsistencies', inconsistencies],
@@ -326,5 +513,132 @@ describe('AgentPanelComponent', () => {
     element().querySelector<HTMLButtonElement>('button[aria-label="Close"]').click()
 
     expect(closed).toBe(1)
+  })
+
+  describe('full screen', () => {
+    const toggle = () => element().querySelector<HTMLButtonElement>('button[aria-label="Full screen"], button[aria-label="Exit full screen"]')
+    let toggled: boolean[]
+
+    beforeEach(() => {
+      toggled = []
+      component.expandToggled.subscribe((expanded) => toggled.push(expanded))
+    })
+
+    it('asks the page to fill the page from the side, and to go back from the page', () => {
+      expect(toggle().getAttribute('aria-label')).toBe('Full screen')
+      toggle().click()
+
+      fixture.componentRef.setInput('expanded', true)
+      fixture.detectChanges()
+      expect(toggle().getAttribute('aria-label')).toBe('Exit full screen')
+      toggle().click()
+
+      expect(toggled).toEqual([true, false])
+    })
+
+    it('has no line at its left, and a column to read in, when it fills the page', () => {
+      const section = element().querySelector('section')
+      const chat = element().querySelector('seed-agent-chat')
+      expect([section.classList.contains('border-l'), chat.classList.contains('max-w-5xl')]).toEqual([true, false])
+
+      fixture.componentRef.setInput('expanded', true)
+      fixture.detectChanges()
+
+      expect([section.classList.contains('border-l'), chat.classList.contains('max-w-5xl')]).toEqual([false, true])
+    })
+
+    it('goes back to the side with Escape, but only from full screen', () => {
+      const press = () => {
+        element().querySelector('section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      }
+      press()
+      expect(toggled).toEqual([])
+
+      fixture.componentRef.setInput('expanded', true)
+      fixture.detectChanges()
+      press()
+
+      expect(toggled).toEqual([false])
+    })
+
+    it('leaves an Escape that something else took, such as a closing menu', () => {
+      fixture.componentRef.setInput('expanded', true)
+      fixture.detectChanges()
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      event.preventDefault()
+
+      element().querySelector('section').dispatchEvent(event)
+
+      expect(toggled).toEqual([])
+    })
+  })
+
+  describe('kept conversation', () => {
+    const open = ({ orgId = 1, orgUserId = 7 } = {}) => {
+      fixture = TestBed.createComponent(AgentPanelComponent)
+      component = fixture.componentInstance
+      fixture.componentRef.setInput('orgId', orgId)
+      fixture.componentRef.setInput('orgUserId', orgUserId)
+      fixture.componentRef.setInput('cycleId', 5)
+      fixture.detectChanges()
+      return fixture.debugElement.query(By.directive(AgentChatComponent)).componentInstance as AgentChatComponent
+    }
+    const finish = (chat: AgentChatComponent, question: string) => {
+      chat.send(question)
+      answer.next({ type: 'token', text: 'Twelve buildings.' })
+      answer.next({ type: 'done' })
+      fixture.detectChanges()
+    }
+
+    afterEach(() => {
+      forgetAgentSession(7)
+    })
+
+    it('is shown again when the user comes back to the list', () => {
+      finish(open(), 'Which buildings have EUI > 100?')
+      fixture.destroy()
+
+      const chat = open()
+
+      expect(chat.messages().map(({ text }) => text)).toEqual(['Which buildings have EUI > 100?', 'Twelve buildings.'])
+      expect(element().textContent).toContain('Twelve buildings.')
+    })
+
+    it('is not shown to the user in another organization, whose answers are about other records', () => {
+      finish(open(), 'Which buildings have EUI > 100?')
+      fixture.destroy()
+
+      expect(open({ orgId: 2 }).messages()).toEqual([])
+    })
+
+    it('is kept only for a user the page knows', () => {
+      finish(open({ orgUserId: null }), 'Which buildings have EUI > 100?')
+      fixture.destroy()
+
+      expect(open().messages()).toEqual([])
+    })
+
+    it('is forgotten when the organization changes, and not when the page first knows it', () => {
+      const chat = open()
+      finish(chat, 'Which buildings have EUI > 100?')
+
+      fixture.componentRef.setInput('orgId', 1)
+      fixture.detectChanges()
+      expect(chat.messages()).toHaveLength(2)
+
+      fixture.componentRef.setInput('orgId', 2)
+      fixture.detectChanges()
+      expect(chat.messages()).toEqual([])
+    })
+
+    it('is forgotten when the user clears it', () => {
+      const chat = open()
+      finish(chat, 'Which buildings have EUI > 100?')
+
+      chat.clear()
+      fixture.destroy()
+
+      expect(open().messages()).toEqual([])
+    })
   })
 })

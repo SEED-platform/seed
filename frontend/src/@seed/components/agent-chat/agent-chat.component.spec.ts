@@ -2,12 +2,16 @@ import { Component } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
+import type { Chart } from 'chart.js'
 import type { Observable } from 'rxjs'
-import { Subject } from 'rxjs'
+import { of, Subject } from 'rxjs'
 import type { Mock } from 'vitest'
 import type { AgentEvent } from '@seed/api'
+import { newAgentTurn } from '@seed/api'
+import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
-import type { AgentChatRequest } from './agent-chat.component'
+import { CHART_LIBRARY } from '../agent-chart'
+import type { AgentChatMessage, AgentChatRequest, AgentChatStore } from './agent-chat.component'
 import { AGENT_HISTORY_LIMIT, AgentChatComponent } from './agent-chat.component'
 
 describe('AgentChatComponent', () => {
@@ -40,6 +44,11 @@ describe('AgentChatComponent', () => {
     requests = []
     await TestBed.configureTestingModule({
       imports: [AgentChatComponent, MatIconTestingModule, getTranslocoTestingModule()],
+      providers: [
+        { provide: ConfigService, useValue: { scheme$: of('light') } },
+        // jsdom has no canvas for a chart in an answer to draw on
+        { provide: CHART_LIBRARY, useValue: () => new Promise<typeof Chart>(() => undefined) },
+      ],
     }).compileComponents()
 
     fixture = TestBed.createComponent(AgentChatComponent)
@@ -87,6 +96,127 @@ describe('AgentChatComponent', () => {
     expect(component.messages()[1].error).toBe('The language model is not reachable')
     expect(text()).toContain('The language model is not reachable')
     expect(component.streaming()).toBe(false)
+  })
+
+  it('shows each chart of an answer under its text', () => {
+    type('Plot site EUI and gross floor area over time')
+    component.send()
+    const points = [{ cycle_id: 1, cycle: '2021', start: '2021-01-01', value: 100 }]
+    emit(
+      { type: 'chart', field: 'Site EUI', field_id: 'site_eui_1', unit: '', points },
+      { type: 'chart', field: 'Gross Floor Area', field_id: 'gross_floor_area_2', unit: 'ft²', points },
+      { type: 'token', text: 'Both held.' },
+      { type: 'done' },
+    )
+
+    const charts = [...element().querySelectorAll('seed-agent-chart')]
+    expect(charts.map((chart) => chart.querySelector('figcaption').textContent.trim())).toEqual(['Site EUI by cycle', 'Gross Floor Area by cycle'])
+    const answer = element().querySelector('seed-agent-message:last-of-type')
+    expect(answer.compareDocumentPosition(charts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(element().querySelectorAll('seed-agent-chart')).toHaveLength(2)
+  })
+
+  it('shows each distribution of an answer under its text, as a chart', () => {
+    type('Where are my buildings compared with national benchmarks for each property type?')
+    component.send()
+    const distribution = {
+      type: 'distribution' as const,
+      title: 'Office',
+      metric: 'Site EUI',
+      unit: 'kBtu/ft²/year',
+      x: [20, 40],
+      density: [0.01, 0.02],
+      percentiles: { 5: 25, 25: 38, 50: 47, 75: 60, 95: 100 },
+      benchmark: {
+        type: 'Office',
+        level: 'subcategory' as const,
+        size: 'All',
+        age: 'All',
+        sample: '100-249',
+        year: 2023,
+        source: 'ENERGY STAR Data Explorer',
+        relaxed: [],
+        compared_with: 'Office buildings',
+      },
+      marker: null,
+      histogram: null,
+      buildings: null,
+    }
+    emit(distribution, { ...distribution, benchmark: { ...distribution.benchmark, compared_with: 'Retail buildings' } }, { type: 'token', text: 'Here.' }, { type: 'done' })
+
+    const charts = [...element().querySelectorAll('seed-agent-distribution')]
+    expect(charts.map((chart) => chart.querySelector('figcaption span').textContent.trim())).toEqual(['Site EUI among Office buildings', 'Site EUI among Retail buildings'])
+    const answer = element().querySelector('seed-agent-message:last-of-type')
+    expect(answer.compareDocumentPosition(charts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  describe('suggested questions', () => {
+    // They follow the answer, which is done by then
+    const suggest = (...questions: string[]) => {
+      emit({ type: 'token', text: 'Twelve buildings.' }, { type: 'done' }, { type: 'suggestions', questions })
+    }
+    const chips = () => [...element().querySelectorAll<HTMLButtonElement>('[aria-labelledby="agent-chat-suggestions-label"] button')]
+
+    beforeEach(() => {
+      type('Which buildings have EUI > 100?')
+      component.send()
+    })
+
+    it('are offered under the conversation when they arrive, after the answer is done', () => {
+      emit({ type: 'token', text: 'Twelve buildings.' }, { type: 'done' })
+      expect(chips()).toEqual([])
+      expect(component.question.enabled).toBe(true) // the answer is not held up for them
+
+      emit({ type: 'suggestions', questions: ['Which have boilers?'] })
+      expect(chips().map((chip) => chip.textContent.trim())).toEqual(['Which have boilers?'])
+      expect(text()).toContain('Follow-up questions')
+    })
+
+    it('are not shown for an answer that is already replaced by another question', () => {
+      emit({ type: 'token', text: 'Twelve buildings.' }, { type: 'done' })
+      const first = answers.at(-1)
+      type('Which have chillers?')
+      component.send()
+      fixture.detectChanges()
+
+      first.next({ type: 'suggestions', questions: ['Which have boilers?'] }) // the first stream is still open
+      fixture.detectChanges()
+      expect(chips()).toEqual([])
+      expect(component.messages()[1].suggestions).toEqual([])
+    })
+
+    it('ask the question that is clicked, as typed', () => {
+      suggest('Which have boilers?', 'Give me a breakdown of property types')
+      chips()[1].click()
+      fixture.detectChanges()
+
+      expect(requests.at(-1).question).toBe('Give me a breakdown of property types')
+      expect(component.messages().at(-2)).toEqual(expect.objectContaining({ role: 'user', text: 'Give me a breakdown of property types' }))
+    })
+
+    it('go when another question is asked, and are only those of the latest answer', () => {
+      suggest('Which have boilers?')
+      answers.at(-1).complete()
+      type('Which have chillers?')
+      component.send()
+      fixture.detectChanges()
+      expect(chips()).toEqual([])
+
+      emit({ type: 'token', text: 'None.' }, { type: 'done' })
+      expect(chips()).toEqual([]) // the first answer's are not offered again
+    })
+
+    it('are not offered after an error, or when there are none', () => {
+      emit({ type: 'suggestions', questions: ['Which have boilers?'] }, { type: 'error', message: 'The model stopped' })
+      expect(chips()).toEqual([])
+
+      component.reset()
+      type('Which have EUI > 100?')
+      component.send()
+      emit({ type: 'token', text: 'Twelve buildings.' }, { type: 'done' })
+      expect(chips()).toEqual([])
+      expect(text()).not.toContain('Follow-up questions')
+    })
   })
 
   it('sends only non-empty questions, one at a time', () => {
@@ -333,5 +463,132 @@ describe('AgentChatComponent projected content', () => {
     expect(element.querySelectorAll('.note').length).toBe(0)
     // Under the answer, not the question
     expect(element.querySelectorAll('.under-answer').length).toBe(1)
+  })
+})
+
+describe('AgentChatComponent kept conversation', () => {
+  let saved: AgentChatMessage[][]
+  let kept: AgentChatMessage[]
+  let stream: Subject<AgentEvent>
+  let requests: AgentChatRequest[]
+
+  const message = (id: number, role: 'assistant' | 'user', content: string, changes: Partial<AgentChatMessage> = {}): AgentChatMessage => ({
+    ...newAgentTurn(),
+    id,
+    role,
+    text: content,
+    done: true,
+    stopped: false,
+    ...changes,
+  })
+
+  const open = () => {
+    const fixture = TestBed.createComponent(AgentChatComponent)
+    fixture.componentRef.setInput('ask', (request: AgentChatRequest) => {
+      requests.push(request)
+      stream = new Subject<AgentEvent>()
+      return stream
+    })
+    fixture.componentRef.setInput('store', {
+      load: () => kept,
+      save: (messages: AgentChatMessage[]) => {
+        saved.push(messages)
+      },
+    } satisfies AgentChatStore)
+    fixture.detectChanges()
+    return { fixture, chat: fixture.componentInstance }
+  }
+
+  beforeEach(async () => {
+    saved = []
+    kept = [message(1, 'user', 'Which have boilers?'), message(2, 'assistant', 'Three do.')]
+    requests = []
+    await TestBed.configureTestingModule({
+      imports: [AgentChatComponent, MatIconTestingModule, getTranslocoTestingModule()],
+      providers: [
+        { provide: ConfigService, useValue: { scheme$: of('light') } },
+        { provide: CHART_LIBRARY, useValue: () => new Promise<typeof Chart>(() => undefined) },
+      ],
+    }).compileComponents()
+  })
+
+  it('shows the conversation the user left, and goes on from it', () => {
+    const { fixture, chat } = open()
+
+    expect(chat.messages().map(({ role, text }) => [role, text])).toEqual([
+      ['user', 'Which have boilers?'],
+      ['assistant', 'Three do.'],
+    ])
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Three do.')
+
+    chat.send('And chillers?')
+
+    // the question has the earlier ones as its history, and its messages do not take the ids of the kept ones
+    expect(requests[0].history).toEqual([
+      { role: 'user', content: 'Which have boilers?' },
+      { role: 'assistant', content: 'Three do.' },
+    ])
+    expect(new Set(chat.messages().map(({ id }) => id)).size).toBe(4)
+  })
+
+  it('keeps nothing until an answer ends, and then keeps the conversation with it', () => {
+    const { chat } = open()
+    chat.send('And chillers?')
+    stream.next({ type: 'token', text: 'Two.' })
+    expect(saved).toEqual([])
+
+    stream.next({ type: 'done' })
+
+    expect(saved).toHaveLength(1)
+    expect(saved[0].map(({ text }) => text)).toEqual(['Which have boilers?', 'Three do.', 'And chillers?', 'Two.'])
+  })
+
+  it('keeps a stopped answer as far as it got', () => {
+    const { chat } = open()
+    chat.send('And chillers?')
+    stream.next({ type: 'token', text: 'Tw' })
+
+    chat.stop()
+
+    expect(saved.at(-1)?.at(-1)).toEqual(expect.objectContaining({ text: 'Tw', stopped: true, done: true }))
+  })
+
+  it('keeps an answer that was coming when the page goes, as one that was stopped', () => {
+    const { fixture, chat } = open()
+    chat.send('And chillers?')
+    stream.next({ type: 'token', text: 'Tw' })
+
+    fixture.destroy()
+
+    expect(stream.observed).toBe(false)
+    expect(saved.at(-1)?.at(-1)).toEqual(expect.objectContaining({ text: 'Tw', stopped: true, done: true, status: '' }))
+  })
+
+  it('keeps the conversation as it is when the page goes between questions', () => {
+    const { fixture } = open()
+
+    fixture.destroy()
+
+    expect(saved.at(-1)?.map(({ text }) => text)).toEqual(['Which have boilers?', 'Three do.'])
+  })
+
+  it('forgets the kept conversation when it is cleared', () => {
+    const { chat } = open()
+
+    chat.reset()
+
+    expect(chat.messages()).toEqual([])
+    expect(saved.at(-1)).toEqual([])
+  })
+
+  it('has no conversation to show, or to keep, without a store', () => {
+    const fixture = TestBed.createComponent(AgentChatComponent)
+    fixture.componentRef.setInput('ask', () => new Subject<AgentEvent>())
+    fixture.detectChanges()
+
+    fixture.componentInstance.send('Hello')
+    fixture.destroy()
+
+    expect(saved).toEqual([])
   })
 })

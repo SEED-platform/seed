@@ -1,0 +1,62 @@
+topic: property-ideas
+agent: property
+title: Questions people want to ask about a property that the agent cannot answer yet
+summary: >
+  The backlog for the property agent: questions an owner or analyst would ask of one building that need data or abilities it
+  does not have. They are planned, and the notes say what is missing.
+
+questions:
+  - id: prop.property-ideas.forecast
+    text: What will this building's EUI be next year?
+    intent: chart
+    interest: medium
+    audience: [analyst]
+    tags: [forecast, trend]
+    support: planned
+    notes: Charts show recorded values only. A forecast needs a model the agent does not have, and should never be invented.
+
+  - id: prop.property-ideas.why-changed
+    text: Why did the EUI go up in the last cycle?
+    intent: record
+    interest: high
+    audience: [building-owner]
+    tags: [explanation, change]
+    support: planned
+    notes: A causal question. The agent can show that it changed and what the sources say, but not why unless a document says.
+    leads_to:
+      - {
+          id: prop.trends.eui-over-time,
+          why: Start with the chart that shows it,
+        }
+      - {
+          id: prop.documents.findings,
+          why: And see whether a document explains it,
+        }
+
+  - id: prop.property-ideas.carbon-switch
+    text: What would the carbon impact be of switching to heat pumps?
+    intent: advice
+    interest: high
+    audience: [policy, building-owner]
+    tags: [savings, electrification, ghg]
+    support: planned
+    notes: Needs the building's fuel use and a grid emissions factor, and a calculation the agent does not do.
+
+  - id: prop.property-ideas.draft-report
+    text: Draft a compliance report for this property
+    intent: documents
+    interest: medium
+    audience: [program-manager]
+    tags: [reporting, compliance]
+    support: planned
+    notes: Generating documents is out of scope today. The agent answers questions about what the record and documents say.
+
+  - id: prop.property-ideas.meter-spikes
+    text: Were there any unusual spikes in this building's meter readings?
+    intent: record
+    interest: medium
+    audience: [analyst]
+    tags: [meters, anomaly]
+    support: planned
+    notes: The agent does not read individual readings, only totals by season for inventory questions.
+    requires: [meters]

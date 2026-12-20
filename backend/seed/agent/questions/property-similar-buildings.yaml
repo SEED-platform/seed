@@ -1,0 +1,35 @@
+topic: similar-buildings
+agent: property
+title: Where a building sits among similar buildings
+summary: >
+  The ENERGY STAR Data Explorer distributions of site EUI that SEED holds say how much energy buildings of a property type, size
+  and age use. A question that asks how a building compares with similar buildings, or with benchmarks, is answered with a
+  curve of that distribution, a line where this building is, and a sentence from the numbers, with no model: SEED reads the
+  building's site EUI, property type, floor area and year built. It says so when the data has no distribution for the type
+  (it has none for K-12 schools, hotels, multifamily housing or hospitals, among others), and never compares a building with
+  another type.
+
+questions:
+  - id: prop.similar-buildings.where-it-fits
+    text: Where does this building fit among similar buildings?
+    intent: benchmark
+    interest: high
+    audience: [building-owner, program-manager, analyst]
+    tags: [peer-comparison, benchmarking, eui, distribution]
+    requires: ["column:site_eui", "column:property_type"]
+    variants:
+      - How does this building compare with similar buildings?
+      - How does this building's site EUI compare with national benchmarks?
+      - Show this building on the ENERGY STAR Data Explorer distribution
+    notes: The data has no distribution for some property types, which the answer says. A property type with too few buildings for its own distribution is compared with its category, and a size or age with too few is left out.
+    expected:
+      benchmark: true
+    leads_to:
+      - {
+          id: prop.trends.eui-over-time,
+          why: "Is it moving toward the median, or away from it?",
+        }
+      - {
+          id: prop.advice.measures,
+          why: "What could move it further toward the low end?",
+        }

@@ -32,7 +32,7 @@ export type AgentDocumentSource = 'document' | 'building_file'
 export type AgentDocument = {
   id: number;
   source: AgentDocumentSource;
-  // Uploaded documents only: 'Feasibility report' or 'Other'
+  // Uploaded documents only: 'Building energy model', 'Feasibility Report', 'Audit Report' or 'Other'
   category?: string;
   filename: string;
   file_type: string;
@@ -41,6 +41,8 @@ export type AgentDocument = {
   chunk_count: number;
   indexed_at: string | null;
   error: string | null;
+  // Where to get the file: a media URL, fetched with the user's sign-in. Missing or null when the file is gone
+  file?: string | null;
 }
 
 export type AgentDocumentsResponse = {
@@ -100,13 +102,15 @@ export type AgentEvidence = {
 
 export type AgentResult = {
   cycle_id: number;
-  // Matching records, and all those the user can see in the cycle
+  // Matching records, and all those the user can see in the cycle, or those of the list when asked about only its records
   count: number;
   total: number;
   view_ids: number[];
   truncated: boolean;
   // Whether filter_model alone reproduces view_ids; otherwise the list must also be limited to view_ids
   exact: boolean;
+  // Whether only the records of the inventory list were looked at, which filter_model's filters are also those of
+  in_list?: boolean;
   // An AG Grid filter model, as saved in filter groups
   filter_model: Record<string, Record<string, unknown>>;
   sort?: AgentSort[] | null;
@@ -180,6 +184,16 @@ export type AgentInconsistencyGroup = {
   variants: AgentVariant[];
 }
 
+// Every set of values written differently, not only those shown: what the server needs to list the properties to fix
+export type AgentInconsistencyExport = {
+  // The id of the field
+  field: string;
+  // The value to keep comes first in each set
+  sets: { basis: AgentInconsistencyBasis[]; values: string[] }[];
+  // The properties of a report that conditions narrowed, or null for all the user can see in the cycle
+  view_ids: number[] | null;
+}
+
 export type AgentInconsistencies = AgentReportBase & {
   kind: 'inconsistencies';
   levels: string[];
@@ -189,10 +203,96 @@ export type AgentInconsistencies = AgentReportBase & {
   groups: AgentInconsistencyGroup[];
   // Groups that are not shown
   more_groups: number;
+  // Null when there is nothing to fix, or too much to export
+  export: AgentInconsistencyExport | null;
 }
 
 export type AgentReport = AgentBreakdown | AgentInconsistencies
 export type AgentReportEvent = { type: 'report' } & AgentReport
+
+// A value of a property in one of the cycles it is in
+export type AgentChartPoint = {
+  cycle_id: number;
+  cycle: string;
+  // The first day of the cycle, which is when it is
+  start: string;
+  // Null when the property has no value in the cycle
+  value: number | null;
+}
+
+// A value of a property over the cycles it is in, the earliest cycle first
+export type AgentChart = {
+  // The name of the field, and its id
+  field: string;
+  field_id: string;
+  // The unit the values are in, which can be empty
+  unit: string;
+  points: AgentChartPoint[];
+}
+export type AgentChartEvent = { type: 'chart' } & AgentChart
+
+// Where site EUI sits among similar buildings: the ENERGY STAR Data Explorer distribution of a property type (and, for one
+// building, of its size and age), as a curve through five percentiles, with a building or the buildings drawn against it.
+// Everything is in the organization's units.
+export type AgentDistributionBenchmark = {
+  // The property type of the data, and whether the row is of the building's own type (subcategory) or of its category
+  type: string;
+  level: 'subcategory' | 'category';
+  // The size and age bands of the row, or All
+  size: string;
+  age: string;
+  // How many buildings the row is of, as a range, and the year of the data
+  sample: string;
+  year: number | null;
+  source: string;
+  // Which of size and age the row could not be matched on, for lack of buildings
+  relaxed: ('size' | 'age')[];
+  // The buildings the row is of, as a phrase: "Office buildings of 200,000 - 499,999 ft², built 1980-1999"
+  compared_with: string;
+}
+
+// One building, and the percent of similar buildings that use less than it
+export type AgentDistributionMarker = {
+  name: string;
+  value: number;
+  percentile: number;
+}
+
+// The buildings of an inventory in bins from 0, as a density so it is drawn against the curve, and how many are above the last
+export type AgentDistributionHistogram = {
+  edges: number[];
+  density: number[];
+  above: number;
+}
+
+export type AgentDistributionBuildings = {
+  count: number;
+  median: number;
+  // The share (0 to 1) of the buildings that use more than the median of the data
+  above_median: number;
+}
+
+export type AgentDistribution = {
+  title: string;
+  metric: string;
+  unit: string;
+  // The curve: the EUI and the density of buildings there, left to right
+  x: number[];
+  density: number[];
+  // The 5th, 25th, 50th, 75th and 95th percentiles, by number
+  percentiles: Record<'5' | '25' | '50' | '75' | '95', number>;
+  benchmark: AgentDistributionBenchmark;
+  // For one property
+  marker: AgentDistributionMarker | null;
+  // For the buildings of an inventory
+  histogram: AgentDistributionHistogram | null;
+  buildings: AgentDistributionBuildings | null;
+}
+export type AgentDistributionEvent = { type: 'distribution' } & AgentDistribution
+
+// Questions to ask next, which the agent offers after an answer
+export type AgentSuggestionsEvent = { type: 'suggestions'; questions: string[] }
+
 // What the measure advisor found about a property: its components, the measures it considered, and what is missing
 export type AgentAdvisorComponent = {
   code: string;
@@ -232,6 +332,9 @@ export type AgentEvent =
   | AgentTokenEvent
   | AgentResultEvent
   | AgentReportEvent
+  | AgentChartEvent
+  | AgentDistributionEvent
+  | AgentSuggestionsEvent
   | AgentAdvisorEvent
   | AgentDoneEvent
   | AgentErrorEvent
@@ -250,11 +353,40 @@ export type AgentAdviceRequest = {
   detail?: boolean;
 }
 
+// What narrows the records of the inventory list, as the list sends it to filter its rows
+export type AgentListScope = {
+  filters: Record<string, unknown>;
+  // Only these records, and none of these
+  include_view_ids?: number[];
+  exclude_view_ids?: number[];
+}
+
 export type AgentInventoryQuestion = {
   orgId: number;
   cycleId: number;
   question: string;
   history: AgentMessage[];
+  // Ask for questions to ask next, which takes another model call
+  suggest?: boolean;
+  // Look at only the records of the list, not all the user can see
+  list?: AgentListScope;
+}
+
+export type AgentInventoryExamplesRequest = {
+  orgId: number;
+  cycleId: number;
+}
+
+export type AgentInventoryExamplesResponse = {
+  // Questions the buildings of the cycle have the data for, which the chat translates
+  questions: string[];
+}
+
+export type AgentInconsistencyExportRequest = {
+  orgId: number;
+  // The cycle of the report
+  cycleId: number;
+  data: AgentInconsistencyExport;
 }
 
 export type AgentDocumentsRequest = {
@@ -270,6 +402,12 @@ export type AgentTurn = {
   result: AgentResult | null;
   // A breakdown or inconsistencies of a field, which is not a list of properties to apply to the grid
   report: AgentReport | null;
+  // Values of a property over its cycles
+  charts: AgentChart[];
+  // Where site EUI sits among similar buildings
+  distributions: AgentDistribution[];
+  // Questions to ask next
+  suggestions: string[];
   error: string | null;
   done: boolean;
 }
@@ -508,3 +646,56 @@ export type AgentAdminReadRequest = {
 }
 
 export type AgentAdminReadResponse = { documents: number; knowledge: number }
+
+// The map of questions the agent is built and tested against, for an organization's data
+// Whether the agent can answer it and the organization has the data it needs, can answer it but lacks data, or it is not built
+export type AgentQuestionState = 'available' | 'needs_data' | 'planned'
+// Who answers: the inventory agent for the whole portfolio, the property agent for one building
+export type AgentQuestionScopeName = 'inventory' | 'property'
+
+export type AgentQuestionCounts = {
+  questions: number;
+} & Record<AgentQuestionState, number>
+
+export type AgentQuestionLink = {
+  id: string;
+  text: string;
+  // Why a person asks this next
+  why: string;
+}
+
+export type AgentMapQuestion = {
+  id: string;
+  text: string;
+  // The kind of answer it needs, e.g., filter or report for the portfolio, record or chart for a building
+  intent: string;
+  support: 'supported' | 'partial' | 'planned';
+  interest: 'high' | 'medium' | 'low';
+  state: AgentQuestionState;
+  // What it needs of the data, and what the organization lacks: meters, labels, documents, `column:<name>`, and so on
+  requires: string[];
+  missing: string[];
+  // A caveat of a partly supported question, or what a planned one lacks
+  notes: string;
+  leads_to: AgentQuestionLink[];
+}
+
+export type AgentQuestionTopic = {
+  id: string;
+  title: string;
+  summary: string;
+  counts: AgentQuestionCounts;
+  questions: AgentMapQuestion[];
+}
+
+export type AgentQuestionScope = {
+  agent: AgentQuestionScopeName;
+  counts: AgentQuestionCounts;
+  topics: AgentQuestionTopic[];
+}
+
+export type AgentQuestionMap = {
+  // The kinds of data that questions ask for, and whether the organization has each
+  data: { fact: string; has: boolean }[];
+  scopes: AgentQuestionScope[];
+}

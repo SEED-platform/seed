@@ -3,7 +3,8 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 Answers questions about one property from its record, documents and BuildingSync files, citing numbered sources, and
-yields status, sources, token, done and error events as it works.
+yields status, sources, token, done and error events as it works. A question that asks to plot a value over the cycles is
+answered with chart events instead (see `charts`).
 """
 
 import json
@@ -12,7 +13,8 @@ from collections.abc import Generator, Iterator, Sequence
 from datetime import datetime
 from typing import Any
 
-from seed.agent.columns import DEFAULT_COLUMNS, display_unit_label, state_value
+from seed.agent import benchmarks, charts, peers
+from seed.agent.columns import DEFAULT_COLUMNS, display_unit_label, property_columns, state_value
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
@@ -41,8 +43,9 @@ You answer questions about one building in the SEED Platform using ONLY the numb
 - Source [1] is the building's record in SEED. Sources whose name starts with "Reference:" are general guidance from the \
 organization's reference library (a measure catalog such as the TKBL, or a technical reference manual): they describe \
 measures and how savings are estimated, not this building. The others are excerpts from documents uploaded for this \
-building, each with its file name and page (a name starting with "Feasibility report:" is a study of measures proposed for \
-it, not of what is installed), or from its BuildingSync or HPXML files, as lines of "Parent > Element: value".
+building, each with its file name and page (a name starting with "Feasibility Report:" is a study of measures proposed for \
+it, not of what is installed; "Audit Report:" is an audit of it, and "Building energy model:" a model of it), or from its \
+BuildingSync or HPXML files, as lines of "Parent > Element: value".
 - Cite every fact you take from a source with its bracketed number, right after the claim: for example, "The chiller is rated at \
 175 tons [2]." An answer that states facts without source numbers is wrong. Use [1] or [2][3] when several sources agree.
 - If the sources do not contain the answer, say so plainly and say which document or data would help. Do not guess, and \
@@ -188,6 +191,11 @@ class PropertyAgent:
             return
         llm = self.llm or AgentLLM(meter=self.meter)
         yield {"type": "status", "text": "Understanding the question…"}
+        if benchmarks.benchmark_intent(question):
+            yield from self._benchmark(property_view, started)
+            return
+        if charts.chart_intent(question) and (yield from self._chart(llm, property_view, question, started)):
+            return
         standalone, queries = self.plan(llm, question, history)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}
         passages, notes = gather_sources(property_view, llm, standalone, queries)
@@ -209,3 +217,41 @@ class PropertyAgent:
         finally:
             stream.close()
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+
+    def _benchmark(self, property_view: PropertyView, started: float) -> Iterator[dict]:
+        """A distribution event of where the property's site EUI sits among similar buildings, and what it shows"""
+        organization = property_view.property.organization
+        yield {"type": "status", "text": f"Placing the property among similar buildings in the {benchmarks.SOURCE} data…"}
+        event, text = peers.compare_property(property_view, organization, property_columns(organization.id))
+        if event:
+            yield event
+        yield {"type": "token", "text": text}
+        yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+
+    def _chart(self, llm: LanguageModel, property_view: PropertyView, question: str, started: float) -> Generator[dict, None, bool]:
+        """
+        Yield charts of the values the question names, over the property's cycles, and what they show. Returns False, having
+        yielded nothing, when it names none and does not say to plot, so that it is answered from the sources instead.
+        """
+        organization = property_view.property.organization
+        fields = charts.choose_fields(llm, question, charts.chartable_columns(property_columns(organization.id)))
+        if not fields:
+            if charts.chart_intent(question) != charts.PLOT:
+                return False
+            yield {"type": "token", "text": charts.NO_FIELD}
+            yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+            return True
+
+        yield {"type": "status", "text": f"Reading {', '.join(field['display_name'] for field in fields)} in each cycle…"}
+        views = charts.cycle_views(property_view)
+        summaries = []
+        for field in fields:
+            chart = charts.build_chart(field, views, organization)
+            if chart is None:
+                summaries.append(f"{field['display_name']} has no value in any cycle of this property.")
+                continue
+            yield {"type": "chart", **chart}
+            summaries.append(charts.chart_summary(chart))
+        yield {"type": "token", "text": "\n\n".join(summaries)}
+        yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+        return True

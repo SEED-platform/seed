@@ -20,7 +20,7 @@ import numpy as np
 from django.core.exceptions import ValidationError
 from django.db.utils import DataError
 
-from seed.agent import reports
+from seed.agent import benchmarks, coverage, peers, reports, suggestions
 from seed.agent.columns import (
     column_percentile,
     display_unit_label,
@@ -31,6 +31,7 @@ from seed.agent.columns import (
     rank_columns,
     state_value,
 )
+from seed.agent.list_scope import ListError, ListScope, combined_model
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.metrics import ENERGY_USE, METRICS, MONTH_NUMBERS, SEASONS, Metric, MetricData, metric_data, months_metric
@@ -45,6 +46,8 @@ from seed.utils.v4.inventory_filter import InventoryFilter
 MAX_CATALOG_COLUMNS = 60
 MAX_CONDITIONS = 8
 MAX_VIEW_IDS = 5000
+# What a follow-up question can be about: fields with values, not the search or the labels, which are not named
+FOLLOW_UP_KINDS = ("number", "text", "date", "boolean", "metric")
 TOP_ROWS = 10
 DEFAULT_PERCENT = 10
 MAX_TEXT_CHARS = 100
@@ -217,9 +220,25 @@ class Resolved:
     assumptions: list[str] = field(default_factory=list)
 
 
-def scoped_views(organization: Organization, access_level_instance: AccessLevelInstance, cycle: Cycle):
-    """The property views of the cycle that a user at the access level instance may see: the only buildings an answer can use"""
-    return PropertyView.objects.visible_to(organization.id, access_level_instance, cycle)
+def scoped_views(
+    organization: Organization,
+    access_level_instance: AccessLevelInstance,
+    cycle: Cycle,
+    in_list: ListScope | None = None,
+    columns: list[dict] | None = None,
+):
+    """
+    The property views of the cycle that a user at the access level instance may see: the only buildings an answer can use. With
+    `in_list`, only those that the user's list shows. Raises ListError if the list's filters fail.
+    """
+    views = PropertyView.objects.visible_to(organization.id, access_level_instance, cycle)
+    if in_list is None:
+        return views
+    return in_list.narrow(views, organization, property_columns(organization.id) if columns is None else columns)
+
+
+def list_note(total: int) -> str:
+    return f"Looked at the buildings in the list only ({total:,}), not every building you can see."
 
 
 def build_fields(organization: Organization, question: str, columns: list[dict] | None = None) -> dict[str, Field]:
@@ -722,35 +741,77 @@ class OrgAgent:
         cycle: Cycle,
         question: str,
         history: Sequence[dict] | None = None,
+        *,
+        suggest: bool = False,
+        in_list: ListScope | None = None,
     ) -> Generator[dict]:
-        """Yield status, result, token, and done events (or an error event) for a question about the user's buildings"""
+        """
+        Yield status, result, token, and done events (or an error event) for a question about the user's buildings. With
+        `suggest`, a suggestions event of questions to ask next follows the done event, which costs another model call. With
+        `in_list`, only the buildings that the user's list shows are looked at.
+        """
         started = time.monotonic()
         try:
-            yield from self._ask(organization, access_level_instance, cycle, question.strip(), clean_history(history), started)
+            yield from self._ask(
+                organization, access_level_instance, cycle, question.strip(), clean_history(history), started, suggest, in_list
+            )
         except (PlanError, AgentLLMError) as exc:
             yield {"type": "error", "message": str(exc)}
 
-    def _ask(self, organization, access_level_instance, cycle, question: str, history: list[dict], started: float) -> Iterator[dict]:
+    def _ask(
+        self,
+        organization,
+        access_level_instance,
+        cycle,
+        question: str,
+        history: list[dict],
+        started: float,
+        suggest: bool,
+        in_list: ListScope | None,
+    ) -> Iterator[dict]:
         if not question:
             yield {"type": "error", "message": "Ask a question."}
             return
         llm = self.llm or AgentLLM(meter=self.meter)
-        views = scoped_views(organization, access_level_instance, cycle)
+        columns = property_columns(organization.id)  # once per question
+        try:
+            views = scoped_views(organization, access_level_instance, cycle, in_list, columns)
+        except ListError as exc:
+            raise PlanError(str(exc)) from exc
         total = views.count()
         if not total:
+            if in_list:
+                raise PlanError("The list has no buildings to ask about. Change its filters or labels, or ask about every building.")
             raise PlanError(f"{cycle.name} has no buildings that you can see. Choose another cycle.")
         yield {"type": "status", "text": "Understanding the question…"}
-        columns = property_columns(organization.id)  # once per question
         field_context = "\n".join([message["content"] for message in history[-4:]] + [question])
-        plan = self.plan(llm, question, history, build_fields(organization, field_context, columns), reports.levels_of(organization))
+        fields = build_fields(organization, field_context, columns)
+        scope = {
+            "organization": organization,
+            "access_level_instance": access_level_instance,
+            "cycle": cycle,
+            "views": views,
+            "columns": columns,
+            "total": total,
+            "suggest": suggest,
+            "fields": fields,
+            "history": history,
+            "in_list": in_list,
+        }
+        if benchmarks.benchmark_intent(question):
+            # No plan: the question is about where buildings sit among similar ones, which SEED answers from the data
+            yield from self._benchmark(llm, scope, question, started)
+            return
+        plan = self.plan(llm, question, history, fields, reports.levels_of(organization))
         if plan.report:
-            scope = {"organization": organization, "cycle": cycle, "views": views, "columns": columns, "total": total}
             yield from self._report(llm, plan, plan.report, scope, question, started)
             return
         if not plan.conditions:
             raise PlanError(plan.unsupported or "I couldn't find anything in that question to filter the buildings by.")
 
         resolved = self.resolve(plan, views, organization, cycle)
+        if in_list:
+            resolved.assumptions.insert(0, list_note(total))
         yield {"type": "status", "text": "Finding buildings: " + "; ".join(item["text"] for item in resolved.interpretation)}
         rows = self.match(views, resolved, organization, columns)
 
@@ -759,6 +820,12 @@ class OrgAgent:
         facts = self.facts(plan, resolved, rows, total, organization, cycle)
         # the grid's filter model covers columns only: anything else is shown by the ids found
         exact = not resolved.metrics and not resolved.searches and not resolved.labels
+        shown_model = filter_model(resolved.grid, resolved.any_of)
+        if in_list:
+            # the grid shows the list's filters too, unless it can't show both a column's conditions or the list names buildings
+            combined = combined_model(in_list.filters, shown_model)
+            exact = exact and combined is not None and not in_list.names_buildings
+            shown_model = combined if combined is not None else shown_model
         truncated = len(view_ids) > MAX_VIEW_IDS
         if truncated and not exact:
             # the grid is filtered by these ids, so it can show only some of them
@@ -773,7 +840,8 @@ class OrgAgent:
             "view_ids": view_ids[:MAX_VIEW_IDS],
             "truncated": truncated,
             "exact": exact,
-            "filter_model": filter_model(resolved.grid, resolved.any_of),
+            "in_list": in_list is not None,
+            "filter_model": shown_model,
             "sort": sort,
             "interpretation": resolved.interpretation,
             "evidence": [
@@ -789,6 +857,29 @@ class OrgAgent:
 
         yield from self._summarize(llm, self.summary_messages(question, facts), self.fallback_summary(facts))
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+        if suggest:
+            outcome = {
+                "kind": "buildings",
+                "matched": len(rows),
+                "of": total,
+                "conditions": [item["text"] for item in resolved.interpretation],
+            }
+            yield from self._suggest(
+                llm,
+                scope={
+                    "organization": organization,
+                    "access_level_instance": access_level_instance,
+                    "cycle": cycle,
+                    "columns": columns,
+                    "in_list": in_list,
+                },
+                views=views,
+                total=total,
+                question=question,
+                outcome=outcome,
+                fields=fields,
+                history=history,
+            )
 
     def _summarize(self, llm: LanguageModel, messages: list[dict], fallback: str) -> Iterator[dict]:
         """The model's summary as token events, or the plain `fallback` if it can't write one"""
@@ -803,12 +894,43 @@ class OrgAgent:
             # What was found is already delivered; a plain summary still tells the user what it was
             yield {"type": "token", "text": fallback}
 
+    def _benchmark(self, llm: LanguageModel, scope: dict, question: str, started: float) -> Iterator[dict]:
+        """Distribution events of where the buildings sit among those of their property type nationwide, and a summary of them"""
+        organization, in_list = scope["organization"], scope["in_list"]
+        yield {"type": "status", "text": f"Placing the buildings among the {benchmarks.SOURCE} distributions of their property types…"}
+        events, text = peers.compare_portfolio(scope["views"], organization, scope["columns"])
+        yield from events
+        if in_list:
+            text = f"{list_note(scope['total'])}\n\n{text}"
+        yield {"type": "token", "text": text}
+        yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+        if scope["suggest"] and events:
+            outcome = {
+                "kind": "benchmark",
+                "property_types_compared": len(events),
+                "buildings": sum(event["buildings"]["count"] for event in events),
+                "of": scope["total"],
+            }
+            yield from self._suggest(
+                llm,
+                scope=scope,
+                views=scope["views"],
+                total=scope["total"],
+                question=question,
+                outcome=outcome,
+                fields=scope["fields"],
+                history=scope["history"],
+            )
+
     def _report(
         self, llm: LanguageModel, plan: Plan, request: reports.ReportRequest, scope: dict, question: str, started: float
     ) -> Iterator[dict]:
         """A breakdown of a text field's values by access level, or the inconsistencies in how they are written"""
         organization, cycle, views = scope["organization"], scope["cycle"], scope["views"]
+        in_list = scope["in_list"]
         resolved = self.resolve(plan, views, organization, cycle)
+        if in_list:
+            resolved.assumptions.insert(0, list_note(scope["total"]))
         if plan.conditions:
             yield {"type": "status", "text": "Finding buildings: " + "; ".join(item["text"] for item in resolved.interpretation)}
             rows = self.match(views, resolved, organization, scope["columns"])
@@ -818,7 +940,8 @@ class OrgAgent:
             raise PlanError("No building matches those conditions, so there is nothing to report on.")
 
         yield {"type": "status", "text": f"Comparing {request.label} across the access levels…"}
-        payload, notes = reports.build_report(request, views, organization, llm)
+        # An export of a narrowed report holds the ids of its buildings, which only its conditions or the list can find again
+        payload, notes = reports.build_report(request, views, organization, llm, narrowed=bool(plan.conditions) or in_list is not None)
         yield {
             "type": "report",
             **payload,
@@ -835,6 +958,74 @@ class OrgAgent:
         messages = [{"role": "system", "content": reports.SUMMARY_SYSTEMS[request.kind]}, {"role": "user", "content": prompt}]
         yield from self._summarize(llm, messages, reports.fallback_summary(payload, count))
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+        if scope["suggest"]:
+            outcome = {
+                "kind": request.kind,
+                "field": request.label,
+                "access_level": request.level or "every level",
+                "buildings": count,
+                "of": scope["total"],
+                "conditions": [item["text"] for item in resolved.interpretation],
+            }
+            if request.kind == reports.INCONSISTENCIES:
+                outcome["sets_of_values_written_differently"] = len(payload["groups"]) + payload["more_groups"]
+            yield from self._suggest(
+                llm,
+                scope=scope,
+                views=scope["views"],
+                total=scope["total"],
+                question=question,
+                outcome=outcome,
+                fields=scope["fields"],
+                history=scope["history"],
+            )
+
+    def _suggest(
+        self,
+        llm: LanguageModel,
+        *,
+        scope: dict,
+        views,
+        total: int,
+        question: str,
+        outcome: dict,
+        fields: dict[str, Field],
+        history: list[dict],
+    ) -> Iterator[dict]:
+        """A suggestions event of questions to ask next, if the model can think of any"""
+        organization = scope["organization"]
+        in_list = scope.get("in_list")
+        insight = coverage.insight_of(
+            organization,
+            scope["access_level_instance"],
+            scope["cycle"],
+            scope["columns"],
+            views=views,
+            scope=in_list.key if in_list else "",
+        )
+        # A text field is only offered when its values make a breakdown worth asking for: not a name or an id, and no field that
+        # too few buildings have a value of, or that is read from meter readings they do not have
+        candidates = [
+            item
+            for item in fields.values()
+            if item.kind in FOLLOW_UP_KINDS
+            and item.id != ENERGY_USE
+            and (item.kind != "metric" or insight.metered)
+            and (item.kind != "text" or suggestions.is_categorical(views, organization, item.column, total))
+        ][: suggestions.MAX_FIELDS_LISTED]
+        counts = coverage.filled(views, organization, [item.column for item in candidates if item.column])
+        offered = [(item.label, item.kind) for item in candidates if not item.column or coverage.enough(counts[item.column["name"]], total)]
+        questions = suggestions.follow_ups(
+            llm,
+            question=question,
+            asked=[message["content"] for message in history if message["role"] == "user"],
+            outcome=outcome,
+            fields=offered,
+            levels=reports.levels_of(organization),
+            insight=insight,
+        )
+        if questions:
+            yield {"type": "suggestions", "questions": questions}
 
 
 def _in_range(total: float, op: str, value: float, value_to: float | None) -> bool:

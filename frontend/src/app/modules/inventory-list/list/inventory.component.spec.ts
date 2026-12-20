@@ -7,7 +7,7 @@ import type { Observable } from 'rxjs'
 import { BehaviorSubject, map, NEVER, of, Subject, throwError } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
 import type { AgentResult, CurrentUser, Cycle, FilterGroup, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
-import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, rememberAgentResult, UserService } from '@seed/api'
+import { ColumnService, CycleService, forgetAgentSession, GroupsService, InventoryService, LabelService, rememberAgentResult, UserService } from '@seed/api'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -1147,6 +1147,42 @@ describe('InventoryComponent agent result', () => {
     })
   })
 
+  describe('the list the agent is asked about', () => {
+    const emptyList = () => Object.assign(component, { userSettings: { filters: { properties: {} }, sorts: { properties: [] } } })
+
+    it('is narrowed by the filters, the labels and the records of a result', () => {
+      expect(component.agentListNarrowed).toBe(true)
+
+      emptyList()
+      expect(component.agentListNarrowed).toBe(false)
+      component.labelSelections = { andLabels: [], orLabels: [], excludeLabels: [9] }
+      expect(component.agentListNarrowed).toBe(true)
+      component.labelSelections = { andLabels: [], orLabels: [], excludeLabels: [] }
+      component.agentViewIds = []
+      expect(component.agentListNarrowed).toBe(true)
+    })
+
+    it('is what the grid sends to filter its rows', () => {
+      component.agentViewIds = [4, 5, 6]
+      component.labelSelections = { andLabels: [9], orLabels: [], excludeLabels: [8] }
+      component.appliedLabels = [
+        { id: 9, is_applied: [5, 6, 7] },
+        { id: 8, is_applied: [6] },
+      ] as never
+
+      expect(component.agentListScope()).toEqual({ filters: previousFilters, include_view_ids: [5, 6], exclude_view_ids: [6] })
+    })
+
+    it('has only the filters, when they are all that narrows it', () => {
+      expect(component.agentListScope()).toEqual({ filters: previousFilters })
+    })
+
+    it('is none when nothing narrows it, so that the agent asks about every record', () => {
+      emptyList()
+      expect(component.agentListScope()).toBeNull()
+    })
+  })
+
   describe('applying a result', () => {
     it('shows its filters and sorts on the grid, and loads the first page once', () => {
       component.onAgentApplied(agentResult())
@@ -1266,5 +1302,125 @@ describe('withLoadingOverlay', () => {
     withLoadingOverlay(() => ({ setGridOption, isDestroyed: () => true }) as unknown as GridApi)(load$).subscribe()
     load$.complete()
     expect(setGridOption).not.toHaveBeenCalled()
+  })
+})
+
+describe('InventoryComponent agent panel', () => {
+  const agentResult: AgentResult = {
+    cycle_id: 2,
+    count: 3,
+    total: 40,
+    view_ids: [4, 5, 6],
+    truncated: false,
+    exact: true,
+    filter_model: {},
+    sort: [],
+    interpretation: [],
+  }
+  let component: InventoryComponent
+
+  // The list as it is for a user in an organization, which a page of the list is with
+  const listOf = (fields: Record<string, unknown> = {}): InventoryComponent =>
+    Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      type: 'properties',
+      orgUserId: 3,
+      orgId: 1,
+      cycleId: 2,
+      agentPanelOpen: false,
+      agentExpanded: false,
+      requestedFilterSorts: { filters: {}, sorts: [] },
+      userSettings: {},
+      _injector: TestBed.inject(Injector),
+      _replaceSettings: vi.fn(),
+      _applyFilterSorts: vi.fn(),
+      ...fields,
+    })
+  // The list when the user comes back to it from another page
+  const comeBack = (fields: Record<string, unknown> = {}) => {
+    const returned = listOf(fields)
+    returned.restoreAgentPanel()
+    return returned
+  }
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    component = listOf()
+  })
+
+  afterEach(() => {
+    sessionStorage.clear()
+    forgetAgentSession(3)
+  })
+
+  it('is closed and at the side until the user opens it', () => {
+    expect([component.agentPanelOpen, component.agentExpanded]).toEqual([false, false])
+    expect([comeBack().agentPanelOpen, comeBack().agentExpanded]).toEqual([false, false])
+  })
+
+  it('is open, at the side, when the user comes back to the list', () => {
+    component.toggleAgentPanel()
+
+    const returned = comeBack()
+
+    expect([returned.agentPanelOpen, returned.agentExpanded]).toEqual([true, false])
+  })
+
+  it('fills the page, in place of the grid, when the user comes back to the list', () => {
+    component.toggleAgentPanel()
+    component.onAgentExpandToggled(true)
+
+    const returned = comeBack()
+
+    expect([returned.agentPanelOpen, returned.agentExpanded]).toEqual([true, true])
+  })
+
+  it('goes back to the side when the user wants the grid, and stays there when they come back', () => {
+    component.toggleAgentPanel()
+    component.onAgentExpandToggled(true)
+    component.onAgentExpandToggled(false)
+
+    expect([component.agentPanelOpen, component.agentExpanded]).toEqual([true, false])
+    expect([comeBack().agentPanelOpen, comeBack().agentExpanded]).toEqual([true, false])
+  })
+
+  it('does not leave the page covered when it is closed from full screen', () => {
+    component.toggleAgentPanel()
+    component.onAgentExpandToggled(true)
+
+    component.toggleAgentPanel()
+
+    expect([component.agentPanelOpen, component.agentExpanded]).toEqual([false, false])
+    expect([comeBack().agentPanelOpen, comeBack().agentExpanded]).toEqual([false, false])
+  })
+
+  it('shows the grid when its result is applied, which a full screen panel hides', () => {
+    component.toggleAgentPanel()
+    component.onAgentExpandToggled(true)
+
+    component.onAgentApplied(agentResult)
+
+    expect([component.agentPanelOpen, component.agentExpanded]).toEqual([true, false])
+    expect([comeBack().agentPanelOpen, comeBack().agentExpanded]).toEqual([true, false])
+    rememberAgentResult(3, null)
+  })
+
+  it("is not shown for another organization, a group's page, tax lots, or a user the page does not know", () => {
+    component.toggleAgentPanel()
+    component.onAgentExpandToggled(true)
+
+    for (const fields of [{ orgId: 2 }, { groupId: 9 }, { type: 'taxlots' }, { orgUserId: null }, { orgUserId: 4 }]) {
+      const returned = comeBack(fields)
+      expect([returned.agentPanelOpen, returned.agentExpanded], JSON.stringify(fields)).toEqual([false, false])
+    }
+  })
+
+  it('keeps nothing for a page that has no panel, or no user', () => {
+    for (const fields of [{ groupId: 9 }, { type: 'taxlots' }, { orgUserId: null }]) {
+      const page = listOf(fields)
+      page.toggleAgentPanel()
+      page.onAgentExpandToggled(true)
+    }
+
+    expect(sessionStorage.length).toBe(0)
   })
 })

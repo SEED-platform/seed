@@ -176,6 +176,11 @@
           </dl>
         </section>
 
+        <!-- QUESTIONS: what the agent is built and tested against, for owners -->
+        @if (isOwner()) {
+          <seed-agent-question-map [orgId]="orgId"></seed-agent-question-map>
+        }
+
         <!-- READING PROPERTY DOCUMENTS -->
         @if (agentConfig.reading; as reading) {
           <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-reading-heading">

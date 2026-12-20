@@ -40,6 +40,9 @@ export class AgentComponent implements OnDestroy, OnInit {
     'Summarize the main findings in the uploaded documents.',
     'What energy conservation measures are recommended?',
     'What are the gross floor area and year built?',
+    'Where does this building fit among similar buildings?',
+    'Plot site EUI over the cycles',
+    'Plot gross floor area over time',
   ]
   // The labels are keys, which the chat translates
   readonly actions: AgentChatAction[] = [

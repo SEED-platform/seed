@@ -4,7 +4,7 @@
     title: 'Property',
     subTitle: viewDisplayField$ | async,
     titleIcon: 'fa-solid:robot',
-    breadcrumbs: [{ label: 'Properties', link: '/properties' }, 'Query Agent'],
+    breadcrumbs: [{ label: 'Properties', link: '/properties' }, 'Agent-Assisted Analysis'],
     sideNavToggle: true,
   }"
 >
@@ -40,7 +40,10 @@
         }
 
         <div class="flex min-h-0 flex-auto flex-col gap-4 lg:flex-row">
-          <section class="flex min-h-96 min-w-0 flex-auto flex-col rounded-lg border bg-card" [attr.aria-label]="t('Query Agent')">
+          <section
+            class="flex min-h-96 min-w-0 flex-auto flex-col rounded-lg border bg-card"
+            [attr.aria-label]="t('Agent-Assisted Analysis')"
+          >
             <!-- A new chat for each property (and organization), so that nothing of one is in another's conversation -->
             @for (key of [chatKey()]; track key) {
               <seed-agent-chat

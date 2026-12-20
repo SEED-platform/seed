@@ -16,6 +16,7 @@ import { ConfirmationService } from '@seed/services'
 import { escapeHtml } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { agentKindClass } from './agent-knowledge.utils'
+import { AgentQuestionMapComponent } from './agent-question-map.component'
 import { AgentSetupNoticeComponent } from './agent-setup-notice.component'
 import type { AgentUploadModalData } from './agent-upload-modal.component'
 import { AgentUploadModalComponent } from './agent-upload-modal.component'
@@ -53,7 +54,17 @@ const PAGE_CONFIG: Config = { title: 'Agent Documents', titleIcon: 'fa-solid:boo
   selector: 'seed-organizations-agent',
   templateUrl: './agent-config.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgentSetupNoticeComponent, DatePipe, DecimalPipe, MaterialImports, PageComponent, PercentPipe, RouterLink, TranslocoDirective],
+  imports: [
+    AgentQuestionMapComponent,
+    AgentSetupNoticeComponent,
+    DatePipe,
+    DecimalPipe,
+    MaterialImports,
+    PageComponent,
+    PercentPipe,
+    RouterLink,
+    TranslocoDirective,
+  ],
 })
 export class AgentConfigComponent implements OnDestroy, OnInit {
   private _agentService = inject(AgentService)
@@ -72,7 +83,7 @@ export class AgentConfigComponent implements OnDestroy, OnInit {
     {
       feature: 'property_questions',
       label: 'Questions about a property',
-      hint: "Members can ask about a property's record and documents on its Query Agent page.",
+      hint: "Members can ask about a property's record and documents on its Agent-Assisted Analysis page.",
     },
     {
       feature: 'inventory_questions',

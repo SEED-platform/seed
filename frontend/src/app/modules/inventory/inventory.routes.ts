@@ -111,7 +111,7 @@ export default [
       { path: 'column-detail-profiles', title: 'Column Detail Profiles', component: ColumnDetailProfilesComponent },
       { path: 'meters', title: 'Meters', component: MetersComponent },
       { path: 'notes', title: 'Notes', component: NotesComponent },
-      { path: 'agent', title: 'Query Agent', component: AgentComponent },
+      { path: 'agent', title: 'Agent-Assisted Analysis', component: AgentComponent },
       { path: 'sensors', title: 'Sensors', component: SensorsComponent },
       { path: 'timeline', title: 'Timeline', component: TimelineComponent },
       { path: 'ubids', title: 'UBIDs', component: UbidsComponent },

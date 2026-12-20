@@ -146,10 +146,60 @@ class UploadCheckTests(SimpleTestCase):
     def test_names_of_types_and_categories(self):
         self.assertEqual(InventoryDocument.file_type_of("Study.DOCX"), InventoryDocument.DOCX)
         self.assertEqual(InventoryDocument.file_type_of("README"), InventoryDocument.UNKNOWN)
-        for name in ("Feasibility report", "feasibility_report", "1", 1):
+        for name in ("Feasibility Report", "feasibility report", "feasibility_report", "1", 1):
             self.assertEqual(InventoryDocument.str_to_category(name), InventoryDocument.FEASIBILITY_REPORT, name)
+        self.assertEqual(InventoryDocument.str_to_category("building energy model"), InventoryDocument.BUILDING_ENERGY_MODEL)
+        self.assertEqual(InventoryDocument.str_to_category("Audit Report"), InventoryDocument.AUDIT_REPORT)
         self.assertEqual(InventoryDocument.str_to_category(None), InventoryDocument.OTHER)
         self.assertIsNone(InventoryDocument.str_to_category("Invoice"))
+
+    def test_the_categories_and_the_extensions_of_each_are_the_four_the_upload_dialog_offers(self):
+        # These are what people asked for: keep every one, with its extensions
+        self.assertEqual(
+            [(name, InventoryDocument.CATEGORY_EXTENSIONS[value]) for value, name in InventoryDocument.CATEGORIES],
+            [
+                ("Building energy model", ("idf", "osm")),
+                ("Feasibility Report", ("docx", "pdf")),
+                ("Audit Report", ("xml", "pdf", "docx")),
+                ("Other", ("txt", "md", "docx", "pdf")),
+            ],
+        )
+        # and no type that documents were saved with is gone
+        self.assertEqual(
+            [name for _, name in InventoryDocument.FILE_TYPES], ["Unknown", "PDF", "OSM", "IDF", "DXF", "DOCX", "XML", "TXT", "MD"]
+        )
+        for extensions in InventoryDocument.CATEGORY_EXTENSIONS.values():
+            self.assertTrue(set(extensions) <= set(InventoryDocument.ALLOWED_EXTENSIONS))
+
+    def test_a_document_uploaded_without_a_category_gets_one_from_its_extension(self):
+        for extension, category in (
+            ("idf", InventoryDocument.BUILDING_ENERGY_MODEL),
+            ("osm", InventoryDocument.BUILDING_ENERGY_MODEL),
+            ("xml", InventoryDocument.AUDIT_REPORT),
+            ("pdf", InventoryDocument.OTHER),
+            ("docx", InventoryDocument.OTHER),
+            ("txt", InventoryDocument.OTHER),
+            ("md", InventoryDocument.OTHER),
+            ("dxf", InventoryDocument.OTHER),
+        ):
+            self.assertEqual(InventoryDocument.category_of(extension), category, extension)
+
+    def test_a_label_says_what_the_document_is_unless_it_is_not_said(self):
+        labels = {
+            InventoryDocument.BUILDING_ENERGY_MODEL: "Building energy model: study.osm",
+            InventoryDocument.FEASIBILITY_REPORT: "Feasibility Report: study.osm",
+            InventoryDocument.AUDIT_REPORT: "Audit Report: study.osm",
+            InventoryDocument.OTHER: "study.osm",
+            99: "study.osm",
+        }
+        for category, label in labels.items():
+            self.assertEqual(InventoryDocument(filename="study.osm", category=category).label(), label)
+
+    def test_an_xml_file_opens_with_its_declaration_or_an_element(self):
+        self.assertEqual(self.problem("audit.xml", b'<?xml version="1.0"?><a/>'), "")
+        self.assertEqual(self.problem("audit.xml", b"\xef\xbb\xbf \n<a/>"), "")
+        self.assertEqual(self.problem("audit.xml", b"MZ\x90\x00 an executable"), "The file is not a valid .xml file.")
+        self.assertEqual(self.problem("audit.xml", PDF), "The file is not a valid .xml file.")
 
 
 @override_settings(SEED_AGENT_ENABLED=True)
@@ -167,7 +217,7 @@ class FeasibilityReportTests(AgentAdminTestCase):
         )
 
     def report(self, name="study.docx", content=REPORT):
-        response = self.upload(name, content, category="Feasibility report")
+        response = self.upload(name, content, category="Feasibility Report")
         self.assertEqual(response.status_code, 200, response.content)
         return InventoryDocument.objects.get(property=self.root_view.property, filename=name)
 
@@ -176,20 +226,20 @@ class FeasibilityReportTests(AgentAdminTestCase):
         self.assertEqual((document.file_type, document.category), (InventoryDocument.DOCX, InventoryDocument.FEASIBILITY_REPORT))
         detail = self.client.get(reverse("api:v3:properties-detail", args=[self.root_view.id]) + f"?organization_id={self.org.pk}").json()
         listed = detail["property"]["inventory_documents"][0]
-        self.assertEqual((listed["file_type"], listed["category"]), ("DOCX", "Feasibility report"))
+        self.assertEqual((listed["file_type"], listed["category"]), ("DOCX", "Feasibility Report"))
 
     def test_a_pdf_feasibility_report_is_accepted(self):
         self.assertEqual(self.report("study.pdf", PDF).file_type, InventoryDocument.PDF)
 
     def test_a_feasibility_report_is_a_pdf_or_a_word_document(self):
-        response = self.upload("plan.dxf", b"0\nSECTION", category="Feasibility report")
+        response = self.upload("plan.dxf", b"0\nSECTION", category="Feasibility Report")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("PDF or Word", response.json()["message"])
+        self.assertEqual(response.json()["message"], "Feasibility Report files must be .docx or .pdf files.")
         self.assertEqual(self.upload("study.docx", REPORT, category="Invoice").status_code, 400)
         self.assertFalse(InventoryDocument.objects.filter(property=self.root_view.property).exists())
 
     def test_a_file_whose_content_is_not_its_type_is_refused(self):
-        response = self.upload("study.docx", PDF, category="Feasibility report")
+        response = self.upload("study.docx", PDF, category="Feasibility Report")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["message"], "The file is not a valid .docx file.")
         self.assertEqual(self.upload("audit.pdf", b"MZ\x90\x00").status_code, 400)
@@ -204,7 +254,7 @@ class FeasibilityReportTests(AgentAdminTestCase):
 
         sources = next(event["sources"] for event in events if event["type"] == "sources")
         cited = [source for source in sources if source["kind"] == "document"]
-        self.assertEqual(cited[0]["title"], "Feasibility report: study.docx")
+        self.assertEqual(cited[0]["title"], "Feasibility Report: study.docx")
         self.assertEqual(cited[0]["page"], 1)
         self.assertIn("$420,000", llm.stream_calls[0][-1]["content"])
 
@@ -214,14 +264,14 @@ class FeasibilityReportTests(AgentAdminTestCase):
 
         list(Advisor(llm).advise(self.root_view))
 
-        self.assertIn("Feasibility report: study.docx", json.dumps(llm.stream_calls))
+        self.assertIn("Feasibility Report: study.docx", json.dumps(llm.stream_calls))
         self.assertIn("prefer its findings", llm.stream_calls[0][0]["content"])
 
     def test_the_agent_documents_list_says_what_a_document_is(self):
         self.report()
         url = reverse("api:v4:agent-documents", kwargs={"property_view_id": self.root_view.id}) + f"?organization_id={self.org.id}"
         listed = self.client.get(url).json()["documents"][0]
-        self.assertEqual((listed["file_type"], listed["category"]), ("DOCX", "Feasibility report"))
+        self.assertEqual((listed["file_type"], listed["category"]), ("DOCX", "Feasibility Report"))
 
     def test_a_reference_library_takes_word_documents_but_not_renamed_files(self):
         url = reverse("api:v4:agent-knowledge-upload") + f"?organization_id={self.org.id}"

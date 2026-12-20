@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http'
 import type { AgentConfig, AgentEvent, AgentFeature, AgentStatus, AgentTurn } from './agent.types'
 
-const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'report', 'advisor', 'done', 'error'])
+const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'report', 'chart', 'distribution', 'suggestions', 'advisor', 'done', 'error'])
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -17,6 +17,28 @@ const isAgentEvent = (value: unknown): value is AgentEvent => {
       return Array.isArray(value.sources)
     case 'report':
       return value.kind === 'breakdown' ? Array.isArray(value.tables) : value.kind === 'inconsistencies' && Array.isArray(value.groups)
+    case 'chart':
+      return typeof value.field === 'string' && Array.isArray(value.points)
+    case 'distribution': {
+      // What the chart reads: a curve of numbers, and the percentiles and the benchmark it is labeled from
+      const numbers = (list: unknown) => Array.isArray(list) && list.every((item) => typeof item === 'number' && Number.isFinite(item))
+      return (
+        typeof value.title === 'string'
+        && numbers(value.x)
+        && numbers(value.density)
+        && (value.x as number[]).length === (value.density as number[]).length
+        && isRecord(value.percentiles)
+        && ['5', '25', '50', '75', '95'].every((percent) => typeof (value.percentiles as Record<string, unknown>)[percent] === 'number')
+        && isRecord(value.benchmark)
+        && (value.histogram == null
+          || (isRecord(value.histogram)
+            && numbers(value.histogram.edges)
+            && numbers(value.histogram.density)
+            && (value.histogram.edges as number[]).length === (value.histogram.density as number[]).length + 1))
+      )
+    }
+    case 'suggestions':
+      return Array.isArray(value.questions) && value.questions.every((question) => typeof question === 'string')
     case 'error':
       return typeof value.message === 'string'
     default:
@@ -58,7 +80,18 @@ export const parseAgentEventChunk = ({
   return { events, rest }
 }
 
-export const newAgentTurn = (): AgentTurn => ({ text: '', status: '', sources: [], result: null, report: null, error: null, done: false })
+export const newAgentTurn = (): AgentTurn => ({
+  text: '',
+  status: '',
+  sources: [],
+  result: null,
+  report: null,
+  charts: [],
+  distributions: [],
+  suggestions: [],
+  error: null,
+  done: false,
+})
 
 /**
  * Adds an event to the answer being streamed. Doesn't change the turn it is given.
@@ -94,6 +127,16 @@ export const applyAgentEvent = (turn: AgentTurn, event: AgentEvent): AgentTurn =
         report: { ...report, interpretation: report.interpretation ?? [], assumptions: report.assumptions ?? [] },
       }
     }
+    case 'chart': {
+      const { type: _type, ...chart } = event
+      return { ...turn, charts: [...turn.charts, chart] }
+    }
+    case 'distribution': {
+      const { type: _type, ...distribution } = event
+      return { ...turn, distributions: [...turn.distributions, distribution] }
+    }
+    case 'suggestions':
+      return { ...turn, suggestions: event.questions }
     case 'advisor':
       // What the report was written from, which the report itself shows
       return turn
@@ -161,4 +204,13 @@ export const agentErrorMessage = (error: unknown): string | null => {
 export const agentFeatureOn = (status: AgentStatus | null | undefined, feature: AgentFeature): boolean => {
   if (!status?.enabled) return false
   return status.features?.[feature] !== false
+}
+
+// The name of the file of an inconsistencies export, as the server names it: the field in lower case words joined by hyphens
+export const inconsistenciesFilename = (field: string): string => {
+  const name = field
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/^-+|-+$/g, '')
+  return `${name || 'field'}-inconsistencies.csv`
 }

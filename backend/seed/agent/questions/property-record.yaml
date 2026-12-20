@@ -1,0 +1,150 @@
+topic: record
+agent: property
+title: What the property record says
+summary: >
+  Questions about one building that its SEED record answers directly (the first numbered source in every answer). These
+  need no uploaded documents. The answer quotes the record's values in the organization's units and cites it.
+
+questions:
+  - id: prop.record.size-and-age
+    text: What are the gross floor area and year built?
+    intent: record
+    interest: high
+    audience: [analyst, building-owner]
+    tags: [record, size, age]
+    requires: ["column:gross_floor_area", "column:year_built"]
+    leads_to:
+      - {
+          id: prop.trends.floor-area-over-time,
+          why: "Has the floor area changed between cycles?",
+        }
+      - {
+          id: prop.advice.measures,
+          why: Age and size drive which measures make sense,
+        }
+
+  - id: prop.record.summary
+    text: Summarize this property
+    intent: record
+    interest: high
+    audience: [analyst, building-owner]
+    tags: [record, summary]
+    leads_to:
+      - { id: prop.record.missing-data, why: "What is the summary missing?" }
+      - { id: prop.trends.eui-over-time, why: Show how the EUI has changed }
+      - {
+          id: prop.documents.findings,
+          why: Add what the uploaded documents say,
+        }
+
+  - id: prop.record.address
+    text: What is the address of this property?
+    intent: record
+    interest: low
+    audience: [analyst]
+    tags: [record, location]
+    requires: ["column:address_line_1"]
+    leads_to:
+      - {
+          id: prop.record.identifiers,
+          why: "Other ways to identify the building",
+        }
+      - { id: prop.record.type-and-use, why: "What is it used for?" }
+
+  - id: prop.record.type-and-use
+    text: What kind of property is this and how is it used?
+    intent: record
+    interest: medium
+    audience: [analyst]
+    tags: [record, property-type]
+    requires: ["column:property_type"]
+    leads_to:
+      - { id: prop.record.size-and-age, why: "How big and how old is it?" }
+      - {
+          id: prop.reference.measures-for-type,
+          why: "What are the typical measures for this type?",
+        }
+
+  - id: prop.record.eui
+    text: What are the site EUI and source EUI?
+    intent: record
+    interest: high
+    audience: [analyst, building-owner]
+    tags: [record, eui]
+    requires: ["column:site_eui", "column:source_eui"]
+    leads_to:
+      - {
+          id: prop.trends.eui-over-time,
+          why: "How have they changed over the cycles?",
+        }
+      - { id: prop.advice.measures, why: "What could bring them down?" }
+
+  - id: prop.record.energy-star
+    text: What is the ENERGY STAR score?
+    intent: record
+    interest: medium
+    audience: [building-owner]
+    tags: [record, energy-star]
+    requires: ["column:energy_score"]
+    leads_to:
+      - {
+          id: prop.trends.score-changed,
+          why: "Has the score changed between cycles?",
+        }
+      - { id: prop.record.eui, why: "What is the EUI behind the score?" }
+
+  - id: prop.record.labels
+    text: Which labels does this property have?
+    intent: record
+    interest: medium
+    audience: [program-manager]
+    tags: [record, labels, compliance]
+    requires: [labels]
+    notes: The record's labels are part of its text, but label history is not, so "since when" cannot be answered.
+    leads_to:
+      - { id: prop.record.missing-data, why: "Is the record complete?" }
+      - { id: prop.record.summary, why: "Go back to the summary" }
+
+  - id: prop.record.missing-data
+    text: What data is missing for this property?
+    intent: record
+    interest: high
+    audience: [analyst]
+    tags: [record, data-quality]
+    notes: Answered from the values that are empty in the record. Which fields are expected is the model's judgement, so a reviewer should check what it lists.
+    support: partial
+
+  - id: prop.record.identifiers
+    text: What are this property's IDs, such as the Portfolio Manager ID?
+    intent: record
+    interest: medium
+    audience: [analyst]
+    tags: [record, identifiers]
+    requires: ["column:pm_property_id"]
+    leads_to:
+      - { id: prop.record.address, why: "Where is the building?" }
+
+  - id: prop.record.ghg
+    text: What are the greenhouse gas emissions of this property?
+    intent: record
+    interest: medium
+    audience: [policy, building-owner]
+    tags: [record, ghg]
+    requires: ["column:total_ghg_emissions"]
+    leads_to:
+      - { id: prop.trends.ghg-over-time, why: "Are they falling?" }
+
+  - id: prop.record.cycle-differences
+    text: What is different between this cycle and the last one?
+    intent: record
+    interest: high
+    audience: [analyst]
+    tags: [record, cycles, change]
+    requires: ["cycles>=2"]
+    support: partial
+    notes: The record is the selected cycle's only, so differences can only be shown for the values a chart can plot.
+    leads_to:
+      - {
+          id: prop.trends.eui-and-area,
+          why: Plot the numeric values that changed,
+        }

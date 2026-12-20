@@ -31,7 +31,7 @@ CHUNK_OVERLAP = 150
 MAX_CHUNKS_PER_DOCUMENT = 1500
 EMBED_BATCH_SIZE = 32
 INSERT_BATCH_SIZE = 1000
-TEXT_FILE_TYPES = {InventoryDocument.OSM, InventoryDocument.IDF}
+TEXT_FILE_TYPES = {InventoryDocument.OSM, InventoryDocument.IDF, InventoryDocument.TXT, InventoryDocument.MD}
 XML_FILE_TYPES = (BuildingFile.BUILDINGSYNC, BuildingFile.HPXML)
 XML_PATH_NAMES = 4  # the names of the element and its parents that a line of an XML file shows
 # Uploaded XML is untrusted: no entities (XXE), DTDs, network access or huge trees
@@ -60,7 +60,10 @@ class UnreadableDocumentError(Exception):
 
 
 def is_supported(document: InventoryDocument) -> bool:
-    return document.file_type in (InventoryDocument.PDF, InventoryDocument.DOCX) or document.file_type in TEXT_FILE_TYPES
+    return (
+        document.file_type in (InventoryDocument.PDF, InventoryDocument.DOCX, InventoryDocument.XML)
+        or document.file_type in TEXT_FILE_TYPES
+    )
 
 
 def document_state(document: InventoryDocument) -> tuple[str, str]:
@@ -198,6 +201,10 @@ def read_pages(document: InventoryDocument) -> list[tuple[str, int | None]]:
     if document.file_type in TEXT_FILE_TYPES:
         with document.file.open("rb") as handle:
             return [(handle.read().decode("utf-8", errors="replace"), None)]
+    if document.file_type == InventoryDocument.XML:
+        # an audit report in XML, read as the building's BuildingSync files are, which keeps its entities and DTDs out
+        with document.file.open("rb") as handle:
+            return [(piece.text, None) for piece in xml_pieces(handle)]
     raise UnreadableDocumentError("This type of document is not read by the agent.")
 
 

@@ -144,6 +144,7 @@ describe('AgentConfigComponent', () => {
     const status$ = new BehaviorSubject<AgentStatus>(healthy)
     agentService = {
       getConfig: vi.fn().mockName('AgentService.getConfig'),
+      getQuestionMap: vi.fn().mockName('AgentService.getQuestionMap').mockReturnValue(of({ data: [], scopes: [] })),
       getStatus: vi.fn().mockName('AgentService.getStatus'),
       updateConfig: vi.fn().mockName('AgentService.updateConfig'),
       addDefaultKnowledge: vi.fn().mockName('AgentService.addDefaultKnowledge'),
@@ -220,6 +221,17 @@ describe('AgentConfigComponent', () => {
     expect(text()).toContain(
       'No documents have been added yet. Add the default TKBL and TRM documents, or upload your own, so that the agent can answer from them.',
     )
+  }))
+
+  it("shows the owner the map of questions for the organization's data, and no one else", fakeAsync(() => {
+    open()
+    expect(agentService.getQuestionMap).toHaveBeenCalledExactlyOnceWith(1)
+    expect(text()).toContain('Questions the agent can answer')
+
+    agentService.getQuestionMap.mockClear()
+    open({ owner: false })
+    expect(agentService.getQuestionMap).not.toHaveBeenCalled()
+    expect(text()).not.toContain('Questions the agent can answer')
   }))
 
   describe('settings', () => {

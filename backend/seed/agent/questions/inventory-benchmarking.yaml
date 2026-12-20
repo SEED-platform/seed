@@ -1,0 +1,259 @@
+topic: benchmarking
+agent: inventory
+title: Benchmarking and energy intensity
+summary: >
+  Finding the buildings that use the most (or least) energy for their size, and what to look at next. EUI is the
+  workhorse of benchmarking, so most paths in this map start here and branch to size, age, systems and data quality.
+
+questions:
+  - id: inv.benchmarking.eui-over-100
+    text: Which buildings have EUI > 100?
+    intent: filter
+    interest: high
+    audience: [analyst, program-manager]
+    tags: [eui, threshold]
+    requires: ["column:site_eui"]
+    variants:
+      - Show me buildings where site EUI is greater than 100
+      - List every building with an EUI above 100
+    expected:
+      conditions:
+        - { field: site_eui, op: ">", value: 100 }
+    leads_to:
+      - {
+          id: inv.benchmarking.high-eui-large,
+          why: "Which of the high users are big enough to matter most?",
+        }
+      - {
+          id: inv.access-levels.high-eui-type-breakdown,
+          why: See which property types and sites the high users are in,
+        }
+      - {
+          id: inv.systems.high-eui-boilers,
+          why: Look for equipment that explains high use,
+        }
+      - {
+          id: inv.benchmarking.source-eui-over-150,
+          why: Check the same buildings on source energy,
+        }
+      - {
+          id: inv.data-quality.implausible-eui,
+          why: Make sure the highest values are real,
+        }
+
+  - id: inv.benchmarking.source-eui-over-150
+    text: Which buildings have source EUI > 150?
+    intent: filter
+    interest: high
+    audience: [analyst, policy]
+    tags: [eui, threshold, source-energy]
+    requires: ["column:source_eui"]
+    expected:
+      conditions:
+        - { field: source_eui, op: ">", value: 150 }
+    leads_to:
+      - {
+          id: inv.benchmarking.source-high-site-low,
+          why: Buildings whose source EUI is high for a given site EUI are electricity heavy,
+        }
+
+  - id: inv.benchmarking.source-high-site-low
+    text: Which buildings have source EUI over 200 and site EUI under 80?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [eui, source-energy, fuel-mix]
+    requires: ["column:source_eui", "column:site_eui"]
+    notes: Two conditions on two different EUI columns, so the planner must keep source and site apart.
+    expected:
+      conditions:
+        - { field: source_eui, op: ">", value: 200 }
+        - { field: site_eui, op: "<", value: 80 }
+
+  - id: inv.benchmarking.worst-performers
+    text: Which buildings are the worst energy performers?
+    intent: filter
+    interest: high
+    audience: [program-manager, policy]
+    tags: [eui, vague-size, percentile]
+    requires: ["column:site_eui"]
+    notes: A vague term. The agent reads it as the top 10% of site EUI and says so; a reviewer should decide whether that is the right default.
+    expected:
+      conditions:
+        - { field: site_eui, op: top_percent }
+    leads_to:
+      - {
+          id: inv.benchmarking.eui-over-100,
+          why: Replace the vague reading with a threshold,
+        }
+      - {
+          id: inv.access-levels.high-eui-type-breakdown,
+          why: "Where are the worst performers concentrated?",
+        }
+
+  - id: inv.benchmarking.best-performers
+    text: Which buildings have the lowest EUI?
+    intent: filter
+    interest: medium
+    audience: [program-manager]
+    tags: [eui, vague-size, percentile]
+    requires: ["column:site_eui"]
+    expected:
+      conditions:
+        - { field: site_eui, op: bottom_percent }
+    leads_to:
+      - {
+          id: inv.systems.solar-panels,
+          why: "Do the best performers have something in common, such as solar?",
+        }
+      - {
+          id: inv.benchmarking.energy-star-high,
+          why: "Do the best performers also score well?",
+        }
+
+  - id: inv.benchmarking.high-eui-large
+    text: Which buildings larger than 100,000 sqft have site EUI over 100?
+    intent: filter
+    interest: high
+    audience: [analyst, program-manager]
+    tags: [eui, size, combination]
+    requires: ["column:site_eui", "column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: ">", value: 100000 }
+        - { field: site_eui, op: ">", value: 100 }
+    leads_to:
+      - {
+          id: inv.systems.high-eui-boilers,
+          why: Large,
+          high use buildings are the best candidates for equipment upgrades,
+        }
+      - {
+          id: inv.drill-down.office-large-old-high-eui,
+          why: Narrow to the most likely retrofit candidates,
+        }
+
+  - id: inv.benchmarking.energy-star-high
+    text: Which buildings have an ENERGY STAR score above 75?
+    intent: filter
+    interest: medium
+    audience: [program-manager, building-owner]
+    tags: [energy-star, threshold]
+    requires: ["column:energy_score"]
+    expected:
+      conditions:
+        - { field: energy_score, op: ">", value: 75 }
+    leads_to:
+      - {
+          id: inv.benchmarking.energy-star-low,
+          why: And the other end of the scale,
+        }
+
+  - id: inv.benchmarking.energy-star-low
+    text: Which buildings have an ENERGY STAR score below 50?
+    intent: filter
+    interest: high
+    audience: [program-manager, policy]
+    tags: [energy-star, threshold]
+    requires: ["column:energy_score"]
+    expected:
+      conditions:
+        - { field: energy_score, op: "<", value: 50 }
+    leads_to:
+      - {
+          id: inv.benchmarking.high-eui-large,
+          why: Low scores on large buildings are the biggest opportunity,
+        }
+      - {
+          id: inv.data-quality.no-energy-star-score,
+          why: Buildings without a score are not in this list at all,
+        }
+
+  - id: inv.benchmarking.weather-normalized
+    text: Which buildings have weather normalized site EUI over 100?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [eui, weather-normalized]
+    requires: ["column:site_eui_weather_normalized"]
+    notes: The agent should use the weather normalized column only when the question names it; plain EUI means site EUI.
+    expected:
+      conditions:
+        - { field: site_eui_weather_normalized, op: ">", value: 100 }
+    leads_to:
+      - {
+          id: inv.benchmarking.eui-over-100,
+          why: Compare with the unadjusted site EUI,
+        }
+
+  - id: inv.benchmarking.eui-between
+    text: Which buildings have site EUI between 50 and 100?
+    intent: filter
+    interest: low
+    audience: [analyst]
+    tags: [eui, range]
+    requires: ["column:site_eui"]
+    expected:
+      conditions:
+        - { field: site_eui, op: between, value: 50, value_to: 100 }
+    leads_to:
+      - {
+          id: inv.benchmarking.eui-and-score,
+          why: "Add an ENERGY STAR check to the same band",
+        }
+      - {
+          id: inv.benchmarking.high-eui-large,
+          why: "Narrow to the buildings large enough to matter",
+        }
+
+  - id: inv.benchmarking.vs-national-by-type
+    text: Where are my buildings compared with national benchmarks for each property type?
+    intent: benchmark
+    interest: high
+    audience: [program-manager, analyst, policy]
+    tags: [peer-comparison, benchmarking, eui, distribution, property-type]
+    requires: ["column:site_eui", "column:property_type"]
+    variants:
+      - How do my buildings compare with ENERGY STAR benchmarks for their property types?
+      - Where do my buildings sit among similar buildings of each property type?
+      - Show my buildings on the ENERGY STAR Data Explorer distributions
+    notes: >
+      Answered from the ENERGY STAR Data Explorer site EUI distributions in SEED, with no model: a curve for each property type
+      (the most common ones) and the buildings drawn against it. The data has no distribution for some types (K-12 schools,
+      hotels, multifamily housing, hospitals), which the answer lists as not compared.
+    expected:
+      benchmark: true
+    leads_to:
+      - {
+          id: inv.benchmarking.eui-over-100,
+          why: "Which buildings use the most energy per square foot?",
+        }
+      - {
+          id: inv.benchmarking.worst-performers,
+          why: "Look at the highest users on their own",
+        }
+      - {
+          id: inv.ideas.above-peer-median,
+          why: "Which buildings are above the median of their own type?",
+        }
+
+  - id: inv.benchmarking.eui-and-score
+    text: Which buildings have site EUI over 100 and an ENERGY STAR score below 50?
+    intent: filter
+    interest: medium
+    audience: [program-manager]
+    tags: [eui, energy-star, combination]
+    requires: ["column:site_eui", "column:energy_score"]
+    expected:
+      conditions:
+        - { field: site_eui, op: ">", value: 100 }
+        - { field: energy_score, op: "<", value: 50 }
+    leads_to:
+      - {
+          id: inv.data-quality.no-energy-star-score,
+          why: "Check that the low scores are real and not missing",
+        }
+      - {
+          id: inv.benchmarking.energy-star-low,
+          why: "Look at the low scores alone",
+        }

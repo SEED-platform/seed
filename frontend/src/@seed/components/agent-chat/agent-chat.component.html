@@ -35,6 +35,12 @@
         @if (message.role === 'user' || message.text || message.sources.length) {
           <seed-agent-message [role]="message.role" [sources]="message.sources" [text]="message.text"></seed-agent-message>
         }
+        @for (chart of message.charts; track chart.field_id) {
+          <seed-agent-chart [chart]="chart"></seed-agent-chart>
+        }
+        @for (distribution of message.distributions; track $index) {
+          <seed-agent-distribution [distribution]="distribution"></seed-agent-distribution>
+        }
         @if (message.role === 'assistant') {
           @if (message.error) {
             <div
@@ -52,6 +58,24 @@
             <ng-container *ngTemplateOutlet="template; context: { $implicit: message }"></ng-container>
           }
         }
+      </div>
+    }
+
+    @if (suggestions().length) {
+      <div class="mb-4 flex flex-col items-start gap-2">
+        <p class="text-sm text-secondary" id="agent-chat-suggestions-label">{{ t('Follow-up questions') }}</p>
+        <div class="flex flex-wrap gap-2" aria-labelledby="agent-chat-suggestions-label" role="group">
+          @for (suggestion of suggestions(); track suggestion) {
+            <button
+              class="rounded-full border px-3 py-1 text-left text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid disabled:cursor-default disabled:opacity-50 dark:focus-visible:outline-primary-400"
+              [disabled]="disabled() || streaming()"
+              (click)="send(suggestion)"
+              type="button"
+            >
+              {{ suggestion }}
+            </button>
+          }
+        </div>
       </div>
     }
   </div>

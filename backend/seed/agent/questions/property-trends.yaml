@@ -1,0 +1,146 @@
+topic: trends
+agent: property
+title: Values over the cycles
+summary: >
+  A property is in a record for each cycle it is part of. A question that asks to plot, chart or graph a numeric column over
+  time, or how a named column "changed over time", is answered with a line chart and a sentence on what it shows, written from
+  the values, not by the model. The model only picks which column; if it cannot, the columns the question names are used, so the
+  expectations here are checked without a model.
+
+questions:
+  - id: prop.trends.eui-over-time
+    text: Plot site EUI over the cycles
+    intent: chart
+    interest: high
+    audience: [analyst, building-owner]
+    tags: [trend, eui]
+    requires: ["cycles>=2", "column:site_eui"]
+    variants:
+      - Chart the site EUI over time
+      - Graph site EUI by cycle
+    expected:
+      fields: [site_eui]
+    leads_to:
+      - {
+          id: prop.trends.eui-and-area,
+          why: "Did floor area change when the EUI did?",
+        }
+      - { id: prop.advice.measures, why: "What could bring it down further?" }
+      - {
+          id: prop.documents.findings,
+          why: "Do the documents explain a change?",
+        }
+
+  - id: prop.trends.floor-area-over-time
+    text: Plot gross floor area over time
+    intent: chart
+    interest: high
+    audience: [analyst]
+    tags: [trend, size]
+    requires: ["cycles>=2", "column:gross_floor_area"]
+    expected:
+      fields: [gross_floor_area]
+    leads_to:
+      - { id: prop.trends.eui-and-area, why: A change in area changes EUI }
+
+  - id: prop.trends.eui-and-area
+    text: Plot site EUI and gross floor area over time
+    intent: chart
+    interest: high
+    audience: [analyst]
+    tags: [trend, eui, size, two-fields]
+    requires: ["cycles>=2", "column:site_eui", "column:gross_floor_area"]
+    notes: Two charts, one for each column, since they have different units.
+    expected:
+      fields: [site_eui, gross_floor_area]
+
+  - id: prop.trends.site-and-source
+    text: Chart site EUI and source EUI over the cycles
+    intent: chart
+    interest: medium
+    audience: [analyst]
+    tags: [trend, eui, source-energy, two-fields]
+    requires: ["cycles>=2", "column:site_eui", "column:source_eui"]
+    expected:
+      fields: [site_eui, source_eui]
+    leads_to:
+      - { id: prop.trends.eui-over-time, why: "Plot the site EUI alone" }
+      - { id: prop.trends.ghg-over-time, why: "Compare with the emissions" }
+
+  - id: prop.trends.ghg-over-time
+    text: Plot total GHG emissions over the cycles
+    intent: chart
+    interest: high
+    audience: [policy, building-owner]
+    tags: [trend, ghg]
+    requires: ["cycles>=2", "column:total_ghg_emissions"]
+    expected:
+      fields: [total_ghg_emissions]
+
+  - id: prop.trends.water-trend
+    text: Show the trend in water use
+    intent: chart
+    interest: medium
+    audience: [building-owner]
+    tags: [trend, water]
+    requires: ["cycles>=2", "column:water_use"]
+    expected:
+      fields: [water_use]
+    leads_to:
+      - { id: prop.trends.ghg-over-time, why: "How did the emissions move?" }
+
+  - id: prop.trends.score-changed
+    text: How has the ENERGY STAR score changed over time?
+    intent: chart
+    interest: medium
+    audience: [building-owner]
+    tags: [trend, energy-star]
+    requires: ["cycles>=2", "column:energy_score"]
+    expected:
+      fields: [energy_score]
+    leads_to:
+      - { id: prop.trends.eui-over-time, why: "Did the EUI move too?" }
+      - { id: prop.property-ideas.why-changed, why: "Why did it change?" }
+
+  - id: prop.trends.colloquial
+    text: Chart the square footage and the EUI over time
+    intent: chart
+    interest: high
+    audience: [building-owner]
+    tags: [trend, alias, two-fields]
+    requires: ["cycles>=2", "column:gross_floor_area", "column:site_eui"]
+    check: manual
+    notes: >
+      "Square footage" and a bare "EUI" are not column names, so only the model can choose the columns. Not checked without a
+      model; a reviewer should try it and confirm it picks gross floor area and site EUI.
+    leads_to:
+      - { id: prop.trends.did-it-go-down, why: "Ask it more directly" }
+
+  - id: prop.trends.did-it-go-down
+    text: Did the EUI go down?
+    intent: chart
+    interest: high
+    audience: [building-owner]
+    tags: [trend, eui, question-form]
+    requires: ["cycles>=2", "column:site_eui"]
+    support: partial
+    notes: >
+      Says nothing about plotting or "over time", so it is answered from the sources, which hold only one cycle's value. A good
+      case for treating "did X go up or down" as a request for a chart.
+    leads_to:
+      - { id: prop.trends.eui-over-time, why: The chart that answers it }
+
+  - id: prop.trends.single-cycle
+    text: Plot site EUI over the cycles for a property that is in only one cycle
+    intent: chart
+    interest: low
+    audience: [analyst]
+    tags: [trend, edge-case]
+    requires: ["column:site_eui"]
+    check: manual
+    notes: Edge case for reviewers to try. The chart shows the one point and the answer says it has a value in one cycle only.
+    leads_to:
+      - {
+          id: prop.record.cycle-differences,
+          why: "See what the cycles differ in",
+        }

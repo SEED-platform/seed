@@ -23,7 +23,7 @@ export const detailNavigationItems = ({ type, viewId }: { type: InventoryType; v
 
   return {
     analyses: basic({ id: `properties/${viewId}}/analyses`, path: `/properties/${viewId}/analyses`, title: 'Analyses', exactMatch: true }),
-    agent: basic({ id: `properties/${viewId}/agent`, path: `/properties/${viewId}/agent`, title: 'Query Agent', exactMatch: true }),
+    agent: basic({ id: `properties/${viewId}/agent`, path: `/properties/${viewId}/agent`, title: 'Agent-Assisted Analysis', exactMatch: true }),
     detail: basic({ id: `${type}/${viewId}}/`, path: `/${type}/${viewId}/`, title: 'Detail', exactMatch: true }),
     columnDetailProfiles: basic({
       id: `${type}/${viewId}/column-detail-profiles`,
@@ -109,7 +109,7 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
     })
 
     this._agentService.status$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((status) => {
-      // The Query Agent page has property questions and efficiency advice
+      // The Agent-Assisted Analysis page has property questions and efficiency advice
       this.agentEnabled = agentFeatureOn(status, 'property_questions') || agentFeatureOn(status, 'efficiency_advice')
       this.detailNavigationMenu = this.buildNavigationMenu()
     })

@@ -15,6 +15,7 @@ import type { AgentConfig, AgentEvent, AgentKnowledgeSource, AgentStatus } from 
 const STATUS_URL = '/api/v4/agent/status/?organization_id=1'
 const ASK_URL = '/api/v4/agent/property_views/7/ask/?organization_id=1'
 const INVENTORY_ASK_URL = '/api/v4/agent/inventory/ask/?organization_id=1'
+const INVENTORY_EXAMPLES_URL = '/api/v4/agent/inventory/examples/?organization_id=1&cycle_id=5'
 const ADVISE_URL = '/api/v4/agent/property_views/7/advise/?organization_id=1'
 
 const line = (event: AgentEvent) => `${JSON.stringify(event)}\n`
@@ -116,6 +117,60 @@ describe('AgentService', () => {
     })
   })
 
+  describe('example questions of the inventory', () => {
+    beforeEach(() => {
+      http.expectOne(STATUS_URL).flush({ enabled: true })
+    })
+
+    it('are the questions the backend says the properties of the cycle have the data for', () => {
+      let questions: string[] | undefined
+      service.getInventoryExamples({ orgId: 1, cycleId: 5 }).subscribe((value) => (questions = value))
+
+      const req = http.expectOne(INVENTORY_EXAMPLES_URL)
+      expect(req.request.method).toBe('GET')
+      req.flush({ questions: ['Which buildings have EUI > 100?'] })
+
+      expect(questions).toEqual(['Which buildings have EUI > 100?'])
+    })
+
+    it('are none, without telling the user, when they cannot be fetched', () => {
+      let questions: string[] | undefined
+      service.getInventoryExamples({ orgId: 1, cycleId: 5 }).subscribe((value) => (questions = value))
+
+      http.expectOne(INVENTORY_EXAMPLES_URL).flush({}, { status: 404, statusText: 'Not Found' })
+
+      expect(questions).toEqual([])
+    })
+  })
+
+  describe('exporting inconsistencies', () => {
+    const EXPORT_URL = '/api/v4/agent/inventory/export_inconsistencies/?organization_id=1'
+    const data = { field: 'property_type_2', sets: [{ basis: ['formatting' as const], values: ['Office', 'office'] }], view_ids: null }
+
+    beforeEach(() => {
+      http.expectOne(STATUS_URL).flush({ enabled: true })
+    })
+
+    it('asks for the properties of the sets of a cycle, as a file', async () => {
+      const exported = firstValueFrom(service.exportInconsistencies({ orgId: 1, cycleId: 5, data }))
+      const req = http.expectOne(EXPORT_URL)
+
+      expect(req.request.method).toBe('POST')
+      expect(req.request.body).toEqual({ cycle_id: 5, ...data })
+      expect(req.request.responseType).toBe('blob')
+      req.flush(new Blob(['Property View ID\n1'], { type: 'text/csv' }))
+      expect(await (await exported).text()).toBe('Property View ID\n1')
+    })
+
+    it('shows what went wrong when the file cannot be made', async () => {
+      const exported = firstValueFrom(service.exportInconsistencies({ orgId: 1, cycleId: 5, data }))
+      http.expectOne(EXPORT_URL).flush(new Blob(['no']), { status: 400, statusText: 'Bad Request' })
+
+      await expect(exported).rejects.toThrow('Error exporting the values')
+      expect(errorService.handleError).toHaveBeenCalledWith(expect.anything(), 'Error exporting the values')
+    })
+  })
+
   describe('reading', () => {
     beforeEach(() => {
       http.expectOne(STATUS_URL).flush({ enabled: true })
@@ -191,11 +246,41 @@ describe('AgentService', () => {
       subscription.unsubscribe()
     })
 
+    it('asks for the questions to ask next only when told to', () => {
+      const asked = collect(service.askInventory({ orgId: 1, cycleId: 5, question: 'EUI > 100?', history: [], suggest: true }))
+      expect(http.expectOne(INVENTORY_ASK_URL).request.body).toEqual({
+        question: 'EUI > 100?',
+        cycle_id: 5,
+        inventory_type: 'properties',
+        history: [],
+        suggest: true,
+      })
+      asked.subscription.unsubscribe()
+
+      const plain = collect(service.askInventory({ orgId: 1, cycleId: 5, question: 'EUI > 100?', history: [] }))
+      expect(http.expectOne(INVENTORY_ASK_URL).request.body).not.toHaveProperty('suggest')
+      plain.subscription.unsubscribe()
+    })
+
     it('posts a question about the properties of a cycle', () => {
       const { subscription } = collect(service.askInventory({ orgId: 1, cycleId: 5, question: 'EUI > 100?', history: [] }))
       const req = http.expectOne(INVENTORY_ASK_URL)
 
       expect(req.request.body).toEqual({ question: 'EUI > 100?', cycle_id: 5, inventory_type: 'properties', history: [] })
+      subscription.unsubscribe()
+    })
+
+    it('asks about only the properties of the list when given it', () => {
+      const list = { filters: { city_2: { filterType: 'text', type: 'contains', filter: 'Denver' } }, exclude_view_ids: [4] }
+      const { subscription } = collect(service.askInventory({ orgId: 1, cycleId: 5, question: 'EUI > 100?', history: [], list }))
+
+      expect(http.expectOne(INVENTORY_ASK_URL).request.body).toEqual({
+        question: 'EUI > 100?',
+        cycle_id: 5,
+        inventory_type: 'properties',
+        history: [],
+        list,
+      })
       subscription.unsubscribe()
     })
 
@@ -305,6 +390,26 @@ describe('AgentService', () => {
       ])
     })
 
+    it('keeps what follows an answer that is done, such as the questions to ask next', () => {
+      const { events, completed } = collect(service.askInventory({ orgId: 1, cycleId: 5, question: 'q', history: [], suggest: true }))
+      const req = http.expectOne(INVENTORY_ASK_URL)
+      progress(req, line({ type: 'token', text: 'Twelve.' }) + line({ type: 'done' }))
+      req.flush(line({ type: 'token', text: 'Twelve.' }) + line({ type: 'done' }) + line({ type: 'suggestions', questions: ['Which have boilers?'] }))
+
+      expect(events.map((event) => event.type)).toEqual(['token', 'done', 'suggestions'])
+      expect(completed()).toBe(true)
+    })
+
+    it('does not let a stream that fails after the answer is done turn it into an error', () => {
+      const { events, completed } = collect(service.askInventory({ orgId: 1, cycleId: 5, question: 'q', history: [], suggest: true }))
+      const req = http.expectOne(INVENTORY_ASK_URL)
+      progress(req, line({ type: 'token', text: 'Twelve.' }) + line({ type: 'done' }))
+      req.error(new ProgressEvent('error'), { status: 0, statusText: 'Unknown Error' })
+
+      expect(events.map((event) => event.type)).toEqual(['token', 'done'])
+      expect(completed()).toBe(true)
+    })
+
     it('cancels the request when unsubscribed', () => {
       const { events, subscription } = collect(service.askProperty({ orgId: 1, viewId: 7, question: 'q', history: [] }))
       const req = http.expectOne(ASK_URL)
@@ -328,6 +433,16 @@ describe('AgentService', () => {
       http.expectOne('/api/v4/agent/config/?organization_id=1').flush(config)
 
       expect(await result).toEqual(config)
+    })
+
+    it('gets the map of questions the agent is built and tested against, for the data of the organization', async () => {
+      const questionMap = { data: [{ fact: 'meters', has: false }], scopes: [] }
+      const result = firstValueFrom(service.getQuestionMap(1))
+      const req = http.expectOne('/api/v4/agent/questions/?organization_id=1')
+      expect(req.request.method).toBe('GET')
+      req.flush(questionMap)
+
+      expect(await result).toEqual(questionMap)
     })
 
     it('saves only the settings it is given, and then refreshes whether the agent is on', async () => {

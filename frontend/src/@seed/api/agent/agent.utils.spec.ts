@@ -7,6 +7,7 @@ import {
   agentHasPendingSources,
   agentIsIndexing,
   applyAgentEvent,
+  inconsistenciesFilename,
   newAgentTurn,
   parseAgentEventChunk,
   parseAgentEventLine,
@@ -163,6 +164,101 @@ describe('applyAgentEvent', () => {
     expect(parseAgentEventLine(JSON.stringify({ type: 'report', kind: 'chart', tables: [], groups: [] }))).toBeNull()
   })
 
+  it('keeps each chart without its event type, in the order they arrive', () => {
+    const points = [
+      { cycle_id: 1, cycle: '2021', start: '2021-01-01', value: 100 },
+      { cycle_id: 2, cycle: '2022', start: '2022-01-01', value: null },
+    ]
+    const eui = { field: 'Site EUI', field_id: 'site_eui_1', unit: 'kBtu/ft²/yr', points }
+    const area = { field: 'Gross Floor Area', field_id: 'gross_floor_area_2', unit: 'ft²', points }
+    const turn = apply([{ type: 'chart', ...eui }, { type: 'chart', ...area }, { type: 'token', text: 'It fell.' }, { type: 'done' }])
+
+    expect(turn.charts).toEqual([eui, area])
+    expect(turn.charts[0]).not.toHaveProperty('type')
+    expect(turn.text).toBe('It fell.')
+    expect(apply([{ type: 'token', text: 'Hi' }]).charts).toEqual([])
+  })
+
+  it('accepts a chart that has its points and refuses one without', () => {
+    const chart = { type: 'chart', field: 'Site EUI', field_id: 'site_eui_1', unit: '', points: [] }
+
+    expect(parseAgentEventLine(JSON.stringify(chart))).toEqual(chart)
+    expect(parseAgentEventLine(JSON.stringify({ ...chart, points: undefined }))).toBeNull()
+    expect(parseAgentEventLine(JSON.stringify({ ...chart, field: 7 }))).toBeNull()
+  })
+
+  describe('distributions', () => {
+    const distribution = {
+      title: 'Office',
+      metric: 'Site EUI',
+      unit: 'kBtu/ft²/year',
+      x: [20, 40, 60],
+      density: [0.01, 0.03, 0.02],
+      percentiles: { 5: 25, 25: 38, 50: 47, 75: 60, 95: 100 },
+      benchmark: {
+        type: 'Office',
+        level: 'subcategory' as const,
+        size: 'All',
+        age: 'All',
+        sample: '100-249',
+        year: 2023,
+        source: 'Data',
+        relaxed: [],
+        compared_with: 'Office buildings',
+      },
+      marker: null,
+      histogram: { edges: [0, 50, 100], density: [0.02, 0.01], above: 1 },
+      buildings: { count: 4, median: 50, above_median: 0.5 },
+    }
+
+    it('keeps each distribution without its event type, in the order they arrive', () => {
+      const retail = { ...distribution, title: 'Retail' }
+      const turn = apply([{ type: 'distribution', ...distribution }, { type: 'distribution', ...retail }, { type: 'token', text: 'Here.' }, { type: 'done' }])
+
+      expect(turn.distributions).toEqual([distribution, retail])
+      expect(turn.distributions[0]).not.toHaveProperty('type')
+      expect(apply([{ type: 'token', text: 'Hi' }]).distributions).toEqual([])
+    })
+
+    it('accepts one a chart can be drawn from, with or without bars, and refuses the others', () => {
+      const event = { type: 'distribution', ...distribution }
+
+      expect(parseAgentEventLine(JSON.stringify(event))).toEqual(event)
+      expect(parseAgentEventLine(JSON.stringify({ ...event, histogram: null }))).not.toBeNull()
+      const refused = [
+        { ...event, title: 7 },
+        { ...event, x: [20, 'a', 60] },
+        { ...event, density: [0.01] },
+        { ...event, percentiles: { 5: 25 } },
+        { ...event, benchmark: null },
+        { ...event, histogram: { edges: [0, 50], density: [0.02, 0.01], above: 0 } },
+        { ...event, histogram: { edges: [0, 50, 100], density: ['a', 0.01], above: 0 } },
+      ]
+      for (const line of refused) expect(parseAgentEventLine(JSON.stringify(line))).toBeNull()
+    })
+  })
+
+  it('keeps the questions an answer suggests, the latest set', () => {
+    const turn = apply([
+      { type: 'token', text: 'Twelve buildings.' },
+      { type: 'suggestions', questions: ['Which buildings have boilers?', 'Give me a breakdown of property types'] },
+      { type: 'done' },
+    ])
+
+    expect(turn.suggestions).toEqual(['Which buildings have boilers?', 'Give me a breakdown of property types'])
+    expect(turn.text).toBe('Twelve buildings.')
+    expect(apply([{ type: 'token', text: 'Hi' }]).suggestions).toEqual([])
+  })
+
+  it('accepts suggestions that are all text and refuses others', () => {
+    const suggestions = { type: 'suggestions', questions: ['Which buildings have boilers?'] }
+
+    expect(parseAgentEventLine(JSON.stringify(suggestions))).toEqual(suggestions)
+    expect(parseAgentEventLine(JSON.stringify({ type: 'suggestions' }))).toBeNull()
+    expect(parseAgentEventLine(JSON.stringify({ type: 'suggestions', questions: 'Which?' }))).toBeNull()
+    expect(parseAgentEventLine(JSON.stringify({ type: 'suggestions', questions: ['Which?', 3] }))).toBeNull()
+  })
+
   it('ends an answer with an error, keeping its text', () => {
     const turn = apply([
       { type: 'token', text: 'Partial' },
@@ -284,5 +380,13 @@ describe('agentFeatureOn', () => {
     expect(agentFeatureOn({ enabled: true }, 'inventory_questions')).toBe(true)
     expect(agentFeatureOn({ enabled: false, features }, 'property_questions')).toBe(false)
     expect(agentFeatureOn(undefined, 'property_questions')).toBe(false)
+  })
+})
+
+describe('inconsistenciesFilename', () => {
+  it('names the file after the field, in lower case words joined by hyphens', () => {
+    expect(inconsistenciesFilename('Property Type')).toBe('property-type-inconsistencies.csv')
+    expect(inconsistenciesFilename(' Site EUI (kBtu/ft²) ')).toBe('site-eui-kbtu-ft-inconsistencies.csv')
+    expect(inconsistenciesFilename('???')).toBe('field-inconsistencies.csv')
   })
 })

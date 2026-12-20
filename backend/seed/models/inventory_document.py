@@ -20,16 +20,44 @@ class InventoryDocument(models.Model):
     IDF = 3
     DXF = 4
     DOCX = 5
+    XML = 6
+    TXT = 7
+    MD = 8
 
-    FILE_TYPES = ((UNKNOWN, "Unknown"), (PDF, "PDF"), (OSM, "OSM"), (IDF, "IDF"), (DXF, "DXF"), (DOCX, "DOCX"))
-    ALLOWED_EXTENSIONS = ["pdf", "osm", "idf", "dxf", "docx"]
+    # Never remove one: documents keep the type they were saved with (a DXF file has no category that takes it now, but its
+    # type is still listed with the property)
+    FILE_TYPES = (
+        (UNKNOWN, "Unknown"),
+        (PDF, "PDF"),
+        (OSM, "OSM"),
+        (IDF, "IDF"),
+        (DXF, "DXF"),
+        (DOCX, "DOCX"),
+        (XML, "XML"),
+        (TXT, "TXT"),
+        (MD, "MD"),
+    )
+    # What an upload may be: the extensions of every category, and DXF, which the legacy UI still uploads
+    ALLOWED_EXTENSIONS = ["pdf", "osm", "idf", "dxf", "docx", "xml", "txt", "md"]
 
     OTHER = 0
     FEASIBILITY_REPORT = 1
-    CATEGORIES = ((OTHER, "Other"), (FEASIBILITY_REPORT, "Feasibility report"))
-    # A feasibility report is a report to read, so a PDF or a Word document
-    FEASIBILITY_REPORT_TYPES = (PDF, DOCX)
-
+    BUILDING_ENERGY_MODEL = 2
+    AUDIT_REPORT = 3
+    # What a document is, in the order the upload dialog offers them. Keep all four, with these names and extensions.
+    CATEGORIES = (
+        (BUILDING_ENERGY_MODEL, "Building energy model"),
+        (FEASIBILITY_REPORT, "Feasibility Report"),
+        (AUDIT_REPORT, "Audit Report"),
+        (OTHER, "Other"),
+    )
+    # The extensions a document of each category may have
+    CATEGORY_EXTENSIONS = {
+        BUILDING_ENERGY_MODEL: ("idf", "osm"),
+        FEASIBILITY_REPORT: ("docx", "pdf"),
+        AUDIT_REPORT: ("xml", "pdf", "docx"),
+        OTHER: ("txt", "md", "docx", "pdf"),
+    }
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name="inventory_documents", null=True, blank=True)
 
     created = models.DateTimeField(auto_now_add=True)
@@ -48,8 +76,9 @@ class InventoryDocument(models.Model):
 
     # a method, since the class's `property` field hides the builtin decorator
     def label(self) -> str:
-        """Its file name, after what it is when that is known ("Feasibility report: study.docx"), as the SEED Agent cites it"""
-        return f"Feasibility report: {self.filename}" if self.category == self.FEASIBILITY_REPORT else self.filename
+        """Its file name, after what it is when that is known ("Feasibility Report: study.docx"), as the SEED Agent cites it"""
+        names = dict(self.CATEGORIES)
+        return f"{names[self.category]}: {self.filename}" if self.category != self.OTHER and self.category in names else self.filename
 
     @classmethod
     def file_type_of(cls, filename: str) -> int:
@@ -58,8 +87,28 @@ class InventoryDocument(models.Model):
         return next((value for value, name in cls.FILE_TYPES if value != cls.UNKNOWN and name.lower() == extension), cls.UNKNOWN)
 
     @classmethod
+    def category_of(cls, extension: str) -> int:
+        """
+        The category of a document uploaded without one, as the legacy UI does, from its extension: models, audit reports (only
+        XML says so) and otherwise Other, which also takes the DXF files of the legacy UI. A feasibility report is always said.
+        """
+        for category in (cls.BUILDING_ENERGY_MODEL, cls.OTHER, cls.AUDIT_REPORT):
+            if extension in cls.CATEGORY_EXTENSIONS[category]:
+                return category
+        return cls.OTHER
+
+    @classmethod
+    def extensions_problem(cls, category: int, extension: str) -> str:
+        """Why a file with this extension can't be a document of the category, or "" when it can"""
+        allowed = cls.CATEGORY_EXTENSIONS[category]
+        if extension in allowed:
+            return ""
+        shown = [f".{item}" for item in allowed]
+        return f"{dict(cls.CATEGORIES)[category]} files must be {', '.join(shown[:-1])} or {shown[-1]} files."
+
+    @classmethod
     def str_to_category(cls, category):
-        """An integer or name ("Feasibility report" or "feasibility_report") of a category, or None if it isn't one"""
+        """An integer or name ("Feasibility Report" or "feasibility_report") of a category, or None if it isn't one"""
         if category is None or category == "":
             return cls.OTHER
         names = {name.lower().replace(" ", "_"): value for value, name in cls.CATEGORIES}

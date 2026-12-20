@@ -11,6 +11,7 @@ import codecs
 SIGNATURES = {"pdf": b"%PDF-", "docx": b"PK\x03\x04"}
 TEXT_EXTENSIONS = ("txt", "md", "json", "csv")
 TEXT_CHECK_BYTES = 64 * 1024
+UTF8_BOM_AND_SPACE = b"\xef\xbb\xbf \t\r\n"
 
 
 def extension_of(filename: str) -> str:
@@ -23,6 +24,9 @@ def upload_problem(upload, extension: str) -> str:
     start = upload.read(TEXT_CHECK_BYTES)
     upload.seek(0)
     if extension in SIGNATURES and not start.startswith(SIGNATURES[extension]):
+        return f"The file is not a valid .{extension} file."
+    # an XML file opens with its declaration or its first element (a byte order mark and blank space may come before)
+    if extension == "xml" and not start.lstrip(UTF8_BOM_AND_SPACE).startswith(b"<"):
         return f"The file is not a valid .{extension} file."
     if extension in TEXT_EXTENSIONS:
         try:

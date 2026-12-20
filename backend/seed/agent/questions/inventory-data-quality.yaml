@@ -1,0 +1,157 @@
+topic: data-quality
+agent: inventory
+title: Completeness and plausibility of data
+summary: >
+  Before trusting a benchmark, find the records that cannot be trusted. Missing values are listed with is_blank, and
+  outliers with thresholds that no real building should cross. The access-levels topic covers a third kind of problem,
+  values written inconsistently, which only the agent's reports can find.
+
+questions:
+  - id: inv.data-quality.missing-eui
+    text: Which buildings are missing site EUI?
+    intent: filter
+    interest: high
+    audience: [analyst, program-manager]
+    tags: [completeness, eui]
+    requires: ["column:site_eui"]
+    expected:
+      conditions:
+        - { field: site_eui, op: is_blank }
+    leads_to:
+      - {
+          id: inv.data-quality.no-meter-data,
+          why: Buildings without EUI may have no meter readings either,
+        }
+      - {
+          id: inv.data-quality.missing-floor-area,
+          why: EUI cannot be computed without floor area,
+        }
+
+  - id: inv.data-quality.missing-floor-area
+    text: Which buildings are missing gross floor area?
+    intent: filter
+    interest: high
+    audience: [analyst]
+    tags: [completeness, size]
+    requires: ["column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: is_blank }
+
+  - id: inv.data-quality.missing-year-built
+    text: Which buildings are missing year built?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [completeness, age]
+    requires: ["column:year_built"]
+    expected:
+      conditions:
+        - { field: year_built, op: is_blank }
+
+  - id: inv.data-quality.missing-property-type
+    text: Which buildings are missing a property type?
+    intent: filter
+    interest: high
+    audience: [analyst, program-manager]
+    tags: [completeness, property-type]
+    requires: ["column:property_type"]
+    notes: Property type drives peer comparisons, so a blank one quietly removes a building from every benchmark.
+    expected:
+      conditions:
+        - { field: property_type, op: is_blank }
+    leads_to:
+      - {
+          id: inv.access-levels.type-inconsistencies,
+          why: And check how the others are written,
+        }
+
+  - id: inv.data-quality.missing-address
+    text: Which buildings are missing an address?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [completeness, location]
+    requires: ["column:address_line_1"]
+    expected:
+      conditions:
+        - { field: address_line_1, op: is_blank }
+    leads_to:
+      - {
+          id: inv.identity-and-location.in-city,
+          why: "Find the buildings by city instead",
+        }
+      - {
+          id: inv.data-quality.no-pm-id,
+          why: "Check whether the same buildings lack another identifier",
+        }
+
+  - id: inv.data-quality.no-pm-id
+    text: Which buildings have no Portfolio Manager ID?
+    intent: filter
+    interest: high
+    audience: [analyst, program-manager]
+    tags: [completeness, portfolio-manager]
+    requires: ["column:pm_property_id"]
+    notes: Buildings without a Portfolio Manager ID cannot be refreshed from ENERGY STAR.
+    expected:
+      conditions:
+        - { field: pm_property_id, op: is_blank }
+    leads_to:
+      - {
+          id: inv.data-quality.missing-address,
+          why: "Check whether the same buildings also lack an address",
+        }
+
+  - id: inv.data-quality.no-energy-star-score
+    text: Which buildings have no ENERGY STAR score?
+    intent: filter
+    interest: medium
+    audience: [program-manager]
+    tags: [completeness, energy-star]
+    requires: ["column:energy_score"]
+    expected:
+      conditions:
+        - { field: energy_score, op: is_blank }
+
+  - id: inv.data-quality.implausible-eui
+    text: Which buildings have site EUI over 1000?
+    intent: filter
+    interest: high
+    audience: [analyst]
+    tags: [plausibility, eui, outlier]
+    requires: ["column:site_eui"]
+    notes: Almost no real building is this intense. These are usually a unit error or a wrong floor area.
+    expected:
+      conditions:
+        - { field: site_eui, op: ">", value: 1000 }
+    leads_to:
+      - {
+          id: inv.data-quality.tiny-floor-area,
+          why: A tiny floor area inflates EUI,
+        }
+
+  - id: inv.data-quality.tiny-floor-area
+    text: Which buildings have gross floor area under 500?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [plausibility, size, outlier]
+    requires: ["column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: "<", value: 500 }
+
+  - id: inv.data-quality.no-meter-data
+    text: Which buildings have no energy use from meter readings?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [completeness, meters]
+    requires: [meters]
+    support: planned
+    notes: >
+      The agent can rank buildings by meter-based energy use but cannot yet list the ones with no readings at all.
+      Needs a has-meter-readings condition.
+    expected:
+      unsupported: true

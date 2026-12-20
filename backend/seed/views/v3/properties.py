@@ -2069,9 +2069,11 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         request=AutoSchemaHelper.multipart_body(
             {"file": "file", "file_type": InventoryDocument.FILE_TYPES, "category": InventoryDocument.CATEGORIES},
             required=["file"],
-            description="- file: Document to upload (.pdf, .docx, .osm, .idf, or .dxf)\n"
+            description="- file: Document to upload (.idf, .osm, .docx, .pdf, .xml, .txt or .md; .dxf without a category)\n"
             "- file_type: Type of the document (default: from the file's extension)\n"
-            "- category: `Other` (the default) or `Feasibility report` (a .pdf or .docx)",
+            "- category: `Building energy model` (.idf, .osm), `Feasibility Report` (.docx, .pdf), `Audit Report` (.xml, .pdf, "
+            ".docx) or `Other` (.txt, .md, .docx, .pdf). Without one, a document is a model, an audit report (.xml) or Other, "
+            "by its extension.",
         ),
         responses={200: UPDATED_PROPERTY_VIEW_RESPONSE},
     )
@@ -2084,7 +2086,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
     )
     def upload_inventory_document(self, request, pk):
         """
-        Upload an inventory document on a property, such as a feasibility report. Supports PDF, DOCX, OSM, IDF, and DXF files.
+        Upload an inventory document on a property: a building energy model, a feasibility or audit report, or another document.
         """
         if "file" not in request.FILES:
             return JsonResponse({"success": False, "message": "Must pass file in as a Multipart/Form post"})
@@ -2100,16 +2102,17 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
             return JsonResponse({"success": False, "message": f"file_type must be one of {names}"}, status=status.HTTP_400_BAD_REQUEST)
         if file_type == InventoryDocument.UNKNOWN:
             file_type = InventoryDocument.file_type_of(the_file.name)
+        extension = extension_of(the_file.name)
         category = InventoryDocument.str_to_category(request.data.get("category"))
         if category is None:
             names = ", ".join(name for _, name in InventoryDocument.CATEGORIES)
             return JsonResponse({"success": False, "message": f"category must be one of {names}"}, status=status.HTTP_400_BAD_REQUEST)
-        if category == InventoryDocument.FEASIBILITY_REPORT and file_type not in InventoryDocument.FEASIBILITY_REPORT_TYPES:
-            return JsonResponse(
-                {"success": False, "message": "A feasibility report must be a PDF or Word (.docx) file."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if problem := upload_problem(the_file, extension_of(the_file.name)):
+        if request.data.get("category") in (None, ""):
+            # the legacy UI says only the file's type
+            category = InventoryDocument.category_of(extension)
+        elif problem := InventoryDocument.extensions_problem(category, extension):
+            return JsonResponse({"success": False, "message": problem}, status=status.HTTP_400_BAD_REQUEST)
+        if problem := upload_problem(the_file, extension):
             return JsonResponse({"success": False, "message": problem}, status=status.HTTP_400_BAD_REQUEST)
 
         # retrieve property ID from property_view
@@ -2122,20 +2125,19 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
             InventoryDocument.objects.create(
                 file=the_file, filename=the_file.name, file_type=file_type, category=category, property_id=property_id
             )
-
-            return JsonResponse(
-                {
-                    "success": True,
-                    "status": "success",
-                    "message": "successfully imported file",
-                    "data": {
-                        "property_view": PropertyViewAsStateSerializer(property_view).data,
-                    },
-                }
-            )
         except Exception:
             logger.exception("Inventory document upload failed (property_view_id=%s)", pk)
             return JsonResponse({"success": False, "message": "Could not save the document"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        # The document is saved, so nothing below may say that it is not: the property is only described for the caller
+        try:
+            described = PropertyViewAsStateSerializer(property_view).data
+        except Exception:
+            logger.exception("Inventory document saved, but its property could not be described (property_view_id=%s)", pk)
+            described = None
+        return JsonResponse(
+            {"success": True, "status": "success", "message": "successfully imported file", "data": {"property_view": described}}
+        )
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
