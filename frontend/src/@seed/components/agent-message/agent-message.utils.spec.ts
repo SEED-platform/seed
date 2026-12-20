@@ -1,4 +1,29 @@
-import { createAgentTextParser, parseAgentInlines, parseAgentText } from './agent-message.utils'
+import type { AgentTableBlock } from './agent-message.utils'
+import { agentInlinesText, agentTableRows, createAgentTextParser, parseAgentInlines, parseAgentText } from './agent-message.utils'
+
+describe('agentTableRows', () => {
+  const table = (text: string) => parseAgentText(text).find((block): block is AgentTableBlock => block.type === 'table')
+
+  it('has the text of the cells as the answer shows it, the header first', () => {
+    const rows = agentTableRows(table('| Measure | Cost |\n| --- | --- |\n| **EEM-1** | $1 [2] |\n| `EEM-2` |'))
+
+    expect(rows).toEqual([
+      ['Measure', 'Cost'],
+      ['EEM-1', '$1 [2]'],
+      ['EEM-2', ''],
+    ])
+  })
+
+  it('keeps text a spreadsheet would run as a formula from running, as a model can be made to write it', () => {
+    const rows = agentTableRows(table('| Measure | Cost |\n| --- | --- |\n| =HYPERLINK("http://example.com") | -5 |'))
+
+    expect(rows[1]).toEqual(['\'=HYPERLINK("http://example.com")', '-5'])
+  })
+
+  it('reads the inlines of a cell as text', () => {
+    expect(agentInlinesText(parseAgentInlines('The **boiler** is `B-1` [1][2].'))).toBe('The boiler is B-1 [1][2].')
+  })
+})
 
 describe('parseAgentInlines', () => {
   it('finds bold text, code, and citations, keeping the text between', () => {

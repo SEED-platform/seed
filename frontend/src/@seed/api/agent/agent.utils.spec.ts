@@ -1,16 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http'
-import type { AgentConfig, AgentEvent, AgentKnowledgeSource, AgentResultEvent } from './agent.types'
+import type { AgentBreakdownTable, AgentConfig, AgentEvent, AgentKnowledgeSource, AgentResultEvent } from './agent.types'
 import {
   agentEmbeddedFraction,
   agentErrorMessage,
   agentFeatureOn,
+  agentFileBase,
   agentHasPendingSources,
   agentIsIndexing,
   applyAgentEvent,
+  breakdownRows,
   inconsistenciesFilename,
   newAgentTurn,
   parseAgentEventChunk,
   parseAgentEventLine,
+  uniqueFilenames,
 } from './agent.utils'
 
 const resultEvent: AgentResultEvent = {
@@ -388,5 +391,63 @@ describe('inconsistenciesFilename', () => {
     expect(inconsistenciesFilename('Property Type')).toBe('property-type-inconsistencies.csv')
     expect(inconsistenciesFilename(' Site EUI (kBtu/ft²) ')).toBe('site-eui-kbtu-ft-inconsistencies.csv')
     expect(inconsistenciesFilename('???')).toBe('field-inconsistencies.csv')
+  })
+})
+
+describe('agentFileBase', () => {
+  it('names a file after what is in it: its parts as lower case words joined by hyphens', () => {
+    expect(agentFileBase(['Main Street Tower', 'Site EUI', 'by cycle'])).toBe('main-street-tower-site-eui-by-cycle')
+    expect(agentFileBase(['', 'Café (kBtu/ft²)'])).toBe('cafe-kbtu-ft2')
+  })
+
+  it('cuts a long part short, and falls back to a name when there are no words', () => {
+    const question = 'Which of the buildings in this portfolio that were built before 1980 use the most energy per square foot?'
+    expect(agentFileBase([question, 'table'])).toBe('which-of-the-buildings-in-this-portfolio-that-were-built-bef-table')
+    expect(agentFileBase(['???'])).toBe('seed-agent')
+    expect(agentFileBase([])).toBe('seed-agent')
+  })
+})
+
+describe('uniqueFilenames', () => {
+  it('numbers the repeats of a name, keeping its extension', () => {
+    expect(uniqueFilenames(['a.png', 'b.png', 'a.png', 'a.png', 'a-2.png'])).toEqual(['a.png', 'b.png', 'a-2.png', 'a-3.png', 'a-2-2.png'])
+  })
+})
+
+describe('breakdownRows', () => {
+  const labels = { blank: '(blank)', other: 'Other values', total: 'Total' }
+  const table: AgentBreakdownTable = {
+    level: 'Region',
+    values: ['Office', ''],
+    rows: [
+      { name: 'North', total: 5, counts: [3, 1], other: 1 },
+      { name: '=SUM(A1)', total: 2, counts: [1, 1], other: 0 },
+    ],
+    more_rows: 0,
+    totals: { total: 7, counts: [4, 2], other: 1 },
+    not_at_level: 0,
+  }
+
+  it('lists the header, a row for each instance, and the totals', () => {
+    expect(breakdownRows({ table, labels })).toEqual([
+      ['Region', 'Office', '(blank)', 'Other values', 'Total'],
+      ['North', 3, 1, 1, 5],
+      ["'=SUM(A1)", 1, 1, 0, 2],
+      ['Total', 4, 2, 1, 7],
+    ])
+  })
+
+  it('leaves out the column of the other values when there are none', () => {
+    const complete: AgentBreakdownTable = {
+      ...table,
+      rows: [{ name: 'North', total: 4, counts: [3, 1], other: 0 }],
+      totals: { total: 4, counts: [3, 1], other: 0 },
+    }
+
+    expect(breakdownRows({ table: complete, labels })).toEqual([
+      ['Region', 'Office', '(blank)', 'Total'],
+      ['North', 3, 1, 4],
+      ['Total', 3, 1, 4],
+    ])
   })
 })

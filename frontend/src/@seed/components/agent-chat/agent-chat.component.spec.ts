@@ -2,6 +2,7 @@ import { Component } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
+import { By } from '@angular/platform-browser'
 import type { Chart } from 'chart.js'
 import type { Observable } from 'rxjs'
 import { of, Subject } from 'rxjs'
@@ -10,7 +11,7 @@ import type { AgentEvent } from '@seed/api'
 import { newAgentTurn } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
-import { CHART_LIBRARY } from '../agent-chart'
+import { AgentChartComponent, AgentPlotExportService, CHART_LIBRARY } from '../agent-chart'
 import type { AgentChatMessage, AgentChatRequest, AgentChatStore } from './agent-chat.component'
 import { AGENT_HISTORY_LIMIT, AgentChatComponent } from './agent-chat.component'
 
@@ -20,6 +21,8 @@ describe('AgentChatComponent', () => {
   // The streams of the answers asked for, and the requests that asked
   let answers: Subject<AgentEvent>[]
   let requests: AgentChatRequest[]
+  // What saving a plot asks of the export, which needs a canvas that jsdom has not
+  let plotExport: { downloadAll: Mock<AgentPlotExportService['downloadAll']> }
 
   const element = () => fixture.nativeElement as HTMLElement
   const text = () => element().textContent.replace(/\s+/g, ' ')
@@ -42,10 +45,12 @@ describe('AgentChatComponent', () => {
   beforeEach(async () => {
     answers = []
     requests = []
+    plotExport = { downloadAll: vi.fn<AgentPlotExportService['downloadAll']>().mockResolvedValue(undefined) }
     await TestBed.configureTestingModule({
       imports: [AgentChatComponent, MatIconTestingModule, getTranslocoTestingModule()],
       providers: [
         { provide: ConfigService, useValue: { scheme$: of('light') } },
+        { provide: AgentPlotExportService, useValue: plotExport },
         // jsdom has no canvas for a chart in an answer to draw on
         { provide: CHART_LIBRARY, useValue: () => new Promise<typeof Chart>(() => undefined) },
       ],
@@ -114,6 +119,61 @@ describe('AgentChatComponent', () => {
     const answer = element().querySelector('seed-agent-message:last-of-type')
     expect(answer.compareDocumentPosition(charts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(element().querySelectorAll('seed-agent-chart')).toHaveLength(2)
+  })
+
+  describe('saving plots', () => {
+    const points = [{ cycle_id: 1, cycle: '2021', start: '2021-01-01', value: 100 }]
+    const chart = (field: string, field_id: string): AgentEvent => ({ type: 'chart', field, field_id, unit: '', points })
+    const allButton = () => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === 'Download all plots')
+
+    it('saves all the plots of an answer as one file, named for the property and the question', async () => {
+      fixture.componentRef.setInput('subject', 'Main Street Tower')
+      type('Plot site EUI and gross floor area over time')
+      component.send()
+      emit(chart('Site EUI', 'site_eui_1'), chart('Gross Floor Area', 'gross_floor_area_2'), { type: 'token', text: 'Both held.' }, { type: 'done' })
+
+      allButton().click()
+
+      await vi.waitFor(() => {
+        expect(plotExport.downloadAll).toHaveBeenCalledOnce()
+      })
+      const [{ plots, subject, zipBase }] = plotExport.downloadAll.mock.lastCall
+      expect(plots.charts.map(({ field }) => field)).toEqual(['Site EUI', 'Gross Floor Area'])
+      expect(plots.distributions).toEqual([])
+      expect(subject).toBe('Main Street Tower')
+      expect(zipBase).toBe('main-street-tower-plot-site-eui-and-gross-floor-area-over-time-plots')
+    })
+
+    it('leaves a single plot to its own download', () => {
+      type('Plot site EUI over time')
+      component.send()
+      emit(chart('Site EUI', 'site_eui_1'), { type: 'token', text: 'It held.' }, { type: 'done' })
+
+      expect(allButton()).toBeUndefined()
+      expect(element().querySelector('seed-agent-chart').textContent).toContain('Download plot')
+    })
+
+    it('waits for the answer to end, as plots can still come', () => {
+      type('Plot site EUI and gross floor area over time')
+      component.send()
+      emit(chart('Site EUI', 'site_eui_1'), chart('Gross Floor Area', 'gross_floor_area_2'))
+
+      expect(allButton()).toBeUndefined()
+
+      emit({ type: 'done' })
+      expect(allButton()).toBeDefined()
+    })
+
+    it("names the plots' files after the subject", () => {
+      fixture.componentRef.setInput('subject', 'Main Street Tower')
+      type('Plot site EUI over time')
+      component.send()
+      emit(chart('Site EUI', 'site_eui_1'), { type: 'done' })
+
+      expect((fixture.debugElement.query(By.directive(AgentChartComponent)).componentInstance as AgentChartComponent).subject()).toBe(
+        'Main Street Tower',
+      )
+    })
   })
 
   it('shows each distribution of an answer under its text, as a chart', () => {
@@ -387,17 +447,31 @@ describe('AgentChatComponent', () => {
       expect(text()).toContain('Candidate measures')
     })
 
-    it('is disabled while an answer streams, like Send, and then enabled again', () => {
-      expect(actionButton().disabled).toBe(false)
+    it('is offered with the example questions, like them, until the conversation starts', () => {
+      fixture.componentRef.setInput('examples', ['Which buildings are large?'])
+      fixture.detectChanges()
 
+      const chips = [...element().querySelectorAll<HTMLButtonElement>('[aria-labelledby="agent-chat-examples-label"] button')]
+      expect(chips.map((chip) => chip.textContent.trim())).toEqual([REPORT, 'Which buildings are large?'])
+      // Not a row of buttons of its own
+      expect(element().querySelector('[aria-label="Actions"]')).toBeNull()
+
+      chips[0].click()
+      fixture.detectChanges()
+      expect(element().querySelector('[aria-labelledby="agent-chat-examples-label"]')).toBeNull()
+    })
+
+    it('is offered when there are no example questions', () => {
+      expect(element().querySelector('#agent-chat-examples-label')).not.toBeNull()
+      expect(actionButton()).toBeDefined()
+    })
+
+    it('is not asked for while an answer streams', () => {
       component.send('A question')
       fixture.detectChanges()
-      expect(actionButton().disabled).toBe(true)
       component.runAction({ action: { label: REPORT, ask: advise }, text: REPORT })
-      expect(advise).not.toHaveBeenCalled()
 
-      emit({ type: 'done' })
-      expect(actionButton().disabled).toBe(false)
+      expect(advise).not.toHaveBeenCalled()
     })
 
     it('is disabled when the agent is not available', () => {

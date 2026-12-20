@@ -185,6 +185,12 @@
                     </tfoot>
                   </table>
                 </div>
+                <div class="flex">
+                  <button (click)="exportTable({ field: report.field, table })" mat-stroked-button type="button">
+                    <mat-icon svgIcon="fa-solid:file-csv"></mat-icon>
+                    {{ t('Download as CSV') }}
+                  </button>
+                </div>
                 @if (table.more_rows) {
                   <p class="text-xs text-secondary">{{ t('{{count}} more not shown', { count: table.more_rows }) }}</p>
                 }

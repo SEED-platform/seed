@@ -2,10 +2,12 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import type { Chart, ChartConfiguration } from 'chart.js'
 import { BehaviorSubject } from 'rxjs'
+import type { Mock, MockInstance } from 'vitest'
 import type { AgentDistribution } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentDistributionComponent } from './agent-distribution.component'
+import { AgentPlotExportService } from './agent-plot-export.service'
 import { CHART_LIBRARY } from './chart-library'
 
 // jsdom has no canvas, so what the component asks of the chart library is what is checked
@@ -46,6 +48,8 @@ const distribution: AgentDistribution = {
 describe('AgentDistributionComponent', () => {
   let fixture: ComponentFixture<AgentDistributionComponent>
   let scheme$: BehaviorSubject<'dark' | 'light'>
+  // Making an image needs a canvas that jsdom has not
+  let plotExport: { downloadDistribution: Mock<AgentPlotExportService['downloadDistribution']> }
 
   const element = () => fixture.nativeElement as HTMLElement
   const text = () => element().textContent.replace(/\s+/g, ' ')
@@ -61,10 +65,12 @@ describe('AgentDistributionComponent', () => {
     drawn.length = 0
     destroyed.mockClear()
     scheme$ = new BehaviorSubject<'dark' | 'light'>('light')
+    plotExport = { downloadDistribution: vi.fn<AgentPlotExportService['downloadDistribution']>().mockResolvedValue(undefined) }
     await TestBed.configureTestingModule({
       imports: [AgentDistributionComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ConfigService, useValue: { scheme$ } },
+        { provide: AgentPlotExportService, useValue: plotExport },
         { provide: CHART_LIBRARY, useValue: () => Promise.resolve(FakeChart as unknown as typeof Chart) },
       ],
     }).compileComponents()
@@ -130,6 +136,46 @@ describe('AgentDistributionComponent', () => {
 
     expect(text()).toContain('ENERGY STAR Data Explorer: 1,000-2,499 buildings')
     expect(text()).not.toContain('null')
+  })
+
+  describe('saving', () => {
+    const button = (label: string) => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === label)
+    let click: MockInstance<HTMLAnchorElement['click']>
+
+    beforeEach(() => {
+      click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+      vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
+    })
+
+    it('saves the plot as an image', async () => {
+      fixture.componentRef.setInput('subject', 'Main Street Tower')
+      await drawing(1)
+
+      button('Download plot').click()
+
+      expect(plotExport.downloadDistribution).toHaveBeenCalledExactlyOnceWith({ distribution, subject: 'Main Street Tower' })
+    })
+
+    it('saves the percentiles, and where the property is, as a CSV file named for the metric and the property type', async () => {
+      await drawing(1)
+
+      button('Download as CSV').click()
+
+      const [blob] = vi.mocked(URL.createObjectURL).mock.lastCall as [Blob]
+      expect((click.mock.contexts.at(-1) as HTMLAnchorElement).download).toBe('site-eui-office-distribution.csv')
+      expect(await blob.text()).toBe(
+        [
+          '"Percentile","Site EUI (kBtu/ft²/year)"',
+          '"5th","27.63"',
+          '"25th","38.9"',
+          '"50th","46.6"',
+          '"75th","60.05"',
+          '"95th","100.77"',
+          '"This property","48.8"',
+        ].join('\n'),
+      )
+    })
   })
 
   it('draws again, in the colors of the scheme, when the scheme changes', async () => {

@@ -12,9 +12,20 @@
     @if (!messages().length) {
       <div class="mb-4 flex flex-col items-start gap-3">
         <ng-content select="[seedAgentChatEmpty]"></ng-content>
-        @if (examples().length) {
+        @if (actions().length || examples().length) {
           <p class="text-sm text-secondary" id="agent-chat-examples-label">{{ t('Try asking') }}</p>
           <div class="flex flex-wrap gap-2" aria-labelledby="agent-chat-examples-label" role="group">
+            <!-- An action is asked for like an example, but it is the page that answers it -->
+            @for (action of actions(); track action.label) {
+              <button
+                class="rounded-full border px-3 py-1 text-left text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid disabled:cursor-default disabled:opacity-50 dark:focus-visible:outline-primary-400"
+                [disabled]="disabled() || streaming()"
+                (click)="runAction({ action, text: t(action.label) })"
+                type="button"
+              >
+                {{ t(action.label) }}
+              </button>
+            }
             @for (example of examples(); track example) {
               <button
                 class="rounded-full border px-3 py-1 text-left text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid disabled:cursor-default disabled:opacity-50 dark:focus-visible:outline-primary-400"
@@ -30,16 +41,37 @@
       </div>
     }
 
-    @for (message of messages(); track message.id) {
+    @for (message of messages(); track message.id; let index = $index) {
       <div class="mb-4 flex flex-col gap-2">
         @if (message.role === 'user' || message.text || message.sources.length) {
-          <seed-agent-message [role]="message.role" [sources]="message.sources" [text]="message.text"></seed-agent-message>
+          <seed-agent-message
+            [complete]="message.done"
+            [question]="questionOf(index)"
+            [role]="message.role"
+            [sources]="message.sources"
+            [subject]="subject()"
+            [text]="message.text"
+          ></seed-agent-message>
+        }
+        @if (message.done && plotCount(message) > 1) {
+          <div class="flex">
+            <button
+              [attr.aria-busy]="downloadingPlots()"
+              [disabled]="downloadingPlots()"
+              (click)="downloadPlots(index)"
+              mat-stroked-button
+              type="button"
+            >
+              <mat-icon svgIcon="fa-solid:download"></mat-icon>
+              {{ t('Download all plots') }}
+            </button>
+          </div>
         }
         @for (chart of message.charts; track chart.field_id) {
-          <seed-agent-chart [chart]="chart"></seed-agent-chart>
+          <seed-agent-chart [chart]="chart" [subject]="subject()"></seed-agent-chart>
         }
         @for (distribution of message.distributions; track $index) {
-          <seed-agent-distribution [distribution]="distribution"></seed-agent-distribution>
+          <seed-agent-distribution [distribution]="distribution" [subject]="subject()"></seed-agent-distribution>
         }
         @if (message.role === 'assistant') {
           @if (message.error) {
@@ -90,24 +122,7 @@
     }
   </div>
 
-  <!-- Disabled while an answer streams, like Send -->
-  @if (actions().length) {
-    <div class="flex flex-wrap gap-2 border-t px-3 pt-3" [attr.aria-label]="t('Actions')" role="group">
-      @for (action of actions(); track action.label) {
-        <button
-          [disabled]="disabled() || streaming()"
-          (click)="runAction({ action, text: t(action.label) })"
-          mat-stroked-button
-          type="button"
-        >
-          <mat-icon svgIcon="fa-solid:wand-magic-sparkles"></mat-icon>
-          {{ t(action.label) }}
-        </button>
-      }
-    </div>
-  }
-
-  <div class="flex items-start gap-2 p-3" [class.border-t]="!actions().length" [class.justify-end]="!typing()">
+  <div class="flex items-start gap-2 border-t p-3" [class.justify-end]="!typing()">
     @if (typing()) {
       <mat-form-field class="min-w-0 flex-auto" subscriptSizing="dynamic">
         <mat-label>{{ t(label()) }}</mat-label>

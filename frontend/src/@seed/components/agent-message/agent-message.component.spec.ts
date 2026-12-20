@@ -1,5 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
+import type { MockInstance } from 'vitest'
 import type { AgentSource } from '@seed/api'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentMessageComponent } from './agent-message.component'
@@ -70,5 +71,58 @@ describe('AgentMessageComponent sources', () => {
 
     expect(element().querySelector('img')).toBeNull()
     expect(element().textContent).toContain('<img src=x onerror=alert(1)>')
+  })
+})
+
+describe('AgentMessageComponent tables', () => {
+  const TABLE = '| Measure | Cost |\n| --- | --- |\n| LED retrofit | $1,000 |\n| Boiler | $5,000 [2] |'
+  let fixture: ComponentFixture<AgentMessageComponent>
+  let click: MockInstance<HTMLAnchorElement['click']>
+
+  const buttons = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].filter((item) => item.textContent.trim() === 'Download as CSV')
+  const saved = async () => {
+    const [blob] = vi.mocked(URL.createObjectURL).mock.lastCall as [Blob]
+    return { name: (click.mock.contexts.at(-1) as HTMLAnchorElement).download, content: await blob.text() }
+  }
+
+  beforeEach(async () => {
+    click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
+    await TestBed.configureTestingModule({ imports: [AgentMessageComponent, getTranslocoTestingModule()] }).compileComponents()
+
+    fixture = TestBed.createComponent(AgentMessageComponent)
+    fixture.componentRef.setInput('role', 'assistant')
+    fixture.componentRef.setInput('text', TABLE)
+    fixture.componentRef.setInput('subject', 'Main Street Tower')
+    fixture.componentRef.setInput('question', 'What measures are recommended?')
+    fixture.detectChanges()
+  })
+
+  it('saves a table as a CSV file, named for the property and the question', async () => {
+    buttons()[0].click()
+
+    expect(await saved()).toEqual({
+      name: 'main-street-tower-what-measures-are-recommended-table.csv',
+      content: ['"Measure","Cost"', '"LED retrofit","$1,000"', '"Boiler","$5,000 [2]"'].join('\n'),
+    })
+  })
+
+  it('numbers the files when an answer has several tables', async () => {
+    fixture.componentRef.setInput('text', `${TABLE}\n\nAnd then:\n\n| Year | Cost |\n| --- | --- |\n| 2030 | $1 |`)
+    fixture.detectChanges()
+
+    expect(buttons()).toHaveLength(2)
+    buttons()[1].click()
+
+    expect((await saved()).name).toBe('main-street-tower-what-measures-are-recommended-table-2.csv')
+  })
+
+  it('does not offer a table that is still being written', () => {
+    fixture.componentRef.setInput('complete', false)
+    fixture.detectChanges()
+
+    expect(buttons()).toHaveLength(0)
+    expect((fixture.nativeElement as HTMLElement).querySelector('table')).not.toBeNull()
   })
 })

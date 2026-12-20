@@ -415,6 +415,25 @@ describe('AgentPanelComponent', () => {
         vi.useRealTimers()
       })
 
+      it('saves the table of a breakdown as it is shown, named for the field and the level', async () => {
+        askForReport(breakdown)
+
+        button('Download as CSV').click()
+
+        expect(downloads.map(({ name }) => name)).toEqual(['property-type-by-x1.csv'])
+        expect(await downloads[0].blob.text()).toBe(
+          ['"X1","Office","(blank)","Other values","Total"', '"child","3","1","2","6"', '"North","0","0","5","5"', '"Total","3","1","7","11"'].join(
+            '\n',
+          ),
+        )
+      })
+
+      it('has no table to save in a report of the values written differently', () => {
+        askForReport(inconsistencies)
+
+        expect(button('Download as CSV')).toBeUndefined()
+      })
+
       it('is offered for the values written differently, with nothing to fix in a breakdown or a report without sets', () => {
         askForReport(breakdown)
         expect(button('Export CSV')).toBeUndefined()

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http'
-import type { AgentConfig, AgentEvent, AgentFeature, AgentStatus, AgentTurn } from './agent.types'
+import { neutralizeCsvFormula } from '@seed/utils'
+import type { AgentBreakdownTable, AgentConfig, AgentEvent, AgentFeature, AgentStatus, AgentTurn } from './agent.types'
 
 const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'report', 'chart', 'distribution', 'suggestions', 'advisor', 'done', 'error'])
 
@@ -213,4 +214,63 @@ export const inconsistenciesFilename = (field: string): string => {
     .replaceAll(/[^a-z0-9]+/g, '-')
     .replaceAll(/^-+|-+$/g, '')
   return `${name || 'field'}-inconsistencies.csv`
+}
+
+const FILENAME_PART_CHARS = 60
+
+const filenameWords = (text: string): string => {
+  return text
+    .normalize('NFKD')
+    .replaceAll(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, '-')
+    .replaceAll(/^-+|-+$/g, '')
+}
+
+/**
+ * What the name of a file of the agent's (without its extension) starts as: its parts (a property, a field, a question) as
+ * lower case words joined by hyphens, so the name says what is in the file. A long part is cut short.
+ */
+export const agentFileBase = (parts: string[]): string => {
+  const words = parts
+    .map((part) => filenameWords(part).slice(0, FILENAME_PART_CHARS).replace(/-+$/, ''))
+    .filter(Boolean)
+    .join('-')
+  return words || 'seed-agent'
+}
+
+/**
+ * Makes names unique among a set of files (as a zip file needs) by numbering the repeats: a.png, a-2.png, a-3.png
+ */
+export const uniqueFilenames = (names: string[]): string[] => {
+  const used = new Set<string>()
+  return names.map((name) => {
+    const dot = name.lastIndexOf('.')
+    const [base, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+    let candidate = name
+    for (let count = 2; used.has(candidate); count++) candidate = `${base}-${count}${extension}`
+    used.add(candidate)
+    return candidate
+  })
+}
+
+/**
+ * The rows of a breakdown table as a file shows them: the header (the level, the values, and the totals), a row for each
+ * instance, and the totals. Names and values are the organization's data, so none runs as a formula in a spreadsheet.
+ */
+export const breakdownRows = ({
+  table,
+  labels,
+}: {
+  table: AgentBreakdownTable;
+  labels: { blank: string; other: string; total: string };
+}): (string | number)[][] => {
+  const hasOther = !!table.totals.other
+  return [
+    [table.level, ...table.values.map((value) => value || labels.blank), ...(hasOther ? [labels.other] : []), labels.total].map(
+      (cell) => neutralizeCsvFormula(cell),
+    ),
+    ...table.rows.map((row) => [neutralizeCsvFormula(row.name), ...row.counts, ...(hasOther ? [row.other] : []), row.total]),
+    [labels.total, ...table.totals.counts, ...(hasOther ? [table.totals.other] : []), table.totals.total],
+  ]
 }

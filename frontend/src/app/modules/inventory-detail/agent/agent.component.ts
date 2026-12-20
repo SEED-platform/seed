@@ -44,7 +44,8 @@ export class AgentComponent implements OnDestroy, OnInit {
     'Plot site EUI over the cycles',
     'Plot gross floor area over time',
   ]
-  // The labels are keys, which the chat translates
+  // The labels are keys, which the chat translates. Recommendations are asked for from the example questions, but the page
+  // answers them (a report of the advisor, not an answer to a question).
   readonly actions: AgentChatAction[] = [
     { label: 'Recommend energy efficiency measures', ask: () => this._advise(false) },
     { label: 'Recommend energy efficiency measures (detailed engineering)', ask: () => this._advise(true) },

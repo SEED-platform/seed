@@ -2,13 +2,15 @@ import { NgClass, NgTemplateOutlet } from '@angular/common'
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, signal } from '@angular/core'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { AgentRole, AgentSource } from '@seed/api'
+import { agentFileBase } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
-import type { AgentBlock } from './agent-message.utils'
-import { createAgentTextParser } from './agent-message.utils'
+import { csvDownloadRows } from '@seed/utils'
+import type { AgentBlock, AgentTableBlock } from './agent-message.utils'
+import { agentTableRows, createAgentTextParser } from './agent-message.utils'
 
 /**
  * A message in a conversation with the agent. The text is shown as text, never as HTML, since a model's output can't
- * be trusted, and its [1] citations link to the sources listed under it.
+ * be trusted, and its [1] citations link to the sources listed under it. Each table in an answer can be saved as a CSV file.
  */
 @Component({
   selector: 'seed-agent-message',
@@ -24,6 +26,11 @@ export class AgentMessageComponent {
   role = input.required<AgentRole>()
   sources = input<AgentSource[]>([])
   text = input('')
+  // What the names of the files of a table start with: the property (if any) and the question that was asked
+  subject = input('')
+  question = input('')
+  // The answer has all its text: a table still being written is not saved
+  complete = input(true)
 
   // What a user typed is shown as typed, while an answer's Markdown is formatted
   blocks = computed<AgentBlock[]>(() =>
@@ -32,6 +39,7 @@ export class AgentMessageComponent {
   expandedSources = signal<ReadonlySet<number>>(new Set())
   // Citations of sources that aren't listed (the model can cite any number) stay text
   sourceNumbers = computed(() => new Set(this.sources().map((source) => source.n)))
+  tableCount = computed(() => this.blocks().filter((block) => block.type === 'table').length)
 
   isExpanded(n: number): boolean {
     return this.expandedSources().has(n)
@@ -40,6 +48,15 @@ export class AgentMessageComponent {
   // A page can be missing as well as null
   hasPage(source: AgentSource): boolean {
     return typeof source.page === 'number'
+  }
+
+  // The table is the first, second, ... of the answer, which numbers the files when there are several
+  downloadTable({ table, index }: { table: AgentTableBlock; index: number }) {
+    const number = this.blocks()
+      .slice(0, index + 1)
+      .filter((block) => block.type === 'table').length
+    const parts = [this.subject(), this.question(), 'table', ...(this.tableCount() > 1 ? [`${number}`] : [])]
+    csvDownloadRows({ title: agentFileBase(parts), rows: agentTableRows(table) })
   }
 
   setExpanded({ n, expanded }: { n: number; expanded: boolean }) {

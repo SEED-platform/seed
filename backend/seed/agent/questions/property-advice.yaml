@@ -4,8 +4,8 @@ title: Efficiency advice
 summary: >
   The measure advisor: from the building's recorded Uniformat elements (or, when there are none, systems assumed from its type
   and age), it ranks candidate measures from the TKBL catalog, uses the documents and the reference library as evidence, and
-  appends the catalog and the missing data itself. Two buttons ask for it (a summary, and a detailed engineering report);
-  the questions here are wordings people use to ask for the same thing.
+  appends the catalog and the missing data itself. Two of the questions the page offers to start with ask for it (a summary,
+  and a detailed engineering report); the questions here are wordings people use to ask for the same thing.
 
 questions:
   - id: prop.advice.measures

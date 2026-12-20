@@ -18,9 +18,9 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { Observable, Subscription } from 'rxjs'
 import type { AgentEvent, AgentMessage, AgentRole, AgentTurn } from '@seed/api'
-import { applyAgentEvent, newAgentTurn } from '@seed/api'
+import { agentFileBase, applyAgentEvent, newAgentTurn } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
-import { AgentChartComponent, AgentDistributionComponent } from '../agent-chart'
+import { AgentChartComponent, AgentDistributionComponent, AgentPlotExportService } from '../agent-chart'
 import { AgentMessageComponent } from '../agent-message'
 
 export type AgentChatMessage = AgentTurn & {
@@ -36,7 +36,7 @@ export type AgentChatRequest = {
 }
 
 // A button that asks for something other than the input's question, e.g., a report. Its label is a key, which
-// the chat translates, and is the question shown in the conversation.
+// the chat translates, and is the question shown in the conversation. It is offered with the example questions.
 export type AgentChatAction = {
   label: string;
   ask: (request: AgentChatRequest) => Observable<AgentEvent>;
@@ -79,6 +79,7 @@ const STICK_TO_BOTTOM_PX = 48
   ],
 })
 export class AgentChatComponent implements OnInit, OnDestroy {
+  private _exportService = inject(AgentPlotExportService)
   private _injector = inject(Injector)
   private _nextId = 1
   // Which request's events are shown, so those of one that was stopped or reset never are, even if its stream goes on
@@ -95,11 +96,14 @@ export class AgentChatComponent implements OnInit, OnDestroy {
   typing = input(true)
   // Keeps the conversation when an answer ends, and brings it back when the chat is shown again
   store = input<AgentChatStore | null>(null)
+  // What the conversation is about, e.g., the property's name, which the files saved from an answer are named after
+  subject = input('')
   messageTemplate = contentChild<TemplateRef<AgentChatMessageContext>>('agentMessage')
 
   question = new FormControl('', { nonNullable: true })
   messages = signal<AgentChatMessage[]>([])
   streaming = signal(false)
+  downloadingPlots = signal(false)
 
   private readonly _draft = toSignal(this.question.valueChanges, { initialValue: this.question.value })
   private readonly _scroller = viewChild<ElementRef<HTMLElement>>('scroller')
@@ -175,6 +179,30 @@ export class AgentChatComponent implements OnInit, OnDestroy {
 
     event.preventDefault()
     this.send()
+  }
+
+  // The question an answer is for, which is the message before it
+  questionOf(index: number): string {
+    const asked = this.messages()[index - 1]
+    return asked?.role === 'user' ? asked.text : ''
+  }
+
+  plotCount(message: AgentChatMessage): number {
+    return message.charts.length + message.distributions.length
+  }
+
+  // All the plots of an answer, as the images of one zip file
+  async downloadPlots(index: number) {
+    const message = this.messages()[index]
+    if (!message) return
+
+    this.downloadingPlots.set(true)
+    await this._exportService.downloadAll({
+      plots: { charts: message.charts, distributions: message.distributions },
+      subject: this.subject(),
+      zipBase: agentFileBase([this.subject(), this.questionOf(index), 'plots']),
+    })
+    this.downloadingPlots.set(false)
   }
 
   onScroll() {

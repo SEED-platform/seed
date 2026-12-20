@@ -209,13 +209,31 @@ describe('AgentComponent conversation', () => {
     }).compileComponents()
   })
 
+  it('offers the recommendations among the example questions, not as buttons of their own', fakeAsync(() => {
+    open()
+
+    const chips = [...element().querySelectorAll<HTMLButtonElement>('[aria-labelledby="agent-chat-examples-label"] button')]
+    expect(chips.slice(0, 2).map((chip) => chip.textContent.trim())).toEqual([REPORT, `${REPORT} (detailed engineering)`])
+    expect(chips.map((chip) => chip.textContent.trim())).toContain('What heating and cooling systems does this building have?')
+    expect(element().querySelector('[aria-label="Actions"]')).toBeNull()
+
+    chips[1].click()
+    expect(agentService.adviseProperty.mock.lastCall[0]).toEqual({ orgId: 1, viewId: 7, detail: true })
+  }))
+
+  it("names the files saved from answers after the property's name", fakeAsync(() => {
+    open()
+
+    expect(chat().subject()).toBe('Building')
+  }))
+
   it('resets the conversation when the property changes', fakeAsync(() => {
     open()
-    chat().send('What boiler is in building 7?')
-    answer({ type: 'token', text: 'A gas boiler in building 7.' }, { type: 'done' })
     reportButton().click()
     fixture.detectChanges()
     answer({ type: 'token', text: '## Candidate measures for building 7' }, { type: 'done' })
+    chat().send('What boiler is in building 7?')
+    answer({ type: 'token', text: 'A gas boiler in building 7.' }, { type: 'done' })
     chat().question.setValue('A question not sent yet')
     expect(chat().messages().length).toBe(4)
     expect(agentService.adviseProperty).toHaveBeenCalledExactlyOnceWith({ orgId: 1, viewId: 7, detail: false })
@@ -239,7 +257,9 @@ describe('AgentComponent conversation', () => {
     })
     answer({ type: 'done' })
 
-    // As is the report
+    // As is the report, which is offered again when the conversation is
+    chat().clear()
+    fixture.detectChanges()
     reportButton().click()
     expect(agentService.adviseProperty.mock.lastCall[0]).toEqual({ orgId: 1, viewId: 8, detail: false })
   }))

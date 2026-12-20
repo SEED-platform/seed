@@ -50,6 +50,14 @@
               </tbody>
             </table>
           </div>
+          @if (complete()) {
+            <div class="flex">
+              <button (click)="downloadTable({ table: block, index: $index })" mat-stroked-button type="button">
+                <mat-icon svgIcon="fa-solid:file-csv"></mat-icon>
+                {{ t('Download as CSV') }}
+              </button>
+            </div>
+          }
         }
       }
     }

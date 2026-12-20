@@ -2,10 +2,12 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import type { Chart, ChartConfiguration } from 'chart.js'
 import { BehaviorSubject } from 'rxjs'
+import type { Mock, MockInstance } from 'vitest'
 import type { AgentChart } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentChartComponent } from './agent-chart.component'
+import { AgentPlotExportService } from './agent-plot-export.service'
 import { CHART_LIBRARY } from './chart-library'
 
 // jsdom has no canvas, so what the component asks of the chart library is what is checked
@@ -34,6 +36,8 @@ const chart: AgentChart = {
 describe('AgentChartComponent', () => {
   let fixture: ComponentFixture<AgentChartComponent>
   let scheme$: BehaviorSubject<'dark' | 'light'>
+  // Making an image needs a canvas that jsdom has not
+  let plotExport: { downloadChart: Mock<AgentPlotExportService['downloadChart']> }
 
   const element = () => fixture.nativeElement as HTMLElement
   const text = () => element().textContent.replace(/\s+/g, ' ')
@@ -49,10 +53,12 @@ describe('AgentChartComponent', () => {
     drawn.length = 0
     destroyed.mockClear()
     scheme$ = new BehaviorSubject<'dark' | 'light'>('light')
+    plotExport = { downloadChart: vi.fn<AgentPlotExportService['downloadChart']>().mockResolvedValue(undefined) }
     await TestBed.configureTestingModule({
       imports: [AgentChartComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ConfigService, useValue: { scheme$ } },
+        { provide: AgentPlotExportService, useValue: plotExport },
         { provide: CHART_LIBRARY, useValue: () => Promise.resolve(FakeChart as unknown as typeof Chart) },
       ],
     }).compileComponents()
@@ -98,6 +104,51 @@ describe('AgentChartComponent', () => {
 
     expect(config.options.scales.y.title).toEqual(expect.objectContaining({ display: false }))
     expect(text()).toContain('Value')
+  })
+
+  describe('saving', () => {
+    let click: MockInstance<HTMLAnchorElement['click']>
+
+    const button = (label: string) => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === label)
+    const savedFile = async () => {
+      const [blob] = vi.mocked(URL.createObjectURL).mock.lastCall as [Blob]
+      return { name: (click.mock.contexts.at(-1) as HTMLAnchorElement).download, content: await blob.text() }
+    }
+
+    beforeEach(() => {
+      click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+      vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined)
+    })
+
+    it('saves the plot as an image, named for what it shows', async () => {
+      fixture.componentRef.setInput('subject', 'Main Street Tower')
+      await drawing(1)
+
+      button('Download plot').click()
+
+      expect(plotExport.downloadChart).toHaveBeenCalledExactlyOnceWith({ chart, subject: 'Main Street Tower' })
+    })
+
+    it('saves the values as a CSV file, named for what they are, with the cycles that have none left empty', async () => {
+      fixture.componentRef.setInput('subject', 'Main Street Tower')
+      await drawing(1)
+
+      button('Download as CSV').click()
+
+      expect(await savedFile()).toEqual({
+        name: 'main-street-tower-site-eui-by-cycle.csv',
+        content: ['"Cycle","Site EUI (kBtu/ft²/yr)"', '"2021","100"', '"2022",""', '"2023","80.125"'].join('\n'),
+      })
+    })
+
+    it('names the file after the field when it is not of a property', async () => {
+      await drawing(1)
+
+      button('Download as CSV').click()
+
+      expect((await savedFile()).name).toBe('site-eui-by-cycle.csv')
+    })
   })
 
   it('draws again, in the colors of the scheme, when the scheme changes', async () => {

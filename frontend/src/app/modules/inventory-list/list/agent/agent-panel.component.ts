@@ -1,14 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core'
 import { toObservable, toSignal } from '@angular/core/rxjs-interop'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { finalize, of, switchMap } from 'rxjs'
-import type { AgentEvent, AgentEvidenceKind, AgentInconsistencies, AgentInconsistencyBasis, AgentListScope, AgentResult } from '@seed/api'
-import { AgentService, inconsistenciesFilename, recallAgentSession, rememberAgentSession } from '@seed/api'
+import type {
+  AgentBreakdownTable,
+  AgentEvent,
+  AgentEvidenceKind,
+  AgentInconsistencies,
+  AgentInconsistencyBasis,
+  AgentListScope,
+  AgentResult,
+} from '@seed/api'
+import { agentFileBase, AgentService, breakdownRows, inconsistenciesFilename, recallAgentSession, rememberAgentSession } from '@seed/api'
 import type { AgentChatRequest, AgentChatStore } from '@seed/components'
 import { AgentChatComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
-import { downloadBlob } from '@seed/utils'
+import { csvDownloadRows, downloadBlob } from '@seed/utils'
 
 // The labels are keys, which the template translates
 const EVIDENCE_LABELS: Record<AgentEvidenceKind, string> = {
@@ -36,6 +44,7 @@ const BASIS_LABELS: Record<AgentInconsistencyBasis, string> = {
 })
 export class AgentPanelComponent {
   private _agentService = inject(AgentService)
+  private _transloco = inject(TranslocoService)
 
   cycleId = input.required<number>()
   orgId = input.required<number>()
@@ -129,6 +138,15 @@ export class AgentPanelComponent {
 
   basisLabel(basis: AgentInconsistencyBasis): string {
     return BASIS_LABELS[basis] ?? basis
+  }
+
+  // The table of a breakdown as a file, as it is shown: the instances the agent listed, and the totals
+  exportTable({ field, table }: { field: string; table: AgentBreakdownTable }) {
+    const translate = (key: string) => this._transloco.translate(key)
+    csvDownloadRows({
+      title: agentFileBase([field, 'by', table.level]),
+      rows: breakdownRows({ table, labels: { blank: translate('(blank)'), other: translate('Other values'), total: translate('Total') } }),
+    })
   }
 
   // The properties to fix, as a file that SEED can import or an agent can read; the service shows what went wrong

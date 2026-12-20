@@ -3,6 +3,16 @@
   <div class="relative h-56">
     <canvas #canvas [attr.aria-label]="t('{{field}} by cycle', { field: chart().field })" role="img"></canvas>
   </div>
+  <div class="flex flex-wrap gap-2">
+    <button [attr.aria-busy]="downloading()" [disabled]="downloading()" (click)="downloadImage()" mat-stroked-button type="button">
+      <mat-icon svgIcon="fa-solid:download"></mat-icon>
+      {{ t('Download plot') }}
+    </button>
+    <button (click)="downloadValues()" mat-stroked-button type="button">
+      <mat-icon svgIcon="fa-solid:file-csv"></mat-icon>
+      {{ t('Download as CSV') }}
+    </button>
+  </div>
   <details class="text-sm">
     <summary class="cursor-pointer text-secondary">{{ t('Show values') }}</summary>
     <table class="mt-2 w-full border-collapse text-left">

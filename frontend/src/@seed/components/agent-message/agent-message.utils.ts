@@ -1,3 +1,5 @@
+import { neutralizeCsvFormula } from '@seed/utils'
+
 export type AgentInline
   = { type: 'text'; text: string } | { type: 'bold'; text: string } | { type: 'code'; text: string } | { type: 'citation'; n: number }
 
@@ -6,6 +8,8 @@ export type AgentBlock =
   | { type: 'bullets'; items: AgentInline[][] }
   | { type: 'numbers'; items: AgentInline[][] }
   | { type: 'table'; header: AgentInline[][]; rows: AgentInline[][][] }
+
+export type AgentTableBlock = Extract<AgentBlock, { type: 'table' }>
 
 // **bold**, `code`, and the [1] or [1, 2] markers that cite the answer's sources
 const INLINE_PATTERN = /\*\*(.+?)\*\*|`([^`]+)`|\[(\d+(?:\s*,\s*\d+)*)\]/g
@@ -45,6 +49,21 @@ export const parseAgentInlines = (line: string): AgentInline[] => {
 
   if (position < line.length) inlines.push({ type: 'text', text: line.slice(position) })
   return inlines
+}
+
+/**
+ * The text of a cell, as the answer shows it: without the markers of bold and code, and with the citations as [1]
+ */
+export const agentInlinesText = (inlines: AgentInline[]): string => {
+  return inlines.map((inline) => (inline.type === 'citation' ? `[${inline.n}]` : inline.text)).join('')
+}
+
+/**
+ * The rows of a table of an answer as a file has them: the header, and then the rows. The text is a model's, which can
+ * quote what a document says, so none runs as a formula in a spreadsheet.
+ */
+export const agentTableRows = (table: AgentTableBlock): string[][] => {
+  return [table.header, ...table.rows].map((cells) => cells.map((cell) => neutralizeCsvFormula(agentInlinesText(cell))))
 }
 
 /**

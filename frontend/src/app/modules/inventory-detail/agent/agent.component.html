@@ -50,6 +50,7 @@
                 [actions]="chatActions()"
                 [ask]="ask"
                 [examples]="canAsk() ? examples : []"
+                [subject]="(viewDisplayField$ | async) ?? ''"
                 [typing]="canAsk()"
                 label="Ask about this property"
               >
