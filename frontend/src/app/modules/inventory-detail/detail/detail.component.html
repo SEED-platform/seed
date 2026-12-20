@@ -76,7 +76,7 @@
       }
 
       <!-- SCENARIOS AND MEASURES -->
-      @if (view?.state.scenarios?.length) {
+      @if (view?.property && type === 'properties') {
         <mat-divider></mat-divider>
         <seed-inventory-detail-scenarios-grid [orgId]="orgId" [view]="view" [viewId]="viewId" (refreshView)="onRefreshView()">
         </seed-inventory-detail-scenarios-grid>
