@@ -2,10 +2,14 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core'
 import type { ITooltipParams } from 'ag-grid-community'
 import type { FootprintShape } from './footprint'
 
+// A cell's tooltip params, with the name of what the footprint is of when the column's heading isn't it (e.g., in the
+// property detail's grid, where the heading is that of the record and the row's field is the footprint's name)
+export type FootprintTooltipParams = ITooltipParams<unknown, string> & { label?: string }
+
 /*
  * The tooltip of a footprint cell: a picture of the footprint's shape, as the legacy inventory list shows. OpenLayers reads
- * the footprint, so it is loaded when the first one is hovered, rather than with the list. A footprint that can't be drawn
- * is shown as its text.
+ * the footprint, so it is loaded when the first one is hovered, rather than with the list or the detail. A footprint that
+ * can't be drawn is shown as its text.
  */
 @Component({
   selector: 'seed-footprint-tooltip',
@@ -37,10 +41,10 @@ export class FootprintTooltipComponent {
   label = ''
   text = ''
 
-  agInit(params: ITooltipParams<unknown, string>): void {
+  agInit(params: FootprintTooltipParams): void {
     this.text = params.value ?? ''
     // The column's heading names what the picture is of
-    this.label = params.colDef?.headerName ?? ''
+    this.label = params.label ?? params.colDef?.headerName ?? ''
     void import('./footprint').then(({ footprintShape }) => {
       this.shape.set(footprintShape(this.text))
     })

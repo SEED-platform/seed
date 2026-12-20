@@ -8,10 +8,10 @@ import { themeQuartz } from 'ag-grid-community'
 import { of } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
 import { OrganizationService } from '@seed/api'
+import { FootprintTooltipComponent } from '@seed/components'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { AgFilter, FiltersSorts, Pagination } from 'app/modules/inventory/inventory.types'
-import { FootprintTooltipComponent } from './footprint-tooltip.component'
 import { canShowFilter, InventoryGridComponent, serverFilterColDef } from './grid.component'
 
 describe('serverFilterColDef', () => {

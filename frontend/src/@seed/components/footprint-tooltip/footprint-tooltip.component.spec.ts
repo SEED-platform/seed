@@ -1,6 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import type { ITooltipParams } from 'ag-grid-community'
+import type { FootprintTooltipParams } from './footprint-tooltip.component'
 import { FootprintTooltipComponent } from './footprint-tooltip.component'
 
 describe('FootprintTooltipComponent', () => {
@@ -27,6 +28,21 @@ describe('FootprintTooltipComponent', () => {
     expect(picture.style.width).toBe('180px')
     expect(picture.querySelector('path').getAttribute('d')).toMatch(/^M[\d.,L]+Z$/)
     expect(element().textContent.trim()).toBe('')
+  })
+
+  it('names the picture for the label it is given, rather than for the column, when the column is not the footprint', async () => {
+    fixture = TestBed.createComponent(FootprintTooltipComponent)
+    fixture.componentInstance.agInit({
+      value: 'POLYGON ((10 0, 12 0, 12 1, 10 1, 10 0))',
+      colDef: { headerName: 'Main' },
+      label: 'Property Footprint',
+    } as FootprintTooltipParams)
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.shape()).not.toBeUndefined()
+    })
+    fixture.detectChanges()
+
+    expect(element().querySelector('svg').getAttribute('aria-label')).toBe('Property Footprint')
   })
 
   it('shows the text of a footprint that cannot be drawn, such as the footprints of several properties', async () => {
