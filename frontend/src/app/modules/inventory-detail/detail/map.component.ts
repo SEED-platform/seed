@@ -57,8 +57,10 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private _baseLayers = createBaseMapLayers()
   private _mapService = inject(MapService)
   private _source = new VectorSource<Feature>()
-  // Where the zoom is going, while a button's animation runs
+  // Where the zoom is going, while a button's animation runs. It is cleared when that animation ends or is interrupted
   private _zoomTarget: number | undefined
+  // Counts the buttons' animations, so only the latest one clears the target when it ends
+  private _zoomAnimation = 0
   // The styles of the kinds of feature, made when first drawn
   private _styles: Partial<Record<FeatureKind, Style>> = {}
   private readonly _target = viewChild.required<ElementRef<HTMLElement>>('target')
@@ -123,10 +125,15 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
     const view = this.map?.getView()
     if (!view) return
 
-    // While an animation runs the view is part of the way there, so clicking again goes on from where it is going
-    const from = view.getAnimating() && this._zoomTarget !== undefined ? this._zoomTarget : view.getZoom()
-    this._zoomTarget = view.getConstrainedZoom(from + delta)
-    view.animate({ zoom: this._zoomTarget, duration: 150 })
+    // While a button's animation runs the view is part of the way there, so clicking again goes on from where it is going.
+    // Another animation (such as the wheel's) has no target here, so the click goes on from where the view is
+    const from = view.getAnimating() ? (this._zoomTarget ?? view.getZoom()) : view.getZoom()
+    const target = view.getConstrainedZoom(from + delta)
+    const animation = ++this._zoomAnimation
+    this._zoomTarget = target
+    view.animate({ zoom: target, duration: 150 }, () => {
+      if (animation === this._zoomAnimation) this._zoomTarget = undefined
+    })
   }
 
   // Fits the outline (or else the UBID's bounding box), or goes to where the record is and zooms to about a city block
