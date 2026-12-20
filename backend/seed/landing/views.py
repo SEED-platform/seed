@@ -20,6 +20,7 @@ from django.forms.utils import ErrorList
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
@@ -37,6 +38,7 @@ from two_factor.views.core import LoginView
 
 from seed.landing.models import SEEDUser
 from seed.landing.throttling import AccountEmailRateThrottle, LoginRateThrottle, throttle_posts
+from seed.landing.ui_preference import NEW_UI_URL, prefers_legacy_ui
 from seed.tasks import invite_new_user_to_seed
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.utils.two_factor import get_two_factor_device
@@ -47,6 +49,9 @@ logger = logging.getLogger(__name__)
 
 
 def landing_page(request):
+    # The new UI has its own sign-in page
+    if not prefers_legacy_ui(request):
+        return HttpResponseRedirect(NEW_UI_URL)
     if request.user.is_authenticated:
         return HttpResponseRedirect(settings.LOGIN_REDIRECT_URL)
     else:
@@ -152,10 +157,13 @@ def activate(request, uidb64, token):
 
     if user is not None and default_token_generator.check_token(user, token):
         user.is_active = True
+        user.last_login = timezone.now()  # makes the link single-use even without logging in below
         user.save()
-        # With more than one authentication backend (django-axes), login() needs to be told which one checked the user
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        return HttpResponseRedirect(settings.LOGIN_REDIRECT_URL)
+        # The new UI has its own sign-in and signing out of it wouldn't end this session
+        if prefers_legacy_ui(request):
+            # With more than one authentication backend (django-axes), login() needs to be told which one checked the user
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        return redirect("landing:landing_page")
     else:
         return render(request, "landing/account_activation_invalid.html", {"debug": settings.DEBUG})
 
@@ -224,13 +232,12 @@ class CustomLoginView(LoginView):
 
     def handle_2fa_prompt(self, response, user):
         # django-two-factor-auth will always try to redirect users to its default
-        # post-login destination. Keep the redirect aligned with SEED's app home.
-        if not getattr(user, "prompt_2fa", False) and isinstance(response, HttpResponseRedirect):
-            return HttpResponseRedirect(settings.LOGIN_REDIRECT_URL)
-        else:
+        # post-login destination. Keep the redirect aligned with SEED's app home or the page that
+        # required signing in (e.g., a Salesforce login's callback, whose URL has its code).
+        if getattr(user, "prompt_2fa", False) or not isinstance(response, HttpResponseRedirect):
             user.prompt_2fa = False
             user.save()
-        return HttpResponseRedirect(settings.LOGIN_REDIRECT_URL)
+        return HttpResponseRedirect(self.get_success_url())
 
     def get_context_data(self, form, **kwargs):
         context = super().get_context_data(form, **kwargs)

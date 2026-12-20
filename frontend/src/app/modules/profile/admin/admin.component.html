@@ -97,13 +97,36 @@
             <ng-container matColumnDef="actions">
               <th *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
               <td *matCellDef="let org" mat-cell>
-                <div class="flex gap-2">
-                  @if (deletingInventory.has(org.id)) {
-                    <mat-progress-bar class="w-24" [value]="deletingInventory.get(org.id)" mode="determinate"></mat-progress-bar>
-                  } @else {
-                    <button (click)="removeInventory(org)" mat-stroked-button>{{ t('Remove Inventory') }}</button>
+                @let deleting = deletions.has(org.id);
+                <div class="flex items-center gap-2">
+                  <!-- The buttons stay focusable while disabled so that confirming a deletion doesn't lose the focus -->
+                  <button
+                    [class.opacity-50]="deleting"
+                    [disabled]="deleting"
+                    (click)="removeInventory(org)"
+                    mat-stroked-button
+                    disabledInteractive
+                  >
+                    {{ t('Remove Inventory') }}
+                  </button>
+                  <button
+                    [class.opacity-50]="deleting"
+                    [disabled]="deleting"
+                    (click)="deleteOrganization(org)"
+                    mat-raised-button
+                    disabledInteractive
+                    color="warn"
+                  >
+                    {{ t('Delete') }}
+                  </button>
+                  @if (deleting) {
+                    <mat-progress-bar
+                      class="w-24 shrink-0"
+                      [attr.aria-label]="t('Deleting in progress...')"
+                      [value]="deletions.get(org.id)"
+                      mode="determinate"
+                    ></mat-progress-bar>
                   }
-                  <button (click)="deleteOrganization(org)" mat-raised-button color="warn">{{ t('Delete') }}</button>
                 </div>
               </td>
             </ng-container>
@@ -207,14 +230,14 @@
         <div class="flex flex-col gap-x-4 sm:flex-row">
           <mat-form-field class="flex-auto">
             <mat-label>{{ t('First Name') }}</mat-label>
-            <input matInput formControlName="firstName" />
+            <input matInput formControlName="firstName" maxlength="30" />
             @if (createUserForm.controls.firstName.hasError('required')) {
               <mat-error>{{ t('First Name required') }}</mat-error>
             }
           </mat-form-field>
           <mat-form-field class="flex-auto">
             <mat-label>{{ t('Last Name') }}</mat-label>
-            <input matInput formControlName="lastName" />
+            <input matInput formControlName="lastName" maxlength="30" />
             @if (createUserForm.controls.lastName.hasError('required')) {
               <mat-error>{{ t('Last Name required') }}</mat-error>
             }

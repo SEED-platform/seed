@@ -4,14 +4,13 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import os
-import zipfile
 from io import BytesIO
 
 from buildingsync_asset_extractor.processor import BSyncProcessor
 
 from seed.building_sync.building_sync import BuildingSync
 from seed.building_sync.mappings import xpath_to_column_map
-from seed.utils.xml import read_zip_member, zip_xml_members
+from seed.utils.xml import open_zip, read_zip_member, zip_xml_members
 
 
 class BuildingSyncParser:
@@ -29,7 +28,7 @@ class BuildingSyncParser:
         # grab the data from the zip or xml file
         self.data = []
         if file_extension == ".zip":
-            with zipfile.ZipFile(file_, "r", zipfile.ZIP_STORED) as openzip:
+            with open_zip(file_) as openzip:
                 for f in zip_xml_members(openzip):
                     self._add_property_to_data(read_zip_member(openzip, f), f.filename)
         elif file_extension == ".xml":

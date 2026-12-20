@@ -22,6 +22,8 @@ from seed.filters import ColumnListProfileFilterBackend
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
 from seed.models import (
     VIEW_LIST_INVENTORY_TYPE,
+    VIEW_LIST_PROPERTY,
+    VIEW_LIST_TAXLOT,
     AccessLevelInstance,
     Cycle,
     InventoryGroup,
@@ -41,6 +43,14 @@ from seed.utils.meters import PropertyMeterReadingsExporter, update_meter_connec
 from seed.utils.viewsets import ModelViewSetWithoutPatch, SEEDOrgNoPatchOrOrgCreateModelViewSet
 
 logger = logging.getLogger(__name__)
+
+# The legacy UI sends property/tax_lot and the Angular app sends properties/taxlots
+FILTER_INVENTORY_TYPES = {
+    "property": VIEW_LIST_PROPERTY,
+    "properties": VIEW_LIST_PROPERTY,
+    "tax_lot": VIEW_LIST_TAXLOT,
+    "taxlots": VIEW_LIST_TAXLOT,
+}
 
 
 @extend_schema_view(
@@ -102,34 +112,19 @@ class InventoryGroupViewSet(ModelViewSetWithoutPatch, OrgMixin):
                 access_level_instance__lft__gte=access_level_instance.lft, access_level_instance__rgt__lte=access_level_instance.rgt
             )
 
-        selected = self.request.data.get("selected")
-        if selected:
-            groups = groups.filter(group_mappings__property_id__in=selected).distinct()
-
         return groups.order_by("name").distinct()
-
-    def _get_taxlot_groups(self, request):
-        qs = self.get_queryset()
-        results = [InventoryGroupSerializer(q).data for q in qs]
-        status_code = status.HTTP_200_OK
-        return response.Response(results, status=status_code)
-
-    def _get_property_groups(self, request):
-        qs = self.get_queryset()  # ALL groups from org
-        serializer_kwargs = {"instance": qs, "many": True}
-
-        results = InventoryGroupSerializer(**serializer_kwargs).data
-        status_code = status.HTTP_200_OK
-        return response.Response(results, status=status_code)
 
     @extend_schema(
         parameters=[
             AutoSchemaHelper.query_org_id_field(),
-            AutoSchemaHelper.query_enum_field("inventory_type", "Inventory type", ["property", "tax_lot"]),
+            AutoSchemaHelper.query_enum_field(
+                "inventory_type", "Inventory type of the groups", ["property", "tax_lot", "properties", "taxlots"]
+            ),
         ],
         request=AutoSchemaHelper.json_body(
             {"selected": ["integer"]},
-            description="selected: optional property IDs; only groups containing one of them are returned ([] returns all groups)",
+            description="selected: optional property or tax lot IDs (matching inventory_type); only groups containing one of"
+            " them are returned ([] returns all groups of that type)",
         ),
         responses={200: InventoryGroupResponseSerializer(many=True)},
     )
@@ -140,12 +135,23 @@ class InventoryGroupViewSet(ModelViewSetWithoutPatch, OrgMixin):
     )
     @action(detail=False, methods=["POST"])
     def filter(self, request):
-        # Given inventory ids, return group info & inventory ids that are in those groups
-        # Request has org_id, inv_ids, inv_type
-        if self.request.query_params["inventory_type"] == "property":
-            return self._get_property_groups(request)
-        else:
-            return self._get_taxlot_groups(request)
+        """Return the groups of an inventory type, optionally limited to those containing the selected inventory"""
+        inventory_type = FILTER_INVENTORY_TYPES.get(request.query_params.get("inventory_type"))
+        if inventory_type is None:
+            return JsonResponse(
+                {"status": "error", "message": "inventory_type must be property or tax_lot"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        selected = (request.data.get("selected") if isinstance(request.data, dict) else None) or []
+        if not isinstance(selected, list) or not all(isinstance(inventory_id, int) for inventory_id in selected):
+            return JsonResponse({"status": "error", "message": "selected must be a list of IDs"}, status=status.HTTP_400_BAD_REQUEST)
+
+        groups = self.get_queryset().filter(inventory_type=inventory_type)
+        if selected:
+            if inventory_type == VIEW_LIST_PROPERTY:
+                groups = groups.filter(group_mappings__property_id__in=selected)
+            else:
+                groups = groups.filter(group_mappings__taxlot_id__in=selected)
+        return response.Response(InventoryGroupSerializer(groups.distinct(), many=True).data)
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],

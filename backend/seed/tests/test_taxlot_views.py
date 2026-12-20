@@ -619,6 +619,21 @@ class TaxLotViewTestPermissions(AccessLevelBaseTestCase):
         assert put("unpair", child_property_view).status_code == 200
         assert not is_paired(child_property_view)
 
+    def test_taxlot_pair_and_unpair_reject_missing_or_malformed_property_id(self):
+        self.login_as_root_member()
+
+        for action in ("pair", "unpair"):
+            url = reverse(f"api:v3:taxlots-{action}", args=[self.view.id]) + f"?organization_id={self.org.pk}"
+            for query in ("", "&property_id=", "&property_id=abc"):
+                with self.subTest(action=action, query=query):
+                    resp = self.client.put(url + query, content_type="application/json")
+                    assert resp.status_code == 400
+                    assert resp.json() == {"status": "error", "message": "Query param `property_id` is either missing or invalid"}
+            # a property view that doesn't exist
+            resp = self.client.put(url + "&property_id=999999999", content_type="application/json")
+            assert resp.status_code == 404
+        assert not TaxLotProperty.objects.filter(taxlot_view=self.view).exists()
+
     def test_taxlot_batch_delete(self):
         self.state_2 = self.taxlot_state_factory.get_taxlot_state(address_line_1="2 taxlot state")
         self.taxlot_2 = self.taxlot_factory.get_taxlot(access_level_instance=self.child_level_instance)

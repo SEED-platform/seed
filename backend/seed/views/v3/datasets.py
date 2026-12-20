@@ -37,6 +37,20 @@ DATASET_FIELDS = {
 SUCCESS_SCHEMA = AutoSchemaHelper.schema_factory({"status": "string"})
 
 
+def get_dataset_name(data, key):
+    """Return the dataset name in data[key], or None if it is missing or invalid"""
+    name = data.get(key) if isinstance(data, dict) else None
+    if isinstance(name, str) and name.strip() and len(name) <= 255:  # ImportRecord.name max_length
+        return name
+    return None
+
+
+def invalid_name_response(key):
+    return JsonResponse(
+        {"status": "error", "message": f"{key} must be a non-empty name of at most 255 characters"}, status=status.HTTP_400_BAD_REQUEST
+    )
+
+
 @extend_schema_field(
     AutoSchemaHelper.schema_factory(
         [{**DATASET_FIELDS, "importfiles": ["object"]}],
@@ -125,7 +139,9 @@ class DatasetViewSet(viewsets.ViewSet, OrgMixin):
         except ValueError:
             return JsonResponse({"status": "error", "message": "Bad (non-numeric) organization_id"})
         dataset_id = pk
-        name = request.data["dataset"]
+        name = get_dataset_name(request.data, "dataset")
+        if name is None:
+            return invalid_name_response("dataset")
 
         # check if user has access to the dataset
         d = ImportRecord.objects.filter(super_organization_id=organization_id, pk=dataset_id)
@@ -283,7 +299,9 @@ class DatasetViewSet(viewsets.ViewSet, OrgMixin):
         Creates a new empty dataset (ImportRecord).
         """
 
-        body = request.data
+        name = get_dataset_name(request.data, "name")
+        if name is None:
+            return invalid_name_response("name")
         org_id = int(self.get_organization(request))
 
         try:
@@ -291,7 +309,7 @@ class DatasetViewSet(viewsets.ViewSet, OrgMixin):
         except Organization.DoesNotExist:
             return JsonResponse({"status": "error", "message": "organization_id not provided"}, status=status.HTTP_400_BAD_REQUEST)
         record = ImportRecord.objects.create(
-            name=body["name"],
+            name=name,
             app="seed",
             start_time=timezone.now(),
             created_at=timezone.now(),

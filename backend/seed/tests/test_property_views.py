@@ -30,6 +30,7 @@ from config.settings.common import BASE_DIR
 from seed.data_importer.models import ImportFile, ImportRecord
 from seed.data_importer.tasks import geocode_and_match_buildings_task, save_raw_data
 from seed.landing.models import SEEDUser as User
+from seed.lib.progress_data.progress_data import ProgressData
 from seed.lib.xml_mapping.mapper import default_buildingsync_profile_mappings
 from seed.models import (
     DATA_STATE_MAPPING,
@@ -79,6 +80,7 @@ from seed.utils.merge import merge_properties
 from seed.utils.organizations import create_organization
 from seed.utils.properties import pair_unpair_property_taxlot
 from seed.utils.time_utils import localize_datetime
+from seed.views.v3.properties import PropertyViewSet
 
 COLUMNS_TO_SEND = [
     "project_id",
@@ -3339,3 +3341,155 @@ class PropertyViewUpdateWithESPMTests(DataMappingBaseTestCase):
 
         # verify that the property has meters too, which came from the XLSX file
         self.assertEqual(pv.property.meters.count(), 2)
+
+
+class PropertyViewMalformedInputTests(AccessLevelBaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.cycle = self.cycle_factory.get_cycle()
+        self.view = self.property_view_factory.get_property_view(cycle=self.cycle)
+        self.taxlot_view = self.taxlot_view_factory.get_taxlot_view(cycle=self.cycle)
+        self.profile = ColumnMappingProfile.objects.get(profile_type=ColumnMappingProfile.BUILDINGSYNC_DEFAULT)
+        self.bsync_filename = os.path.join(BASE_DIR, "seed", "building_sync", "tests", "data", "ex_1.xml")
+        # keep uploaded building files out of the real MEDIA_ROOT
+        self.media_root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media_root))
+        self.login_as_root_member()
+
+    def test_pair_and_unpair_reject_missing_or_malformed_taxlot_id(self):
+        for action in ("pair", "unpair"):
+            url = reverse(f"api:v3:properties-{action}", args=[self.view.id]) + f"?organization_id={self.org.pk}"
+            for query in ("", "&taxlot_id=", "&taxlot_id=abc"):
+                with self.subTest(action=action, query=query):
+                    resp = self.client.put(url + query, content_type="application/json")
+                    assert resp.status_code == 400
+                    assert resp.json() == {"status": "error", "message": "Query param `taxlot_id` is either missing or invalid"}
+            # a tax lot view that doesn't exist
+            resp = self.client.put(url + "&taxlot_id=999999999", content_type="application/json")
+            assert resp.status_code == 404
+        assert not TaxLotProperty.objects.filter(property_view=self.view).exists()
+
+    def test_create_rejects_malformed_input(self):
+        url = reverse("api:v3:properties-list") + f"?organization_id={self.org.pk}"
+        views_before = PropertyView.objects.count()
+
+        def post(body):
+            return self.client.post(url, json.dumps(body), content_type="application/json")
+
+        for body, message in (
+            ([], "Missing required parameter cycle_id"),
+            ({"state": {}}, "Missing required parameter cycle_id"),
+            ({"cycle_id": self.cycle.id}, "Missing required parameter state"),
+            ({"cycle_id": self.cycle.id, "state": []}, "Invalid state"),
+            ({"cycle_id": self.cycle.id, "state": "1 Main St"}, "Invalid state"),
+            ({"cycle_id": self.cycle.id, "state": {"extra_data": ["a"]}}, "Invalid state"),
+            ({"cycle_id": "abc", "state": {}}, "Invalid cycle_id"),
+            ({"cycle_id": [self.cycle.id], "state": {}}, "Invalid cycle_id"),
+            ({"cycle_id": self.cycle.id, "state": {}, "access_level_instance_id": "abc"}, "Invalid access_level_instance_id"),
+            ({"cycle_id": self.cycle.id, "state": {}, "access_level_instance_id": [1]}, "Invalid access_level_instance_id"),
+        ):
+            with self.subTest(body=body):
+                resp = post(body)
+                assert resp.status_code == 400
+                assert resp.json() == {"status": "error", "message": message}
+
+        # an access level instance that doesn't exist
+        resp = post({"cycle_id": self.cycle.id, "state": {}, "access_level_instance_id": 999999999})
+        assert resp.status_code == 404
+        assert PropertyView.objects.count() == views_before
+
+        # a null or empty extra_data is fine
+        for extra_data in (None, ""):
+            resp = post({"cycle_id": self.cycle.id, "state": {"address_line_1": "1 Main St", "extra_data": extra_data}})
+            assert resp.status_code == 201, resp.content
+        assert PropertyView.objects.count() == views_before + 2
+
+    def test_update_with_building_sync_rejects_bad_file_type_or_cycle_before_storing_the_file(self):
+        url = reverse("api:v3:properties-update-with-building-sync", args=[self.view.id]) + f"?organization_id={self.org.pk}"
+
+        def put(query, file_type):
+            with open(self.bsync_filename, "rb") as f:
+                data = {"file": f} if file_type is None else {"file": f, "file_type": file_type}
+                return self.client.put(url + query, data=encode_multipart(data=data, boundary=BOUNDARY), content_type=MULTIPART_CONTENT)
+
+        for file_type in (None, "", "Unknown", "0", "2", "html"):
+            with self.subTest(file_type=file_type):
+                resp = put(f"&cycle_id={self.cycle.pk}", file_type)
+                assert resp.status_code == 400
+                assert resp.json()["message"] == "file_type must be BuildingSync or HPXML"
+
+        resp = put("&cycle_id=abc", "1")
+        assert resp.status_code == 400
+        assert resp.json() == {"success": False, "message": "Cycle ID must be an integer"}
+
+        # nothing was stored
+        assert not BuildingFile.objects.exists()
+        assert not any(files for _, _, files in os.walk(self.media_root))
+
+    def test_batch_update_with_building_sync_counts_failures(self):
+        other_view = self.property_view_factory.get_property_view(cycle=self.cycle)
+        xml = pathlib.Path(self.bsync_filename).read_text()
+        # parseable, but the year can't be converted to an integer
+        assert "<auc:YearOfConstruction>1967</auc:YearOfConstruction>" in xml
+        bad_year_xml = xml.replace(
+            "<auc:YearOfConstruction>1967</auc:YearOfConstruction>", "<auc:YearOfConstruction>abc</auc:YearOfConstruction>"
+        )
+        progress_data = ProgressData("batch_update_with_building_sync_test", self.id())
+        properties = [
+            {"property_view": self.view.id, "matching_field": "good", "xml": xml, "updated_at": "2015-06-01T00:00:00Z"},
+            # unparseable, a bad typed value, and a view that doesn't exist
+            {"property_view": other_view.id, "matching_field": "bad", "xml": "<auc:BuildingSync>", "updated_at": "2015-06-01T00:00:00Z"},
+            {"property_view": other_view.id, "matching_field": "bad_year", "xml": bad_year_xml, "updated_at": "2015-06-01T00:00:00Z"},
+            {"property_view": 999999999, "matching_field": "missing", "xml": xml, "updated_at": "2015-06-01T00:00:00Z"},
+        ]
+
+        results = PropertyViewSet().batch_update_with_building_sync(properties, self.org.id, self.cycle.id, progress_data.key, finish=False)
+
+        assert (results["success"], results["failure"]) == (1, 3)
+        assert [d["view_id"] for d in results["data"]] == [self.view.id]
+
+    def test_building_sync_export_uses_the_latest_buildingsync_file(self):
+        state = self.view.state
+        with open(self.bsync_filename, "rb") as f:
+            BuildingFile.objects.create(
+                file=SimpleUploadedFile("ex_1.xml", f.read()),
+                filename="ex_1.xml",
+                file_type=BuildingFile.BUILDINGSYNC,
+                property_state=state,
+            )
+        hpxml_filename = os.path.join(BASE_DIR, "seed", "hpxml", "tests", "data", "audit.xml")
+        with open(hpxml_filename, "rb") as f:
+            BuildingFile.objects.create(
+                file=SimpleUploadedFile("audit.xml", f.read()), filename="audit.xml", file_type=BuildingFile.HPXML, property_state=state
+            )
+
+        url = reverse("api:v3:properties-building-sync", args=[self.view.id])
+        resp = self.client.get(url, {"organization_id": self.org.pk, "profile_id": self.profile.id})
+        assert resp.status_code == 200, resp.content
+        # merged into the BuildingSync file, not the newer HPXML one
+        assert "<auc:PremisesName>Building 223</auc:PremisesName>" in resp.content.decode()
+
+    def test_building_sync_export_reports_profile_errors(self):
+        self.view.state.address_line_1 = "1 Main St"
+        self.view.state.save()
+        profile = self.org.columnmappingprofile_set.create(
+            name="Bad BuildingSync profile",
+            profile_type=ColumnMappingProfile.BUILDINGSYNC_CUSTOM,
+            mappings=[
+                {
+                    "from_field": "/auc:BuildingSync/auc:NotInTheSchema",
+                    "from_field_value": "text",
+                    "from_units": None,
+                    "to_field": "address_line_1",
+                    "to_table_name": "PropertyState",
+                }
+            ],
+        )
+
+        url = reverse("api:v3:properties-building-sync", args=[self.view.id])
+        with self.assertLogs("seed.views.v3.properties", "WARNING"):
+            resp = self.client.get(url, {"organization_id": self.org.pk, "profile_id": profile.id})
+        assert resp.status_code == 400
+        message = resp.json()["message"]
+        assert message.startswith("Could not export the BuildingSync file: ")
+        assert "NotInTheSchema" in message

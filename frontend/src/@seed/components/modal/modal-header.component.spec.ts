@@ -1,5 +1,6 @@
 import { Component } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
+import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { provideTransloco } from '@jsverse/transloco'
 import { ModalHeaderComponent } from './modal-header.component'
@@ -48,5 +49,20 @@ describe('ModalHeaderComponent', () => {
 
     expect(document.activeElement).toBe(firstField)
     fixture.destroy()
+  })
+
+  it('names the dialog that it is in', async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent, MatIconTestingModule],
+      providers: [provideTransloco({ config: { availableLangs: ['en_US'], defaultLang: 'en_US' } })],
+    })
+    const dialog = TestBed.inject(MatDialog)
+    dialog.open(HostComponent)
+
+    await vi.waitFor(() => {
+      const container = document.querySelector('mat-dialog-container')
+      expect(document.getElementById(container.getAttribute('aria-labelledby'))?.textContent.trim()).toBe('Edit')
+    })
+    dialog.closeAll()
   })
 })

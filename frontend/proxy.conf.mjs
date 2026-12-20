@@ -5,17 +5,18 @@ import path from 'node:path'
 const envFile = path.resolve(import.meta.dirname, '..', '.env')
 if (existsSync(envFile)) process.loadEnvFile(envFile)
 
+const target = process.env.SEED_HOST ?? 'http://127.0.0.1:8000'
+// `changeOrigin` only changes the Host header. Django's CSRF check also needs an Origin that matches it, since only the dev
+// settings trust the browser's own (http://localhost:4200)
+const headers = { origin: new URL(target).origin }
+
 export default {
   '/api/': {
-    target: process.env.SEED_HOST ?? 'http://127.0.0.1:8000',
+    target,
     changeOrigin: true,
     logLevel: 'debug',
     secure: false,
-    onProxyReq: (proxyReq) => {
-      const target = process.env.SEED_HOST ?? 'http://127.0.0.1:8000'
-      proxyReq.setHeader('origin', target)
-      proxyReq.setHeader('referer', `${target}/`)
-    },
+    headers,
     onProxyRes: (proxyRes) => {
       // Fix http-proxy mangling 204 No Content responses
       // Some Django endpoints send a JSON body with 204, which causes parse errors
@@ -26,21 +27,29 @@ export default {
     },
   },
   '/media/': {
-    target: process.env.SEED_HOST ?? 'http://127.0.0.1:8000',
+    target,
     changeOrigin: true,
     logLevel: 'debug',
     secure: false,
   },
   '/branding/': {
-    target: process.env.SEED_HOST ?? 'http://127.0.0.1:8000',
+    target,
     changeOrigin: true,
     logLevel: 'debug',
     secure: false,
   },
   '/static/': {
-    target: process.env.SEED_HOST ?? 'http://127.0.0.1:8000',
+    target,
     changeOrigin: true,
     logLevel: 'debug',
     secure: false,
+  },
+  // The legacy UI, and the account pages that Django renders
+  '^/(account|account_activation_sent|accounts|activate|app|documentation|switch-ui)/': {
+    target,
+    changeOrigin: true,
+    logLevel: 'debug',
+    secure: false,
+    headers,
   },
 }

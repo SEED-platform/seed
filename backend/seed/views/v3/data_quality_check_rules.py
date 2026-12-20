@@ -8,9 +8,11 @@ import logging
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 
 from seed.decorators import ajax_request
 from seed.lib.superperms.orgs.decorators import has_perm
+from seed.lib.superperms.orgs.models import Organization
 from seed.lib.superperms.orgs.permissions import SEEDOrgPermissions
 from seed.models.data_quality import DataQualityCheck, Rule
 from seed.serializers.rules import RuleSerializer
@@ -32,6 +34,7 @@ class DataQualityCheckRuleViewSet(ModelViewSetWithoutPatch):
     model = Rule
     pagination_class = None
     permission_classes = (SEEDOrgPermissions,)
+    lookup_value_regex = r"\d+"
 
     # allow nested_organization_id to be used for authorization (i.e., in has_perm)
     authz_org_id_kwarg = "nested_organization_id"
@@ -43,6 +46,8 @@ class DataQualityCheckRuleViewSet(ModelViewSetWithoutPatch):
 
         org_id = self.kwargs.get("nested_organization_id")
         rule_id = self.kwargs.get("pk")
+        if not Organization.objects.filter(pk=org_id).exists():
+            raise NotFound("Organization does not exist")
 
         if rule_id is None:
             return DataQualityCheck.retrieve(org_id).rules.all()

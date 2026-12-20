@@ -2,7 +2,7 @@ import type { HttpErrorResponse } from '@angular/common/http'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
-import { ActivatedRoute, Router, RouterLink } from '@angular/router'
+import { ActivatedRoute, Router } from '@angular/router'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import { Animations } from '@seed/animations'
@@ -22,7 +22,7 @@ const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes before t
   encapsulation: ViewEncapsulation.None,
   animations: Animations,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, RouterLink, TranslocoDirective],
+  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class AuthSignInComponent implements OnInit, OnDestroy {
   private _route = inject(ActivatedRoute)
@@ -112,17 +112,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
           return
         }
 
-        // Set the redirect url.
-        // The '/signed-in-redirect' is a dummy url to catch the request and redirect the user
-        // to the correct page after a successful sign in. This way, that url can be set via
-        // routing file and we don't have to touch here.
-
-        const redirectURL = this._route.snapshot.queryParamMap.get('redirectURL') || '/signed-in-redirect'
-
-        this._recordTermsAcceptance()
-
-        // Navigate to the redirect url
-        void this._router.navigateByUrl(redirectURL)
+        this._redirect()
       },
       error: (error: HttpErrorResponse) => {
         // Re-enable the form
@@ -153,9 +143,7 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
     const { otp_token } = this.otpForm.getRawValue()
     this._authService.signIn({ ...this._pendingCredentials, otp_token }).subscribe({
       next: () => {
-        const redirectURL = this._route.snapshot.queryParamMap.get('redirectURL') || '/signed-in-redirect'
-        this._recordTermsAcceptance()
-        void this._router.navigateByUrl(redirectURL)
+        this._redirect()
       },
       error: (error: HttpErrorResponse) => {
         this.otpForm.enable()
@@ -193,6 +181,23 @@ export class AuthSignInComponent implements OnInit, OnDestroy {
     this._pendingCredentials = null
     this.otpForm.reset()
     this.showAlert = false
+  }
+
+  private _redirect(): void {
+    // The '/signed-in-redirect' is a dummy url to catch the request and redirect the user
+    // to the correct page after a successful sign in. This way, that url can be set via
+    // routing file and we don't have to touch here.
+    const redirectURL = this._route.snapshot.queryParamMap.get('redirectURL') || '/signed-in-redirect'
+
+    this._recordTermsAcceptance()
+
+    void this._router.navigateByUrl(redirectURL).then((navigated) => {
+      if (navigated) return
+      // Something canceled the navigation, so let the user sign in again
+      this.backToSignIn()
+      this.otpForm.enable()
+      this.signInForm.enable()
+    })
   }
 
   private _recordTermsAcceptance(): void {

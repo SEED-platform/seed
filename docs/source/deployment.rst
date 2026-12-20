@@ -104,7 +104,9 @@ Zip Upload Limits
 SEED checks the XML files in uploaded zip archives (e.g., of BuildingSync files) against these limits before it reads
 them, using their uncompressed sizes. Set these environment variables on the web and Celery containers to change them:
 
-* ``ZIP_UPLOAD_MAX_MEMBERS``: XML files per archive (default ``1000``).
+* ``ZIP_UPLOAD_MAX_MEMBERS``: XML files per archive (default ``1000``). This also limits the archive's list of files
+  (its central directory) to 2 KB per XML file, 2 MB by default, which leaves room for long names, ``__MACOSX``
+  copies, and other files.
 * ``ZIP_UPLOAD_MAX_MEMBER_SIZE``: bytes per XML file (default ``104857600``, 100 MB).
 * ``ZIP_UPLOAD_MAX_SIZE``: bytes for all of an archive's XML files (default ``524288000``, 500 MB).
 

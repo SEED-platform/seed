@@ -24,14 +24,23 @@
             <div class="form-group" ng-class="{ 'has-error' : profile_form.first_name.$invalid && !profile_form.first_name.$pristine }">
               <label class="control-label" for="first-name-text" translate>First Name:</label>
               <div>
-                <input id="first-name-text" type="text" class="form-control" name="first_name" placeholder="{$:: 'Enter first name' | translate $}" ng-model="user.first_name" required />
+                <input
+                  id="first-name-text"
+                  type="text"
+                  class="form-control"
+                  name="first_name"
+                  placeholder="{$:: 'Enter first name' | translate $}"
+                  ng-model="user.first_name"
+                  maxlength="30"
+                  required
+                />
                 <p ng-show="profile_form.first_name.$invalid && !profile_form.first_name.$pristine" class="help-block" translate>First name is required.</p>
               </div>
             </div>
             <div class="form-group" ng-class="{ 'has-error' : profile_form.last_name.$invalid && !profile_form.last_name.$pristine }">
               <label class="control-label" for="last-name-text" translate>Last Name:</label>
               <div>
-                <input id="last-name-text" type="text" class="form-control" name="last_name" placeholder="{$:: 'Enter last name' | translate $}" ng-model="user.last_name" required />
+                <input id="last-name-text" type="text" class="form-control" name="last_name" placeholder="{$:: 'Enter last name' | translate $}" ng-model="user.last_name" maxlength="30" required />
                 <p ng-show="profile_form.last_name.$invalid && !profile_form.last_name.$pristine" class="help-block" translate>Last name is required.</p>
               </div>
             </div>

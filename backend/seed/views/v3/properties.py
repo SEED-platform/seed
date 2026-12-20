@@ -29,6 +29,7 @@ from django_filters import CharFilter, DateFilter
 from django_filters import rest_framework as filters
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
+from lxml import etree
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import JSONParser, MultiPartParser
@@ -985,10 +986,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         """
         Pair a taxlot to this property
         """
-        organization_id = int(self.get_organization(request))
-        property_id = int(pk)
-        taxlot_id = int(request.query_params.get("taxlot_id"))
-        return pair_unpair_property_taxlot(property_id, taxlot_id, organization_id, True, request.access_level_instance_id)
+        return self._pair_unpair(request, pk, True)
 
     @extend_schema(
         parameters=[
@@ -1015,10 +1013,17 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         """
         Unpair a taxlot from this property
         """
+        return self._pair_unpair(request, pk, False)
+
+    def _pair_unpair(self, request, pk, pair):
+        try:
+            taxlot_id = int(request.query_params["taxlot_id"])
+        except (KeyError, ValueError):
+            return JsonResponse(
+                {"status": "error", "message": "Query param `taxlot_id` is either missing or invalid"}, status=status.HTTP_400_BAD_REQUEST
+            )
         organization_id = int(self.get_organization(request))
-        property_id = int(pk)
-        taxlot_id = int(request.query_params.get("taxlot_id"))
-        return pair_unpair_property_taxlot(property_id, taxlot_id, organization_id, False, request.access_level_instance_id)
+        return pair_unpair_property_taxlot(int(pk), taxlot_id, organization_id, pair, request.access_level_instance_id)
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
@@ -1283,25 +1288,12 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         Create a propertyState and propertyView via promote for given cycle
         """
         org_id = self.get_organization(self.request)
-        data = request.data
+        data = request.data if isinstance(request.data, dict) else {}
 
         # get state data
         property_state_data = data.get("state", None)
         cycle_pk = data.get("cycle_id", None)
         access_level_instance_id = data.get("access_level_instance_id", None)
-
-        # set raw ali
-        if access_level_instance_id is None:
-            user_ali = AccessLevelInstance.objects.get(pk=request.access_level_instance_id)
-            property_state_data["raw_access_level_instance_id"] = user_ali.id
-        else:
-            user_ali = AccessLevelInstance.objects.get(pk=request.access_level_instance_id)
-            state_ali = AccessLevelInstance.objects.get(pk=access_level_instance_id)
-
-            if not (user_ali == state_ali or state_ali.is_descendant_of(user_ali)):
-                return JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
-
-            property_state_data["raw_access_level_instance_id"] = state_ali.id
 
         if cycle_pk is None:
             return JsonResponse(
@@ -1321,6 +1313,30 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if not isinstance(property_state_data, dict) or not isinstance(property_state_data.get("extra_data") or {}, dict):
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "Invalid state",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # set raw ali
+        user_ali = AccessLevelInstance.objects.get(pk=request.access_level_instance_id)
+        if access_level_instance_id is None:
+            state_ali = user_ali
+        else:
+            try:
+                state_ali = AccessLevelInstance.objects.filter(pk=access_level_instance_id).first()
+            except (TypeError, ValueError):
+                return JsonResponse({"status": "error", "message": "Invalid access_level_instance_id"}, status=status.HTTP_400_BAD_REQUEST)
+
+            if state_ali is None or not (user_ali == state_ali or state_ali.is_descendant_of(user_ali)):
+                return JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
+
+        property_state_data["raw_access_level_instance_id"] = state_ali.id
+
         # ensure that state organization_id is set to org in the request
         state_org_id = property_state_data.get("organization_id", org_id)
         if state_org_id != org_id:
@@ -1336,7 +1352,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         # get cycle
         try:
             cycle = Cycle.objects.get(pk=cycle_pk, organization_id=org_id)
-        except Cycle.DoesNotExist:
+        except (Cycle.DoesNotExist, TypeError, ValueError):
             return JsonResponse(
                 {
                     "status": "error",
@@ -1346,18 +1362,9 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
             )
 
         # set empty strings to None
-        try:
-            for key, val in property_state_data.items():
-                if val == "":
-                    property_state_data[key] = None
-        except AttributeError:
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "Invalid state",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        for key, val in property_state_data.items():
+            if val == "":
+                property_state_data[key] = None
 
         # extra data fields that do not match existing columns will not be imported
         extra_data_columns = list(
@@ -1366,7 +1373,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
             ).values_list("column_name", flat=True)
         )
 
-        extra_data = property_state_data.get("extra_data", {})
+        extra_data = property_state_data.get("extra_data") or {}
         new_data = {}
 
         for k, v in extra_data.items():
@@ -1691,7 +1698,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
         bs = BuildingSync()
         # Check if there is an existing BuildingSync XML file to merge
         # Tie-break on id so "latest" selection is deterministic on created ties.
-        bs_file = property_view.state.building_files.order_by("-created", "-id").first()
+        bs_file = property_view.state.building_files.filter(file_type=BuildingFile.BUILDINGSYNC).order_by("-created", "-id").first()
         if bs_file is not None and os.path.exists(bs_file.file.path):
             try:
                 bs.import_file(bs_file.file.path)
@@ -1702,12 +1709,18 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
 
         try:
             xml = bs.export_using_profile(property_view.state, column_mapping_profile.mappings)
-            return _xml_attachment(xml, f"buildingsync_property_{property_view.id}.xml")
+        except (ValueError, ParsingError, etree.XPathError) as e:
+            # e.g., an xpath of the profile that isn't in the BuildingSync schema, which the profile's author can fix
+            logger.warning("BuildingSync export failed (property_view_id=%s): %s", property_view.id, e)
+            return JsonResponse(
+                {"success": False, "message": f"Could not export the BuildingSync file: {e}"}, status=status.HTTP_400_BAD_REQUEST
+            )
         except Exception:
             logger.exception("BuildingSync export failed (property_view_id=%s)", property_view.id)
             return JsonResponse(
                 {"success": False, "message": "Could not export the BuildingSync file"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+        return _xml_attachment(xml, f"buildingsync_property_{property_view.id}.xml")
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
@@ -1772,7 +1785,13 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
             return JsonResponse({"success": False, "message": "Must pass file in as a Multipart/Form post"})
 
         the_file = request.data["file"]
-        file_type = BuildingFile.str_to_file_type(request.data.get("file_type", "Unknown"))
+        # reject unprocessable types before the file is stored
+        file_type = BuildingFile.str_to_file_type(request.data.get("file_type"))
+        if file_type not in BuildingFile.BUILDING_FILE_PARSERS:
+            return JsonResponse(
+                {"success": False, "status": "error", "message": "file_type must be BuildingSync or HPXML"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         organization_id = self.get_organization(request)
         cycle_id = request.query_params.get("cycle_id", None)
 
@@ -1795,7 +1814,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
             blob = ContentFile(property["xml"], name=f"at_{property['matching_field']}_{formatted_time}.xml")
             response = self._update_with_building_sync(blob, 1, org_id, cycle_id, property["property_view"], property["updated_at"])
             response = json.loads(response.content)
-            results["success" if response["success"] else "failure"] += 1
+            results["success" if response.get("success") else "failure"] += 1
             try:
                 view = response["data"]["property_view"]
                 view_id = view["id"]
@@ -1824,13 +1843,17 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
             return JsonResponse(
                 {"success": False, "message": "Cycle ID is missing or Cycle does not exist"}, status=status.HTTP_404_NOT_FOUND
             )
+        except ValueError:
+            return JsonResponse({"success": False, "message": "Cycle ID must be an integer"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             # note that this is a "safe" query b/c we should have already returned
             # if the cycle was not within the user's organization
             property_view = PropertyView.objects.select_related("property", "cycle", "state").get(pk=view_id, cycle_id=cycle_id)
         except PropertyView.DoesNotExist:
-            return JsonResponse({"status": "error", "message": "property view does not exist"}, status=status.HTTP_404_NOT_FOUND)
+            return JsonResponse(
+                {"success": False, "status": "error", "message": "property view does not exist"}, status=status.HTTP_404_NOT_FOUND
+            )
 
         p_status = False
         new_pv_state = None
@@ -1873,7 +1896,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
             )
         else:
             return JsonResponse(
-                {"status": "error", "message": f"Could not process building file with messages {messages}"},
+                {"success": False, "status": "error", "message": f"Could not process building file with messages {messages}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

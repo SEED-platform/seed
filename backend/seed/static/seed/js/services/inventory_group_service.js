@@ -21,7 +21,7 @@ angular.module('SEED.service.inventory_group', []).factory('inventory_group_serv
       return group;
     }
 
-    const map_groups = (response) => _.map(response.data.data, map_group).sort((a, b) => naturalSort(a.name, b.name));
+    const map_groups = (response) => _.map(response.data, map_group).sort((a, b) => naturalSort(a.name, b.name));
 
     /* Passing an inventory type will return all groups & corresponding inv type they're applied to
       Passing inventory type & filter_ids will return all groups, limited to only selected props/taxlots */

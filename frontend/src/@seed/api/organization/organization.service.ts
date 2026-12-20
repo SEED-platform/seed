@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import { catchError, combineLatest, map, of, ReplaySubject, switchMap, tap } from 'rxjs'
+import { catchError, combineLatest, filter, map, of, ReplaySubject, switchMap, tap, throwError, withLatestFrom } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
@@ -11,6 +11,7 @@ import { naturalSort } from '../../utils'
 import { withoutAgentResult } from '../agent/agent-result-store'
 import { InventoryService } from '../inventory'
 import type { ProgressResponse } from '../progress'
+import type { CurrentUser } from '../user'
 import { UserService } from '../user'
 import type {
   AccessLevelInstance,
@@ -367,6 +368,8 @@ export class OrganizationService {
     return this._httpClient.get<AdminOrganizationsResponse>(url).pipe(
       map(({ organizations }) => organizations.toSorted((a, b) => naturalSort(a.name, b.name))),
       catchError((error: HttpErrorResponse) => {
+        // The server answers 401 if there are none
+        if (error.status === 401) return of([])
         return this._errorService.handleError(error, this._transloco.translate('Error fetching all organizations'))
       }),
     )
@@ -381,11 +384,27 @@ export class OrganizationService {
     )
   }
 
-  deleteOrganization(orgId: number): Observable<unknown> {
+  deleteOrganization(orgId: number): Observable<ProgressResponse> {
     const url = `/api/v3/organizations/${orgId}/`
-    return this._httpClient.delete(url).pipe(
+    return this._httpClient.delete<ProgressResponse>(url).pipe(
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error deleting organization'))
+      }),
+    )
+  }
+
+  /**
+   * Refresh the user's organizations after a deletion. If the current one was deleted, the server switches the user to
+   * another one, so load that. If there is no other, start over, so that nothing keeps using the deleted one. The main
+   * layout then asks the user to create one
+   */
+  refreshAfterDeletion(): Observable<CurrentUser> {
+    return this.getBrief().pipe(
+      withLatestFrom(this._userService.currentUser$),
+      filter(([organizations, { org_id }]) => Boolean(org_id) && !organizations.some(({ id }) => id === org_id)),
+      switchMap(() => this._userService.getCurrentUser()),
+      tap(({ org_id }) => {
+        if (!org_id) location.reload()
       }),
     )
   }
@@ -441,6 +460,11 @@ export class OrganizationService {
   private _get(brief = false): Observable<(BriefOrganization | Organization)[]> {
     const url = brief ? '/api/v3/organizations/?brief=true' : '/api/v3/organizations/'
     return this._httpClient.get<OrganizationsResponse>(url).pipe(
+      catchError((error: HttpErrorResponse) => {
+        // The API responds with a 401 to users who have no organizations. The main layout asks them to create one
+        if (!brief || error.status !== 401) return throwError(() => error)
+        return of<OrganizationsResponse>({ organizations: [] })
+      }),
       map(({ organizations }) => {
         return organizations.toSorted((a, b) => naturalSort(a.name, b.name))
       }),

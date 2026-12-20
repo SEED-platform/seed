@@ -23,6 +23,7 @@ from rest_framework.permissions import AllowAny
 from seed.celery_app import app
 from seed.context_processors import deployment_config
 from seed.decorators import ajax_request
+from seed.landing.ui_preference import LEGACY_UI_URL, NEW_UI_URL, prefers_legacy_ui
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.utils.api import api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
@@ -267,6 +268,14 @@ def version(request):
     return JsonResponse({"version": seed_version(), "sha": sha.decode("utf-8")})
 
 
+def _redirect_error(request, http_error):
+    # Only the legacy UI shows the error; the new UI opens its dashboard, as it does for its own unknown pages.
+    # Errors under the new UI's URL (e.g., it hasn't been built) go to the legacy UI, since redirecting back would loop.
+    if prefers_legacy_ui(request) or request.path_info.startswith(NEW_UI_URL.rstrip("/")):
+        return redirect(f"{LEGACY_UI_URL}#?http_error={http_error}")
+    return redirect(NEW_UI_URL)
+
+
 def error404(request, exception):
     if "/api/" in request.path:
         return JsonResponse(
@@ -277,7 +286,7 @@ def error404(request, exception):
             status=status.HTTP_404_NOT_FOUND,
         )
     else:
-        return redirect("/app/#?http_error=404")
+        return _redirect_error(request, 404)
 
 
 def error410(request):
@@ -290,7 +299,7 @@ def error410(request):
             status=status.HTTP_410_GONE,
         )
     else:
-        return redirect("/app/#?http_error=410")
+        return _redirect_error(request, 410)
 
 
 def error500(request):
@@ -303,4 +312,4 @@ def error500(request):
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
     else:
-        return redirect("/app/#?http_error=500")
+        return _redirect_error(request, 500)

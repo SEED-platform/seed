@@ -18,7 +18,7 @@
 1. Run `pnpm start`
 2. Browse to [localhost:4200](http://localhost:4200)
 
-The Angular development server proxies `/api/` and `/media/` requests to Django. By default it expects Django at `http://127.0.0.1:8000`.
+The Angular development server proxies requests for the API, media, static files, the legacy UI, and Django's account pages to Django (see [`proxy.conf.mjs`](proxy.conf.mjs)). By default it expects Django at `http://127.0.0.1:8000`.
 
 ### Run through Django
 1. Start Django in one terminal

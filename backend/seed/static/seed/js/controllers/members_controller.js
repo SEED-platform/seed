@@ -179,7 +179,7 @@ angular.module('SEED.controller.members', []).controller('members_controller', [
     $scope.reset_all_passwords = (confirm_message = 'Really reset all passwords?  This will sign you out of SEED.') => {
       if (confirm(confirm_message)) {
         organization_service.reset_all_passwords($scope.org.id);
-        window.location.href = `/accounts/login/?next=${window.location.pathname}${window.location.hash}`;
+        window.location.href = `/account/login/?next=${window.location.pathname}${window.location.hash}`;
       }
     };
 

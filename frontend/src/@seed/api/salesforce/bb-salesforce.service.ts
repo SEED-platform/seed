@@ -9,7 +9,6 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { UserService } from '../user'
 import type {
   BbSalesforceConfig,
-  BbSalesforceConfigResponse,
   BbSalesforceConfigsResponse,
   BbSalesforceLoginUrlResponse,
   BbSalesforceLogoutResponse,
@@ -49,26 +48,13 @@ export class BbSalesforceService {
     )
   }
 
-  create(organizationId: number, config: Partial<BbSalesforceConfig>): Observable<BbSalesforceConfig> {
-    const url = `/api/v3/bb_salesforce/configs/?organization_id=${organizationId}`
-    return this._httpClient.post<BbSalesforceConfigResponse>(url, { ...config }).pipe(
-      map((response) => {
-        this._config.next(response.bb_salesforce_config)
-        return response.bb_salesforce_config
-      }),
-      catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, this._transloco.translate('Error creating BB Salesforce config'))
-      }),
-    )
-  }
-
   update(organizationId: number, config: Partial<BbSalesforceConfig>): Observable<BbSalesforceConfig> {
     const url = `/api/v3/bb_salesforce/configs/update_config/?organization_id=${organizationId}`
-    return this._httpClient.put<BbSalesforceConfigResponse>(url, { ...config }).pipe(
+    return this._httpClient.put<BbSalesforceConfigsResponse>(url, { ...config }).pipe(
       map((response) => {
         this._snackBar.success(this._transloco.translate('BB Salesforce configuration updated'))
-        this._config.next(response.bb_salesforce_config)
-        return response.bb_salesforce_config
+        this._config.next(response.bb_salesforce_configs)
+        return response.bb_salesforce_configs
       }),
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error updating BB Salesforce config'))

@@ -8,7 +8,10 @@
     </div>
 
     <div class="text-left sm:items-center">
-      <h2 class="text-xl leading-6 font-medium">{{ title }}</h2>
+      <!-- Names the dialog for screen readers; the classes undo Material's styles for dialog titles -->
+      <h2 class="m-0! p-0! text-xl! leading-6! font-medium! tracking-normal! text-inherit! before:content-none!" mat-dialog-title>
+        {{ title }}
+      </h2>
     </div>
   </div>
 

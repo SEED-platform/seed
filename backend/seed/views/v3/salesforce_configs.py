@@ -177,10 +177,9 @@ class SalesforceConfigViewSet(viewsets.ViewSet, OrgMixin):
         self.get_organization(request)
 
         body = request.data
-        # conf = SalesforceConfig.objects.get(pk=pk)
-        data = body.get("salesforce_config", None)
+        data = body.get("salesforce_config") if isinstance(body, dict) else None
 
-        if data is None:
+        if not isinstance(data, dict):
             return JsonResponse({"status": "error", "message": "malformed request"}, status=status.HTTP_400_BAD_REQUEST)
 
         # assume salesforce is enabled if you can get to this view
@@ -314,6 +313,8 @@ class SalesforceConfigViewSet(viewsets.ViewSet, OrgMixin):
         except Organization.DoesNotExist:
             return JsonResponse({"status": "error", "message": "bad organization_id"}, status=status.HTTP_400_BAD_REQUEST)
 
+        if not isinstance(request.data, dict):
+            return JsonResponse({"status": "error", "message": "malformed request"}, status=status.HTTP_400_BAD_REQUEST)
         data = deepcopy(request.data)
         data.update({"organization_id": org_id})
 
@@ -367,6 +368,8 @@ class SalesforceConfigViewSet(viewsets.ViewSet, OrgMixin):
                 {"status": "error", "message": f"SalesforceConfig with id {pk} does not exist"}, status=status.HTTP_404_NOT_FOUND
             )
 
+        if not isinstance(request.data, dict):
+            return JsonResponse({"status": "error", "message": "malformed request"}, status=status.HTTP_400_BAD_REQUEST)
         data = deepcopy(request.data)
         data.update({"organization_id": org_id})
         error, msgs = _validate_data(data, org_id)

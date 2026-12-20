@@ -33,7 +33,7 @@ class AdminViewsTest(TestCase):
         self.admin_user = User.objects.create_superuser(**admin_user_details)
         self.client.login(**admin_user_details)
 
-        user_details = {"username": "testuser@testserver", "email": "testuser@testserver", "password": "user_passS1"}
+        user_details = {"username": "testuser@seed.test", "email": "testuser@seed.test", "password": "user_passS1"}
         self.user = User.objects.create_user(**user_details)
 
         # for some reason we can't reverse api:v3:organizations-create
@@ -96,7 +96,7 @@ class AdminViewsTest(TestCase):
         data = {
             "first_name": "New",
             "last_name": "User",
-            "email": "new_user@testserver",
+            "email": "new_user@seed.test",
             "role": "member",
             "access_level_instance_id": org.root.id,
         }
@@ -122,7 +122,7 @@ class AdminViewsTest(TestCase):
         data = {
             "first_name": "New",
             "last_name": "User",
-            "email": "new_user@testserver",
+            "email": "new_user@seed.test",
             "role": "owner",
             "access_level_instance_id": child.id,
         }
@@ -140,7 +140,7 @@ class AdminViewsTest(TestCase):
             "first_name": "New",
             "last_name": "Owner",
             "organization_id": org.id,
-            "email": "new_owner@testserver",
+            "email": "new_owner@seed.test",
         }
         res = self._post_json(self.add_user_url, data)
         self.assertEqual(res.body["status"], "success")
@@ -157,12 +157,24 @@ class AdminViewsTest(TestCase):
         Should not be able to create a new user without either
         selecting or creating an org at the same time.
         """
-        data = {"first_name": "New", "last_name": "User", "email": "bad_user@testserver"}
+        data = {"first_name": "New", "last_name": "User", "email": "bad_user@seed.test"}
         res = self._post_json(self.add_user_url, data)
         self.assertEqual(res.body["status"], "error")
 
         self.assertFalse(User.objects.filter(username=data["email"]).exists())
         self.assertFalse(User.objects.filter(email=data["email"]).exists())
+
+    def test_add_user_to_missing_org(self):
+        """Superusers skip the org lookup in `has_perm`, so the view reports a missing org itself"""
+        data = {"first_name": "New", "last_name": "User", "email": "new_user@seed.test", "access_level_instance_id": 1}
+        missing_id = (Organization.objects.order_by("-pk").values_list("pk", flat=True).first() or 0) + 1000
+        for org_id in (missing_id, "abc"):
+            with self.subTest(org_id=org_id):
+                res = self._post_json(self.add_user_url + f"?organization_id={org_id}", data)
+                self.assertEqual(res.status_code, 404)
+                self.assertEqual(res.body, {"status": "error", "message": "Organization does not exist"})
+
+        self.assertFalse(User.objects.filter(username=data["email"]).exists())
 
     def test_add_org_column_name(self):
         """
@@ -180,7 +192,7 @@ class AdminViewsTest(TestCase):
         self.assertEqual(Organization.objects.count(), 0)
 
     def test_add_user_new_org_column_name(self):
-        data = {"org_name": "UBID", "first_name": "New", "last_name": "Owner", "email": "new_owner@testserver"}
+        data = {"org_name": "UBID", "first_name": "New", "last_name": "Owner", "email": "new_owner@seed.test"}
         res = self._post_json(self.add_user_url, data)
         self.assertEqual(res.status_code, 400)
         self.assertEqual(res.body["message"], "Organization name cannot match a SEED column name")
@@ -208,7 +220,7 @@ class AdminViewsTest(TestCase):
         to confirming the account and setting a password.
         """
         org, _, _ = create_organization(self.user, "test-organization-a")
-        data = {"first_name": "New", "last_name": "User", "email": "new_user@testserver", "organization_id": org.id, "org_name": "New Org"}
+        data = {"first_name": "New", "last_name": "User", "email": "new_user@seed.test", "organization_id": org.id, "org_name": "New Org"}
         res = self._post_json(self.add_user_url, data)
         self.client.logout()  # stop being the admin user
         self.assertEqual(res.body["status"], "success")  # to help debug fails
@@ -279,7 +291,7 @@ class AdminViewsTest(TestCase):
 
     def test_signup_link_uses_site_domain_not_request_host(self):
         # From the reporter's PR (SEED-platform/seed#5434): a superuser inviting a user into a new organization
-        data = {"first_name": "New", "last_name": "User", "email": "new_user@testserver", "org_name": "New Org"}
+        data = {"first_name": "New", "last_name": "User", "email": "new_user@seed.test", "org_name": "New Org"}
         res = self.client.post(self.add_user_url, json.dumps(data), content_type="application/json", HTTP_HOST="evil.example")
         self.assertEqual(res.status_code, 200, res.content)
 
@@ -350,12 +362,12 @@ class OwnerAddUserViewsTest(TestCase):
         owner_details = {"username": "owner@testserver", "email": "owner@testserver", "password": "owner_passS1"}
         self.owner = User.objects.create_user(**owner_details)
         self.org, _, _ = create_organization(self.owner, "Owner Org")
-        other_owner = User.objects.create_user(username="other_owner@testserver", email="other_owner@testserver", password="other_passS1")
+        other_owner = User.objects.create_user(username="other_owner@seed.test", email="other_owner@seed.test", password="other_passS1")
         self.other_org, _, _ = create_organization(other_owner, "Other Org")
         self.client.login(**owner_details)
 
         self.add_user_url = reverse_lazy("api:v3:user-list")
-        self.new_user_data = {"first_name": "New", "last_name": "User", "email": "new_user@testserver", "role": "member"}
+        self.new_user_data = {"first_name": "New", "last_name": "User", "email": "new_user@seed.test", "role": "member"}
 
         site = Site.objects.get_current()
         site.domain = "seed.test"
@@ -419,7 +431,7 @@ class OwnerAddUserViewsTest(TestCase):
         _, first_token = self._emailed_signup_url(user)
 
         other_data = {**self.new_user_data, "access_level_instance_id": self.other_org.root.id}
-        self.client.force_login(User.objects.get(username="other_owner@testserver"))
+        self.client.force_login(User.objects.get(username="other_owner@seed.test"))
         self._post_json(self.add_user_url + f"?organization_id={self.other_org.id}", other_data)
 
         user.refresh_from_db()
@@ -432,7 +444,7 @@ class OwnerAddUserViewsTest(TestCase):
 
         responses = [
             self._post_json(add_org_url, {"user_id": user_id, "organization_name": f"Org {user_id}"})
-            for user_id in (User.objects.get(username="other_owner@testserver").pk, missing_id)
+            for user_id in (User.objects.get(username="other_owner@seed.test").pk, missing_id)
         ]
 
         self.assertEqual([res.status_code for res in responses], [403, 403])
@@ -465,7 +477,7 @@ class OwnerAddUserViewsTest(TestCase):
         self.assertTrue(User.objects.get(pk=superuser.pk).check_password("super_passS1"))
 
     def test_owners_cannot_reactivate_a_deactivated_account(self):
-        deactivated = User.objects.get(username="other_owner@testserver")
+        deactivated = User.objects.get(username="other_owner@seed.test")
         deactivated.deactivate_user()
 
         data = {**self.new_user_data, "email": deactivated.email, "access_level_instance_id": self.org.root.id}
@@ -479,22 +491,20 @@ class OwnerAddUserViewsTest(TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def test_rejected_invite_still_clears_an_unverified_accounts_password(self):
-        User.objects.create_user(
-            username="unverified@testserver", email="unverified@testserver", password="squatter_passS1", is_active=False
-        )
+        User.objects.create_user(username="unverified@seed.test", email="unverified@seed.test", password="squatter_passS1", is_active=False)
         self.org.access_level_names = ["root", "child"]
         self.org.save()
         child = self.org.add_new_access_level_instance(self.org.root.id, "child")
 
         # Owners must be at the root, so adding one to a child is rejected after `add_member` reactivates the account
-        data = {**self.new_user_data, "email": "unverified@testserver", "role": "owner", "access_level_instance_id": child.id}
+        data = {**self.new_user_data, "email": "unverified@seed.test", "role": "owner", "access_level_instance_id": child.id}
         res = self._post_json(self.add_user_url + f"?organization_id={self.org.id}", data)
 
         self.assertEqual(res.status_code, 400)
-        self.assertFalse(User.objects.get(username="unverified@testserver").has_usable_password())
+        self.assertFalse(User.objects.get(username="unverified@seed.test").has_usable_password())
 
     def test_inviting_an_account_in_use_does_not_email_a_signup_link(self):
-        existing = User.objects.get(username="other_owner@testserver")
+        existing = User.objects.get(username="other_owner@seed.test")
 
         user = self._invite(existing.email)
 
@@ -506,11 +516,9 @@ class OwnerAddUserViewsTest(TestCase):
 
     def test_inviting_an_unverified_account_clears_its_password(self):
         # e.g., a self-registration that was never activated, whose password anyone could have chosen
-        User.objects.create_user(
-            username="unverified@testserver", email="unverified@testserver", password="squatter_passS1", is_active=False
-        )
+        User.objects.create_user(username="unverified@seed.test", email="unverified@seed.test", password="squatter_passS1", is_active=False)
 
-        user = self._invite("unverified@testserver")
+        user = self._invite("unverified@seed.test")
 
         self.assertFalse(user.has_usable_password())
         self._emailed_signup_url(user)
@@ -567,6 +575,73 @@ class OwnerAddUserViewsTest(TestCase):
         user = User.objects.get(username=data["email"])
         self.assertEqual((user.first_name, user.last_name), ("New", "User"))
         self.assertTrue(OrganizationUser.objects.filter(organization=self.org, user=user, access_level_instance=child).exists())
+
+    def test_invalid_user_details_are_rejected_before_anything_is_created(self):
+        url = self.add_user_url + f"?organization_id={self.org.id}"
+        data = {**self.new_user_data, "access_level_instance_id": self.org.root.id}
+        for invalid, message in (
+            ({**data, "last_name": "x" * 31}, "Last name: Ensure this field has no more than 30 characters."),
+            ({**data, "email": "not-an-email"}, "Email address: Enter a valid email address."),
+            ({key: value for key, value in data.items() if key != "first_name"}, "First name: This field is required."),
+            ({key: value for key, value in data.items() if key != "email"}, "Email address: This field is required."),
+            ([data], "Invalid data. Expected a dictionary, but got list."),
+        ):
+            with self.subTest(invalid=invalid):
+                res = self._post_json(url, invalid)
+                self.assertEqual(res.status_code, 400)
+                self.assertEqual(res.json()["status"], "error")
+                self.assertEqual(res.json()["message"], message)
+
+        self.assertFalse(User.objects.filter(username__in=[data["email"], "not-an-email"]).exists())
+        self.assertEqual(OrganizationUser.objects.filter(organization=self.org).count(), 1)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # a corrected request creates the user with their details and invites them
+        res = self._post_json(url, data)
+        self.assertEqual(res.json()["status"], "success")
+        user = User.objects.get(username=data["email"])
+        self.assertEqual((user.first_name, user.last_name, user.email), ("New", "User", data["email"]))
+        self.assertEqual(mail.outbox[-1].to, [data["email"]])
+
+    def test_malformed_access_level_instance_ids_are_rejected(self):
+        url = self.add_user_url + f"?organization_id={self.org.id}"
+        for access_level_instance_id in ("abc", [self.org.root.id], {"id": self.org.root.id}):
+            with self.subTest(access_level_instance_id=access_level_instance_id):
+                res = self._post_json(url, {**self.new_user_data, "access_level_instance_id": access_level_instance_id})
+                self.assertEqual(res.status_code, 400)
+                self.assertEqual(res.json(), {"status": "error", "message": "No such access_level_instance"})
+
+        self.assertFalse(User.objects.filter(username=self.new_user_data["email"]).exists())
+
+    def test_reinviting_a_partly_created_member_fills_in_their_missing_details(self):
+        # e.g., a member whose creation failed after they were added to the org, before their details were saved
+        partial = User.objects.create_user(username=self.new_user_data["email"])
+        partial.set_unusable_password()
+        partial.save()
+        self.org.add_member(partial, self.org.root.id)
+
+        user = self._invite(self.new_user_data["email"])
+
+        self.assertEqual((user.first_name, user.last_name, user.email), ("New", "User", self.new_user_data["email"]))
+        self.assertEqual(mail.outbox[-1].to, [self.new_user_data["email"]])
+        self._emailed_signup_url(user)
+
+    def test_reinviting_a_pending_account_keeps_its_details(self):
+        self._invite(self.new_user_data["email"])
+
+        data = {**self.new_user_data, "first_name": "Other", "last_name": "Name", "access_level_instance_id": self.org.root.id}
+        res = self._post_json(self.add_user_url + f"?organization_id={self.org.id}", data)
+
+        self.assertEqual(res.json()["status"], "success")
+        user = User.objects.get(username=self.new_user_data["email"])
+        self.assertEqual((user.first_name, user.last_name), ("New", "User"))
+
+    def test_existing_account_with_a_single_label_domain_can_be_added(self):
+        User.objects.create_user(username="jane@corp", email="jane@corp", password="jane_passS1")
+
+        user = self._invite("jane@corp")
+
+        self.assertTrue(OrganizationUser.objects.filter(user=user, organization=self.org).exists())
 
 
 class UpdateSiteCommandTest(TestCase):

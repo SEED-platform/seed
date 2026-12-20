@@ -264,6 +264,34 @@ class TestBuildingSyncImportZip(DataMappingBaseTestCase):
         self.assertIn("is larger than", progress_info["message"])
         self.assertFalse(PropertyState.objects.filter(import_file=self.import_file).exists())
 
+    @override_settings(ZIP_UPLOAD_MAX_MEMBERS=0)
+    def test_save_raw_data_zip_with_too_large_a_list_of_files(self):
+        with patch.object(ImportFile, "cache_first_rows", return_value=None):
+            progress_info = tasks.save_raw_data(self.import_file.pk)
+
+        self.assertEqual("error", progress_info["status"])
+        self.assertIn("The archive's list of files is larger than 0 bytes", progress_info["message"])
+        self.assertFalse(PropertyState.objects.filter(import_file=self.import_file).exists())
+
+    def test_map_data_zip_opens_the_archive_once(self):
+        with patch.object(ImportFile, "cache_first_rows", return_value=None):
+            progress_info = tasks.save_raw_data(self.import_file.pk)
+        self.assertEqual("success", progress_info["status"], json.dumps(progress_info))
+        Column.create_mappings(default_buildingsync_profile_mappings(), self.org, self.user, self.import_file.pk)
+
+        with patch.object(zipfile, "ZipFile", wraps=zipfile.ZipFile) as zip_file:
+            progress_info = tasks.map_data(self.import_file.pk)
+
+        self.assertEqual("success", progress_info["status"])
+        # both properties are in one chunk
+        zip_file.assert_called_once()
+        self.import_file.refresh_from_db()
+        building_files = BuildingFile.objects.filter(property_state__import_file=self.import_file)
+        self.assertEqual(sorted(bf.filename for bf in building_files), sorted(self.import_file.raw_property_state_to_filename.values()))
+        with zipfile.ZipFile(self.import_file.file) as archive:
+            for building_file in building_files:
+                self.assertEqual(building_file.file.read(), archive.read(building_file.filename))
+
     def test_map_data_zip(self):
         # -- Setup
         with patch.object(ImportFile, "cache_first_rows", return_value=None):
@@ -357,6 +385,14 @@ class TestValidateUseCases(DataMappingBaseTestCase):
         self.assertIn("is larger than", result["message"])
         validate_use_case.assert_not_called()
         self.assertFalse(ImportFile.objects.filter(pk=self.import_file.pk).exists())
+
+    @override_settings(ZIP_UPLOAD_MAX_MEMBERS=0)
+    def test_validate_use_cases_with_too_large_a_list_of_files(self):
+        validate_use_case, result = self.validate()
+
+        self.assertEqual(result["status"], "error")
+        self.assertIn("The archive's list of files is larger than 0 bytes", result["message"])
+        validate_use_case.assert_not_called()
 
 
 class TestBuildingSyncImportXml(DataMappingBaseTestCase):

@@ -8,16 +8,7 @@ export class ErrorService {
   private _snackBar = inject(SnackBarService)
 
   handleError(error: HttpErrorResponse, defaultMessage: string) {
-    let errorMessage = defaultMessage
-    const errorData = this.getErrorData(error, defaultMessage)
-
-    if (typeof errorData === 'string') {
-      errorMessage = errorData
-    } else if (this.isObjOfArrayStrings(errorData)) {
-      errorMessage = this.formatObjOrArrayStrings(errorData)
-    }
-
-    errorMessage = this.formatErrorMessage(errorMessage)
+    const errorMessage = this.formatErrorData(this.getErrorData(error, defaultMessage)) || defaultMessage
     this._snackBar.alert(errorMessage)
     return throwError(() => new Error(error?.message || defaultMessage))
   }
@@ -29,45 +20,44 @@ export class ErrorService {
 
     const isStr = typeof err === 'string'
 
-    // If the string is too long (likely html '<!DOCTYPE html>...'), return the default message
-    if (isStr && (err.length > 1000 || err.startsWith('<!DOCTYPE html>'))) {
+    // An HTML error page (from Django or nginx) or a very long body isn't readable, so return the default message
+    if (isStr && (err.length > 1000 || err.trimStart().startsWith('<'))) {
       return `${status}${defaultMessage}`
     }
     if (isStr) return err
+    if (Array.isArray(err)) return err as unknown[]
 
     const isObj = typeof err === 'object' && err !== null
     if (isObj) {
       const e = err as Record<string, unknown>
-      return e.message ?? e.error ?? e.errors ?? null
+      // Fall back to DRF's { detail: '...' } and to a body of serializer field errors like { name: ['...'] }
+      return e.message ?? e.error ?? e.errors ?? e.detail ?? (this._isFieldErrors(e) ? e : null)
     }
 
     return `${status}${defaultMessage}`
   }
 
-  isObjOfArrayStrings(obj: unknown): obj is Record<string, string[]> {
-    // is it an object of string arrays?
-    // e.g. { x: ['y', 'z']} => true
-    return (
-      typeof obj === 'object'
-      && obj !== null
-      && Object.values(obj).every((value) => Array.isArray(value) && value.every((item) => typeof item === 'string'))
-    )
-  }
+  // Show plain messages as is, and field errors like { name: ['This field is required.'] } as 'name: This field is required.'
+  formatErrorData(data: unknown): string | null {
+    if (this._isStringOrStrings(data)) return [data].flat().join(' ')
+    if (typeof data !== 'object' || data === null) return null
 
-  formatObjOrArrayStrings(obj: Record<string, string[]>): string {
-    // format if error is an object of string arrays
-    // e.g. { x: ['y', 'z']} => 'x: y, z'
-    return Object.entries(obj)
-      .map(([key, value]) => `${key}: ${value.join(', ')}`)
+    const entries = Object.entries(data)
+    if (!entries.every(([, value]) => this._isStringOrStrings(value))) return null
+    return entries
+      .map(([key, value]) => {
+        const message = [value].flat().join(' ')
+        return key === 'non_field_errors' ? message : `${key}: ${message}`
+      })
       .join(' ')
   }
 
-  formatErrorMessage(error: unknown): string {
-    const formatted = JSON.stringify(error)
-      // eslint-disable-next-line no-useless-escape
-      .replace(/[{}\[\]"]/g, '') // remove brackets and quotes
-      .replace(/,/g, '\n') // put newlines after commas
-      .replace(/:/g, ': ') // space after colon
-    return formatted
+  private _isFieldErrors(data: Record<string, unknown>): boolean {
+    const values = Object.values(data)
+    return values.length > 0 && values.every((value) => Array.isArray(value) && this._isStringOrStrings(value))
+  }
+
+  private _isStringOrStrings(value: unknown): value is string | string[] {
+    return typeof value === 'string' || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
   }
 }

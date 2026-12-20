@@ -51,9 +51,11 @@ angular.module('SEED.controller.dataset', []).controller('dataset_list_controlle
       dataset.edit_form_showing = false;
     };
     $scope.save_dataset_name = (dataset) => {
-      if (dataset.name !== dataset.old_name) {
-        dataset_service.update_dataset(dataset).then(() => {
-          refresh_datasets();
+      if (!dataset.name || !dataset.name.trim()) {
+        $scope.cancel_edit_name(dataset);
+      } else if (dataset.name !== dataset.old_name) {
+        dataset_service.update_dataset(dataset).then(refresh_datasets, () => {
+          dataset.name = dataset.old_name;
         });
         dataset.edit_form_showing = false;
       }

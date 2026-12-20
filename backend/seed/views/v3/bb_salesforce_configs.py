@@ -51,8 +51,8 @@ class BBSalesforceConfigsViewSet(OrgQuerySetMixin, ModelViewSetWithoutPatch):
     pagination_class = None
 
     def get_serializer(self, *args, **kwargs):
-        # A config can only be written to the organization in the query string
-        if "data" in kwargs:
+        # A config can only be written to the organization in the query string (the serializer rejects a non-object body)
+        if isinstance(kwargs.get("data"), dict):
             kwargs["data"] = kwargs["data"].copy()
             kwargs["data"]["organization"] = self.get_organization(self.request)
         return super().get_serializer(*args, **kwargs)
@@ -105,7 +105,9 @@ class BBSalesforceConfigsViewSet(OrgQuerySetMixin, ModelViewSetWithoutPatch):
         """Create or update the organization's BB Salesforce config"""
         organization_id = self.get_organization(request)
         bb_salesforce_configs = BBSalesforceConfig.objects.filter(organization_id=organization_id).first()
-        bb_salesforce_configs = BBSalesforceConfigSerializer(bb_salesforce_configs, data={**request.data, "organization": organization_id})
+        # The serializer rejects a non-object body
+        data = {**request.data, "organization": organization_id} if isinstance(request.data, dict) else request.data
+        bb_salesforce_configs = BBSalesforceConfigSerializer(bb_salesforce_configs, data=data)
 
         if not bb_salesforce_configs.is_valid():
             return JsonResponse(

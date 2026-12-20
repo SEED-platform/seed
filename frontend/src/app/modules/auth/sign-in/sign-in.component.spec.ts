@@ -1,9 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http'
-import { NO_ERRORS_SCHEMA } from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
-import { ActivatedRoute, Router, RouterLink } from '@angular/router'
+import { ActivatedRoute, Router } from '@angular/router'
 import { of, throwError } from 'rxjs'
 import type { Mock } from 'vitest'
 import { ConfigService } from '@seed/api'
@@ -25,8 +24,6 @@ describe('AuthSignInComponent Data Terms', () => {
         { provide: TermsService, useValue: { hasAcceptedTerms: () => false, showTermsOfService } },
       ],
     })
-    // The links to other pages don't matter here
-    TestBed.overrideComponent(AuthSignInComponent, { remove: { imports: [RouterLink] }, add: { schemas: [NO_ERRORS_SCHEMA] } })
     const fixture = TestBed.createComponent(AuthSignInComponent)
     fixture.detectChanges()
     const page = fixture.nativeElement as HTMLElement
@@ -89,6 +86,27 @@ describe('AuthSignInComponent', () => {
     fixture.detectChanges()
   }
 
+  it('lets the user sign in again if something cancels the navigation after signing in', async () => {
+    navigateByUrl.mockResolvedValue(false)
+    createComponent()
+    component.signInForm.setValue({ email: 'user@example.com', password: 'password', terms: true })
+
+    component.signIn()
+    expect(component.signInForm.disabled).toBe(true)
+
+    await fixture.whenStable()
+    expect(component.signInForm.enabled).toBe(true)
+
+    // Also after the two-factor step, which starts over
+    signIn.mockReturnValueOnce(of({ two_factor_required: true, two_factor_method: 'token' }))
+    component.signIn()
+    component.otpForm.setValue({ otp_token: '123456' })
+    component.submitOtp()
+    await fixture.whenStable()
+    expect(component.twoFactorStep).toBe(false)
+    expect(component.otpForm.enabled).toBe(true)
+  })
+
   it('requires terms acceptance when the cached acceptance has expired', () => {
     createComponent()
     component.signInForm.patchValue({ email: 'user@example.com', password: 'password' })
@@ -150,5 +168,29 @@ describe('AuthSignInComponent', () => {
       component.signIn()
       expect(component.alert.message).toBe(message)
     }
+  })
+})
+
+describe('AuthSignInComponent links', () => {
+  it("uses Django's sign-up, password reset, and legacy UI pages", () => {
+    TestBed.configureTestingModule({
+      imports: [AuthSignInComponent, MatIconTestingModule, getTranslocoTestingModule()],
+      providers: [
+        { provide: ActivatedRoute, useValue: {} },
+        { provide: Router, useValue: {} },
+        { provide: ConfigService, useValue: { config$: of({ allow_signup: true }) } },
+        { provide: AuthService, useValue: {} },
+        { provide: TermsService, useValue: { hasAcceptedTerms: () => false } },
+      ],
+    })
+    const fixture = TestBed.createComponent(AuthSignInComponent)
+    fixture.detectChanges()
+
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a[href]')]
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Sign up', '/accounts/create/'],
+      ['Forgot password?', '/accounts/password/reset/'],
+      ['Switch to Legacy UI', '/switch-ui/legacy/'],
+    ])
   })
 })

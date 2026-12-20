@@ -216,7 +216,7 @@ Then set the domain that SEED uses for the links in invitation and password rese
     Of course, you need to save this user/password somewhere, since this is what
     you will use to login to the SEED website.
 
-    Every user must be tied to an organization, visit ``/app/#/profile/admin``
+    Every user must be tied to an organization, visit ``/ng-app/profile/admin``
     as the superuser to create parent organizations and add users to them.
 
 

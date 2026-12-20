@@ -224,6 +224,8 @@ LOGGING = {
     },
 }
 
+# Django's own sign-in form starts a session, which the legacy UI and /api/swagger/ use. The Angular UI has its own sign-in
+LOGIN_URL = "two_factor:login"
 LOGIN_REDIRECT_URL = "/app/"
 
 APPEND_SLASH = True
@@ -237,14 +239,13 @@ register(
     content_encoding="utf-8",
 )
 CELERY_WORKER_MAX_TASKS_PER_CHILD = 1
-CELERY_ACCEPT_CONTENT = ["seed_json", "pickle"]
+CELERY_ACCEPT_CONTENT = ["seed_json"]
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_SERIALIZER = "seed_json"
 CELERY_RESULT_SERIALIZER = "seed_json"
 CELERY_RESULT_EXPIRES = 86400  # 24 hours
 CELERY_TASK_COMPRESSION = "gzip"
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
-CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
 # Keep the legacy email settings until django-post-office and django-ses
 # support Django's MAILERS configuration.

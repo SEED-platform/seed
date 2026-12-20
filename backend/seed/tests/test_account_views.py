@@ -1633,3 +1633,66 @@ class AuthViewTests(TestCase):
         self.assertEqual(org_id, "")
         self.assertEqual(org_name, "")
         self.assertEqual(org_role, "")
+
+
+class UserRoleAndAccessLevelInstanceValidationTests(TestCase):
+    """Malformed requests to change a member's role or access level instance are rejected, not 500s"""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="owner@demo.com", email="owner@demo.com", password="owner_passS1")
+        self.org, _, _ = create_organization(self.owner, "my org")
+        self.member = User.objects.create_user(username="member@demo.com", email="member@demo.com")
+        self.org.add_member(self.member, self.org.root.id, ROLE_VIEWER)
+        self.client.force_login(self.owner)
+
+    def _put(self, action, pk, data):
+        url = reverse_lazy(f"api:v3:user-{action}", args=[pk]) + f"?organization_id={self.org.id}"
+        return self.client.put(url, data=json.dumps(data), content_type="application/json")
+
+    def _member_org_user(self):
+        return OrganizationUser.objects.get(user=self.member, organization=self.org)
+
+    def test_role_rejects_missing_or_unknown_roles(self):
+        for data in ({}, {"role": "admin"}, {"role": ["owner"]}, ["owner"]):
+            with self.subTest(data=data):
+                res = self._put("role", self.member.pk, data)
+                self.assertEqual(res.status_code, 400)
+                self.assertEqual(res.json(), {"status": "error", "message": "valid arguments for role are [viewer, member, owner]"})
+
+        self.assertEqual(self._member_org_user().role_level, ROLE_VIEWER)
+
+    def test_role_rejects_non_integer_user_ids(self):
+        res = self._put("role", "abc", {"role": "member"})
+
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json(), {"status": "error", "message": "no relationship to organization"})
+
+    def test_role_for_superusers_who_are_not_members(self):
+        superuser = User.objects.create_superuser(username="super@demo.com", email="super@demo.com", password="super_passS1")
+        self.client.force_login(superuser)
+
+        res = self._put("role", self.member.pk, {"role": "member"})
+
+        # `get_organization` only accepts the requester's own organizations, so the requester is always a member
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self._member_org_user().role_level, ROLE_VIEWER)
+
+    def test_access_level_instance_rejects_non_integer_ids(self):
+        res = self._put("access-level-instance", "abc", {"access_level_instance_id": self.org.root.id})
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json(), {"status": "error", "message": "No such user"})
+
+        for access_level_instance_id in ("abc", [self.org.root.id], {"id": self.org.root.id}):
+            with self.subTest(access_level_instance_id=access_level_instance_id):
+                res = self._put("access-level-instance", self.member.pk, {"access_level_instance_id": access_level_instance_id})
+                self.assertEqual(res.status_code, 400)
+                self.assertEqual(res.json(), {"status": "error", "message": "No such access_level_instance"})
+
+        self.assertEqual(self._member_org_user().access_level_instance_id, self.org.root.id)
+
+    def test_access_level_instance_rejects_bodies_that_are_not_objects(self):
+        for data in ([self.org.root.id], str(self.org.root.id)):
+            with self.subTest(data=data):
+                res = self._put("access-level-instance", self.member.pk, data)
+                self.assertEqual(res.status_code, 400)
+                self.assertEqual(res.json(), {"status": "error", "message": "Must be an `access_level_instance_id`"})

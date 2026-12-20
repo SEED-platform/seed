@@ -34,6 +34,7 @@ from seed.models import (
     ColumnMapping,
     Cycle,
     DerivedColumn,
+    DerivedColumnParameter,
     InventoryGroup,
     Property,
     PropertyState,
@@ -181,16 +182,33 @@ def delete_organization_and_inventory(org_pk, prog_key=None):
 
 @shared_task
 def _evaluate_delete_organization_and_inventory(prog_key, org_pk, delete_org=False):
-    "check for inventory, delete it if it exists, then pass to finish function to delete the organization"
+    progress_data = ProgressData.from_key(prog_key)
+    try:
+        _delete_organization_data(progress_data, org_pk, delete_org)
+    except Exception:
+        # Without a final status clients would wait for the deletion forever
+        progress_data.finish_with_error("Unexpected Error")
+        raise
+
+
+def _delete_organization_data(progress_data, org_pk, delete_org):
+    """
+    Delete the organization's inventory and, if `delete_org`, the organization itself with its sub-organizations and their
+    inventory
+    """
     chunk_size = 100
 
-    progress_data = ProgressData.from_key(prog_key)
+    org_ids = [org_pk]
+    if delete_org:
+        # Deleting the organization also deletes its sub-organizations, whose inventory and derived columns would block it
+        # (see their protected foreign keys)
+        org_ids += Organization.objects.filter(parent_org_id=org_pk).values_list("id", flat=True)
 
-    property_ids = list(Property.objects.filter(organization_id=org_pk).values_list("id", flat=True))
-    property_state_ids = list(PropertyState.objects.filter(organization_id=org_pk).values_list("id", flat=True))
-    taxlot_ids = list(TaxLot.objects.filter(organization_id=org_pk).values_list("id", flat=True))
-    taxlot_state_ids = list(TaxLotState.objects.filter(organization_id=org_pk).values_list("id", flat=True))
-    group_ids = list(InventoryGroup.objects.filter(organization_id=org_pk).values_list("id", flat=True))
+    property_ids = list(Property.objects.filter(organization_id__in=org_ids).values_list("id", flat=True))
+    property_state_ids = list(PropertyState.objects.filter(organization_id__in=org_ids).values_list("id", flat=True))
+    taxlot_ids = list(TaxLot.objects.filter(organization_id__in=org_ids).values_list("id", flat=True))
+    taxlot_state_ids = list(TaxLotState.objects.filter(organization_id__in=org_ids).values_list("id", flat=True))
+    group_ids = list(InventoryGroup.objects.filter(organization_id__in=org_ids).values_list("id", flat=True))
 
     total = len(property_ids) + len(property_state_ids) + len(taxlot_ids) + len(taxlot_state_ids)
     progress_data.total = total / float(chunk_size) + 1
@@ -213,8 +231,11 @@ def _evaluate_delete_organization_and_inventory(prog_key, org_pk, delete_org=Fal
         progress_data.step()
 
     if delete_org:
-        DerivedColumn.objects.filter(organization_id=org_pk).delete()
-        Organization.objects.get(pk=org_pk).delete()
+        # Parameters first, since they protect the columns of other derived columns that they use
+        DerivedColumnParameter.objects.filter(derived_column__organization_id__in=org_ids).delete()
+        DerivedColumn.objects.filter(organization_id__in=org_ids).delete()
+        # Does nothing if another task already deleted it, e.g., with its parent organization
+        Organization.objects.filter(pk=org_pk).delete()
         # Its users can no longer be checked against the deleted organization, so leave only the progress itself
         # readable to let them see that the deletion finished
         progress_data.untag()

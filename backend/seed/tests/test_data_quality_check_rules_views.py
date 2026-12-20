@@ -6,8 +6,11 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import json
 from copy import deepcopy
 
+from django.test import TestCase
 from django.urls import reverse
 
+from seed.landing.models import SEEDUser as User
+from seed.lib.superperms.orgs.models import Organization
 from seed.models.data_quality import DataQualityCheck, Rule
 from seed.models.models import ASSESSED_RAW
 from seed.tests.util import DataMappingBaseTestCase
@@ -262,3 +265,57 @@ class RuleViewTests(DataMappingBaseTestCase):
 
         self.assertEqual(res.status_code, 400)
         self.assertTrue("Rule must not include or exclude an empty string. " in json.loads(res.content)["message"])
+
+
+class RuleViewAuthorizationTests(TestCase):
+    def setUp(self):
+        self.owner_details = {"username": "owner@demo.com", "password": "test_pass", "email": "owner@demo.com"}
+        self.owner = User.objects.create_user(**self.owner_details)
+        self.org, _, _ = create_organization(self.owner)
+        # Viewing the rules creates the organization's data quality check and default rules
+        DataQualityCheck.objects.filter(organization=self.org).delete()
+        self.url = reverse("api:v3:data_quality_check-rules-list", kwargs={"nested_organization_id": self.org.id})
+
+    def test_unauthorized_requests_do_not_create_a_check_or_rules(self):
+        # Action & Assertion - anonymous
+        response = self.client.get(self.url)
+        self.assertIn(response.status_code, (401, 403))
+
+        # Action & Assertion - a user of another organization
+        other_details = {"username": "other@demo.com", "password": "test_pass", "email": "other@demo.com"}
+        other_user = User.objects.create_user(**other_details)
+        create_organization(other_user, "other org")
+        self.client.login(**other_details)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 403)
+
+        self.assertFalse(DataQualityCheck.objects.filter(organization=self.org).exists())
+        self.assertFalse(Rule.objects.filter(data_quality_check__organization=self.org).exists())
+
+        # Action & Assertion - a member's first visit initializes the rules
+        self.client.login(**self.owner_details)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(DataQualityCheck.objects.filter(organization=self.org).exists())
+
+    def test_missing_organization_and_non_integer_ids_are_not_found(self):
+        # Set Up
+        superuser_details = {"username": "super@demo.com", "password": "test_pass", "email": "super@demo.com"}
+        User.objects.create_superuser(**superuser_details)
+        self.client.login(**superuser_details)
+        missing_org_id = Organization.objects.order_by("-id").first().id + 1
+
+        # Action & Assertion - a superuser passes the permission check, but the organization does not exist
+        missing_url = reverse("api:v3:data_quality_check-rules-list", kwargs={"nested_organization_id": missing_org_id})
+        self.assertEqual(self.client.get(missing_url).status_code, 404)
+        self.assertEqual(self.client.put(f"{missing_url}reset/").status_code, 404)
+        self.assertFalse(DataQualityCheck.objects.filter(organization_id=missing_org_id).exists())
+
+        # Action & Assertion - non-integer organization and rule IDs do not match the routes
+        for url in [
+            self.url.replace(f"/{self.org.id}/", "/abc/"),
+            f"{self.url}abc/",
+            reverse("api:v3:data_quality_checks-start", args=[self.org.id]).replace(f"/{self.org.id}/", "/abc/"),
+        ]:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
