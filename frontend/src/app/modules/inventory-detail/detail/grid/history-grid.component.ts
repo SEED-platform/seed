@@ -10,6 +10,7 @@ import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
 import { finalize, map, Subject, tap } from 'rxjs'
 import type { Column, CurrentUser, OrganizationUserSettings } from '@seed/api'
 import { InventoryService } from '@seed/api'
+import { FootprintTooltipComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { DIFFERENCE_CELL_STYLE, escapeHtml, naturalSort, valuesDiffer } from '@seed/utils'
@@ -27,6 +28,17 @@ import { EditStateModalComponent } from '../modal/edit-state.component'
 ModuleRegistry.registerModules([AllCommunityModule])
 
 type CellRendererParams = { value: string; data: { derived_column: number; is_extra_data: boolean; changed: boolean } }
+
+// The footprint columns of a property and of a tax lot
+const FOOTPRINT_COLUMNS = new Set(['property_footprint', 'taxlot_footprint'])
+
+// The cells of a footprint's row show a picture of its shape when hovered, named for the row's field; no other cell has a tooltip
+const footprintTooltip: Pick<ColDef<{ field: string; footprint: boolean }, string>, 'tooltip' | 'tooltipComponentSelector'> = {
+  tooltip: ({ data, value }) => (data?.footprint ? value : undefined),
+  tooltipComponentSelector: ({ data }) =>
+    data?.footprint ? { component: FootprintTooltipComponent, params: { label: data.field } } : undefined,
+}
+
 @Component({
   selector: 'seed-inventory-detail-history',
   templateUrl: './history-grid.component.html',
@@ -119,7 +131,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
     this.columnDefs = [
       { field: 'field', headerName: this._transloco.translate('Field'), pinned: true, cellRenderer: this.fieldRenderer },
       // The values' types vary by row, so don't let AG Grid infer one (e.g., 'Invalid Number' for text)
-      { field: 'state', headerName: this._transloco.translate('Main'), cellDataType: false },
+      { field: 'state', headerName: this._transloco.translate('Main'), cellDataType: false, ...footprintTooltip },
       { field: 'derived_column', hide: true },
       { field: 'is_extra_data', hide: true },
     ]
@@ -131,6 +143,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
         headerName: filename,
         cellDataType: false,
         valueGetter: (params: ValueGetterParamsData) => params.data[filename],
+        ...footprintTooltip,
       })
     }
   }
@@ -180,7 +193,8 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
         return state[column_name]
       }
       let value = getValue(this.view.state)
-      const row = { field: display_name, state: value, is_extra_data: isExtraData, derived_column: isDerived, changed: false }
+      const footprint = !isExtraData && !isDerived && FOOTPRINT_COLUMNS.has(column_name)
+      const row = { field: display_name, state: value, is_extra_data: isExtraData, derived_column: isDerived, changed: false, footprint }
       const values = [value]
       for (const item of this.view.history) {
         value = getValue(item.state)
