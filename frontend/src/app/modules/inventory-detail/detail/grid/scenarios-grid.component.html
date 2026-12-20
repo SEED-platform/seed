@@ -4,6 +4,10 @@
     <span>{{ t('Scenarios & Measures') }}</span>
   </div>
 
+  @if (!rowDataEntries.length) {
+    <div class="ml-4 text-sm text-secondary">{{ t('No scenarios or measures.') }}</div>
+  }
+
   @for (entry of rowDataEntries; track $index) {
     <div class="ml-1 flex items-center gap-2 text-sm text-secondary">
       <mat-icon class="icon-size-4" svgIcon="fa-solid:calendar-days"></mat-icon>
