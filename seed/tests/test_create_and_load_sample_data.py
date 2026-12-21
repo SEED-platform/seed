@@ -3,11 +3,13 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import json
 from itertools import pairwise
 
 from django.core.management import call_command
 from django.test import TestCase
 
+from seed.landing.models import SEEDUser as User
 from seed.lib.superperms.orgs.models import Organization
 from seed.models import Cycle, PropertyAuditLog, PropertyView, TaxLotAuditLog, TaxLotView
 from seed.models.auditlog import AUDIT_IMPORT, AUDIT_USER_EDIT
@@ -70,3 +72,23 @@ class TestCreateAndLoadSampleData(TestCase):
             self.assertNotEqual(view.state.extra_data["Tax Year"], "2023")
         # the same taxlot is carried from one cycle to the next
         self.assertTrue({v.taxlot_id for v in early} & {v.taxlot_id for v in late})
+
+    def test_records_have_history_and_can_be_edited(self):
+        for audit_depth in (0, 1):
+            with self.subTest(audit_depth=audit_depth):
+                org = self._run("2022", audit_depth=audit_depth)
+                user, _ = User.objects.get_or_create(username="sample@example.com", email="sample@example.com", is_superuser=True)
+                org.add_member(user, org.root.id)
+                self.client.force_login(user)
+
+                for view_model, endpoint in ((PropertyView, "properties"), (TaxLotView, "taxlots")):
+                    view = view_model.objects.filter(cycle__organization=org).latest("pk")
+                    history, _ = view.state.history()
+                    self.assertEqual(len(history), 1)
+
+                    response = self.client.put(
+                        f"/api/v3/{endpoint}/{view.pk}/?organization_id={org.pk}",
+                        data=json.dumps({"state": {"address_line_1": "1 Edited St"}}),
+                        content_type="application/json",
+                    )
+                    self.assertEqual(response.status_code, 200, response.content)
