@@ -2249,6 +2249,7 @@
   "POOR_BENCHMARK_RATIO_HELP": "The poor ratio of Total EUI to Benchmark Total EUI value to use. Ratio = Total EUI\/Benchmark EUI",
   "PORTFOLIO_SUMMARY_HEADER_TEXT": "The portfolio summary page compares 2 cycles to calculate progress toward an Energy Use Intensity reduction goal. Cycle selection and goal details can be customized by clicking the Configure Goals button below.",
   "POST_GEOCODING_COUNTS": "Updated counts after geocoding",
+  "PREPROCESS_METERS_HELP": "Converts each meter's readings into calendar-month totals before sending them to BETTER. Try this if the analysis fails on your meter data; reported energy use may differ from the unprocessed readings.",
   "PROGRAM_SETUP_METRICS": "The overall metric can be made up of an energy metric, an emission metric, or both. At least one type of metric is required and if two are defined, then both metrics must be met for compliance.",
   "PROPERTY_MATCHING_FIELDS_REQUIREMENT": "At least one of the following Property fields is required",
   "PUBLIC": "PUBLIC",

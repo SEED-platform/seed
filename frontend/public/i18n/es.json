@@ -2249,6 +2249,7 @@
   "POOR_BENCHMARK_RATIO_HELP": "Valor de la relación entre el EUI total y el EUI total de referencia que se utilizará para el nivel deficiente. Relación = EUI total\/EUI de referencia",
   "PORTFOLIO_SUMMARY_HEADER_TEXT": "La página de resumen de la cartera compara dos ciclos para calcular el progreso hacia un objetivo de reducción de la intensidad del uso de energía. La selección del ciclo y los detalles del objetivo se pueden personalizar haciendo clic en el botón Configurar objetivos que aparece a continuación.",
   "POST_GEOCODING_COUNTS": "Recuentos actualizados tras la geocodificación",
+  "PREPROCESS_METERS_HELP": "Convierte las lecturas de cada medidor en totales por mes calendario antes de enviarlas a BETTER. Pruebe esta opción si el análisis falla con los datos de sus medidores; el uso de energía reportado puede diferir de las lecturas sin procesar.",
   "PROGRAM_SETUP_METRICS": "La métrica global puede estar compuesta por una métrica energética, una métrica de emisiones o ambas. Se requiere al menos un tipo de métrica y, si se definen dos, deben alcanzarse ambas métricas para lograr el cumplimiento.",
   "PROPERTY_MATCHING_FIELDS_REQUIREMENT": "Se requiere al menos uno de los siguientes campos de propiedad",
   "PUBLIC": "PÚBLICO",

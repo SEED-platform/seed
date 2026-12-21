@@ -24,7 +24,7 @@ from responses import matchers
 
 from config.settings.common import BASE_DIR, TIME_ZONE
 from seed.analysis_pipelines.better.buildingsync import _build_better_input
-from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _process_results
+from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _process_results, get_meter_readings
 from seed.analysis_pipelines.bsyncr import PREMISES_ID_NAME, BsyncrPipeline, _build_bsyncr_input, _parse_analysis_property_view_id
 from seed.analysis_pipelines.eeej import _get_data_for_census_tract_fetch, _get_eeej_indicators, _get_location
 from seed.analysis_pipelines.eui import (
@@ -1066,6 +1066,20 @@ class TestBETTERPipeline(TestCase):
         self.assertEqual(blank_typed_column.data_type, "number")
         # a data type chosen by the user is kept
         self.assertEqual(user_typed_column.data_type, "string")
+
+    def test_get_meter_readings_preprocessed_uses_only_the_selected_cycle(self):
+        # setUp's readings are all in 2020
+        tz_obj = ZoneInfo(TIME_ZONE)
+        for year, expected_meters in ((2020, 2), (2021, 0)):
+            cycle = FakeCycleFactory(organization=self.org, user=self.user).get_cycle(
+                start=make_aware(datetime(year, 1, 1), timezone=tz_obj),
+                end=make_aware(datetime(year, 12, 31), timezone=tz_obj),
+            )
+            with self.subTest(year=year):
+                selected = get_meter_readings(
+                    self.analysis_property_view.property_id, True, {"select_meters": "select_cycle", "cycle_id": cycle.id}
+                )
+                self.assertEqual(expected_meters, len(selected))
 
 
 class TestEuiPipeline(TestCase):

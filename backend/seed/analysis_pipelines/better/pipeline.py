@@ -193,7 +193,7 @@ def get_meter_readings(property_id, preprocess_meters, config):
 
     if preprocess_meters:
         for meter in meters:
-            if config.get("select_meters") == "date_range":
+            if config.get("select_meters") in {"date_range", "select_cycle"}:
                 try:
                     meter_readings = meter.meter_readings.filter(start_time__range=[value1, value2])
                 except Exception as e:

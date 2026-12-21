@@ -34,7 +34,7 @@
   </div>
 
   <div class="mt-1 flex gap-4">
-    <mat-checkbox formControlName="preprocess_meters">{{ t('Preprocess Meters') }}</mat-checkbox>
+    <mat-checkbox [matTooltip]="t('PREPROCESS_METERS_HELP')" formControlName="preprocess_meters">{{ t('Preprocess Meters') }}</mat-checkbox>
     @if (viewIds.length > 1) {
       <mat-checkbox formControlName="portfolio_analysis">{{ t('Portfolio Analysis') }}</mat-checkbox>
     }
