@@ -2249,7 +2249,7 @@
   "POOR_BENCHMARK_RATIO_HELP": "Valeur du ratio entre l'IUE totale et l'IUE totale de référence à utiliser pour le niveau « médiocre ». Ratio = IUE totale\/IUE de référence",
   "PORTFOLIO_SUMMARY_HEADER_TEXT": "La page de résumé du portefeuille compare 2 cycles pour calculer les progrès vers un objectif de réduction de l'intensité de l'utilisation d'énergie. La sélection du cycle et les détails des objectifs peuvent être personnalisés en cliquant sur le bouton Configurer les objectifs ci-dessous.",
   "POST_GEOCODING_COUNTS": "Nombre mis à jour après le géocodage",
-  "PREPROCESS_METERS_HELP": "Convertit les relevés de chaque compteur en totaux par mois civil avant de les envoyer à BETTER. Essayez cette option si l'analyse échoue avec les données de vos compteurs; la consommation d'énergie déclarée peut différer des relevés non traités.",
+  "PREPROCESS_METERS_HELP": "Convertit les relevés de chaque compteur en valeurs estimées par mois civil avant de les envoyer à BETTER, en ramenant les mois partiellement couverts à un mois complet. Essayez cette option si l'analyse échoue avec les données de vos compteurs; la consommation d'énergie déclarée peut différer des relevés non traités.",
   "PROGRAM_SETUP_METRICS": "La mesure globale peut être composée d'une mesure de l'énergie, d'une mesure des émissions ou des deux. Au moins un type de mesure est requis et si deux sont définis, les deux mesures doivent être respectées pour assurer la conformité.",
   "PROPERTY_MATCHING_FIELDS_REQUIREMENT": "Au moins un des champs de propriété suivants est requis",
   "PUBLIC": "PUBLIC",
