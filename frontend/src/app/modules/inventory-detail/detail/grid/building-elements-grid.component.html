@@ -6,6 +6,8 @@
 
   @if (loading) {
     <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  } @else if (!elements.length) {
+    <div class="ml-4 text-sm text-secondary">{{ t('No property elements.') }}</div>
   } @else {
     <ag-grid-angular
       [columnDefs]="columnDefs"
