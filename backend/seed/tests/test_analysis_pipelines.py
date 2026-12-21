@@ -1049,7 +1049,7 @@ class TestBETTERPipeline(TestCase):
         self._set_gas_readings([6, 7], 0)
         self._set_gas_readings([8], 0.5)
 
-        selected, dropped = get_meter_readings(self.analysis_property_view.property_id, {})
+        selected, dropped, _ = get_meter_readings(self.analysis_property_view.property_id, {})
 
         self.assertEqual([], dropped)
         gas = next(m for m in selected if m["meter_type"] == Meter.NATURAL_GAS)
@@ -1066,7 +1066,7 @@ class TestBETTERPipeline(TestCase):
     def test_get_meter_readings_does_not_count_null_readings(self):
         self._set_gas_readings([7], None)
 
-        selected, dropped = get_meter_readings(self.analysis_property_view.property_id, {})
+        selected, dropped, _ = get_meter_readings(self.analysis_property_view.property_id, {})
 
         self.assertEqual([Meter.ELECTRICITY_GRID], [m["meter_type"] for m in selected])
         self.assertEqual([(self.meter_nat, 11)], dropped)
@@ -1080,7 +1080,7 @@ class TestBETTERPipeline(TestCase):
         )
 
     def _get_gas_readings(self, **config):
-        selected, _ = get_meter_readings(self.analysis_property_view.property_id, config)
+        selected, _, _ = get_meter_readings(self.analysis_property_view.property_id, config)
         return next((m["readings"] for m in selected if m["meter_type"] == Meter.NATURAL_GAS), None)
 
     def test_get_meter_readings_keeps_monthly_bills_as_they_are(self):
@@ -1117,6 +1117,30 @@ class TestBETTERPipeline(TestCase):
 
         self.assertEqual(12, len(readings))
         self.assertAlmostEqual(3600, sum(r.reading for r in readings))
+
+    def test_prepare_all_properties_creates_message_for_estimated_months(self):
+        quarters = [datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7, 10)]
+        self._replace_gas_readings([*quarters, datetime(2021, 1, 1, tzinfo=UTC)], 900)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertEqual(AnalysisMessage.INFO, messages[0].type)
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has bills", messages[0].user_message)
+        self.assertIn("may be less reliable", messages[0].user_message)
+
+    def test_prepare_all_properties_creates_no_message_for_daily_readings(self):
+        self._replace_gas_readings([datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=n) for n in range(366 + 1)], 10)
+
+        self.assertEqual(0, self._prepare_all_properties_messages().count())
+
+    def test_prepare_all_properties_only_reports_dropped_long_bills_as_dropped(self):
+        self._replace_gas_readings([datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7)], 900)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn("Meter not included in analysis", messages[0].user_message)
 
     def test_get_meter_readings_converts_only_the_selected_cycle(self):
         days = [datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=n) for n in range(366 + 365 + 1)]

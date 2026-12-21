@@ -161,22 +161,6 @@ class BETTERPipeline(AnalysisPipeline):
 BETTER_MIN_READING = 0.001
 
 
-def _is_monthly(readings):
-    """Whether the typical reading covers about a month"""
-    typical_length = median(r.end_time - r.start_time for r in readings)
-    return timedelta(days=21) <= typical_length <= timedelta(days=45)
-
-
-def _select_or_drop_meter(meter, readings, selected_meters_and_readings, dropped_meters):
-    """Selects the meter if it has at least 12 readings and any usage, otherwise drops it"""
-    # months without usage are valid, e.g., summers when gas is used only for space heating
-    readings = [SimpleMeterReading(r.start_time, r.end_time, max(r.reading, BETTER_MIN_READING)) for r in readings]
-    if len(readings) >= 12 and any(r.reading > BETTER_MIN_READING for r in readings):
-        selected_meters_and_readings.append({"meter_type": meter.type, "readings": readings})
-    else:
-        dropped_meters.append((meter, len(readings)))
-
-
 def get_meter_readings(property_id, config):
     """Returns meters and readings which should meet BETTER's requirements
 
@@ -185,12 +169,14 @@ def get_meter_readings(property_id, config):
 
     :param property_id: int
     :param config: dict
-    :return: tuple(List[dict], List[tuple]): the selected meters, as dictionaries of the form
+    :return: tuple(List[dict], List[tuple], List[Meter]): the selected meters, as dictionaries of the form
         { 'meter_type': <Meter.type>, 'readings': List[SimpleMeterReading] },
-        and the dropped meters, as (Meter, count of monthly readings) tuples
+        the dropped meters, as (Meter, count of monthly readings) tuples,
+        and the selected meters whose monthly readings are estimated from longer bills
     """
     selected_meters_and_readings = []
     dropped_meters = []
+    estimated_meters = []
     meters = Meter.objects.filter(
         property_id=property_id,
         type__in=list(SEED_TO_BSYNC_RESOURCE_TYPE.keys()),
@@ -217,12 +203,26 @@ def get_meter_readings(property_id, config):
         if config.get("select_meters") in {"date_range", "select_cycle"}:
             readings = readings.filter(start_time__range=[value1, value2])
 
+        typical_length = median(r.end_time - r.start_time for r in readings) if readings else timedelta(0)
         # BETTER splits monthly bills into calendar months itself
-        if readings and not _is_monthly(readings):
+        if not timedelta(days=21) <= typical_length <= timedelta(days=45):
             # skip months that are mostly uncovered instead of scaling them up to a full month
             readings = calendarize_and_extrapolate_meter_readings(readings, coverage_threshold=0.5)
-        _select_or_drop_meter(meter, readings, selected_meters_and_readings, dropped_meters)
-    return selected_meters_and_readings, dropped_meters
+
+        # months without usage are valid, e.g., summers when gas is used only for space heating
+        readings = [SimpleMeterReading(r.start_time, r.end_time, max(r.reading, BETTER_MIN_READING)) for r in readings]
+        if len(readings) >= 12 and any(r.reading > BETTER_MIN_READING for r in readings):
+            selected_meters_and_readings.append({"meter_type": meter.type, "readings": readings})
+            if typical_length > timedelta(days=45):
+                estimated_meters.append(meter)
+        else:
+            dropped_meters.append((meter, len(readings)))
+    return selected_meters_and_readings, dropped_meters, estimated_meters
+
+
+def _describe_meter(meter):
+    source_id = f", source ID {meter.source_id}" if meter.source_id else ""
+    return f"{meter.get_type_display()} meter (ID {meter.id}{source_id})"
 
 
 @shared_task(bind=True)
@@ -243,20 +243,29 @@ def _prepare_all_properties(self, analysis_view_ids_by_property_view_id, analysi
     analysis_property_views = AnalysisPropertyView.objects.filter(id__in=analysis_view_ids_by_property_view_id.values())
     input_file_paths = []
     for analysis_property_view in analysis_property_views:
-        selected_meters_and_readings, dropped_meters = get_meter_readings(analysis_property_view.property_id, analysis.configuration)
+        selected_meters_and_readings, dropped_meters, estimated_meters = get_meter_readings(
+            analysis_property_view.property_id, analysis.configuration
+        )
+        meter_messages = []
         for meter, count in dropped_meters:
             reason = (
                 f"has {count} monthly readings in the selected period; BETTER requires at least 12."
                 if count < 12
                 else "has no usage in the selected period."
             )
-            source_id = f", source ID {meter.source_id}" if meter.source_id else ""
+            meter_messages.append(f"Meter not included in analysis: {_describe_meter(meter)} {reason}")
+        for meter in estimated_meters:
+            meter_messages.append(
+                f"{_describe_meter(meter)} has bills that typically cover more than 45 days. SEED estimated its monthly usage by "
+                "splitting each bill evenly by day, so BETTER's results for this fuel may be less reliable."
+            )
+        for message in meter_messages:
             AnalysisMessage.log_and_create(
                 logger=logger,
                 type_=AnalysisMessage.INFO,
                 analysis_id=analysis.id,
                 analysis_property_view_id=analysis_property_view.id,
-                user_message=f"Meter not included in analysis: {meter.get_type_display()} meter (ID {meter.id}{source_id}) {reason}",
+                user_message=message,
                 debug_message="",
             )
 
