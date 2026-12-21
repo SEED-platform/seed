@@ -171,7 +171,7 @@ def get_meter_readings(property_id, config):
     :param config: dict
     :return: tuple(List[dict], List[tuple], List[Meter]): the selected meters, as dictionaries of the form
         { 'meter_type': <Meter.type>, 'readings': List[SimpleMeterReading] },
-        the dropped meters, as (Meter, count of monthly readings) tuples,
+        the dropped meters, as (Meter, reason) tuples,
         and the selected meters whose monthly readings are estimated from longer bills
     """
     selected_meters_and_readings = []
@@ -203,6 +203,12 @@ def get_meter_readings(property_id, config):
         if config.get("select_meters") in {"date_range", "select_cycle"}:
             readings = readings.filter(start_time__range=[value1, value2])
 
+        # BETTER rejects negative readings, see https://better.lbl.gov/docs/faq/
+        negative_count = sum(r.reading < 0 for r in readings)
+        if negative_count:
+            dropped_meters.append((meter, f"has {negative_count} negative readings in the selected period, which BETTER does not accept."))
+            continue
+
         typical_length = median(r.end_time - r.start_time for r in readings) if readings else timedelta(0)
         # BETTER splits monthly bills into calendar months itself
         if not timedelta(days=21) <= typical_length <= timedelta(days=45):
@@ -211,12 +217,14 @@ def get_meter_readings(property_id, config):
 
         # months without usage are valid, e.g., summers when gas is used only for space heating
         readings = [SimpleMeterReading(r.start_time, r.end_time, max(r.reading, BETTER_MIN_READING)) for r in readings]
-        if len(readings) >= 12 and any(r.reading > BETTER_MIN_READING for r in readings):
+        if len(readings) < 12:
+            dropped_meters.append((meter, f"has {len(readings)} monthly readings in the selected period; BETTER requires at least 12."))
+        elif all(r.reading <= BETTER_MIN_READING for r in readings):
+            dropped_meters.append((meter, "has no usage in the selected period."))
+        else:
             selected_meters_and_readings.append({"meter_type": meter.type, "readings": readings})
             if typical_length > timedelta(days=45):
                 estimated_meters.append(meter)
-        else:
-            dropped_meters.append((meter, len(readings)))
     return selected_meters_and_readings, dropped_meters, estimated_meters
 
 
@@ -246,14 +254,7 @@ def _prepare_all_properties(self, analysis_view_ids_by_property_view_id, analysi
         selected_meters_and_readings, dropped_meters, estimated_meters = get_meter_readings(
             analysis_property_view.property_id, analysis.configuration
         )
-        meter_messages = []
-        for meter, count in dropped_meters:
-            reason = (
-                f"has {count} monthly readings in the selected period; BETTER requires at least 12."
-                if count < 12
-                else "has no usage in the selected period."
-            )
-            meter_messages.append(f"Meter not included in analysis: {_describe_meter(meter)} {reason}")
+        meter_messages = [f"Meter not included in analysis: {_describe_meter(meter)} {reason}" for meter, reason in dropped_meters]
         for meter in estimated_meters:
             meter_messages.append(
                 f"{_describe_meter(meter)} has bills that typically cover more than 45 days. SEED estimated its monthly usage by "
@@ -570,6 +571,10 @@ def _process_results(self, analysis_id):
     property_view_by_apv_id = AnalysisPropertyView.get_property_views(analysis_property_views)
 
     for analysis_property_view in analysis_property_views:
+        if not analysis_property_view.parsed_results:
+            # not analyzed or failed, which was already reported; keep the results of earlier analyses
+            continue
+
         raw_better_results = copy.deepcopy(analysis_property_view.parsed_results)
         raw_better_results.update({"better_seed_analysis_id": analysis_id})
         raw_better_results.update({"better_seed_run_id": analysis_property_view.id})

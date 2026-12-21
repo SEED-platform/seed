@@ -226,6 +226,34 @@ class BETTERClient:
 
         return []
 
+    def _get_standalone_html(self, path):
+        """Get an HTML report
+
+        :param path: str, path of the report below standalone_html/
+        :return: tuple(tempfile.TemporaryDirectory, list[str]), temporary directory
+            containing the report and list of error messages
+        """
+        url = f"{self.API_URL}/standalone_html/{path}/"
+        headers = {
+            "accept": "text/html",
+            "Authorization": self._token,
+        }
+        params = {"units": "IP"}
+
+        try:
+            response = requests.request("GET", url, headers=headers, params=params, timeout=60)
+        except requests.RequestException as e:
+            return None, [f"Unexpected error getting BETTER report: {e}"]
+        if response.status_code != 200:
+            return None, [f"Expected 200 response from BETTER but got {response.status_code}: {response.content}"]
+
+        # save the report's bytes as they are, because decoding them can garble characters
+        temporary_results_dir = TemporaryDirectory()
+        with NamedTemporaryFile(suffix=".html", dir=temporary_results_dir.name, delete=False) as file:
+            file.write(response.content)
+
+        return temporary_results_dir, []
+
     def get_portfolio_analysis_standalone_html(self, better_analysis_id):
         """Get portfolio analysis HTML results.
 
@@ -233,30 +261,7 @@ class BETTERClient:
         :return: tuple(tempfile.TemporaryDirectory, list[str]), temporary directory
             containing result files and list of error messages
         """
-        url = f"{self.API_URL}/standalone_html/portfolio_analytics/{better_analysis_id}/"
-        headers = {
-            "accept": "text/html",
-            "Authorization": self._token,
-        }
-        params = {"unit": "IP"}
-
-        try:
-            response = requests.request("GET", url, headers=headers, params=params, timeout=60)
-            if response.status_code != 200:
-                return None, [f"Expected 200 response from BETTER but got {response.status_code}: {response.content}"]
-
-            standalone_html = response.text.encode("utf8").decode()
-        except Exception as e:
-            return None, [f"Unexpected error creating BETTER portfolio: {e}"]
-
-        # save the file from the response
-        temporary_results_dir = TemporaryDirectory()
-        with NamedTemporaryFile(
-            mode="w", suffix=".html", dir=temporary_results_dir.name, delete=False, encoding=locale.getpreferredencoding(False)
-        ) as file:
-            file.write(standalone_html)
-
-        return temporary_results_dir, []
+        return self._get_standalone_html(f"portfolio_analytics/{better_analysis_id}")
 
     def create_building(self, bsync_xml, better_portfolio_id=None):
         """Creates BETTER building from bsync_xml
@@ -309,7 +314,7 @@ class BETTERClient:
 
         try:
             response = requests.request("POST", url, headers=headers, data=json.dumps(config), timeout=60)
-        except ConnectionError as e:
+        except requests.RequestException as e:
             message = "BETTER service could not create analytics for this building"
             raise AnalysisPipelineError(message) from e
 
@@ -321,29 +326,7 @@ class BETTERClient:
         :params: analysis id
         :returns: tuple(tempfile.TemporaryDirectory, list[str]), temporary directory containing result files and list of error messages
         """
-        url = f"{self.API_URL}/standalone_html/building_analytics/{analysis_id}/"
-        headers = {
-            "accept": "*/*",
-            "Authorization": self._token,
-        }
-        params = {"unit": "IP"}
-
-        try:
-            response = requests.request("GET", url, headers=headers, params=params, timeout=60)
-            standalone_html = response.text.encode("utf8").decode()
-
-        except ConnectionError as e:
-            message = "BETTER service could not find the analysis"
-            raise AnalysisPipelineError(message) from e
-
-        # save the file from the response
-        temporary_results_dir = TemporaryDirectory()
-        with NamedTemporaryFile(
-            mode="w", suffix=".html", dir=temporary_results_dir.name, delete=False, encoding=locale.getpreferredencoding(False)
-        ) as file:
-            file.write(standalone_html)
-
-        return temporary_results_dir, []
+        return self._get_standalone_html(f"building_analytics/{analysis_id}")
 
     def get_building_analysis(self, better_building_id, better_analysis_id):
         """Get a building analysis
@@ -365,9 +348,8 @@ class BETTERClient:
             if response.status_code != 200:
                 return None, [f"BETTER analysis could not be fetched: Status Code: {response.status_code}"]
             response_json = response.json()
-        except ConnectionError as e:
-            message = f"Failed to connect to BETTER service: {e}"
-            raise AnalysisPipelineError(message) from e
+        except requests.RequestException as e:
+            return None, [f"Failed to get analysis from BETTER service: {e}"]
 
         return response_json, []
 
@@ -387,33 +369,23 @@ class BETTERClient:
         if response.status_code != 201:
             return None, [f"BETTER analysis could not be completed and got the following response: {response.text}"]
 
-        # Make sure the analysis is done. Poll response until key 'generation_result' is 'COMPLETE'
-        url = f"{self.API_URL}/buildings/{building_id}/analytics/"
+        better_analysis_id = response.json()["id"]
 
-        headers = {
-            "accept": "application/json",
-            "Authorization": self._token,
-        }
-
-        def is_ready(res):
-            """
-            :param res: response tuple from get_portfolio_analysis
-            :return: bool
-            """
-            generation_result = res.json()[0]["generation_result"]
-            return generation_result in {"COMPLETE", "FAILED"}
-
+        # Make sure the analysis is done. Poll it until it fails to load or 'generation_result' is final
         try:
-            response = polling.poll(
-                lambda: requests.request("GET", url, headers=headers, timeout=60), check_success=is_ready, timeout=300, step=5
+            results, errors = polling.poll(
+                lambda: self.get_building_analysis(building_id, better_analysis_id),
+                check_success=lambda res: res[1] or res[0]["generation_result"] in {"COMPLETE", "FAILED"},
+                timeout=300,
+                step=5,
             )
-        except TimeoutError:
+        except polling.TimeoutException:
             return None, ["BETTER analysis timed out"]
 
-        if response.json()[0]["generation_result"] == "FAILED":
-            generation_message = response.json()[0]["generation_message"]
-            return None, [f'Building Analysis generation status returned "FAILED": {generation_message}']
+        if errors:
+            return None, errors
 
-        data = response.json()
-        better_analysis_id = data[0]["id"]
+        if results["generation_result"] == "FAILED":
+            return None, [f'Building Analysis generation status returned "FAILED": {results["generation_message"]}']
+
         return better_analysis_id, []
