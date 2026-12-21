@@ -29,7 +29,6 @@ export class BetterConfigComponent implements OnInit, OnDestroy {
       end_date: new FormControl<string>(null, SEEDValidators.afterDate('start_date')),
     }),
     min_model_r_squared: new FormControl(0.6, [Validators.required]),
-    preprocess_meters: new FormControl(false),
     portfolio_analysis: new FormControl(false),
     savings_target: new FormControl<SavingsTarget>(null, [Validators.required]),
     select_meters: new FormControl<SelectMetersType>('all', [Validators.required]),

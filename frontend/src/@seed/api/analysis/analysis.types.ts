@@ -147,7 +147,6 @@ export type BETTERConfig = {
   enable_pvwatts: boolean;
   meter: { start_date: string; end_date: string };
   min_model_r_squared: number;
-  preprocess_meters: boolean;
   portfolio_analysis: boolean;
   savings_target: SavingsTarget;
   select_meters: SelectMetersType;

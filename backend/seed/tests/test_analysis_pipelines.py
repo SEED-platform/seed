@@ -5,8 +5,9 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import json
 import logging
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
+from itertools import pairwise
 from os import path
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -24,7 +25,7 @@ from responses import matchers
 
 from config.settings.common import BASE_DIR, TIME_ZONE
 from seed.analysis_pipelines.better.buildingsync import _build_better_input
-from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _process_results
+from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _prepare_all_properties, _process_results, get_meter_readings
 from seed.analysis_pipelines.bsyncr import PREMISES_ID_NAME, BsyncrPipeline, _build_bsyncr_input, _parse_analysis_property_view_id
 from seed.analysis_pipelines.eeej import _get_data_for_census_tract_fetch, _get_eeej_indicators, _get_location
 from seed.analysis_pipelines.eui import (
@@ -1008,6 +1009,159 @@ class TestBETTERPipeline(TestCase):
         self.assertEqual(2, len(errors))
         self.assertTrue("BETTER analysis requires the property's name." in errors)
         self.assertTrue("BETTER analysis requires the property's city." in errors)
+
+    def _prepare_all_properties_messages(self, **configuration):
+        analysis = self.analysis_property_view.analysis
+        analysis.configuration.update(configuration)
+        analysis.status = Analysis.CREATING
+        analysis.save()
+        BETTERPipeline(analysis.id)._new_progress_data(analysis).save()
+
+        _prepare_all_properties({None: self.analysis_property_view.id}, analysis.id)
+
+        # the property is still analyzed on its electricity meter
+        self.assertEqual(1, analysis.input_files.count())
+        return AnalysisMessage.objects.filter(analysis_property_view=self.analysis_property_view)
+
+    def test_prepare_all_properties_creates_message_for_each_dropped_meter(self):
+        # Setup: gas falls to 11 readings, electricity keeps 12
+        self.meter_nat.meter_readings.order_by("start_time").first().delete()
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertEqual(AnalysisMessage.INFO, messages[0].type)
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 11 monthly readings", messages[0].user_message)
+
+    def test_prepare_all_properties_names_meter_without_readings(self):
+        self.meter_nat.meter_readings.all().delete()
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 0 monthly readings", messages[0].user_message)
+
+    def _set_gas_readings(self, months, reading):
+        self.meter_nat.meter_readings.filter(start_time__month__in=months).update(reading=reading)
+
+    def test_get_meter_readings_sends_zero_months_as_minimum(self):
+        """A heating-only gas meter is kept, with its zero months sent as 0.001 and its low month unchanged"""
+        self._set_gas_readings([6, 7], 0)
+        self._set_gas_readings([8], 0.5)
+
+        selected, dropped, _ = get_meter_readings(self.analysis_property_view.property_id, {})
+
+        self.assertEqual([], dropped)
+        gas = next(m for m in selected if m["meter_type"] == Meter.NATURAL_GAS)
+        self.assertEqual(12, len(gas["readings"]))
+        self.assertEqual([6, 7], [r.start_time.month for r in gas["readings"] if r.reading == 0.001])
+        self.assertEqual(0.5, gas["readings"][7].reading)
+
+        doc, errors = _build_better_input(self.analysis_property_view, selected)
+        self.assertEqual([], errors)
+        values = etree.parse(BytesIO(doc)).xpath("//auc:IntervalReading/text()", namespaces=NAMESPACES)
+        self.assertEqual(24, len(values))
+        self.assertEqual(2, values.count("0.001"))
+
+    def test_get_meter_readings_does_not_count_null_readings(self):
+        self._set_gas_readings([7], None)
+
+        selected, dropped, _ = get_meter_readings(self.analysis_property_view.property_id, {})
+
+        self.assertEqual([Meter.ELECTRICITY_GRID], [m["meter_type"] for m in selected])
+        self.assertEqual([(self.meter_nat, 11)], dropped)
+
+    def _replace_gas_readings(self, boundaries, reading):
+        """Replaces the gas readings with consecutive ones between the boundaries"""
+        self.meter_nat.meter_readings.all().delete()
+        MeterReading.objects.bulk_create(
+            MeterReading(meter=self.meter_nat, start_time=start, end_time=end, reading=reading, source_unit="kBtu", conversion_factor=1.00)
+            for start, end in pairwise(boundaries)
+        )
+
+    def _get_gas_readings(self, **config):
+        selected, _, _ = get_meter_readings(self.analysis_property_view.property_id, config)
+        return next((m["readings"] for m in selected if m["meter_type"] == Meter.NATURAL_GAS), None)
+
+    def test_get_meter_readings_keeps_monthly_bills_as_they_are(self):
+        """BETTER splits bills into calendar months itself"""
+        starts = [datetime(2020, month, 15, tzinfo=UTC) for month in range(1, 13)]
+        self._replace_gas_readings([*starts, datetime(2021, 1, 15, tzinfo=UTC)], 100)
+
+        readings = self._get_gas_readings()
+
+        self.assertEqual(starts, [r.start_time for r in readings])
+        self.assertEqual({100}, {r.reading for r in readings})
+
+    def test_get_meter_readings_converts_daily_readings_to_months(self):
+        # 2020 and the first 10 days of 2021, which are too few to estimate January 2021
+        days = [datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=n) for n in range(366 + 11)]
+        self._replace_gas_readings(days, 10)
+
+        readings = self._get_gas_readings()
+
+        self.assertEqual([datetime(2020, month, 1) for month in range(1, 13)], [r.start_time for r in readings])
+        self.assertAlmostEqual(310, readings[0].reading)
+        self.assertAlmostEqual(290, readings[1].reading)
+
+    def test_get_meter_readings_drops_a_few_daily_readings(self):
+        self._replace_gas_readings([datetime(2020, 1, day, tzinfo=UTC) for day in range(1, 21)], 10)
+
+        self.assertIsNone(self._get_gas_readings())
+
+    def test_get_meter_readings_converts_quarterly_bills_to_months(self):
+        quarters = [datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7, 10)]
+        self._replace_gas_readings([*quarters, datetime(2021, 1, 1, tzinfo=UTC)], 900)
+
+        readings = self._get_gas_readings()
+
+        self.assertEqual(12, len(readings))
+        self.assertAlmostEqual(3600, sum(r.reading for r in readings))
+
+    def test_prepare_all_properties_creates_message_for_estimated_months(self):
+        quarters = [datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7, 10)]
+        self._replace_gas_readings([*quarters, datetime(2021, 1, 1, tzinfo=UTC)], 900)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertEqual(AnalysisMessage.INFO, messages[0].type)
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has bills", messages[0].user_message)
+        self.assertIn("may be less reliable", messages[0].user_message)
+
+    def test_prepare_all_properties_creates_no_message_for_daily_readings(self):
+        self._replace_gas_readings([datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=n) for n in range(366 + 1)], 10)
+
+        self.assertEqual(0, self._prepare_all_properties_messages().count())
+
+    def test_prepare_all_properties_only_reports_dropped_long_bills_as_dropped(self):
+        self._replace_gas_readings([datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7)], 900)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn("Meter not included in analysis", messages[0].user_message)
+
+    def test_get_meter_readings_converts_only_the_selected_cycle(self):
+        days = [datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=n) for n in range(366 + 365 + 1)]
+        self._replace_gas_readings(days, 10)
+        tz_obj = ZoneInfo(TIME_ZONE)
+        cycle = FakeCycleFactory(organization=self.org, user=self.user).get_cycle(
+            start=make_aware(datetime(2020, 1, 1), timezone=tz_obj),
+            end=make_aware(datetime(2020, 12, 31), timezone=tz_obj),
+        )
+
+        readings = self._get_gas_readings(select_meters="select_cycle", cycle_id=cycle.id)
+
+        self.assertEqual([datetime(2020, month, 1) for month in range(1, 13)], [r.start_time for r in readings])
+
+    def test_prepare_all_properties_drops_meter_without_usage(self):
+        self._set_gas_readings(range(1, 13), 0)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn("has no usage in the selected period", messages[0].user_message)
 
     def _process_better_results(self):
         analysis = self.analysis_property_view.analysis

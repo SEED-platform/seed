@@ -33,12 +33,9 @@
     </mat-form-field>
   </div>
 
-  <div class="mt-1 flex gap-4">
-    <mat-checkbox formControlName="preprocess_meters">{{ t('Preprocess Meters') }}</mat-checkbox>
-    @if (viewIds.length > 1) {
-      <mat-checkbox formControlName="portfolio_analysis">{{ t('Portfolio Analysis') }}</mat-checkbox>
-    }
-  </div>
+  @if (viewIds.length > 1) {
+    <mat-checkbox class="mt-1" formControlName="portfolio_analysis">{{ t('Portfolio Analysis') }}</mat-checkbox>
+  }
 
   <mat-button-toggle-group class="border-button-toggle-group mt-2" formControlName="select_meters">
     <mat-button-toggle value="select_cycle">{{ t('Cycle') }}</mat-button-toggle>
