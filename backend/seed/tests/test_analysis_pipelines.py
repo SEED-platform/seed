@@ -24,7 +24,7 @@ from responses import matchers
 
 from config.settings.common import BASE_DIR, TIME_ZONE
 from seed.analysis_pipelines.better.buildingsync import _build_better_input
-from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _prepare_all_properties, _process_results
+from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _prepare_all_properties, _process_results, get_meter_readings
 from seed.analysis_pipelines.bsyncr import PREMISES_ID_NAME, BsyncrPipeline, _build_bsyncr_input, _parse_analysis_property_view_id
 from seed.analysis_pipelines.eeej import _get_data_for_census_tract_fetch, _get_eeej_indicators, _get_location
 from seed.analysis_pipelines.eui import (
@@ -1039,6 +1039,46 @@ class TestBETTERPipeline(TestCase):
 
         self.assertEqual(1, messages.count())
         self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 0 readings", messages[0].user_message)
+
+    def _set_gas_readings(self, months, reading):
+        self.meter_nat.meter_readings.filter(start_time__month__in=months).update(reading=reading)
+
+    def test_get_meter_readings_sends_zero_months_as_minimum(self):
+        """A heating-only gas meter is kept, with its zero months sent as 0.001 and its low month unchanged"""
+        self._set_gas_readings([6, 7], 0)
+        self._set_gas_readings([8], 0.5)
+
+        for preprocess_meters in [False, True]:
+            with self.subTest(preprocess_meters=preprocess_meters):
+                selected, dropped = get_meter_readings(self.analysis_property_view.property_id, preprocess_meters, {})
+
+                self.assertEqual([], dropped)
+                gas = next(m for m in selected if m["meter_type"] == Meter.NATURAL_GAS)
+                self.assertEqual(12, len(gas["readings"]))
+                self.assertEqual([6, 7], [r.start_time.month for r in gas["readings"] if r.reading == 0.001])
+                self.assertTrue(0.001 < gas["readings"][7].reading < 1.0)
+
+                doc, errors = _build_better_input(self.analysis_property_view, selected)
+                self.assertEqual([], errors)
+                values = etree.parse(BytesIO(doc)).xpath("//auc:IntervalReading/text()", namespaces=NAMESPACES)
+                self.assertEqual(24, len(values))
+                self.assertEqual(2, values.count("0.001"))
+
+    def test_get_meter_readings_does_not_count_null_readings(self):
+        self._set_gas_readings([7], None)
+
+        selected, dropped = get_meter_readings(self.analysis_property_view.property_id, False, {})
+
+        self.assertEqual([Meter.ELECTRICITY_GRID], [m["meter_type"] for m in selected])
+        self.assertEqual([(self.meter_nat, 11)], dropped)
+
+    def test_prepare_all_properties_drops_meter_without_usage(self):
+        self._set_gas_readings(range(1, 13), 0)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn("has no usage in the selected period", messages[0].user_message)
 
     def _process_better_results(self):
         analysis = self.analysis_property_view.analysis

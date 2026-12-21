@@ -32,7 +32,7 @@ from seed.analysis_pipelines.pipeline import (
     analysis_pipeline_task,
     task_create_analysis_property_views,
 )
-from seed.analysis_pipelines.utils import calendarize_and_extrapolate_meter_readings, get_json_path
+from seed.analysis_pipelines.utils import SimpleMeterReading, calendarize_and_extrapolate_meter_readings, get_json_path
 from seed.models import Analysis, AnalysisInputFile, AnalysisMessage, AnalysisPropertyView, Column, Cycle, Meter
 from seed.utils.encrypt import decrypt_secret
 
@@ -157,6 +157,20 @@ class BETTERPipeline(AnalysisPipeline):
         ).apply_async()
 
 
+# BETTER treats zeros as missing data and asks for this value instead, see https://better.lbl.gov/docs/faq/
+BETTER_MIN_READING = 0.001
+
+
+def _select_or_drop_meter(meter, readings, selected_meters_and_readings, dropped_meters):
+    """Selects the meter if it has at least 12 readings and any usage, otherwise drops it"""
+    # months without usage are valid, e.g., summers when gas is used only for space heating
+    readings = [SimpleMeterReading(r.start_time, r.end_time, max(r.reading, BETTER_MIN_READING)) for r in readings]
+    if len(readings) >= 12 and any(r.reading > BETTER_MIN_READING for r in readings):
+        selected_meters_and_readings.append({"meter_type": meter.type, "readings": readings})
+    else:
+        dropped_meters.append((meter, len(readings)))
+
+
 def get_meter_readings(property_id, preprocess_meters, config):
     """Returns meters and readings which should meet BETTER's requirements
 
@@ -166,8 +180,8 @@ def get_meter_readings(property_id, preprocess_meters, config):
         meters and readings.
     :param config: dict
     :return: tuple(List[dict], List[tuple]): the selected meters, as dictionaries of the form
-        { 'meter_type': <Meter.type>, 'readings': List[SimpleMeterReading | MeterReading] },
-        and the dropped meters, as (Meter, count of readings of 1.0 or more) tuples
+        { 'meter_type': <Meter.type>, 'readings': List[SimpleMeterReading] },
+        and the dropped meters, as (Meter, count of readings) tuples
     """
     selected_meters_and_readings = []
     dropped_meters = []
@@ -207,37 +221,22 @@ def get_meter_readings(property_id, preprocess_meters, config):
                 dropped_meters.append((meter, 0))
                 continue
             monthly_readings = calendarize_and_extrapolate_meter_readings(meter_readings.all())
-            # filtering on readings >= 1.0 b/c BETTER flails when readings are less than 1 currently
-            monthly_readings = [reading for reading in monthly_readings if reading.reading >= 1.0]
-            if len(monthly_readings) >= 12:
-                selected_meters_and_readings.append({"meter_type": meter.type, "readings": monthly_readings})
-            else:
-                dropped_meters.append((meter, len(monthly_readings)))
+            _select_or_drop_meter(meter, monthly_readings, selected_meters_and_readings, dropped_meters)
     else:
         for meter in meters:
-            # filtering on readings >= 1.0 b/c BETTER flails when readings are less than 1 currently
             readings = []
 
             if config.get("select_meters") in {"date_range", "select_cycle"}:
                 try:
-                    readings = meter.meter_readings.filter(start_time__range=[value1, value2], reading__gte=1.0).order_by("start_time")
+                    readings = meter.meter_readings.filter(start_time__range=[value1, value2], reading__isnull=False).order_by("start_time")
                 except Exception as e:
                     logger.error(f"!!! Error retrieving meter readings: {e}")
                     # continue but analysis will fail
                     continue
             else:
-                readings = meter.meter_readings.filter(reading__gte=1.0).order_by("start_time")
+                readings = meter.meter_readings.filter(reading__isnull=False).order_by("start_time")
 
-            count = readings.count()
-            if count >= 12:
-                selected_meters_and_readings.append(
-                    {
-                        "meter_type": meter.type,
-                        "readings": readings,
-                    }
-                )
-            else:
-                dropped_meters.append((meter, count))
+            _select_or_drop_meter(meter, readings, selected_meters_and_readings, dropped_meters)
     return selected_meters_and_readings, dropped_meters
 
 
@@ -263,14 +262,18 @@ def _prepare_all_properties(self, analysis_view_ids_by_property_view_id, analysi
             analysis_property_view.property_id, analysis.configuration.get("preprocess_meters", False), analysis.configuration
         )
         for meter, count in dropped_meters:
+            reason = (
+                f"has {count} readings in the selected period; BETTER requires at least 12."
+                if count < 12
+                else "has no usage in the selected period."
+            )
             source_id = f", source ID {meter.source_id}" if meter.source_id else ""
             AnalysisMessage.log_and_create(
                 logger=logger,
                 type_=AnalysisMessage.INFO,
                 analysis_id=analysis.id,
                 analysis_property_view_id=analysis_property_view.id,
-                user_message=f"Meter not included in analysis: {meter.get_type_display()} meter (ID {meter.id}{source_id}) has {count} "
-                "readings of 1.0 or more in the selected period; BETTER requires at least 12.",
+                user_message=f"Meter not included in analysis: {meter.get_type_display()} meter (ID {meter.id}{source_id}) {reason}",
                 debug_message="",
             )
 
