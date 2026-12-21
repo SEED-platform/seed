@@ -53,10 +53,6 @@ export class UserComponent implements OnInit, OnDestroy {
     void this._router.navigate(['/profile'])
   }
 
-  goToSettings(): void {
-    void this._router.navigate(['/profile/display'])
-  }
-
   goToAdmin(): void {
     void this._router.navigate(['/profile/admin'])
   }

@@ -52,6 +52,8 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
   orLabels: number[] = []
   excludeLabels: number[] = []
   showLabelPanel = false
+  // Labels whose names the panel cuts short, which show their full names on hover
+  truncatedLabelIds = new Set<number>()
 
   get isAliRoot(): boolean {
     return this.currentUser?.is_ali_root ?? false
@@ -260,6 +262,12 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
 
   getLabelDotColor(color: string): string {
     return LABEL_COLOR_MAP[color] ?? LABEL_COLOR_MAP.gray
+  }
+
+  // Measured when the pointer enters the list, so a name's tooltip is enabled before the pointer reaches it
+  findTruncatedLabels(list: HTMLElement): void {
+    const names = [...list.querySelectorAll<HTMLElement>('[data-label-id]')]
+    this.truncatedLabelIds = new Set(names.filter((name) => name.scrollWidth > name.clientWidth).map((name) => Number(name.dataset.labelId)))
   }
 
   // --- Private ---

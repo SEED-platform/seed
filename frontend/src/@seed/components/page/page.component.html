@@ -4,8 +4,8 @@
     [ngClass]="headerPaddingClass"
     [style.padding-bottom]="tabsPaddingBottom"
   >
-    <div class="min-w-0 flex-1">
-      <div class="flex" [class]="sideNavToggleClass">
+    <div class="min-w-0 flex-1 sm:self-start">
+      <div class="flex items-center" [class]="sideNavToggleClass">
         @if (config.sideNavToggle) {
           <button [attr.aria-label]="t('Toggle navigation')" (click)="toggleDrawer()" mat-icon-button>
             <mat-icon>menu</mat-icon>
@@ -36,10 +36,10 @@
       </div>
 
       <div [ngClass]="{ 'mt-2': breadcrumbs.length > 0 }">
-        <div class="flex">
+        <div class="flex items-center">
           <h2 class="truncate font-bold tracking-tight capitalize" [ngClass]="titleClass">
             @if (config.titleIcon) {
-              <mat-icon class="icon-size-6 text-primary-900 dark:text-primary-300" [svgIcon]="config.titleIcon"></mat-icon>
+              <mat-icon class="icon-size-6 align-[-0.125em] text-primary-900 dark:text-primary-300" [svgIcon]="config.titleIcon"></mat-icon>
             }
             {{ t(config.title) }}
             @if (config.subTitle) {
@@ -49,7 +49,7 @@
           @if (config.switchLink && otherInventoryType) {
             <button class="ml-4 self-center capitalize" (click)="toggleInventoryType(otherInventoryType)" mat-button>
               <mat-icon class="icon-size-4" svgIcon="heroicons-outline:arrows-right-left"></mat-icon>
-              {{ t('Switch to {{type}}', { type: t(otherInventoryType) }) }}
+              <span class="ml-2">{{ t('Switch to {{type}}', { type: t(otherInventoryType) }) }}</span>
             </button>
           }
         </div>
