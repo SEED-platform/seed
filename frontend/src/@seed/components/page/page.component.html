@@ -4,7 +4,7 @@
     [ngClass]="headerPaddingClass"
     [style.padding-bottom]="tabsPaddingBottom"
   >
-    <div class="min-w-0 flex-1 sm:self-start">
+    <div class="min-w-0 flex-1 sm:min-h-9 sm:self-start">
       <div class="flex items-center" [class]="sideNavToggleClass">
         @if (config.sideNavToggle) {
           <button [attr.aria-label]="t('Toggle navigation')" (click)="toggleDrawer()" mat-icon-button>
@@ -43,11 +43,11 @@
             }
             {{ t(config.title) }}
             @if (config.subTitle) {
-              <span class="ml-2 text-2xl font-normal text-secondary">({{ config.subTitle }})</span>
+              <span class="ml-2 text-2xl leading-none font-normal text-secondary">({{ config.subTitle }})</span>
             }
           </h2>
           @if (config.switchLink && otherInventoryType) {
-            <button class="ml-4 self-center capitalize" (click)="toggleInventoryType(otherInventoryType)" mat-button>
+            <button class="-my-1 ml-4 self-center capitalize" (click)="toggleInventoryType(otherInventoryType)" mat-button>
               <mat-icon class="icon-size-4" svgIcon="heroicons-outline:arrows-right-left"></mat-icon>
               <span class="ml-2">{{ t('Switch to {{type}}', { type: t(otherInventoryType) }) }}</span>
             </button>
@@ -56,11 +56,11 @@
       </div>
     </div>
     <!-- Actions -->
-    <div class="flex justify-end" [ngClass]="actionsClass">
+    <div class="flex items-center justify-end" [ngClass]="actionsClass">
       <!-- Page-specific header controls, e.g. a Properties | Tax Lots toggle -->
       <ng-content select="[seedPageHeaderControls]"></ng-content>
       @if (config.action2) {
-        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4">
+        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4 sm:h-9">
           @if (config.action2Icon && !config.action2Text) {
             <button
               [class]="config.action2Classes"
@@ -84,7 +84,7 @@
         </div>
       }
       @if (config.action) {
-        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4">
+        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4 sm:h-9">
           @if (config.actionIcon && !config.actionText) {
             <button
               [class]="config.actionClasses"
