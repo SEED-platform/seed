@@ -1,0 +1,64 @@
+<ng-container *transloco="let t">
+  <!-- header -->
+  <div class="mt-4 ml-4 flex gap-4" mat-dialog-title>
+    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:pen-to-square"></mat-icon>
+    <div class="text-2xl leading-6 font-medium">
+      @if (data.mode === 'create') {
+        {{ t('Create Group') }}
+      }
+      @if (data.mode === 'edit') {
+        {{ t('Rename Group?') }}
+      }
+    </div>
+  </div>
+  <mat-divider></mat-divider>
+
+  <!-- CONTENT -->
+  <div class="m-4">
+    <form class="flex flex-col gap-4" [formGroup]="form">
+      <!-- Name -->
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Group Name') }}</mat-label>
+        <input [placeholder]="t('Group Name')" matInput formControlName="name" />
+        @if (form.controls.name?.hasError('valueExists')) {
+          <mat-error>{{ t('This name already exists.') }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (data.mode === 'create') {
+        <!-- Access Level Info -->
+        <mat-form-field>
+          <mat-label>{{ t('Access Level') }}</mat-label>
+          <mat-select formControlName="access_level">
+            @for (level of accessLevelNames; track level) {
+              <mat-option [value]="level">{{ level }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>{{ t('Access Level Instance') }}</mat-label>
+          <mat-select formControlName="access_level_instance">
+            @for (ali of accessLevelInstances; track ali.id) {
+              <mat-option [value]="ali.id">{{ ali.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+    </form>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="flex justify-end">
+    <mat-dialog-actions>
+      @if (data.mode === 'create') {
+        <button [disabled]="form.invalid" (click)="onCreate()" color="primary" mat-raised-button>{{ t('Create') }}</button>
+      } @else if (data.mode === 'edit') {
+        <button [disabled]="form.invalid" (click)="onEdit()" color="primary" mat-raised-button>{{ t('Rename') }}</button>
+      }
+    </mat-dialog-actions>
+    <mat-dialog-actions>
+      <button (click)="dismiss()" mat-stroked-button>{{ t('Dismiss') }}</button>
+    </mat-dialog-actions>
+  </div>
+</ng-container>

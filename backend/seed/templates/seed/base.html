@@ -1,0 +1,89 @@
+{% load compress %}
+{% load i18n %}
+<!doctype html>
+<html>
+<!-- SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors. See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md. -->
+<head>
+  <title>{% block title %}{% trans "SEED Platform™" %}{% endblock title %}</title>
+  <meta charset="utf-8"/>
+  <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <link rel="shortcut icon" href="{{ STATIC_URL }}seed/images/favicon.ico"/>
+
+  {% block css %}
+    {% compress css inline %}
+      <style>
+        [ng\:cloak],
+        [ng-cloak],
+        [data-ng-cloak],
+        [x-ng-cloak],
+        .ng-cloak,
+        .x-ng-cloak {
+          display: none !important;
+        }
+      </style>
+    {% endcompress %}
+    {% compress css file vendors %}
+      {% include "seed/_fonts.html" %}
+      <link href="{{ STATIC_URL }}node_modules/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" type="text/css"/>
+      <link href="{{ STATIC_URL }}node_modules/jquery-ui-dist/jquery-ui.min.css" rel="stylesheet" type="text/css"/>
+      <link href="{{ STATIC_URL }}node_modules/angular-ui-grid/ui-grid.min.css" rel="stylesheet" type="text/css"/>
+      <link href="{{ STATIC_URL }}node_modules/ng-tags-input/build/ng-tags-input.min.css" rel="stylesheet"
+            type="text/css"/>
+      <link href="{{ STATIC_URL }}node_modules/ng-tags-input/build/ng-tags-input.bootstrap.min.css" rel="stylesheet"
+            type="text/css"/>
+      <link href="{{ STATIC_URL }}node_modules/angular-xeditable/dist/css/xeditable.min.css" rel="stylesheet"
+            type="text/css"/>
+      <link href="{{ STATIC_URL }}node_modules/angular-ui-notification/dist/angular-ui-notification.min.css"
+            rel="stylesheet" type="text/css"/>
+      <link href="{{ STATIC_URL }}node_modules/angular-dragula/dist/dragula.min.css" rel="stylesheet" type="text/css"/>
+      <link href="{{ STATIC_URL }}node_modules/ol/ol.css" rel="stylesheet" type="text/css"/>
+    {% endcompress %}
+    {% compress css file seed %}
+      <link href="{{ STATIC_URL }}seed/scss/style.scss" rel="stylesheet" type="text/x-scss"/>
+    {% endcompress %}
+  {% endblock %}
+
+  {% block js %}
+    {% compress js file vendors %}
+      {% include "seed/_vendor_scripts.html" %}
+    {% endcompress %}
+
+    {{ deployment|json_script:"seed-deployment" }}
+    <script>
+      const username = "{{ username|escapejs }}";
+      const firstName = "{{ request.user.first_name|escapejs }}";
+      const lastName = "{{ request.user.last_name|escapejs }}";
+      const email = "{{ request.user.email|escapejs }}";
+
+      window.SEED = {
+        deployment: JSON.parse(document.getElementById('seed-deployment').textContent),
+        username: username || `${firstName} ${lastName}`.trim() || email,
+        initial_org_id: '{{ initial_org_id }}',
+        initial_org_user_role: '{{ initial_org_user_role }}',
+        initial_org_name: '{{ initial_org_name|escapejs }}',
+        access_level_instance_id: '{{ access_level_instance_id }}',
+        access_level_instance_name: '{{ access_level_instance_name|escapejs }}',
+        is_ali_root: {{ is_ali_root|yesno:"true,false" }},
+        is_ali_leaf: {{ is_ali_leaf|yesno:"true,false" }},
+        csrf_token: '{{ csrf_token }}',
+        debug: {{ debug|yesno:"true,false" }}
+      };
+    </script>
+    {% include "seed/_js_urls.html" %}
+
+    {% compress js file seed %}
+      {% include "seed/_scripts.html" %}
+    {% endcompress %}
+  {% endblock js %}
+</head>
+
+{% block body %}
+  <body class="fa-width-auto">
+  <div class="app" ng-app="SEED" ng-strict-di>
+    {% block content %}
+    {% endblock %}
+  </div>
+  </body>
+  </html>
+{% endblock %}

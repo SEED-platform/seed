@@ -1,0 +1,133 @@
+<div class="flex min-w-0 flex-auto flex-col" *transloco="let t">
+  <div
+    class="flex flex-none flex-col border-b bg-card px-6 sm:flex-row sm:items-center sm:justify-between sm:px-10 dark:bg-transparent"
+    [ngClass]="headerPaddingClass"
+    [style.padding-bottom]="tabsPaddingBottom"
+  >
+    <div class="min-w-0 flex-1 sm:self-start">
+      <div class="flex items-center" [class]="sideNavToggleClass">
+        @if (config.sideNavToggle) {
+          <button [attr.aria-label]="t('Toggle navigation')" (click)="toggleDrawer()" mat-icon-button>
+            <mat-icon>menu</mat-icon>
+          </button>
+        }
+        @if (breadcrumbs.length > 0) {
+          <nav [attr.aria-label]="t('Breadcrumb')">
+            <ol class="flex flex-wrap items-center gap-x-1 font-medium">
+              @for (crumb of breadcrumbs; track $index) {
+                <li class="flex items-center gap-x-1 whitespace-nowrap">
+                  @if (!$first) {
+                    <mat-icon class="icon-size-3 text-secondary" aria-hidden="true" svgIcon="fa-solid:chevron-right"></mat-icon>
+                  }
+                  @if (crumb.link) {
+                    <a
+                      class="rounded-xs text-primary hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid dark:text-primary-400 dark:focus-visible:outline-primary-400"
+                      [routerLink]="crumb.link"
+                      >{{ crumb.translate === false ? crumb.label : t(crumb.label) }}</a
+                    >
+                  } @else {
+                    <span class="text-secondary">{{ crumb.translate === false ? crumb.label : t(crumb.label) }}</span>
+                  }
+                </li>
+              }
+            </ol>
+          </nav>
+        }
+      </div>
+
+      <div [ngClass]="{ 'mt-2': breadcrumbs.length > 0 }">
+        <div class="flex items-center">
+          <h2 class="truncate font-bold tracking-tight capitalize" [ngClass]="titleClass">
+            @if (config.titleIcon) {
+              <mat-icon class="icon-size-6 align-[-0.125em] text-primary-900 dark:text-primary-300" [svgIcon]="config.titleIcon"></mat-icon>
+            }
+            {{ t(config.title) }}
+            @if (config.subTitle) {
+              <span class="ml-2 text-2xl font-normal text-secondary">({{ config.subTitle }})</span>
+            }
+          </h2>
+          @if (config.switchLink && otherInventoryType) {
+            <button class="ml-4 self-center capitalize" (click)="toggleInventoryType(otherInventoryType)" mat-button>
+              <mat-icon class="icon-size-4" svgIcon="heroicons-outline:arrows-right-left"></mat-icon>
+              <span class="ml-2">{{ t('Switch to {{type}}', { type: t(otherInventoryType) }) }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+    <!-- Actions -->
+    <div class="flex justify-end" [ngClass]="actionsClass">
+      <!-- Page-specific header controls, e.g. a Properties | Tax Lots toggle -->
+      <ng-content select="[seedPageHeaderControls]"></ng-content>
+      @if (config.action2) {
+        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4">
+          @if (config.action2Icon && !config.action2Text) {
+            <button
+              [class]="config.action2Classes"
+              [attr.aria-label]="config.action2Label ? t(config.action2Label) : null"
+              [matTooltip]="config.action2Label ? t(config.action2Label) : ''"
+              (click)="config.action2()"
+              mat-icon-button
+            >
+              <mat-icon [svgIcon]="config.action2Icon"></mat-icon>
+            </button>
+          } @else {
+            <button [class]="config.action2Classes" (click)="config.action2()" mat-flat-button color="primary">
+              @if (config.action2Icon) {
+                <mat-icon class="icon-size-4" [svgIcon]="config.action2Icon"></mat-icon>
+              }
+              @if (config.action2Text) {
+                <span [class.ml-2]="config.action2Icon">{{ t(config.action2Text) }}</span>
+              }
+            </button>
+          }
+        </div>
+      }
+      @if (config.action) {
+        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4">
+          @if (config.actionIcon && !config.actionText) {
+            <button
+              [class]="config.actionClasses"
+              [attr.aria-label]="config.actionLabel ? t(config.actionLabel) : null"
+              [attr.aria-expanded]="config.actionExpanded ?? null"
+              [matTooltip]="config.actionLabel ? t(config.actionLabel) : ''"
+              (click)="config.action()"
+              mat-icon-button
+            >
+              <mat-icon [svgIcon]="config.actionIcon"></mat-icon>
+            </button>
+          } @else {
+            <button [class]="config.actionClasses" (click)="config.action()" mat-flat-button color="primary">
+              @if (config.actionIcon) {
+                <mat-icon class="icon-size-4" [svgIcon]="config.actionIcon"></mat-icon>
+              }
+              @if (config.actionText) {
+                <span [class.ml-2]="config.actionIcon">{{ t(config.actionText) }}</span>
+              }
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+  @if (config.tabs && !config.switchLink) {
+    <div class="bg-card">
+      <div class="flex w-full max-w-(--breakpoint-xl) flex-col px-6 sm:px-8">
+        <!-- Tabs -->
+        <seed-page-inventory-tab
+          [config]="{ tabs: config.tabs, action: toggleInventoryType.bind(this), dense: dense }"
+        ></seed-page-inventory-tab>
+      </div>
+    </div>
+  }
+
+  <!-- Loading or content -->
+  <div class="relative flex min-h-0 flex-auto flex-col">
+    @if (loading()) {
+      <div class="absolute inset-0 animate-pulse bg-gray-300 dark:bg-gray-700"></div>
+    }
+    <div class="flex min-h-0 flex-auto flex-col" [class.opacity-0]="loading()" [class.pointer-events-none]="loading()">
+      <ng-content></ng-content>
+    </div>
+  </div>
+</div>

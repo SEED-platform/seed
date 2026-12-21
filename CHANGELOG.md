@@ -1,3 +1,121 @@
+# SEED Version 3.5.1
+
+<!-- Release notes generated using configuration in .github/release.yml at develop -->
+
+## What's Changed
+### New Features 🎉
+* Make the new UI the default, with a way back to the legacy UI by @axelstudios in https://github.com/SEED-platform/seed/pull/5484
+
+
+**Full Changelog**: https://github.com/SEED-platform/seed/compare/v3.5.0...v3.5.1
+
+# SEED Version 3.5.0
+
+<!-- Release notes generated using configuration in .github/release.yml at develop -->
+
+## What's Changed
+### New Features 🎉
+* Add customized deployment-level branding and integration controls by @kflemin in https://github.com/SEED-platform/seed/pull/5333
+### Improvements 📈
+* Scenarios measures updates by @kflemin in https://github.com/SEED-platform/seed/pull/5332
+* AT reports by @kflemin in https://github.com/SEED-platform/seed/pull/5334
+* Multiple fixes by @axelstudios in https://github.com/SEED-platform/seed/pull/5345
+* Replace `mypy` with `ty` for type checking by @axelstudios in https://github.com/SEED-platform/seed/pull/5350
+* Ruff and tooling improvements by @axelstudios in https://github.com/SEED-platform/seed/pull/5351
+* Add new UI button by @axelstudios in https://github.com/SEED-platform/seed/pull/5356
+* Add Better Salesforce Error Handling by @kflemin in https://github.com/SEED-platform/seed/pull/5359
+* Pandas v3, cleanup by @axelstudios in https://github.com/SEED-platform/seed/pull/5362
+* Performance enhancements for portfolio summary page by @kflemin in https://github.com/SEED-platform/seed/pull/5364
+* Expanded and split `AGENTS.md` by @axelstudios in https://github.com/SEED-platform/seed/pull/5373
+* Fix meter reading primary key bug, convert sensor readings to a hypertable by @axelstudios in https://github.com/SEED-platform/seed/pull/5374
+* drf-spectacular migration and API bug fixes by @axelstudios in https://github.com/SEED-platform/seed/pull/5380
+* Configurable OTP token expiration by @axelstudios in https://github.com/SEED-platform/seed/pull/5396
+* Allow superusers to access any organization by @axelstudios in https://github.com/SEED-platform/seed/pull/5409
+* Encrypt secrets by @axelstudios in https://github.com/SEED-platform/seed/pull/5412
+* Tailwind v4 migration by @axelstudios in https://github.com/SEED-platform/seed/pull/5421
+* Ty v1 by @axelstudios in https://github.com/SEED-platform/seed/pull/5432
+* Round of UI updates by @kflemin in https://github.com/SEED-platform/seed/pull/5435
+* Improve accessibility and loading states; port Audit Template import by @kflemin in https://github.com/SEED-platform/seed/pull/5438
+* Accessibility, Salesforce action, and property detail profile fixes by @kflemin in https://github.com/SEED-platform/seed/pull/5453
+* Derived-column header icon and clearer column settings saving by @kflemin in https://github.com/SEED-platform/seed/pull/5456
+* Sort the inventory list by its merged, meters, notes, and groups columns by @nllong in https://github.com/SEED-platform/seed/pull/5474
+* Translate remaining new UI and Django strings, fix translations and accessibility gaps by @axelstudios in https://github.com/SEED-platform/seed/pull/5480
+* Remember hidden access levels, and fix inventory list settings, pins, and org switching by @nllong in https://github.com/SEED-platform/seed/pull/5473
+* Show the timeline's empty state in an inlay box and fix its loading issues by @nllong in https://github.com/SEED-platform/seed/pull/5471
+* Save each user's light/dark/auto color scheme globally by @axelstudios in https://github.com/SEED-platform/seed/pull/5481
+* Fix organization deletion and add it to the new UI by @axelstudios in https://github.com/SEED-platform/seed/pull/5488
+### Maintenance 🧹
+* Harden vendored deps, and drop bundled npm, and update depends by @kflemin in https://github.com/SEED-platform/seed/pull/5329
+* Remove flippers by @axelstudios in https://github.com/SEED-platform/seed/pull/5363
+* Update dependencies and fix vcrpy test by @axelstudios in https://github.com/SEED-platform/seed/pull/5371
+* Support VS Code debugging in Docker dev environment by @anchapin in https://github.com/SEED-platform/seed/pull/5344
+* Ignore local AI-agent tooling directories by @anchapin in https://github.com/SEED-platform/seed/pull/5375
+* Bump fast-uri from 3.1.8 to 3.1.9 by @dependabot[bot] in https://github.com/SEED-platform/seed/pull/5381
+* Remove deprecated syncdb usage by @axelstudios in https://github.com/SEED-platform/seed/pull/5384
+* Remove non-functional middleware `APIBypassCSRFMiddleware` by @axelstudios in https://github.com/SEED-platform/seed/pull/5387
+* Monorepo by @axelstudios in https://github.com/SEED-platform/seed/pull/5417
+* Shard CI tests by @axelstudios in https://github.com/SEED-platform/seed/pull/5420
+* build: require nginx >= 1.30.7 (CVE-2026-123633, CVE-2026-123007) by @dhaley in https://github.com/SEED-platform/seed/pull/5422
+* Sentry updates by @axelstudios in https://github.com/SEED-platform/seed/pull/5429
+* Small agent cleanup by @kflemin in https://github.com/SEED-platform/seed/pull/5433
+* Make the Uniformat serializer's code lookup lazy by @axelstudios in https://github.com/SEED-platform/seed/pull/5439
+* Move Django translations to a `django` Lokalise branch by @axelstudios in https://github.com/SEED-platform/seed/pull/5441
+* Run Portfolio Manager tests only with both credentials by @axelstudios in https://github.com/SEED-platform/seed/pull/5443
+* Ignore rejected Host headers in Sentry by @axelstudios in https://github.com/SEED-platform/seed/pull/5444
+* Read `.xls` and `.xlsx` files with pandas, and drop the `xlrd` 1.2 pin by @axelstudios in https://github.com/SEED-platform/seed/pull/5447
+* Upgrade pandas to v3.1.x by @axelstudios in https://github.com/SEED-platform/seed/pull/5450
+* Consolidate wiki documentation with existing documentation and update by @nllong in https://github.com/SEED-platform/seed/pull/5461
+* Upgrade ESLint to v10 by @axelstudios in https://github.com/SEED-platform/seed/pull/5477
+* Move Angular unit tests from Karma/Jasmine to Vitest by @axelstudios in https://github.com/SEED-platform/seed/pull/5479
+* Add makefile to launch resources easier by @nllong in https://github.com/SEED-platform/seed/pull/5462
+* Update Python, npm, and chart dependencies by @axelstudios in https://github.com/SEED-platform/seed/pull/5485
+* Upgrade AG Grid to v37 by @axelstudios in https://github.com/SEED-platform/seed/pull/5486
+### Bug Fixes 🐛
+* Prevent canonical and extra_data columns from having the same name by @axelstudios in https://github.com/SEED-platform/seed/pull/5347
+* Fix CSP headers for Django html response and OSM tile requests by @axelstudios in https://github.com/SEED-platform/seed/pull/5355
+* Return 400 instead of 500 for invalid filter_by_cycle params by @anchapin in https://github.com/SEED-platform/seed/pull/5365
+* Restrict /ng-app/ static file serving to the ng-app static directory by @anchapin in https://github.com/SEED-platform/seed/pull/5379
+* Remove `is` operator usage by @axelstudios in https://github.com/SEED-platform/seed/pull/5385
+* Fix derived column decimal handling by @axelstudios in https://github.com/SEED-platform/seed/pull/5391
+* Fix `finish_mapping` background task edge case by @axelstudios in https://github.com/SEED-platform/seed/pull/5386
+* Skip importing empty strings by @axelstudios in https://github.com/SEED-platform/seed/pull/5389
+* Add error handling to inventory summary progress by @axelstudios in https://github.com/SEED-platform/seed/pull/5388
+* Order the bar charts Year Ending oldest to newest by @axelstudios in https://github.com/SEED-platform/seed/pull/5392
+* Fix filtering non-string data types by @axelstudios in https://github.com/SEED-platform/seed/pull/5390
+* Fixed BETTER data types by @axelstudios in https://github.com/SEED-platform/seed/pull/5393
+* Mapping fixes by @axelstudios in https://github.com/SEED-platform/seed/pull/5394
+* Prevent duplicate ALI sibling names by @axelstudios in https://github.com/SEED-platform/seed/pull/5395
+* Improve interval dropdown width by @axelstudios in https://github.com/SEED-platform/seed/pull/5397
+* Sort all columns in the Default Display Fields list by @axelstudios in https://github.com/SEED-platform/seed/pull/5398
+* Fixed state abbreviation handling for BuildingSync by @axelstudios in https://github.com/SEED-platform/seed/pull/5399
+* Handle floating point rounding errors in derived column calculations by @axelstudios in https://github.com/SEED-platform/seed/pull/5400
+* Improve display name column width by @axelstudios in https://github.com/SEED-platform/seed/pull/5402
+* Disallow geometry columns from being matching criteria by @axelstudios in https://github.com/SEED-platform/seed/pull/5401
+* Report an error when attempting to create a circular derived column by @axelstudios in https://github.com/SEED-platform/seed/pull/5403
+* Handle mapquest api key errors by @axelstudios in https://github.com/SEED-platform/seed/pull/5404
+* Keep users logged in after a password change by @axelstudios in https://github.com/SEED-platform/seed/pull/5405
+* Prevent invalid org names by @axelstudios in https://github.com/SEED-platform/seed/pull/5406
+* Install celery[redis] so the Docker image includes packaging for kombu's Redis transport by @anchapin in https://github.com/SEED-platform/seed/pull/5408
+* Fix remaining access-level gaps by @axelstudios in https://github.com/SEED-platform/seed/pull/5414
+* Prevent latitude/longitude rounding by @axelstudios in https://github.com/SEED-platform/seed/pull/5415
+* Accessibility improvements by @axelstudios in https://github.com/SEED-platform/seed/pull/5419
+* Fix grid filter Sentry errors and backend inventory grid filtering only by @axelstudios in https://github.com/SEED-platform/seed/pull/5424
+* Remove `cross-spawn` 6.x by @axelstudios in https://github.com/SEED-platform/seed/pull/5431
+* Security fixes by @axelstudios in https://github.com/SEED-platform/seed/pull/5442
+* Email templates only fill `{{ field }}` placeholders by @axelstudios in https://github.com/SEED-platform/seed/pull/5445
+* Reject XML DTDs before parsing, and limit zip uploads by @axelstudios in https://github.com/SEED-platform/seed/pull/5446
+* Find the new Portfolio Manager meter download notice in accounts with over 100 notifications by @anchapin in https://github.com/SEED-platform/seed/pull/5425
+* Check Portfolio Manager meter downloads and retry when another request replaced them by @axelstudios in https://github.com/SEED-platform/seed/pull/5452
+* Fix unit-based fields (area, EUI, GHG emissions, and water use) edits with comma-grouped numbers saving as blank by @kflemin in https://github.com/SEED-platform/seed/pull/5454
+* Fix merge protection changes failing on the legacy Column Settings page by @axelstudios in https://github.com/SEED-platform/seed/pull/5455
+* Show every applied label on the property detail, group its actions like the inventory list, and fix the Labels column collapse by @nllong in https://github.com/SEED-platform/seed/pull/5468
+* Fix 2FA with backup tokens, Data Terms keyboard access, and stale builds in the new UI by @axelstudios in https://github.com/SEED-platform/seed/pull/5482
+* Fix swapped EEEJ coordinates and remove the dead EJScreen link by @axelstudios in https://github.com/SEED-platform/seed/pull/5483
+* Fix stale data and lockouts when signing in to the new UI by @axelstudios in https://github.com/SEED-platform/seed/pull/5490
+
+
+**Full Changelog**: https://github.com/SEED-platform/seed/compare/v3.4.1...v3.5.0
+
 # SEED Version 3.4.1
 
 <!-- Release notes generated using configuration in .github/release.yml at develop -->

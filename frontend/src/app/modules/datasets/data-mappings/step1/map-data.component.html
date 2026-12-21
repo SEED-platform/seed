@@ -1,0 +1,102 @@
+<ng-container *transloco="let t">
+  <div class="flex flex-row gap-4">
+    <!-- CYCLE -->
+
+    <div class="border-bottom my-auto flex gap-4 rounded-lg">
+      <div class="text font-bold text-secondary">{{ t('Cycle:') }}</div>
+      <div class="">{{ cycle?.name }}</div>
+    </div>
+    <div class="vertical-divider"></div>
+
+    <!-- PROFILE -->
+    <div class="flex gap-4">
+      <div class="text my-auto font-bold text-secondary" id="map-data-column-profile-label">{{ t('Column Profile:') }}</div>
+      <mat-select
+        class="h-10 w-60 rounded-sm border border-gray-500 p-3 text-sm"
+        [(value)]="profile"
+        [placeholder]="t('No Profile Selected')"
+        aria-labelledby="map-data-column-profile-label"
+      >
+        <mat-option [value]="null"></mat-option>
+        @for (profile of columnMappingProfiles; track profile.id) {
+          <mat-option [value]="profile">{{ profile.name }}</mat-option>
+        }
+      </mat-select>
+      <!-- Profile Controls -->
+      <button
+        [attr.aria-label]="t('Apply Profile')"
+        [disabled]="!profile"
+        [matTooltip]="t('Apply Profile')"
+        (click)="applyProfile()"
+        mat-icon-button
+      >
+        <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:check"></mat-icon>
+      </button>
+      <button
+        [attr.aria-label]="t('Save Profile')"
+        [disabled]="!profile"
+        [matTooltip]="t('Save Profile')"
+        (click)="saveProfile()"
+        mat-icon-button
+      >
+        <mat-icon class="scale-75 fill-green-700" svgIcon="fa-solid:floppy-disk"></mat-icon>
+      </button>
+      <button [attr.aria-label]="t('Create Profile')" [matTooltip]="t('Create Profile')" (click)="createProfile()" mat-icon-button>
+        <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
+      </button>
+    </div>
+  </div>
+
+  <!-- GRID CONTROLS -->
+  <mat-divider class="my-4"></mat-divider>
+  <div class="flex gap-2">
+    <!-- <button mat-stroked-button>Toggle Omitted</button> -->
+    <mat-button-toggle-group
+      class="border-button-toggle-group"
+      [(ngModel)]="defaultInventoryType"
+      (change)="setAllInventoryType($event.value)"
+      name="inventoryType"
+      appearance="standard"
+    >
+      <mat-button-toggle value="Property">{{ t('Properties') }}</mat-button-toggle>
+      <mat-button-toggle value="Tax Lot">{{ t('Tax Lots') }}</mat-button-toggle>
+    </mat-button-toggle-group>
+    <button [disabled]="!rowData.length" (click)="copyHeadersToSeed()" mat-stroked-button>
+      {{ t('Copy Data File Headers directly to SEED headers') }}
+    </button>
+  </div>
+
+  <!-- GRID HEADER -->
+  <mat-divider class="my-5"></mat-divider>
+  <div class="flex items-center justify-between">
+    <div class="mx-3 my-2 flex gap-4">
+      <div class="h-5 w-10 rounded-sm border bg-primary/25"></div>
+      <div class="text-secondary italic">{{ t('Editable Cell') }}</div>
+    </div>
+
+    <!-- errors -->
+    <div>
+      @if (errorMessages.length) {
+        <seed-alert class="mb-4" type="error" showIcon="false">
+          <ul class="pl-4">
+            @for (error of errorMessages; track $index) {
+              <li class="list-disc">{{ error }}</li>
+            }
+          </ul>
+        </seed-alert>
+      }
+    </div>
+
+    <button class="mb-2" [disabled]="!dataValid" (click)="mapData()" mat-raised-button color="primary">{{ t('Map Data') }}</button>
+  </div>
+
+  <ag-grid-angular
+    [rowData]="rowData"
+    [columnDefs]="columnDefs"
+    [gridOptions]="gridOptions"
+    [theme]="gridTheme$ | async"
+    [style.height.px]="gridHeight"
+    (gridReady)="onGridReady($event)"
+  >
+  </ag-grid-angular>
+</ng-container>

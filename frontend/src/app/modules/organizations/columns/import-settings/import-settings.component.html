@@ -1,0 +1,157 @@
+<seed-page-table-container *transloco="let t" [flushTop]="true">
+  <div class="flex flex-col gap-8">
+    <div class="flex flex-col">
+      <div class="text-xl font-bold">{{ t('Exclude Columns From Uniqueness') }}</div>
+      <div class="prose max-w-none">
+        {{
+          t(
+            'Adding a field here will remove the field from the hash that uniquely represents each record. Incoming data will not be imported into SEED if the only fields changed are marked as excluded from the uniqueness calculations. The incoming data will instead be calculated to be a duplicate of the existing data and will therefore be ignored.'
+          )
+        }}
+      </div>
+      <ul>
+        @for (c of excludedColumns; track c.id) {
+          <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
+            <div class="flex self-center">{{ c.display_name }}</div>
+            <div class="ml-auto flex justify-self-end">
+              <button
+                [attr.aria-label]="t('Remove {{columnName}}', { columnName: c.display_name })"
+                [matTooltip]="t('Remove column')"
+                [disabled]="isSaving"
+                (click)="removeExcluded(c)"
+                mat-icon-button
+              >
+                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+      @if (columns && availableExcludedColumns) {
+        <form
+          class="flex w-1/2 flex-col"
+          #excludeFormDirective="ngForm"
+          [formGroup]="addExcludeForm"
+          (ngSubmit)="addExcluded(excludeFormDirective)"
+        >
+          <mat-form-field>
+            <mat-label>{{ t('Add Column') }}</mat-label>
+            <mat-select formControlName="column">
+              @for (c of availableExcludedColumns(); track c.id) {
+                <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <div>
+            <button [disabled]="isSaving || addExcludeForm.invalid || addExcludeForm.pending" mat-stroked-button>
+              <span class="">{{ t('Exclude Column') }}</span>
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+
+    <div class="flex flex-col">
+      <div class="text-xl font-bold">{{ t('Recognize Empty') }}</div>
+      <div class="prose max-w-none">
+        {{
+          t(
+            'Adding a column here will affect how empty or blank values are treated during merges. Specifically, empty values will be able to replace non-empty values per the "Merge Protection" setting.'
+          )
+        }}
+      </div>
+      <ul>
+        @for (c of emptyColumns; track c.id) {
+          <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
+            <div class="flex self-center">{{ c.display_name }}</div>
+            <div class="ml-auto flex justify-self-end">
+              <button
+                [attr.aria-label]="t('Remove {{columnName}}', { columnName: c.display_name })"
+                [matTooltip]="t('Remove column')"
+                [disabled]="isSaving"
+                (click)="removeEmpty(c)"
+                mat-icon-button
+              >
+                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+      @if (columns && availableEmptyColumns) {
+        <form class="flex w-1/2 flex-col" #emptyFormDirective="ngForm" [formGroup]="addEmptyForm" (ngSubmit)="addEmpty(emptyFormDirective)">
+          <mat-form-field>
+            <mat-label>{{ t('Add Column') }}</mat-label>
+            <mat-select formControlName="column">
+              @for (c of availableEmptyColumns(); track c.id) {
+                <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <div>
+            <button [disabled]="isSaving || addEmptyForm.invalid || addEmptyForm.pending" mat-stroked-button>
+              <span class="">{{ t('Recognize Column as Empty') }}</span>
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+
+    <div class="flex flex-col">
+      <div class="text-xl font-bold">{{ t('Merge Protection') }}</div>
+      <div class="prose max-w-none">{{ t('MERGE_PROTECTION_EXPLANATION') }}</div>
+      <ul>
+        @for (c of mergeProtectedColumns; track c.id) {
+          <li class="space-between align-items-center my-4 flex w-1/2 flex-row border-b-2 py-2">
+            <div class="flex self-center">{{ c.display_name }}</div>
+            <div class="ml-auto flex justify-self-end">
+              <button
+                [attr.aria-label]="t('Remove {{columnName}}', { columnName: c.display_name })"
+                [matTooltip]="t('Remove column')"
+                [disabled]="isSaving"
+                (click)="removeMergeProtected(c)"
+                mat-icon-button
+              >
+                <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+      @if (columns && removeMergeProtected) {
+        <form
+          class="flex w-1/2 flex-col"
+          #mergeFormDirective="ngForm"
+          [formGroup]="addMergeProtectedForm"
+          (ngSubmit)="addMerge(mergeFormDirective)"
+        >
+          <mat-form-field>
+            <mat-label>{{ t('Add Column') }}</mat-label>
+            <mat-select formControlName="column">
+              @for (c of availableMergeProtectionColumns(); track c.id) {
+                <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <div>
+            <button [disabled]="isSaving || addMergeProtectedForm.invalid || addMergeProtectedForm.pending" mat-stroked-button>
+              <span class="">{{ t('Add Merge Protection') }}</span>
+            </button>
+          </div>
+        </form>
+      }
+    </div>
+  </div>
+
+  <div class="mt-6 flex items-center gap-2">
+    <button [disabled]="isSaving" (click)="save()" mat-flat-button color="primary">
+      {{ isSaving ? t('Saving…') : t('Save Changes') }}
+    </button>
+    <button [disabled]="isSaving" (click)="cancel()" mat-stroked-button>
+      {{ t('Cancel') }}
+    </button>
+    @if (isSaving) {
+      <mat-progress-spinner [diameter]="24" mode="indeterminate" aria-hidden="true"></mat-progress-spinner>
+    }
+  </div>
+</seed-page-table-container>

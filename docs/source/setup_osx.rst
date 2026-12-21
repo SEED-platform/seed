@@ -6,11 +6,15 @@ Docker containers for PostgreSQL/PostGIS/TimescaleDB and Redis.
 
 SEED currently uses:
 
-* Python 3.14 in ``.python-version``; ``pyproject.toml`` requires Python 3.12 or newer.
+* Python 3.14 in ``backend/.python-version``; ``backend/pyproject.toml`` requires Python 3.12 or newer.
 * ``uv`` for Python installation and dependency management.
 * Docker Compose services for PostgreSQL/PostGIS/TimescaleDB and Redis.
-* Node 24 and pnpm 11 for JavaScript dependencies.
-* A separate Angular UI checked out as the ``ng_seed/seed-angular`` git submodule.
+* Node 24.15 or newer 24.x, or Node 26 and newer (Node 25 is not supported), and pnpm 12 for JavaScript dependencies.
+* The GDAL and GEOS native libraries, which GeoDjango loads when Django starts.
+
+The Django project (including the legacy AngularJS UI) lives in ``backend/`` and
+the Angular UI in ``frontend/``. Run Django, ``uv``, and backend ``pnpm``
+commands from ``backend/``, and Docker Compose commands from the repository root.
 
 Quick Installation Instructions
 -------------------------------
@@ -20,32 +24,51 @@ PostGIS, TimescaleDB, and Redis should run in Docker, not through Homebrew.
 
 .. code-block:: bash
 
-    brew install graphviz uv node@24
+    brew install graphviz uv node@24 gdal geos
+    export PATH="$(brew --prefix node@24)/bin:$PATH"
     corepack enable
+
+``node@24`` is keg-only, so Homebrew does not add it to your ``PATH``; put the
+``export`` line in your shell profile. Any other Node 24.15+ or 26+
+installation (for example, through nvm) also works.
+
+Django may not find the Homebrew GDAL and GEOS libraries on its own (it does
+not on Apple silicon). Point SEED at them by adding these lines to your shell
+profile, or by setting ``GDAL_LIBRARY_PATH`` and ``GEOS_LIBRARY_PATH`` in
+``config/settings/local_untracked.py``:
+
+.. code-block:: bash
+
+    export GDAL_LIBRARY_PATH="$(brew --prefix gdal)/lib/libgdal.dylib"
+    export GEOS_LIBRARY_PATH="$(brew --prefix geos)/lib/libgeos_c.dylib"
 
 Windows developers should use Docker Desktop with the WSL 2 backend enabled.
 Run the repository commands from a WSL 2 shell. Do not install native Windows
-PostgreSQL, PostGIS, TimescaleDB, or Redis for SEED development.
+PostgreSQL, PostGIS, TimescaleDB, or Redis for SEED development. In the WSL 2
+shell, install GDAL and GEOS from your distribution (on Ubuntu,
+``sudo apt install gdal-bin``, as the CI workflow does).
 
 Clone the repository and install dependencies:
 
 .. code-block:: bash
 
     git clone git@github.com:SEED-platform/seed.git
-    cd seed
-    git submodule update --init ng_seed/seed-angular
+    cd seed/backend
 
     uv sync
     pnpm install
+    pnpm --dir ../frontend install
 
     cp config/settings/local_untracked.py.dist config/settings/local_untracked.py
 
-Start the Docker database and Redis services:
+Start the Docker database and Redis services from the repository root:
 
 .. code-block:: bash
 
+    cd ..
     docker volume create --name=seed_pgdata
     docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db-postgres db-redis
+    cd backend
 
 Edit ``config/settings/local_untracked.py`` to point at those services. Then run:
 
@@ -58,17 +81,17 @@ Edit ``config/settings/local_untracked.py`` to point at those services. Then run
 
 Run Django management commands through ``uv`` as ``uv run manage.py <command>``.
 
-The AngularJS application runs at http://127.0.0.1:8000/app/.
+http://127.0.0.1:8000/ opens the Angular application at
+http://127.0.0.1:8000/ng-app/, which needs its static files built first. For
+active Angular development, see ``frontend/README.md``.
 
-To see the new Angular application at http://127.0.0.1:8000/ng-app/, build its
-static files and run the Django server. For active Angular development, see
-``ng_seed/README.md``.
+The legacy AngularJS application runs at http://127.0.0.1:8000/app/.
 
 Docker Postgres and Redis with Local Django
 -------------------------------------------
 
 When running Django directly on the host, use the repository's Docker services
-for Postgres and Redis:
+for Postgres and Redis. Run these commands from the repository root:
 
 .. code-block:: bash
 
@@ -90,7 +113,7 @@ The dev Compose override publishes Redis on ``127.0.0.1:6379`` for local
 Django.
 
 If you need to recreate the database from scratch, stop the services and remove
-the development volume:
+the development volume (from the repository root):
 
 .. code-block:: bash
 
@@ -99,7 +122,7 @@ the development volume:
     docker volume create --name=seed_pgdata
     docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db-postgres db-redis
 
-Then run the normal local setup commands:
+Then run the normal local setup commands from ``backend/``:
 
 .. code-block:: bash
 
@@ -143,33 +166,34 @@ the ``dev`` dependency group by default.
 JavaScript Dependencies
 -----------------------
 
-The root project expects Node 24 or newer and pnpm 11 or newer. The Angular UI
-submodule expects Node 22 or newer and pnpm 10 or newer, so Node 24/pnpm 11
-satisfies both.
+``backend/`` and ``frontend/`` are separate pnpm projects. Both expect Node
+24.15+ (24.x) or 26+ and pnpm 12 or newer, and each pins its exact pnpm version
+in its ``package.json``.
 
 .. code-block:: bash
 
     corepack enable
     pnpm install
+    pnpm --dir ../frontend install
 
-If the Angular submodule is not checked out, initialize it first:
+Node 26 and newer no longer bundle Corepack. With those versions, install pnpm
+another way (for example, ``brew install pnpm``); pnpm then switches to the
+version pinned in each project's ``package.json``.
+
+To build the Angular UI for Django to serve at ``/ng-app/`` (the build is
+written to ``backend/collected_static/ng-app``):
 
 .. code-block:: bash
 
-    git submodule update --init ng_seed/seed-angular
-
-To build the Angular UI for Django to serve at ``/ng-app/``:
-
-.. code-block:: bash
-
-    cd ng_seed/seed-angular
+    cd ../frontend
     pnpm build
 
-For hot reloading during Angular UI development:
+Use ``pnpm watch`` instead to rebuild on every change. For hot reloading during
+Angular UI development:
 
 .. code-block:: bash
 
-    cd ng_seed/seed-angular
+    cd ../frontend
     pnpm start
 
 Then browse to http://localhost:4200.
@@ -222,7 +246,8 @@ and start only Django:
     export DJANGO_SETTINGS_MODULE=config.settings.dev
     uv run manage.py runserver
 
-Open http://127.0.0.1:8000/app/ and log in with the user created above.
+Open http://127.0.0.1:8000/ and log in with the user created above. If you
+haven't built the Angular UI, open http://127.0.0.1:8000/app/ instead.
 
 Running an Async Celery Worker
 ------------------------------
@@ -258,5 +283,6 @@ MapQuest API Key
 ----------------
 
 Geocoding requires a MapQuest API key. Add the key to the target organization
-from the organization's settings page, or set ``MAPQUEST_API_KEY`` in
-``config/settings/local_untracked.py`` for local development.
+from the organization's settings page; SEED reads it only from there. The
+``TESTING_MAPQUEST_API_KEY`` setting is only for refreshing the geocoding test
+recordings (see :ref:`Testing <developer-resources-testing>`).

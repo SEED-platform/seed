@@ -1,0 +1,34 @@
+<button [attr.aria-label]="'User menu' | transloco" [matMenuTriggerFor]="userActions" mat-icon-button>
+  <span class="relative flex items-center justify-center">
+    @if (showAvatar() && avatarUrl) {
+      <img class="h-7 w-7 rounded-full" [src]="avatarUrl" [alt]="'User avatar' | transloco" (error)="avatarUrl = null" />
+    } @else {
+      <mat-icon svgIcon="fa-regular:circle-user"></mat-icon>
+    }
+  </span>
+</button>
+
+<mat-menu #userActions="matMenu" xPosition="before">
+  <div class="flex h-12 cursor-default items-center px-4" (click)="$event.stopPropagation()">
+    <span class="flex flex-col leading-none">
+      <span>{{ 'Signed in as' | transloco }}</span>
+      <span class="mt-1.5 text-md font-medium">{{ user.email }}</span>
+    </span>
+  </div>
+  <mat-divider class="my-2"></mat-divider>
+  <button (click)="goToProfile()" mat-menu-item>
+    <mat-icon class="text-secondary" svgIcon="fa-solid:circle-user"></mat-icon>
+    <span>{{ 'Profile' | transloco }}</span>
+  </button>
+  @if (user.is_superuser) {
+    <button (click)="goToAdmin()" mat-menu-item>
+      <mat-icon class="text-secondary" svgIcon="fa-solid:user-gear"></mat-icon>
+      <span>{{ 'Admin' | transloco }}</span>
+    </button>
+  }
+  <mat-divider class="my-2"></mat-divider>
+  <button (click)="signOut()" mat-menu-item>
+    <mat-icon class="text-secondary" svgIcon="fa-solid:right-from-bracket"></mat-icon>
+    <span>{{ 'Sign out' | transloco }}</span>
+  </button>
+</mat-menu>

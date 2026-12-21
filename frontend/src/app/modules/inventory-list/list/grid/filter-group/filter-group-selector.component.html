@@ -1,0 +1,142 @@
+<div class="relative mr-1 flex flex-col" *transloco="let t">
+  <mat-label class="text-sm text-secondary">{{ t('Filter Group') }}</mat-label>
+  <!-- The bottom padding centers the buttons on the 26px select, which sits at the top of this 32px row -->
+  <div class="flex h-8 items-center gap-1 pb-1.5">
+    <mat-select
+      class="h-6 w-50 self-start rounded-sm border border-gray-500 bg-card p-3 text-sm"
+      [(value)]="selectedFilterGroupId"
+      [aria-label]="t('Filter Group')"
+      [placeholder]="t('None')"
+      (selectionChange)="onFilterGroupChange($event.value)"
+    >
+      <mat-option class="text-sm" [value]="null">{{ t('None') }}</mat-option>
+      @for (fg of filterGroups; track fg.id) {
+        <mat-option class="text-sm" [value]="fg.id">{{ fg.name }}</mat-option>
+      }
+    </mat-select>
+
+    @if (modified) {
+      <span
+        class="text-xs text-warn"
+        [attr.aria-label]="t('Filters have been modified')"
+        [matTooltip]="t('Filters have been modified')"
+        role="img"
+        >●</span
+      >
+    }
+
+    @if (isAliRoot) {
+      <div class="flex items-center gap-2">
+        <button
+          class="size-8! min-w-0!"
+          [attr.aria-label]="t('Save Filter Group')"
+          [disabled]="!selectedFilterGroup || !modified"
+          [matTooltip]="t('Save')"
+          (click)="saveFilterGroup()"
+          mat-icon-button
+        >
+          <mat-icon class="scale-75 text-green-600" svgIcon="fa-solid:floppy-disk" />
+        </button>
+        <button
+          class="size-8! min-w-0!"
+          [attr.aria-label]="t('Rename Filter Group')"
+          [disabled]="!selectedFilterGroup"
+          [matTooltip]="t('Rename')"
+          (click)="renameFilterGroup()"
+          mat-icon-button
+        >
+          <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil" />
+        </button>
+        <button
+          class="size-8! min-w-0!"
+          [attr.aria-label]="t('Delete Filter Group')"
+          [disabled]="!selectedFilterGroup"
+          [matTooltip]="t('Delete')"
+          (click)="deleteFilterGroup()"
+          mat-icon-button
+        >
+          <mat-icon class="scale-75 text-red-500" svgIcon="fa-solid:trash" />
+        </button>
+        <button
+          class="size-8! min-w-0!"
+          [attr.aria-label]="t('New Filter Group')"
+          [matTooltip]="t('New Filter Group')"
+          (click)="newFilterGroup()"
+          mat-icon-button
+        >
+          <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus" />
+        </button>
+      </div>
+    }
+
+    <!-- Label toggle -->
+    <button
+      class="ml-1 flex h-8 items-center gap-1 rounded-sm px-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+      [attr.aria-expanded]="showLabelPanel"
+      (click)="showLabelPanel = !showLabelPanel"
+      type="button"
+    >
+      <mat-icon class="icon-size-5 text-blue-600!" [class.text-blue-800!]="hasLabelSelections" fontIcon="label" />
+      <span>{{ t('Filter by labels') }}</span>
+    </button>
+  </div>
+
+  <!-- Label filter panel (collapsible popover) -->
+  @if (showLabelPanel && labels.length > 0) {
+    <div class="absolute top-full right-0 z-10 mt-1 w-96 rounded-sm border bg-white p-3 shadow-md dark:bg-gray-900">
+      <div class="mb-2 flex items-center justify-between">
+        <span class="text-sm font-semibold">{{ t('Label Filters') }}</span>
+        <button class="size-6! min-w-0!" [attr.aria-label]="t('Close')" (click)="showLabelPanel = false" mat-icon-button>
+          <mat-icon class="icon-size-4" fontIcon="close" />
+        </button>
+      </div>
+      <!-- The headings and the list keep the same scrollbar gutter, so the checkboxes line up under their headings -->
+      <div class="grid [scrollbar-gutter:stable] grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem] gap-2 overflow-y-hidden text-xs">
+        <div></div>
+        <div class="text-center font-semibold">{{ t('AND') }}</div>
+        <div class="text-center font-semibold">{{ t('OR') }}</div>
+        <div class="text-center font-semibold">{{ t('Exclude') }}</div>
+      </div>
+      <div class="max-h-48 [scrollbar-gutter:stable] overflow-y-auto" #labelList (mouseenter)="findTruncatedLabels(labelList)">
+        @for (label of labels; track label.id) {
+          <div class="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem] items-center gap-2 border-t py-1">
+            <div class="flex min-w-0 items-center gap-1 text-xs">
+              <span class="inline-block size-2.5 shrink-0 rounded-full" [style.background-color]="getLabelDotColor(label.color)"></span>
+              <span
+                class="truncate"
+                [attr.data-label-id]="label.id"
+                [matTooltip]="label.name"
+                [matTooltipDisabled]="!truncatedLabelIds.has(label.id)"
+                >{{ label.name }}</span
+              >
+            </div>
+            <label class="flex cursor-pointer items-center justify-center text-xs">
+              <input
+                [attr.aria-label]="t('{{label}} AND', { label: label.name })"
+                [checked]="isLabelSelected(label.id, 'and')"
+                (change)="toggleLabel(label.id, 'and')"
+                type="checkbox"
+              />
+            </label>
+            <label class="flex cursor-pointer items-center justify-center text-xs">
+              <input
+                [attr.aria-label]="t('{{label}} OR', { label: label.name })"
+                [checked]="isLabelSelected(label.id, 'or')"
+                (change)="toggleLabel(label.id, 'or')"
+                type="checkbox"
+              />
+            </label>
+            <label class="flex cursor-pointer items-center justify-center text-xs">
+              <input
+                [attr.aria-label]="t('{{label}} Exclude', { label: label.name })"
+                [checked]="isLabelSelected(label.id, 'exclude')"
+                (change)="toggleLabel(label.id, 'exclude')"
+                type="checkbox"
+              />
+            </label>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,71 @@
+<seed-page
+  [config]="{
+    title: 'Meters',
+    breadcrumbs: [
+      { label: 'Groups', link: layout.groupsLink },
+      { label: layout.group?.name, link: layout.groupLink, translate: false },
+      'Meters',
+    ],
+    titleIcon: 'fa-solid:bolt',
+  }"
+>
+</seed-page>
+
+<div class="flex flex-col gap-4 bg-card p-2.5" *transloco="let t">
+  <!-- Meters Grid -->
+  <div class="flex items-center justify-between">
+    <button (click)="createMeter()" mat-flat-button color="primary">
+      <mat-icon svgIcon="fa-solid:plus"></mat-icon>
+      {{ t('Add Meter') }}
+    </button>
+    <div class="text-xs text-secondary italic">
+      {{ t('Note: Meters are labeled with the following format: "Type - Source - Source ID".') }}
+    </div>
+  </div>
+  @if (loadingMeters) {
+    <div class="text-sm text-secondary">{{ t('Loading meters...') }}</div>
+  } @else if (meters.length === 0) {
+    <div class="text-sm text-secondary">{{ t('No meters in this group') }}</div>
+  } @else {
+    <ag-grid-angular
+      [theme]="gridTheme$ | async"
+      [rowData]="meters"
+      [columnDefs]="meterColumnDefs"
+      [defaultColDef]="defaultColDef"
+      [gridOptions]="meterGridOptions"
+      (gridReady)="onMeterGridReady($event)"
+      (selectionChanged)="onMeterSelectionChanged($event)"
+      (cellClicked)="onMeterCellClicked($event)"
+      style="height: 400px; width: 100%"
+    ></ag-grid-angular>
+  }
+
+  <mat-divider></mat-divider>
+
+  <!-- Meter Readings -->
+  <div class="flex items-center gap-4">
+    <div class="text-sm font-semibold">{{ t('Readings') }}</div>
+    <mat-select
+      class="h-10 w-40 rounded-sm border border-gray-500 p-3 text-sm"
+      [aria-label]="t('Interval')"
+      [value]="interval"
+      (selectionChange)="changeInterval($event.value)"
+    >
+      @for (i of intervals; track i) {
+        <mat-option [value]="i">{{ t(i) }}</mat-option>
+      }
+    </mat-select>
+  </div>
+
+  @if (loadingReadings) {
+    <div class="text-sm text-secondary">{{ t('Loading readings...') }}</div>
+  } @else if (readings.length) {
+    <ag-grid-angular
+      [theme]="gridTheme$ | async"
+      [rowData]="readings"
+      [columnDefs]="readingColumnDefs"
+      [defaultColDef]="defaultColDef"
+      style="height: 400px; width: 100%"
+    ></ag-grid-angular>
+  }
+</div>

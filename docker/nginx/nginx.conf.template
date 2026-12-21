@@ -93,10 +93,18 @@ http {
         server 127.0.0.1:8000;
     }
 
-    # helper to apply CSP only to html responses
+    # Apply CSP to HTML responses, including content types with parameters such as charset=utf-8.
     map $sent_http_content_type $csp_for_html {
-        ~^text/html$ "$CSP";
-        default      "";
+        "~*^text/html(?:;|$)" "$CSP";
+        default               "";
+    }
+
+    # Browsers must check for new versions of the Angular app's files, or after an upgrade they could keep running the old
+    # index.html, which names scripts that no longer exist. Scripts, styles, and fonts have a hash of their content in their
+    # name, so they never change. An empty value doesn't send the header
+    map $uri $ng_app_cache_control {
+        "~-[A-Za-z0-9_-]{8}\.(?:js|css|ttf|woff2?)$" "";
+        default                                      "no-cache";
     }
 
     # configuration of the server
@@ -181,6 +189,9 @@ http {
 
             # try to serve the exact file, otherwise fall back to index.html so the SPA router can handle the URL
             try_files $uri /ng-app/index.html;
+
+            include seed-security-headers.conf;
+            add_header Cache-Control $ng_app_cache_control;
         }
 
         location / {

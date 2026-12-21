@@ -9,13 +9,43 @@ Developer Resources
 General Notes
 -------------
 
+The Django project lives in ``backend/`` and the Angular UI in ``frontend/``.
+Unless noted otherwise, run the commands in this guide from ``backend/``.
+
+Coding Standards
+^^^^^^^^^^^^^^^^
+
+Formatting and lint rules are enforced by tools. Run them before you open a pull request; CI runs the same checks. The
+repository's ``.editorconfig`` sets the basics: use spaces, not tabs; indent HTML, JavaScript, and JSON with 2 spaces
+and Python with 4; use UTF-8; trim trailing whitespace; and end files with a newline.
+
+* **Python (backend/):** Ruff does the linting and formatting (``backend/ruff.toml``, with a line length of 140) and
+  ty does the type checking, both through pre-commit. See the sections below. Follow the style of the surrounding code
+  and reuse the existing helpers instead of adding new abstractions. New Python files start with this header:
+
+  .. code-block:: python
+
+      """
+      SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+      See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+      """
+
+* **Legacy AngularJS application (backend/seed/static/seed/):** ESLint, Prettier, and Stylelint check this code. Run
+  ``pnpm lint`` from ``backend/`` (see :ref:`Testing <developer-resources-testing>`).
+* **Angular application (frontend/):** follow the conventions in the `Angular Developer Guide`_, such as standalone
+  components, strict typing without ``any``, and Tailwind for styling. Run ``pnpm lint`` from ``frontend/``.
+
+Add tests for the behavior you add or fix, and update the documentation that describes it.
+
+.. _Angular Developer Guide: https://github.com/SEED-platform/seed/blob/develop/frontend/DEVELOPER.md
+
 Pre-commit
 ^^^^^^^^^^
 We use precommit commits for formatting. Set it up locally with
 
 .. code-block:: bash
 
-    pre-commit install
+    uv run pre-commit install
 
 Ruff Settings
 ^^^^^^^^^^^^^^
@@ -49,22 +79,22 @@ package to specify the types of required/optional keys of dictionaries.
 Common gotchas:
 
 - If trying to annotate a class method with the class itself, import :code:`from __future__ import annotations`
-- If you're getting warnings about runtime errors due to a type name, make sure your IDE is set up to point to an environment with python 3.9
-- If you're wasting time trying to please the type checker, feel free to throw :code:`# type: ignore` on the problematic line (or at the top of the file to ignore all issues for that file)
+- If you're getting warnings about runtime errors due to a type name, make sure your IDE is set up to point to the project's uv environment (``backend/.venv``, which uses the Python version in ``backend/.python-version``)
+- For justified exceptions, use a rule-specific suppression such as :code:`# ty: ignore[invalid-argument-type]`.
 
 Type Checking
 *************
 
-CI currently runs static type checking on the codebase using `mypy <http://mypy-lang.org/>`_. For
+CI currently runs static type checking on the codebase using `ty <https://docs.astral.sh/ty/>`_. For
 your own IDE, we recommend the following extensions:
 
 - VSCode: `Pylance <https://marketplace.visualstudio.com/items?itemName=ms-python.vscode-pylance>`_ (uses Microsoft's Pyright type checking)
 
-To run the same typechecking applied in CI (i.e., using mypy) you can run the following
+To run the same type checking applied in CI you can run the following
 
 .. code-block:: bash
 
-    uv run tox -e mypy
+    uv run pre-commit run ty --all-files
 
 
 Django Notes
@@ -81,7 +111,7 @@ fields. Follow the steps below to add new fields to the SEED database:
 - models/columns.py: Column.DATABASE_COLUMNS
 - TaxLotState.coparent or PropertyState.coparent: SQL query and keep_fields
 
-#. Run `./manage.py makemigrations`
+#. Run ``uv run manage.py makemigrations``
 #. Add in a Python script in the new migration to add in the new column into every organizations list of columns. Note that the new_db_fields will be the same as the data in the Column.DATABASE_COLUMNS that were added.
 
     .. code-block:: python
@@ -126,7 +156,6 @@ fields. Follow the steps below to add new fields to the SEED database:
                             c.display_name = new_db_field['display_name']
                         if c.data_type is None or c.data_type == '' or c.data_type == 'None':
                             c.data_type = new_db_field['data_type']
-                                for col in columns:
                         # If the column exists, then update the column_description if empty
                         if c.column_description is None or c.column_description == '':
                             c.column_description = new_db_field['column_description']
@@ -146,10 +175,9 @@ fields. Follow the steps below to add new fields to the SEED database:
             ]
 
 
-#. Run migrations `./manage.py migrate`
+#. Run migrations ``uv run manage.py migrate``
 #. Run unit tests, fix failures. Below is a list of files that need to be fixed (this is not an exhaustive list)
 
-- test_mapping_data.py:test_keys
 - test_columns.py:test_column_retrieve_schema
 - test_columns.py:test_column_retrieve_db_fields
 
@@ -234,7 +262,7 @@ HTML partials in `static/seed/partials/`
 Logging
 -------
 
-Information about error logging can be found here - https://docs.djangoproject.com/en/1.7/topics/logging/
+Information about error logging can be found here - https://docs.djangoproject.com/en/stable/topics/logging/
 
 Below is a standard set of error messages from Django.
 
@@ -263,7 +291,7 @@ import. Currently, the list of Columns is dynamically populated by importing dat
 
 There are default mappings for ESPM are located here:
 
-    https://github.com/SEED-platform/seed/blob/develop/seed/lib/mappings/data/pm-mapping.json
+    https://github.com/SEED-platform/seed/blob/develop/backend/seed/lib/mappings/data/pm-mapping.json
 
 
 Resetting the Database
@@ -272,26 +300,31 @@ Resetting the Database
 This is a brief description of how to drop and re-create the database
 for the seed application.
 
-The first two commands below are commands distributed with the
-Postgres database, and are not part of the SEED application. The third
-command below will create the required database tables for SEED and
-setup initial data that the application expects (e.g. initial columns for
-BEDES). The last command below (spanning multiple lines) will create a
-new superuser and organization that you can use to login to the
-application, and from there create any other users or organizations
-that you require.
+The ``psql`` commands below are distributed with the Postgres database,
+and are not part of the SEED application. They run in the Docker Compose
+database container (``seed_postgres``) as its superuser, ``seed``. If the
+PostgreSQL client tools are installed on the host, you can run the same
+commands there with ``-h 127.0.0.1 -U seed`` instead. Dropping the
+database deletes all of its data, so first confirm that the commands
+target the database you mean to reset. PostgreSQL won't drop a database
+that has open connections, so stop SEED's web server and Celery first
+(for example, ``docker compose stop web web-celery``) and start them
+again afterward. The ``migrate`` command will create the
+required database tables for SEED and setup initial data that the
+application expects (e.g. initial columns for BEDES). The last command
+below (spanning multiple lines) will create a new superuser and
+organization that you can use to login to the application, and from
+there create any other users or organizations that you require.
 
 Below are the commands for resetting the database and creating a new
 user:
 
 .. code-block:: bash
 
-    createuser -U seed seeduser
-
-    psql -d postgres -U seeduser -c 'DROP DATABASE seed;'
-    psql -d postgres -U seeduser -c 'CREATE DATABASE seed;'
-    psql -d seed -U seeduser -c 'CREATE EXTENSION IF NOT EXISTS postgis;'
-    psql -d seed -U seeduser -c 'CREATE EXTENSION IF NOT EXISTS timescaledb;'
+    docker exec seed_postgres psql -d postgres -U seed -c 'DROP DATABASE seed;'
+    docker exec seed_postgres psql -d postgres -U seed -c 'CREATE DATABASE seed;'
+    docker exec seed_postgres psql -d seed -U seed -c 'CREATE EXTENSION IF NOT EXISTS postgis;'
+    docker exec seed_postgres psql -d seed -U seed -c 'CREATE EXTENSION IF NOT EXISTS timescaledb;'
 
     uv run manage.py migrate
     uv run manage.py create_default_user \
@@ -302,20 +335,22 @@ user:
 Restoring a Database Dump
 -------------------------
 
+As when resetting the database, stop SEED's web server and Celery first, and start them again afterward.
+
 .. code-block:: bash
 
-    psql -d postgres -U seeduser -c 'DROP DATABASE seed;'
-    psql -d postgres -U seeduser -c 'CREATE DATABASE seed;'
-    psql -d seed -U seeduser -c 'CREATE EXTENSION IF NOT EXISTS postgis;'
-    psql -d seed -U seeduser -c 'CREATE EXTENSION IF NOT EXISTS timescaledb;'
-    psql -d seed -U seeduser -c 'SELECT timescaledb_pre_restore();'
+    docker exec seed_postgres psql -d postgres -U seed -c 'DROP DATABASE seed;'
+    docker exec seed_postgres psql -d postgres -U seed -c 'CREATE DATABASE seed;'
+    docker exec seed_postgres psql -d seed -U seed -c 'CREATE EXTENSION IF NOT EXISTS postgis;'
+    docker exec seed_postgres psql -d seed -U seed -c 'CREATE EXTENSION IF NOT EXISTS timescaledb;'
+    docker exec seed_postgres psql -d seed -U seed -c 'SELECT timescaledb_pre_restore();'
 
     # restore a previous database dump (must be pg_restore 12+)
-    pg_restore -d seed -U seeduser /backups/prod-backups/prod_20191203_000002.dump
+    docker exec -i seed_postgres pg_restore -d seed -U seed < /backups/prod-backups/prod_20191203_000002.dump
     # if any errors appear during the pg_restore process check that the `installed_version` of the timescaledb extension where the database was dumped matches the extension version where it's being restored
     # `SELECT default_version, installed_version FROM pg_available_extensions WHERE name = 'timescaledb';`
 
-    psql -d seed -U seeduser -c 'SELECT timescaledb_post_restore();'
+    docker exec seed_postgres psql -d seed -U seed -c 'SELECT timescaledb_post_restore();'
 
     uv run manage.py migrate
 
@@ -325,17 +360,15 @@ Restoring a Database Dump
         --password=password \
         --organization=testorg
 
-If restoring a production backup to a different deployment update the site settings for password reset emails, and disable celerybeat Salesforce updates/emails:
+If restoring a production backup to a different deployment update the site settings, which set the domain of the links in invitation, account activation, and password reset emails, and disable celerybeat Salesforce updates/emails.
+
+Also, when copying a database between environments, preserve the source ``SECRET_KEY`` in the target application's web and Celery containers, or re-encrypt the stored credentials as described in `Changing the Secret Key`_. SEED derives the key that encrypts the third-party credentials stored in the database (the Audit Template, Salesforce, BETTER, and MapQuest passwords, tokens, and keys) from it. If the keys differ, the database will restore successfully but those credentials cannot be decrypted.
 
 .. code-block:: bash
 
-    ./manage.py shell
+    ./manage.py update_site --domain dev1.seed-platform.org --name 'SEED Dev1'
 
-    from django.contrib.sites.models import Site
-    site = Site.objects.first()
-    site.domain = 'dev1.seed-platform.org'
-    site.name = 'SEED Dev1'
-    site.save()
+    ./manage.py shell
 
     from seed.models import Organization
     Organization.objects.filter(salesforce_enabled=True).update(salesforce_enabled=False)
@@ -345,11 +378,28 @@ If restoring a production backup to a different deployment update the site setti
     PeriodicTasks.update_changed()
 
 
+Changing the Secret Key
+-----------------------
+
+The third-party credentials stored in the database are encrypted with a key derived from ``SECRET_KEY`` (not ``SECRET_KEY_FALLBACKS``), so after ``SECRET_KEY`` changes they cannot be decrypted until they are re-encrypted with the new key. Set the new ``SECRET_KEY`` for the web and Celery containers and redeploy them (restarting a container doesn't change its environment). Then turn on maintenance mode (see `NGINX Notes`_), run the ``reencrypt_credentials`` command in the web container, and turn maintenance mode off. Only run the command in maintenance mode while the API is inaccessible: a request that loaded a credential before the command re-encrypted it could otherwise save the old value back. Redeploying the web container turns maintenance mode off so turn it on after redeploying. The command prompts for the old key (or reads it from the ``OLD_SECRET_KEY`` environment variable), re-encrypts every credential that the old key decrypts, and lists the records whose credentials neither key decrypts, which must be re-entered. Add ``--dry-run`` to report what would change without saving it.
+
+Changing ``SECRET_KEY`` also signs everyone out, because it signs sessions and, unless ``JWT_SIGNING_KEY`` is set, the Angular app's logins. API keys keep working. ``JWT_SIGNING_KEY`` can be changed on its own, without re-encrypting anything.
+
+.. code-block:: bash
+
+    docker exec seed_web ./docker/maintenance.sh on
+    docker exec -it seed_web ./manage.py reencrypt_credentials --dry-run
+    docker exec -it seed_web ./manage.py reencrypt_credentials
+    docker exec seed_web ./docker/maintenance.sh off
+
+
 Migrating the Database
 ----------------------
 
 Migrations are handles through Django; however, various versions have customs actions for the migrations. See the :doc:`migrations page <migrations>` for more information based on the version of SEED.
 
+
+.. _developer-resources-testing:
 
 Testing
 -------
@@ -360,23 +410,25 @@ Python unit tests are run with
 
 .. code-block:: bash
 
-    python manage.py test --settings=config.settings.test
+    uv run manage.py test --settings=config.settings.test
 
 Note on geocode-related testing:
     Most of these tests use VCR.py and cassettes to capture and reuse recordings of HTTP requests and responses. Given that, unless you want to make changes and/or refresh the cassettes/recordings, there isn't anything needed to run the geocode tests.
 
     In the case that the geocoding logic/code is changed or you'd like to the verify the MapQuest API is still working as expected, you'll need to run the tests with a small change. Namely, you'll want to provide the tests with an API key via an environment variable called "TESTING_MAPQUEST_API_KEY" or within your local_untracked.py file with that same variable name.
 
-    In order to refresh the actual cassettes, you'll just need to delete or move the old ones which can be found at ".seed/tests/data/vcr_cassettes". The API key should be hidden within the cassettes, so these new cassettes can and should be pushed to GitHub.
+    In order to refresh the actual cassettes, you'll just need to delete or move the old ones which can be found at "seed/tests/data/vcr_cassettes". The API key should be hidden within the cassettes, so these new cassettes can and should be pushed to GitHub.
 
 Run coverage using
 
 .. code-block:: bash
 
-    coverage run manage.py test --settings=config.settings.test
-    coverage report --fail-under=83
+    uv run coverage run manage.py test --settings=config.settings.test --parallel=auto
+    uv run coverage combine
+    uv run coverage report --fail-under=83
 
-JavaScript compliance uses ESLint, SCSS compliance uses StyleLint, and HTML compliance uses Prettier
+JavaScript compliance uses ESLint, SCSS compliance uses StyleLint, and HTML compliance uses Prettier.
+Run these in ``backend/`` for the legacy AngularJS UI and in ``frontend/`` for the Angular UI.
 
 .. code-block:: bash
 
@@ -390,27 +442,28 @@ Older versions of the source code documentation are (still) on readthedocs; howe
 
 .. code-block:: bash
 
-    cd docs
+    cd ../docs
     rm -rf htmlout
-    sphinx-build -b html source htmlout
+    uv run --project ../backend sphinx-build -b html source htmlout
 
 For releasing, copy the ``htmlout`` directory into the seed-platform's website repository under ``docs/code_documentation/<new_version>``. Make sure to add the new documentation to the table in the ``docs/developer_resources.md``.
 
 Contribution Instructions / Best Practices
 ------------------------------------------
 
-If this is the first time contributing and you are outside of the DOE National Lab system, then you will need to review and fill out the contribution agreement which is found in `SEED's Contribution Agreement in the GitHub repository`_
+You can contribute to SEED in many ways: by using the software, reporting issues, contributing documentation, or contributing code. The GitHub `Contributing to Open Source`_ guide provides a good overview.
+
+If this is the first time contributing and you are outside of the DOE National Lab system, then you will need to review and fill out the contribution agreement which is found in `SEED's Contribution Agreement in the GitHub repository`_. A new feature or other larger contribution also needs a written proposal, and approval of its scope and timeline, before work starts. The agreement describes how.
 
 The desired workflow for development and submitting changes is the following:
 
 #. Fork the repository on GitHub if you do not have access to the repository, otherwise, work within the https://github.com/seed-platform/seed repository.
-#. Ensure there is a ticket/issue created for the work you are doing. Verify that the ticket is assigned to you and that it is part of the latest project board on the GitHub site (https://github.com/orgs/SEED-platform/projects).
-#. Move the ticket/issue to 'In Progress' in the GitHub project tracker when you begin work
+#. Ensure there is a ticket/issue created for the work you are doing, and verify that the ticket is assigned to you.
 #. Create a branch off of develop (unless it is a hotfix, then branch of the appropriate tag). The recommended naming convention is <issue_id>-short-descriptive-name.
 #. Make changes and write a test for the code added.
 #. Make sure tests pass locally. Most branches created and pushed to GitHub will be tested automatically.
 #. Upon completion of the work, create a pull request (PR) against the develop branch (or hotfix branch if applicable). In the PR description fill out the requested information and include the issue number (e.g., #1234).
-#. Assign one label to the PR (not the ticket/issue) in order to auto-populate change logs (e.g., Bug, Feature, Maintenance, Performance, DoNotPublish) This is required and CI will fail if not present.
+#. Assign one label to the PR (not the ticket/issue) in order to auto-populate change logs (e.g., Bug, Feature, Maintenance, Performance, Do not publish). This is required and CI will fail if not present.
     * **Bug** (these will appear as "Bug Fixes" in the change log)
     * **Feature** (features will appear as “New Features” item in the change log)
     * **Enhancement** (these will appear as “Improvements" in the change log)
@@ -422,7 +475,38 @@ The desired workflow for development and submitting changes is the following:
 #. Assign a reviewer to the PR.
 #. If the reviewer requests changes, then addresses changes and re-assign the reviewer as needed.
 #. Once approved, merge the PR!
-#. Move the related ticket(s)/issue(s) to the 'Ready to Deploy' column in the GitHub project tracker.
+
+Reporting Issues and Getting Help
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+If you find a bug, first make sure it is not an already known issue, then report it in the `issue tracker`_ for this
+repository. The bug report and feature request templates ask for the details the team needs. Do not include protected
+data such as passwords. The :doc:`help` page lists the resources for SEED users and developers.
+
+Code Review
+^^^^^^^^^^^
+
+Before you ask for a review, fill in the pull request template (background, what the PR does, how to test it manually,
+the relevant tickets, and screenshots when they help), add the label, and run the checks described under
+`Coding Standards`_ and `Testing`_.
+
+The CI workflow (``.github/workflows/ci.yml``) runs on every pull request. It builds the Docker images, runs the
+Django tests (split into shards), the legacy AngularJS tests, and the API tests, runs the documentation, pre-commit, and
+lint checks, and lints, tests, and builds the Angular application. The pull request needs to pass these checks.
+
+Reviewers look for code that follows the coding standards, is clear, readable, and maintainable, and does what it is
+supposed to do. They look for errors, style issues, and missing comments. They expect unit tests with adequate
+coverage of the code you submit, and user documentation for new functionality. If the functionality is complex, they
+may ask for a written design document. Expect to make changes and to have the code re-reviewed.
+
+To learn the codebase, start with the `backend guide`_, which maps the Django code (API routing, inventory models,
+organizations and roles, import, mapping and matching, analyses, and tests) and lists the invariants to preserve, and
+the `Angular Developer Guide`_ for the new frontend. The :doc:`data_model`, :doc:`mapping`, and :doc:`matching` pages
+describe the core data flow.
+
+.. _Contributing to Open Source: https://opensource.guide/how-to-contribute/
+.. _issue tracker: https://github.com/SEED-platform/seed/issues
+.. _backend guide: https://github.com/SEED-platform/seed/blob/develop/backend/AGENTS.md
 
 Release Instructions
 --------------------
@@ -430,8 +514,8 @@ Release Instructions
 To make a release do the following:
 
 #. Create a branch from develop to prepare the updates (e.g., 2.21.0-release-prep).
-#. Update the root ``package.json`` and ``pyproject.toml`` files with the release version number. Always use MAJOR.MINOR.RELEASE.
-#. Update the ``docs/sources/migrations.rst`` file with any required actions.
+#. Update the release version number in ``backend/pyproject.toml`` then run ``uv lock`` in ``backend/`` to update ``backend/uv.lock``. Always use MAJOR.MINOR.RELEASE.
+#. Update the ``docs/source/migrations.rst`` file with any required actions.
 #. Commit the changes and push the release prep branch to GitHub, then go to the Releases page to draft a new release which will generate the changelog.
 #. Copy the GitHub changelog results into ``CHANGELOG.md``. Cleanup the formatting and items as needed (make sure the spelling is correct, starts with a capital letter, if any PRs were missing the ``Do not publish`` label, etc.) and push the changelog update.
 #. Make sure that any new UI needing localization has been tagged for translation, and that any new translation keys exist in the lokalise.com project. (see :doc:`translation documentation <translation>`).

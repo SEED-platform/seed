@@ -1,0 +1,17 @@
+sharedWorkspaceLockfile: false
+
+packages:
+  - .
+  - vendors
+
+allowBuilds:
+  '@parcel/watcher': true
+  '@scarf/scarf': false
+  esbuild: true
+  lmdb: true
+  msgpackr-extract: true
+  puppeteer: true
+  unrs-resolver: true
+
+overrides:
+  less: ^4.9.1

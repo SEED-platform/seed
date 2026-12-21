@@ -1,0 +1,201 @@
+<ng-container *transloco="let t">
+  <seed-page
+    [config]="{
+      title: 'Systems & Services',
+      breadcrumbs: [
+        { label: 'Groups', link: layout.groupsLink },
+        { label: layout.group?.name, link: layout.groupLink, translate: false },
+        'Systems & Services',
+      ],
+      titleIcon: 'fa-solid:gears',
+    }"
+  >
+  </seed-page>
+
+  <div class="flex flex-col gap-6 bg-card p-2.5">
+    <!-- Add System Button -->
+    <div>
+      <button (click)="createSystem()" mat-flat-button color="primary">
+        <mat-icon svgIcon="fa-solid:plus"></mat-icon>
+        {{ t('Add System') }}
+      </button>
+    </div>
+
+    @if (loading) {
+      <div class="text-sm text-secondary">{{ t('Loading...') }}</div>
+    } @else if (systemTypeKeys.length === 0) {
+      <div class="text-sm text-secondary">{{ t('No systems defined for this group') }}</div>
+    } @else {
+      @for (typeKey of systemTypeKeys; track typeKey) {
+        <div>
+          <div class="mb-3 text-sm font-semibold tracking-wide text-secondary uppercase">{{ typeKey }}</div>
+
+          <!-- Systems Table -->
+          <table class="w-full border-collapse text-sm">
+            <thead>
+              <tr class="border-b bg-default text-left text-xs font-semibold tracking-wide text-secondary uppercase">
+                <th class="w-8 px-1 py-2"></th>
+                <th class="px-3 py-2">{{ t('Name') }}</th>
+                @if (getBaseType(typeKey) === 'DES') {
+                  <th class="px-3 py-2">{{ t('DES Type') }}</th>
+                  <th class="px-3 py-2">{{ t('Heating Capacity (MMBtu)') }}</th>
+                  <th class="px-3 py-2">{{ t('Cooling Capacity (Ton)') }}</th>
+                  <th class="px-3 py-2">{{ t('Count') }}</th>
+                }
+                @if (getBaseType(typeKey) === 'EVSE') {
+                  <th class="px-3 py-2">{{ t('EVSE Type') }}</th>
+                  <th class="px-3 py-2">{{ t('Power (kW)') }}</th>
+                  <th class="px-3 py-2">{{ t('Voltage (V)') }}</th>
+                  <th class="px-3 py-2">{{ t('Count') }}</th>
+                }
+                @if (getBaseType(typeKey) === 'Battery') {
+                  <th class="px-3 py-2">{{ t('Efficiency (%)') }}</th>
+                  <th class="px-3 py-2">{{ t('Power Capacity (kW)') }}</th>
+                  <th class="px-3 py-2">{{ t('Energy Capacity (kWh)') }}</th>
+                  <th class="px-3 py-2">{{ t('Voltage (V)') }}</th>
+                }
+                @if (getBaseType(typeKey) === 'Aggregate Meter') {
+                  <th class="px-3 py-2">{{ t('Mode') }}</th>
+                }
+                <th class="px-3 py-2 text-right">{{ t('Actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (system of systemsByType[typeKey]; track system.id) {
+                <!-- System row -->
+                <tr class="border-b hover:bg-default">
+                  <td class="w-8 px-1 py-2 text-center">
+                    @if (system.services?.length) {
+                      <button
+                        class="scale-75"
+                        [attr.aria-label]="t('Toggle Services')"
+                        [attr.aria-expanded]="expandedSystems.has(system.id)"
+                        [matTooltip]="t('Toggle Services')"
+                        (click)="toggleServices(system.id)"
+                        mat-icon-button
+                      >
+                        <mat-icon
+                          class="text-secondary transition-transform"
+                          [class.rotate-180]="expandedSystems.has(system.id)"
+                          svgIcon="fa-solid:chevron-down"
+                        ></mat-icon>
+                      </button>
+                    }
+                  </td>
+                  <td class="px-3 py-2 font-medium">{{ system.name }}</td>
+                  @if (getBaseType(typeKey) === 'DES') {
+                    <td class="px-3 py-2">{{ system.des_type || '—' }}</td>
+                    <td class="px-3 py-2">{{ system.heating_capacity ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ system.cooling_capacity ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ system.count }}</td>
+                  }
+                  @if (getBaseType(typeKey) === 'EVSE') {
+                    <td class="px-3 py-2">{{ system.evse_type || '—' }}</td>
+                    <td class="px-3 py-2">{{ system.power ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ system.voltage ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ system.count }}</td>
+                  }
+                  @if (getBaseType(typeKey) === 'Battery') {
+                    <td class="px-3 py-2">{{ system.efficiency ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ system.power_capacity ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ system.energy_capacity ?? '—' }}</td>
+                    <td class="px-3 py-2">{{ system.voltage ?? '—' }}</td>
+                  }
+                  @if (getBaseType(typeKey) === 'Aggregate Meter') {
+                    <td class="px-3 py-2">{{ system.mode || '—' }}</td>
+                  }
+                  <td class="px-3 py-2 text-right">
+                    <div class="flex items-center justify-end gap-1">
+                      <!-- Services indicator -->
+                      <span class="mr-1 rounded-full bg-gray-200 px-2 py-0.5 text-xs text-gray-600">
+                        @if ((system.services?.length ?? 0) === 1) {
+                          {{ t('{{count}} service', { count: 1 }) }}
+                        } @else {
+                          {{ t('{{count}} services', { count: system.services?.length ?? 0 }) }}
+                        }
+                      </span>
+                      <button
+                        class="scale-75"
+                        [attr.aria-label]="t('Add Service')"
+                        [matTooltip]="t('Add Service')"
+                        (click)="createService(system)"
+                        mat-icon-button
+                      >
+                        <mat-icon class="fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
+                      </button>
+                      <button
+                        class="scale-75"
+                        [attr.aria-label]="t('Edit System')"
+                        [matTooltip]="t('Edit System')"
+                        (click)="editSystem(system)"
+                        mat-icon-button
+                      >
+                        <mat-icon class="fill-cyan-600" svgIcon="fa-solid:pencil"></mat-icon>
+                      </button>
+                      <button
+                        class="scale-75"
+                        [attr.aria-label]="t('Delete System')"
+                        [matTooltip]="t('Delete System')"
+                        (click)="deleteSystem(system)"
+                        mat-icon-button
+                      >
+                        <mat-icon class="fill-red-700" svgIcon="fa-solid:trash"></mat-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <!-- Services expandable row -->
+                @if (expandedSystems.has(system.id) && system.services?.length) {
+                  <tr>
+                    <td class="bg-default px-6 py-3" [attr.colspan]="getColspan(typeKey)">
+                      <table class="w-full border-collapse text-sm">
+                        <thead>
+                          <tr class="border-b text-left text-xs font-semibold tracking-wide text-gray-400 uppercase">
+                            <th class="px-3 py-2">{{ t('Name') }}</th>
+                            <th class="px-3 py-2">{{ t('Emission Factor') }}</th>
+                            <th class="px-3 py-2 text-right">{{ t('Actions') }}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (service of system.services; track service.id) {
+                            <tr class="border-b hover:bg-default">
+                              <td class="px-3 py-2">{{ service.name }}</td>
+                              <td class="px-3 py-2">{{ service.emission_factor ?? '—' }}</td>
+                              <td class="px-3 py-2 text-right">
+                                <button class="h-7 text-xs" (click)="viewServiceDetail(system, service)" mat-stroked-button>
+                                  {{ t('View Details') }}
+                                </button>
+                                <button
+                                  class="scale-75"
+                                  [attr.aria-label]="t('Edit Service')"
+                                  [matTooltip]="t('Edit Service')"
+                                  (click)="editService(system, service)"
+                                  mat-icon-button
+                                >
+                                  <mat-icon class="fill-cyan-600" svgIcon="fa-solid:pencil"></mat-icon>
+                                </button>
+                                <button
+                                  class="scale-75"
+                                  [attr.aria-label]="t('Delete Service')"
+                                  [matTooltip]="t('Delete Service')"
+                                  (click)="deleteService(system, service)"
+                                  mat-icon-button
+                                >
+                                  <mat-icon class="fill-red-700" svgIcon="fa-solid:trash"></mat-icon>
+                                </button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </div>
+</ng-container>

@@ -1,0 +1,124 @@
+<ng-container *transloco="let t">
+  <div class="mb-5 flex gap-4">
+    <div>
+      <!--  Actions -->
+      <div class="m-1 flex flex-row gap-4">
+        <mat-label class="w-15 text-sm text-secondary" id="detail-actions-label">{{ t('Actions') }}</mat-label>
+        <button
+          class="flex h-8 w-60 cursor-pointer items-center justify-between rounded-sm border border-gray-500 bg-card px-3 text-sm"
+          [matMenuTriggerFor]="actionMenu"
+          aria-labelledby="detail-actions-label detail-actions-value"
+          type="button"
+        >
+          <span class="text-sm text-secondary" id="detail-actions-value">{{ t('Select Action') }}</span>
+          <mat-icon class="scale-50" svgIcon="fa-solid:chevron-down"></mat-icon>
+        </button>
+      </div>
+
+      <!-- mat-menu only adds the mat-menu-items in its own content to keyboard navigation, so don't wrap them in a component.
+           Each section is a group labelled by its heading, so screen readers can tell same-named items apart -->
+      <mat-menu class="menu-compact w-80 rounded-sm border text-sm" #actionMenu="matMenu">
+        @for (section of actionSections; track section.id; let first = $first) {
+          @if (!first) {
+            <mat-divider class="my-0"></mat-divider>
+          }
+          @if (section.heading) {
+            <span class="text-sm text-secondary" [id]="'detail-actions-' + section.id">{{ t(section.heading) }}</span>
+            <div [attr.aria-labelledby]="'detail-actions-' + section.id" role="group">
+              @for (item of section.items; track item.name) {
+                <button [disabled]="item.disabled" (click)="item.action()" mat-menu-item>{{ t(item.name) }}</button>
+              }
+            </div>
+          } @else {
+            @for (item of section.items; track item.name) {
+              <button [disabled]="item.disabled" (click)="item.action()" mat-menu-item>
+                @if (item.icon) {
+                  <mat-icon class="scale-50" [svgIcon]="item.icon"></mat-icon>
+                }
+                <span>{{ t(item.name) }}</span>
+              </button>
+            }
+          }
+        }
+      </mat-menu>
+
+      <!--  Cycles -->
+      <div class="m-1 flex flex-row gap-4">
+        <mat-label class="w-15 text-sm text-secondary" id="inventory-detail-cycle-label">{{ t('Cycle') }}</mat-label>
+        <mat-select
+          class="h-8 w-60 rounded-sm border border-gray-500 p-3 text-sm"
+          [placeholder]="t('Select Cycle')"
+          [value]="selectedView.id"
+          (selectionChange)="onChangeView($event.value)"
+          aria-labelledby="inventory-detail-cycle-label"
+        >
+          @for (item of views; track $index) {
+            <mat-option class="h-3! text-sm" [value]="item.id">{{ item.cycle.name }}</mat-option>
+          }
+        </mat-select>
+      </div>
+
+      <!-- Profiles -->
+      @if (profiles && profiles.length) {
+        <div class="m-1 flex flex-row gap-4">
+          <mat-label class="w-15 text-sm text-secondary" id="inventory-detail-profile-label">{{ t('Profile') }}</mat-label>
+          <mat-select
+            class="h-8 w-60 rounded-sm border border-gray-500 p-3 text-sm"
+            [placeholder]="t('(no profiles)')"
+            [value]="currentProfile.id"
+            (selectionChange)="onChangeProfile($event.value)"
+            aria-labelledby="inventory-detail-profile-label"
+          >
+            @for (item of profiles; track $index) {
+              <mat-option class="h-3! text-sm" [value]="item.id">{{ item.name }}</mat-option>
+            }
+          </mat-select>
+        </div>
+      }
+
+      <!-- Labels: every label applied to the record, including those not shown in the inventory list -->
+      @if (labels?.length) {
+        <div class="m-1 mt-2 flex text-secondary">
+          <span class="mr-8 w-12 shrink-0">{{ t('Labels') }}</span>
+          <div class="flex flex-wrap gap-1">
+            @for (label of labels; track label.id) {
+              <seed-label [label]="label"></seed-label>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Groups -->
+
+      @if (type === 'properties' && groupMappings.length) {
+        <div class="m-1 mt-2 flex text-secondary">
+          <span class="my-auto mr-8 w-12">{{ t('Groups') }}</span>
+          @for (group of groupMappings; track $index) {
+            <a class="mr-2 p-0!" (click)="tempAction()" mat-stroked-button>
+              {{ group.group_name }}
+            </a>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Access Level Instance Info -->
+  @if (aliColumnDefs.length) {
+    <mat-divider class="mt-4"></mat-divider>
+    <div class="mt-4">
+      <div class="mb-4 ml-4 flex text-lg font-medium">
+        <mat-icon svgIcon="fa-solid:tree"></mat-icon>
+        <span class="ml-4">{{ t('Access Levels') }}</span>
+      </div>
+      <ag-grid-angular
+        [columnDefs]="aliColumnDefs"
+        [rowData]="aliRowData"
+        [theme]="gridTheme$ | async"
+        [style.height.px]="90"
+        (gridReady)="onGridReady($event)"
+        style="height: 100%"
+      />
+    </div>
+  }
+</ng-container>

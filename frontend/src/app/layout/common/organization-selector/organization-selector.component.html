@@ -1,0 +1,31 @@
+<button
+  class="max-w-full font-semibold text-secondary"
+  *transloco="let t"
+  [title]="currentUser.org_id ? currentUser.org_name + ' | ' + currentUser.ali_name : ''"
+  [matMenuTriggerFor]="orgMenu"
+  mat-button
+>
+  <mat-icon class="" svgIcon="fa-solid:city"></mat-icon>
+  @if (currentUser.org_id) {
+    <span class="ml-2">{{ currentUser.org_name }}</span>
+    <span class="mx-1 font-extralight">|</span>
+    <span>{{ currentUser.ali_name }}</span>
+  } @else {
+    <!-- Only for superusers, since the main layout makes everyone else create an organization first -->
+    <span class="ml-2">{{ t('Join Organization') }}</span>
+  }
+</button>
+
+<mat-menu #orgMenu="matMenu" xPosition="before">
+  @for (org of organizations; track org.id) {
+    <button
+      *transloco="let t"
+      [class.organization-selector-non-member]="!org.user_role"
+      [title]="!org.user_role ? t('You are not a member of this organization') : ''"
+      (click)="selectOrganization(org)"
+      mat-menu-item
+    >
+      {{ org.name }}
+    </button>
+  }
+</mat-menu>

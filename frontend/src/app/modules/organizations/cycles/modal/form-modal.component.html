@@ -1,0 +1,45 @@
+<ng-container *transloco="let t">
+  <div class="mt-4 flex gap-4" mat-dialog-title>
+    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:pen-to-square"></mat-icon>
+    <div class="text-2xl leading-6 font-medium">{{ create ? t('Create Cycle') : t('Edit Cycle') }}</div>
+  </div>
+  <mat-divider class="mb-8"></mat-divider>
+
+  <form class="flex flex-col gap-4" [formGroup]="form">
+    <mat-form-field>
+      <mat-label>{{ t('Cycle Name') }}</mat-label>
+      <input [placeholder]="t('Cycle Name')" matInput formControlName="name" />
+      @if (form.controls.name?.hasError('valueExists')) {
+        <mat-error>{{ t('This name already exists.') }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>{{ t('Start Date') }}</mat-label>
+      <input [matDatepicker]="start" matInput formControlName="start" />
+      <mat-hint class="m-b-4">{{ t('MM/DD/YYYY') }}</mat-hint>
+      <mat-datepicker-toggle [for]="start" matIconSuffix></mat-datepicker-toggle>
+      <mat-datepicker #start></mat-datepicker>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>{{ t('End Date') }}</mat-label>
+      <input [matDatepicker]="end" matInput formControlName="end" />
+      <mat-hint>{{ t('MM/DD/YYYY') }}</mat-hint>
+      <mat-datepicker-toggle [for]="end" matIconSuffix></mat-datepicker-toggle>
+      <mat-datepicker #end></mat-datepicker>
+      @if (form.controls.end?.hasError('dateBefore')) {
+        <mat-error>{{ t('End date must be after start date.') }}</mat-error>
+      }
+    </mat-form-field>
+  </form>
+
+  <div class="flex justify-end">
+    <mat-dialog-actions>
+      <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Submit') }}</button>
+    </mat-dialog-actions>
+    <mat-dialog-actions>
+      <button (click)="dismiss()" mat-stroked-button>{{ t('Dismiss') }}</button>
+    </mat-dialog-actions>
+  </div>
+</ng-container>

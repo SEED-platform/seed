@@ -1,0 +1,15 @@
+@if (items) {
+  <div class="mr-1 flex flex-col">
+    <mat-label class="text-sm text-secondary">{{ label }}</mat-label>
+    <mat-select
+      class="h-6 w-50 rounded-sm border border-gray-500 bg-card p-3 text-sm"
+      [(value)]="selectedId"
+      [aria-label]="label"
+      (selectionChange)="onSelectionChange($event.value)"
+    >
+      @for (item of items; track item.id) {
+        <mat-option class="text-sm" [value]="item.id">{{ item.name }}</mat-option>
+      }
+    </mat-select>
+  </div>
+}

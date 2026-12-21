@@ -1,0 +1,169 @@
+<ng-container *transloco="let t">
+  @if (!twoFactorStep) {
+    <!-- Title -->
+    <div class="mt-8 text-4xl leading-tight font-extrabold tracking-tight">{{ t('Sign in') }}</div>
+    <!-- Django serves sign-up and password reset, since this app's own pages for them have no API yet -->
+    @if (allowSignUp) {
+      <div class="mt-0.5 flex items-baseline font-medium">
+        <div>{{ t("Don't have an account?") }}</div>
+        <a class="ml-1 text-primary-500 hover:underline focus:underline" href="/accounts/create/">{{ t('Sign up') }}</a>
+      </div>
+    }
+
+    <!-- Alert -->
+    @if (showAlert) {
+      <seed-alert class="mt-8 -mb-4" [@shake]="alert.type === 'error'" [showIcon]="false" [type]="alert.type" appearance="outline">
+        {{ alert.message }}
+      </seed-alert>
+    }
+
+    <!-- Sign in form -->
+    <form class="mt-8" [formGroup]="signInForm">
+      <!-- Email field -->
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Email address') }}</mat-label>
+        <input class="text-lg sm:text-base" id="email" matInput type="email" autocomplete="email" maxlength="254" formControlName="email" />
+        @if (signInForm.get('email').hasError('required')) {
+          <mat-error>{{ t('Email address is required') }}</mat-error>
+        } @else if (signInForm.get('email').hasError('email')) {
+          <mat-error>{{ t('Please enter a valid email address') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <!-- Password field -->
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Password') }}</mat-label>
+        <input
+          class="text-lg sm:text-base"
+          id="password"
+          #passwordField
+          matInput
+          type="password"
+          autocomplete="current-password"
+          formControlName="password"
+        />
+        <button
+          [attr.aria-label]="passwordField.type === 'password' ? t('Show password') : t('Hide password')"
+          (click)="passwordField.type === 'password' ? (passwordField.type = 'text') : (passwordField.type = 'password')"
+          mat-icon-button
+          type="button"
+          matSuffix
+        >
+          @if (passwordField.type === 'password') {
+            <mat-icon class="icon-size-5" svgIcon="fa-solid:eye-slash"></mat-icon>
+          } @else if (passwordField.type === 'text') {
+            <mat-icon class="icon-size-5" svgIcon="fa-solid:eye"></mat-icon>
+          }
+        </button>
+        <mat-error>{{ t('Password is required') }}</mat-error>
+      </mat-form-field>
+
+      <!-- Actions -->
+      <div class="mt-1.5 inline-flex w-full items-center justify-end">
+        <a class="text-md font-medium text-primary-500 hover:underline focus:underline" href="/accounts/password/reset/">{{
+          t('Forgot password?')
+        }}</a>
+      </div>
+
+      @if (termsPreviouslyAccepted) {
+        <div class="mt-1.5 flex w-full items-center gap-2 text-secondary">
+          <mat-icon class="icon-size-5 text-green-600" svgIcon="fa-solid:circle-check"></mat-icon>
+          <span>{{ t('Already accepted Data Terms') }}</span>
+          <button class="text-primary-500" (click)="showTermsOfService()" mat-button type="button">{{ t('Review terms') }}</button>
+        </div>
+      } @else {
+        <div class="mt-1.5 flex w-full flex-col">
+          <div class="flex flex-wrap items-center" [class.mb-5]="!isTermsInvalid">
+            <mat-checkbox
+              class="-mx-2"
+              #termsCheckbox
+              (keydown.enter)="termsCheckbox.toggle(); $event.preventDefault()"
+              aria-labelledby="terms-agreement terms-link"
+              color="primary"
+              formControlName="terms"
+            >
+              <span id="terms-agreement">{{ t('I agree with the') }}</span>
+            </mat-checkbox>
+            <!-- Outside the checkbox, whose label would also toggle it -->
+            <button
+              class="cursor-pointer text-left text-primary-500 hover:underline focus:underline"
+              id="terms-link"
+              (click)="showTermsOfService()"
+              type="button"
+            >
+              {{ t('Data Terms') }}
+            </button>
+          </div>
+          @if (isTermsInvalid) {
+            <mat-error class="h-5 text-sm font-medium" @fadeInTop>{{ t('You must accept the Data Terms.') }}</mat-error>
+          }
+        </div>
+      }
+
+      <!-- Submit button -->
+      <button class="seed-mat-button-large mt-6 w-full" [disabled]="signInForm.disabled" (click)="signIn()" mat-flat-button color="primary">
+        @if (!signInForm.disabled) {
+          <span>{{ t('Sign in') }}</span>
+        } @else {
+          <mat-progress-spinner [diameter]="24" mode="indeterminate"></mat-progress-spinner>
+        }
+      </button>
+
+      <!-- Temporary, until the legacy UI is removed -->
+      <div class="mt-8 text-center">
+        <a class="text-md font-medium text-primary-500 hover:underline focus:underline" href="/switch-ui/legacy/">{{
+          t('Switch to Legacy UI')
+        }}</a>
+      </div>
+    </form>
+  } @else {
+    <!-- Title -->
+    <div class="mt-8 text-4xl leading-tight font-extrabold tracking-tight">{{ t('Two-factor authentication') }}</div>
+    <div class="mt-0.5 font-medium text-secondary">
+      @if (twoFactorMethod === 'email') {
+        {{ t('A verification code has been sent to your email address.') }}
+      } @else {
+        {{ t('Enter the code from your authenticator app.') }}
+      }
+    </div>
+
+    <!-- Alert -->
+    @if (showAlert) {
+      <seed-alert class="mt-8 -mb-4" [@shake]="alert.type === 'error'" [showIcon]="false" [type]="alert.type" appearance="outline">
+        {{ alert.message }}
+      </seed-alert>
+    }
+
+    <!-- OTP form -->
+    <form class="mt-8" [formGroup]="otpForm">
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Verification code') }}</mat-label>
+        <input class="text-lg sm:text-base" id="otp-token" matInput type="text" autocomplete="one-time-code" formControlName="otp_token" />
+        @if (otpForm.get('otp_token').hasError('required')) {
+          <mat-error>{{ t('Verification code is required') }}</mat-error>
+        }
+      </mat-form-field>
+
+      <!-- Submit button -->
+      <button class="seed-mat-button-large mt-6 w-full" [disabled]="otpForm.disabled" (click)="submitOtp()" mat-flat-button color="primary">
+        @if (!otpForm.disabled) {
+          <span>{{ t('Verify') }}</span>
+        } @else {
+          <mat-progress-spinner [diameter]="24" mode="indeterminate"></mat-progress-spinner>
+        }
+      </button>
+
+      <!-- Resend code (email only) -->
+      @if (twoFactorMethod === 'email') {
+        <button class="mt-4 w-full" [disabled]="otpForm.disabled" (click)="resendCode()" mat-stroked-button type="button">
+          {{ t('Resend code') }}
+        </button>
+      }
+
+      <!-- Back -->
+      <button class="mt-2 w-full" [disabled]="otpForm.disabled" (click)="backToSignIn()" mat-button type="button">
+        {{ t('Back to sign in') }}
+      </button>
+    </form>
+  }
+</ng-container>

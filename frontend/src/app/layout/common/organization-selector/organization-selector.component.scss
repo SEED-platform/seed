@@ -1,0 +1,11 @@
+@reference '#tailwind';
+
+/* Not !important (unlike a utility class), so the menu's hover and focus highlights still apply */
+.mat-mdc-menu-item.organization-selector-non-member {
+  @apply bg-red-100 dark:bg-red-950;
+}
+
+/* Shorten long names instead of pushing the rest of the header off the screen */
+seed-organization-selector .mdc-button__label {
+  @apply truncate leading-normal;
+}

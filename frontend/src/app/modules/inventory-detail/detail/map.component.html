@@ -1,0 +1,64 @@
+<section class="relative h-full w-full overflow-hidden rounded-sm border bg-card" *transloco="let t" [attr.aria-label]="t('Location map')">
+  <!-- OpenLayers sizes the map to this element, so it must not contain anything else -->
+  <div class="size-full" #target [attr.aria-label]="t('Location map')" role="application" tabindex="0"></div>
+
+  <div
+    class="absolute top-1.5 left-1.5 flex overflow-hidden rounded-sm border bg-card text-xs shadow-sm"
+    [attr.aria-label]="t('Base map')"
+    role="group"
+  >
+    @for (item of baseMaps; track item.id) {
+      <button
+        class="px-2 py-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
+        [attr.aria-pressed]="baseMap() === item.id"
+        [class.bg-primary-600]="baseMap() === item.id"
+        [class.dark:bg-primary-500]="baseMap() === item.id"
+        [class.hover:bg-hover]="baseMap() !== item.id"
+        [class.text-white]="baseMap() === item.id"
+        (click)="setBaseMap(item.id)"
+        type="button"
+      >
+        {{ t(item.label) }}
+      </button>
+    }
+  </div>
+
+  <div class="absolute top-1.5 right-1.5 flex flex-col gap-1">
+    <button
+      class="flex size-7 items-center justify-center rounded-sm border bg-card shadow-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
+      [attr.aria-label]="t('Zoom in')"
+      [matTooltip]="t('Zoom in')"
+      (click)="zoomBy(1)"
+      type="button"
+    >
+      <mat-icon class="icon-size-3" svgIcon="fa-solid:plus"></mat-icon>
+    </button>
+    <button
+      class="flex size-7 items-center justify-center rounded-sm border bg-card shadow-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
+      [attr.aria-label]="t('Zoom out')"
+      [matTooltip]="t('Zoom out')"
+      (click)="zoomBy(-1)"
+      type="button"
+    >
+      <mat-icon class="icon-size-3" svgIcon="fa-solid:minus"></mat-icon>
+    </button>
+    <button
+      class="flex size-7 items-center justify-center rounded-sm border bg-card shadow-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
+      [attr.aria-label]="t('Reset map')"
+      [matTooltip]="t('Reset map')"
+      (click)="initMap()"
+      type="button"
+    >
+      <mat-icon class="icon-size-3" svgIcon="fa-solid:arrows-rotate"></mat-icon>
+    </button>
+  </div>
+
+  <a
+    class="absolute right-0 bottom-0 rounded-tl-sm bg-card px-1.5 py-px text-xs text-secondary hover:underline focus-visible:underline"
+    [href]="attribution().url"
+    rel="noopener noreferrer"
+    target="_blank"
+  >
+    {{ attribution().text }}
+  </a>
+</section>

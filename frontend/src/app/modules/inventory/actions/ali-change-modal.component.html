@@ -1,0 +1,38 @@
+<ng-container *transloco="let t">
+  <seed-modal-header
+    [close]="close.bind(this)"
+    [title]="t('Change Inventory Access Level')"
+    titleIcon="fa-solid:wrench"
+  ></seed-modal-header>
+
+  <div class="m-4 text-secondary">
+    {{
+      data.viewIds.length === 1
+        ? t('Please select an Access Level and Access Level Instance to move {{count}} property to.', { count: data.viewIds.length })
+        : t('Please select an Access Level and Access Level Instance to move {{count}} properties to.', { count: data.viewIds.length })
+    }}
+  </div>
+  <form class="flex flex-col gap-4" [formGroup]="form">
+    <mat-form-field>
+      <mat-label>{{ t('Access Level') }}</mat-label>
+      <mat-select formControlName="access_level">
+        @for (level of accessLevelNames; track level) {
+          <mat-option [value]="level">{{ level }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>{{ t('Access Level Instance') }}</mat-label>
+      <mat-select formControlName="access_level_instance">
+        @for (ali of accessLevelInstances; track ali.id) {
+          <mat-option [value]="ali.id">{{ ali.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </form>
+
+  <div class="mt-4 flex justify-end gap-2">
+    <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Move Properties') }}</button>
+  </div>
+</ng-container>

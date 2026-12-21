@@ -1,0 +1,102 @@
+<seed-loading-bar></seed-loading-bar>
+
+<seed-vertical-navigation
+  class="dark bg-gray-900 print:hidden"
+  [appearance]="navigationAppearance"
+  [mode]="isScreenSmall ? 'over' : 'side'"
+  [navigation]="navigation"
+  [opened]="!isScreenSmall"
+  name="mainNavigation"
+>
+  <!-- Navigation header hook -->
+  <ng-container verticalNavigationContentHeader>
+    <a
+      class="flex h-20 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      [routerLink]="['/']"
+      [attr.aria-label]="'Dashboard' | transloco"
+    >
+      <div
+        class="rounded-md bg-white p-0.5"
+        [class.w-14]="!brandingLogoUrl || navigationAppearance === 'dense'"
+        [class.w-40]="brandingLogoUrl && navigationAppearance === 'default'"
+      >
+        <img
+          class="pointer-events-none max-h-14 w-full object-contain select-none"
+          [src]="brandingLogoUrl || 'images/logo.svg'"
+          [alt]="brandingLogoUrl ? '' : ('SEED Platform logo' | transloco)"
+        />
+      </div>
+    </a>
+  </ng-container>
+
+  <!-- Navigation footer hook -->
+  <ng-container verticalNavigationFooter>
+    <div class="hidden p-5 md:flex">
+      <button
+        [attr.aria-label]="(navigationAppearance === 'default' ? 'Collapse navigation' : 'Expand navigation') | transloco"
+        [matTooltip]="(navigationAppearance === 'default' ? 'Collapse navigation' : 'Expand navigation') | transloco"
+        (click)="toggleNavigationAppearance()"
+        mat-icon-button
+      >
+        <mat-icon svgIcon="heroicons-outline:arrows-right-left"></mat-icon>
+      </button>
+    </div>
+  </ng-container>
+</seed-vertical-navigation>
+
+<!-- Wrapper -->
+<div class="flex w-full min-w-0 flex-auto flex-col">
+  <!-- Header -->
+  <div
+    class="relative z-49 flex h-12 w-full flex-none items-center bg-card px-4 shadow-sm md:px-6 dark:border-b dark:bg-transparent dark:shadow-none print:hidden"
+  >
+    <div class="flex shrink-0 items-center gap-2 pr-2">
+      <!-- Navigation toggle button -->
+      <button
+        class="inline-flex md:hidden"
+        [attr.aria-label]="'Toggle navigation' | transloco"
+        (click)="toggleNavigation('mainNavigation')"
+        mat-icon-button
+      >
+        <mat-icon svgIcon="heroicons-outline:bars-3"></mat-icon>
+      </button>
+
+      <div class="hidden text-3xl leading-none font-bold tracking-tighter uppercase md:ml-2 md:inline-flex">
+        <a [routerLink]="['/']"><span class="font-extrabold">SEED</span><span> Platform™</span></a>
+      </div>
+    </div>
+    <!-- Components -->
+    <div class="ml-auto flex min-w-0 items-center space-x-0.5 pl-2 sm:space-x-2">
+      <!--<seed-languages></seed-languages>-->
+      <!-- Temporary, until the legacy UI is removed. Django makes the legacy UI this browser's default, then opens it -->
+      <a
+        class="shrink-0 font-semibold text-secondary"
+        [attr.aria-label]="'Switch to Legacy UI' | transloco"
+        [matTooltip]="'Switch to Legacy UI' | transloco"
+        href="/switch-ui/legacy/"
+        mat-button
+      >
+        <mat-icon svgIcon="fa-solid:clock-rotate-left"></mat-icon>
+        <span class="ml-2 hidden lg:inline">{{ 'Switch to Legacy UI' | transloco }}</span>
+      </a>
+      <seed-organization-selector class="min-w-0"></seed-organization-selector>
+      <seed-user></seed-user>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="relative flex flex-auto flex-col">
+    <div class="absolute inset-0 flex min-w-0 flex-col overflow-y-auto" cdkScrollable>
+      <router-outlet></router-outlet>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div
+    class="relative z-49 flex h-10 w-full flex-none items-center justify-start border-t bg-card px-4 md:px-6 dark:bg-transparent print:hidden"
+  >
+    <span class="font-medium text-secondary"
+      >SEED Platform™ <span [title]="'SHA ' + sha">v{{ version }}</span></span
+    >
+  </div>
+</div>

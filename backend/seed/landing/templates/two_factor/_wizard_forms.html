@@ -1,0 +1,19 @@
+{% load i18n %}
+<table class="mb-3">
+  {{ wizard.management_form }}
+  {{ wizard.form.as_table }}
+</table>
+{% block js %}
+  {% translate "Email Address" as email_placeholder %}
+  {% translate "Password" as password_placeholder %}
+  <script>
+    const username = document.getElementById('id_auth-username');
+    const password = document.getElementById('id_auth-password');
+    if(username) {
+      username.placeholder = "{{ email_placeholder|escapejs }}";
+    }
+    if (password) {
+      password.placeholder = "{{ password_placeholder|escapejs }}";
+    }
+  </script>
+{% endblock %}

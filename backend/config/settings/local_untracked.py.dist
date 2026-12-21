@@ -1,0 +1,137 @@
+"""
+SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
+See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
+
+seed local_untracked.py
+
+    For this to work with dev settings:
+        - run with dev settings:
+            $ export DJANGO_SETTINGS_MODULE=config.settings.dev
+            or
+            $ ./manage.py runserver --settings=config.settings.dev
+        - add your settings. Make sure to update the DATABASES, AWS related configurations, and
+            CACHES (i.e., everything here starting with 'your-')
+    For local dev, all these services can run locally on localhost, 127.0.0.1, or 0.0.0.0.
+"""
+
+import os
+
+from kombu import Exchange, Queue
+
+# ============================ General settings and flags ============================
+COMPRESS_ENABLED = False
+DOMAIN_URLCONFS = {"default": "config.urls"}
+DEBUG = True  # Set to False if this is being used in production mode. If this is set as false, then
+# you will need to configure nginx to serve the static assets. Deploying with docker is recommended
+# and handles setting up nginx.
+INTERNAL_IPS = ("127.0.0.1",)
+
+# MapQuestAPI key for geocoding
+MAPQUEST_API_KEY = os.environ.get("MAPQUEST_API_KEY", "a-mapquest-api-key")
+
+# SECRET_KEY is set here (or in your env variable)
+# You can create a key from https://www.miniwebtool.com/django-secret-key-generator/
+# SECRET_KEY = 'default-your-secret-key-here'
+# After changing SECRET_KEY, run `manage.py reencrypt_credentials` to re-encrypt the stored third-party credentials
+
+# MapQuest API key for testing only - A valid key is only needed when refreshing VCR cassettes.
+# Keys for app users are attached to each organization.
+TESTING_MAPQUEST_API_KEY = os.environ.get("TESTING_MAPQUEST_API_KEY", "<your_key_here>")
+
+# These are the test keys
+GOOGLE_RECAPTCHA_SITE_KEY = os.environ.get("GOOGLE_RECAPTCHA_SITE_KEY", "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI")
+GOOGLE_RECAPTCHA_SECRET_KEY = os.environ.get("GOOGLE_RECAPTCHA_SECRET_KEY", "6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe")
+
+# email through SES (django-ses)
+# EMAIL_BACKEND = 'django_ses.SESBackend'
+# AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID', '')
+# AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY', '')
+# AWS_SES_REGION_NAME = 'us-west-2'
+# AWS_SES_REGION_ENDPOINT = 'email.us-west-2.amazonaws.com'
+# SERVER_EMAIL = 'info@seed-platform.org'
+# DEFAULT_FROM_EMAIL = 'info@seed-platform.org'
+
+
+# Sentry Configuration (Optional)
+# import logging
+# import sentry_sdk
+# from sentry_sdk.integrations.django import DjangoIntegration
+# from sentry_sdk.integrations.logging import LoggingIntegration
+# sentry_sdk.init(
+#     dsn="https://<user>@<key>.ingest.sentry.io/<job>",
+#     integrations=[
+#         DjangoIntegration(),
+#         # Report logged errors as events (as sentry-sdk 2.x did by default) without sending Sentry Logs
+#         LoggingIntegration(level=None, event_level=logging.ERROR),
+#     ],
+#
+#     # Set traces_sample_rate to 1.0 to capture 100%
+#     # of traces for performance monitoring.
+#     # We recommend adjusting this value in production.
+#     traces_sample_rate=1.0,
+#
+#     # Filter the values of local variables with sensitive names (e.g., password, token, api_key, cookie) out of
+#     # stack frames, as sentry-sdk 2.x did by default
+#     data_collection={"stack_frame_variables": {"mode": "denylist", "terms": ["cookie"]}},
+# )
+
+
+# ================================= Database settings ===============================
+DATABASES = {
+    "default": {
+        "ENGINE": "django.contrib.gis.db.backends.postgis",
+        "NAME": "seed",
+        "USER": "your-username",
+        "PASSWORD": "your-password",
+        "HOST": "your-host",
+        "PORT": "your-port",
+    }
+}
+
+# =============================== Celery/Redis Cache Settings (No Password) =========
+CELERY_BROKER_URL = "redis://redis-hostname:6379/1"
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": CELERY_BROKER_URL,
+    }
+}
+
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+CELERY_TASK_DEFAULT_QUEUE = "seed-local"
+CELERY_TASK_QUEUES = (Queue(CELERY_TASK_DEFAULT_QUEUE, Exchange(CELERY_TASK_DEFAULT_QUEUE), routing_key=CELERY_TASK_DEFAULT_QUEUE),)
+
+# =============================== Celery/Redis Cache Settings (w/Password) =========
+# CELERY_BROKER_URL = 'redis://:your-redis-password@your-cache-url:6379/1'
+#
+# CACHES = {
+#   'default': {
+#        'BACKEND': 'django_redis.cache.RedisCache',
+#        'LOCATION': CELERY_BROKER_URL,
+#    }
+# }
+#
+# CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+# CELERY_TASK_DEFAULT_QUEUE = 'seed-local'
+# CELERY_TASK_QUEUES = (
+#    Queue(
+#        CELERY_TASK_DEFAULT_QUEUE,
+#        Exchange(CELERY_TASK_DEFAULT_QUEUE),
+#        routing_key=CELERY_TASK_DEFAULT_QUEUE
+#    ),
+# )
+
+
+# =================================== Logging =======================================
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"level": "ERROR", "class": "logging.StreamHandler"}},
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": os.getenv("DJANGO_LOG_LEVEL", "DEBUG"),
+        },
+    },
+}

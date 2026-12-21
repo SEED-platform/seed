@@ -1,0 +1,11 @@
+@reference '#tailwind';
+
+.seed-confirmation-dialog-panel {
+  @apply md:w-128;
+
+  .mat-mdc-dialog-container {
+    .mat-mdc-dialog-surface {
+      padding: 0 !important;
+    }
+  }
+}

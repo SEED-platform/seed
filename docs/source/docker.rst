@@ -14,30 +14,14 @@ understanding of this project's layout.
 Installation
 ^^^^^^^^^^^^
 
-Ubuntu server 18.04 or newer with a m5ad.xlarge (if using in Production instance)
+Ubuntu Server (a currently supported LTS release) on an m7i.2xlarge for a production instance
 
-* After launching the instance, run the following commands to install docker.
+* After launching the instance, install Docker Engine and the Docker Compose plugin with
+  `Docker's Ubuntu instructions <https://docs.docker.com/engine/install/ubuntu/>`_, then add your user to the
+  ``docker`` group.
 
 .. code-block:: console
 
-    # Install any upgrades
-    sudo apt-get update
-    sudo apt-get upgrade -y
-
-    # Remove any old docker engines
-    sudo apt-get remove docker docker-engine docker.io containerd runc
-
-    # Install docker community edition
-    sudo apt-get update
-    sudo apt-get install -y apt-transport-https ca-certificates curl gnupg-agent software-properties-common
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo apt-key add -
-    sudo add-apt-repository \
-        "deb [arch=amd64] https://download.docker.com/linux/ubuntu \
-        $(lsb_release -cs) \
-        stable"
-
-    sudo apt-get update
-    sudo apt-get install -y docker-ce docker-ce-cli containerd.io
     # Add your user to the docker group
     sudo groupadd docker
     sudo usermod -aG docker $USER
@@ -54,33 +38,19 @@ Ubuntu server 18.04 or newer with a m5ad.xlarge (if using in Production instance
     # or
     docker run --rm tutum/dnsutils nslookup email.us-west-2.amazonaws.com
 
-* Install Docker compose
+* Checkout SEED (or install from the releases). The clone checks out the default branch, ``develop``, which includes
+  unreleased changes. For a production instance, check out a release after cloning (``git checkout v<version>`` in
+  ``seed/``) and follow that version's documentation, since the steps differ between releases.
 
 .. code-block:: console
 
-    sudo curl -L "https://github.com/docker/compose/releases/download/1.25.4/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-    sudo chmod +x /usr/local/bin/docker-compose
+    git clone git@github.com:SEED-platform/seed.git
+    cd seed
 
-* Checkout SEED (or install from the releases).
-
-.. code-block:: console
-
-    git clone
-
-* Add in the Server setting into profile.d. For example add the content below (appropriately filled out) into /etc/profile.d/seed.sh
+* Add the server settings that ``docker-compose.yml`` passes through to the containers into profile.d. For example
+  add the content below (appropriately filled out) into /etc/profile.d/seed.sh
 
 .. code-block:: console
-
-    export POSTGRES_USER=seed
-    export POSTGRES_DB=seed
-    export POSTGRES_PASSWORD=GDEus3fasd1askj89QkAldjfX
-    export POSTGRES_PORT=5432
-    export SECRET_KEY="96=7jg%_&1-z9c9qwwu2@w$hb3r322yf3lz@*ekw-1@ly-%+^"
-
-    # The admin user is only valid only until the database is restored
-    export SEED_ADMIN_USER=user@seed-platform.org
-    export SEED_ADMIN_PASSWORD="7FeBWal38*&k3jlfa92lakj8ih4"
-    export SEED_ADMIN_ORG=default
 
     # For SES
     export AWS_ACCESS_KEY_ID=<AWS_ACCESS_KEY>
@@ -93,39 +63,81 @@ Ubuntu server 18.04 or newer with a m5ad.xlarge (if using in Production instance
     export COOKIE_EXPIRATION=1209600
 
 
-* Before launching the first time, make sure the persistent volumes and the backup directory exist.
+* Before launching the first time, make sure the persistent volumes exist.
 
 .. code-block:: console
 
     docker volume create --name=seed_pgdata
     docker volume create --name=seed_media
 
-    mkdir -p $HOME/seed-backups
+* Set your own secrets in a ``docker-compose.override.yml`` next to ``docker-compose.yml``, which Docker Compose loads
+  automatically and git ignores:
 
-.. note:: Make sure to have the seed-backups in your path, otherwise the db-postgres container will not launch.
+  * ``SECRET_KEY``, for the web and Celery containers: they refuse to start without one, or with a published example.
+    Generate one with ``python3 -c "import secrets; print(secrets.token_urlsafe(50))"``.
+  * ``POSTGRES_PASSWORD``, the same in all three services, replacing the example in ``docker-compose.yml``. Postgres is
+    only published on the host's loopback address.
+  * ``ALLOWED_HOSTS``: the comma-separated host names that SEED serves, plus ``localhost`` for the health check.
+    Without it, SEED accepts any ``Host`` header and logs a warning.
+  * ``SEED_ADMIN_USER`` and ``SEED_ADMIN_PASSWORD``, to create a SEED admin user on the first start. The user is only
+    created when both are set and the account doesn't exist yet.
+  * ``JWT_SIGNING_KEY`` (optional): signs logins with a key of their own instead of ``SECRET_KEY``, so it can be
+    rotated without re-encrypting the stored credentials.
 
-* Launch the project
+.. code-block:: yaml
+
+    services:
+      db-postgres:
+        environment:
+          - POSTGRES_PASSWORD=<database password>
+      web:
+        environment:
+          - POSTGRES_PASSWORD=<database password>
+          - SECRET_KEY=<secret key>
+          - ALLOWED_HOSTS=seed.example.org,localhost
+          - SEED_ADMIN_USER=<admin email>
+          - SEED_ADMIN_PASSWORD=<admin password>
+          - SEED_ADMIN_ORG=<organization>
+      web-celery:
+        environment:
+          - POSTGRES_PASSWORD=<database password>
+          - SECRET_KEY=<secret key>
+          - ALLOWED_HOSTS=seed.example.org,localhost
+
+* **Upgrading from the example key:** earlier ``docker-compose.yml`` files set a published ``SECRET_KEY``, which lets
+  anyone sign in as any user. Treat a deployment that ran with it as compromised: set a new key as above, re-encrypt
+  the stored credentials as described in `Changing the Secret Key`_ (the old key is the one in your previous
+  ``docker-compose.yml``), and review the superusers and API keys.
+
+* **Redis:** SEED's cache and its Celery broker share one Redis database, and the cache stores values with pickle, so
+  anyone who can write to Redis can run code in SEED's web and Celery processes. Keep Redis on a private network.
+  ``docker-compose.yml`` doesn't publish Redis, so a password matters most for a shared or external Redis
+  (``REDIS_HOST``), which should also use TLS. To set one, add the same password to db-redis and to the web and Celery
+  containers, and restart all three together. Set ``REDIS_PASSWORD`` to the password as is: SEED URL-encodes it, so
+  remove any percent-encoding added for earlier versions.
+
+.. code-block:: yaml
+
+    services:
+      db-redis:
+        command: ["redis-server", "--requirepass", "<redis password>"]
+      web:
+        environment:
+          - REDIS_PASSWORD=<redis password>
+      web-celery:
+        environment:
+          - REDIS_PASSWORD=<redis password>
+
+.. _`Changing the Secret Key`: developer_resources.html#changing-the-secret-key
+
+* Build the image from your checkout and launch the project. Without the build, Docker Compose runs the published
+  release image (``seedplatform/seed:latest``) instead of your checkout.
 
 .. code-block:: console
 
     cd <checkout dir>
-    ./deploy.sh
+    docker compose build
+    docker compose up -d
 
 
-Deploying with Docker
-^^^^^^^^^^^^^^^^^^^^^
-
-The preferred way to deploy with Docker is using docker swarm and docker stack.
-Look at the `deploy.sh script`_  for implementation details.
-
-The short version is to simply run the command below. Note that the passing of the docker-compose.yml filename is not required if using docker-compose.local.yml.
-
-```bash
-./deploy.sh docker-compose.local.yml
-```
-
-If deploying using a custom docker-compose yml file, then simple replace the name in the command above.
-
-
-.. _`deploy.sh script`: https://github.com/SEED-platform/seed/blob/develop/deploy.sh
 .. _`JSON Type`: https://www.postgresql.org/docs/9.4/datatype-json.html

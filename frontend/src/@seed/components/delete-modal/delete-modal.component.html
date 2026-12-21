@@ -1,0 +1,21 @@
+<ng-container *transloco="let t">
+  <seed-modal-header [title]="t('Delete {{model}}', { model: data.model })" titleIcon="fa-solid:trash-can"></seed-modal-header>
+
+  <div class="mx-4 my-5 flex justify-evenly">
+    {{
+      t('Are you sure you want to delete {{model}} {{instance}}? This action cannot be undone.', {
+        model: data.model.toLowerCase(),
+        instance: data.instance,
+      })
+    }}
+  </div>
+
+  <div class="flex justify-end">
+    <mat-dialog-actions>
+      <button (click)="onSubmit()" mat-raised-button color="warn">{{ t('Yes') }}</button>
+    </mat-dialog-actions>
+    <mat-dialog-actions>
+      <button (click)="close()" mat-stroked-button>{{ t('No') }}</button>
+    </mat-dialog-actions>
+  </div>
+</ng-container>

@@ -1,0 +1,35 @@
+<div class="flex-auto p-6 sm:p-10" *transloco="let t">
+  <div class="max-w-2xl">
+    <h2 class="mb-6 flex items-center text-center text-2xl">
+      <mat-icon class="mr-2 text-primary-900 dark:text-primary-300" svgIcon="fa-solid:gear"></mat-icon>
+      {{ t('Display') }}
+    </h2>
+
+    <div class="flex flex-col overflow-hidden rounded-2xl bg-card p-8 shadow-sm">
+      <h3 class="mb-4 text-lg font-medium" id="color-scheme">{{ t('Color scheme') }}</h3>
+      <mat-button-toggle-group
+        class="border-button-toggle-group flex w-full"
+        [disabled]="saving()"
+        [value]="scheme()"
+        (change)="setScheme($event.value)"
+        disabledInteractive
+        aria-labelledby="color-scheme"
+        aria-describedby="color-scheme-hint"
+      >
+        <mat-button-toggle class="flex-1" value="auto">
+          <mat-icon class="mr-2 icon-size-5 max-sm:hidden" svgIcon="heroicons-solid:computer-desktop"></mat-icon>
+          {{ t('Auto') }}
+        </mat-button-toggle>
+        <mat-button-toggle class="flex-1" value="light">
+          <mat-icon class="mr-2 icon-size-5 max-sm:hidden" svgIcon="heroicons-solid:sun"></mat-icon>
+          {{ t('Light') }}
+        </mat-button-toggle>
+        <mat-button-toggle class="flex-1" value="dark">
+          <mat-icon class="mr-2 icon-size-5 max-sm:hidden" svgIcon="heroicons-solid:moon"></mat-icon>
+          {{ t('Dark') }}
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+      <p class="mt-4 text-secondary" id="color-scheme-hint">{{ t("Auto matches your device's light or dark setting") }}</p>
+    </div>
+  </div>
+</div>

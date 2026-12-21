@@ -16,7 +16,8 @@ services:
   db-redis:
     container_name: seed_redis
     ports:
-      - "6379:6379"
+      # loopback only
+      - "127.0.0.1:6379:6379"
   web:
     container_name: seed_web
     image: seedplatform/seed:develop
@@ -24,14 +25,16 @@ services:
       context: .
       dockerfile: Dockerfile-dev
     command: uv run hypercorn config.asgi:seed --bind 0.0.0.0:80 --reload
+    ports:
+      - "127.0.0.1:5678:5678" # debugpy
     environment:
       - DJANGO_SETTINGS_MODULE=config.settings.docker_dev
       - DJANGO_LOG_LEVEL
       - EEEJ_LOAD_SMALL_TEST_DATASET=True
     volumes:
       - ref_seed_media:/seed/media
-      - ./seed/:/seed/seed/
-      - ./config:/seed/config/
+      - ./backend/seed/:/seed/seed/
+      - ./backend/config:/seed/config/
   web-celery:
     container_name: seed_celery
     image: seedplatform/seed:develop
@@ -44,8 +47,8 @@ services:
       - DJANGO_LOG_LEVEL
     volumes:
       - ref_seed_media:/seed/media
-      - ./seed:/seed/seed
-      - ./config:/seed/config/
+      - ./backend/seed:/seed/seed
+      - ./backend/config:/seed/config/
 volumes:
   ref_seed_pgdata:
     external: true

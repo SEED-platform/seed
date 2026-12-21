@@ -1,0 +1,39 @@
+<ng-container *transloco="let t">
+  <seed-modal-header [title]="t(title)" titleIcon="fa-solid:filter"></seed-modal-header>
+
+  @if (data.action === 'delete') {
+    <div class="mx-4 my-5">
+      {{ t('Are you sure you want to delete filter group') }} <strong>{{ data.name }}</strong>? {{ t('This action cannot be undone.') }}
+    </div>
+    <div class="flex justify-end">
+      <mat-dialog-actions>
+        <button (click)="onSubmit()" mat-raised-button color="warn">{{ t('Yes, Delete') }}</button>
+      </mat-dialog-actions>
+      <mat-dialog-actions>
+        <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
+      </mat-dialog-actions>
+    </div>
+  } @else {
+    <div class="mx-4 my-5">
+      <mat-form-field class="w-full" appearance="outline">
+        <mat-label>{{ t('Filter Group Name') }}</mat-label>
+        <input
+          [(ngModel)]="name"
+          [placeholder]="data.action === 'rename' ? data.name : t('Enter a name')"
+          (keyup.enter)="onSubmit()"
+          matInput
+        />
+      </mat-form-field>
+    </div>
+    <div class="flex justify-end">
+      <mat-dialog-actions>
+        <button [disabled]="!isValid" (click)="onSubmit()" mat-raised-button color="primary">
+          {{ data.action === 'new' ? t('Create') : t('Rename') }}
+        </button>
+      </mat-dialog-actions>
+      <mat-dialog-actions>
+        <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
+      </mat-dialog-actions>
+    </div>
+  }
+</ng-container>

@@ -1,0 +1,49 @@
+@if (columns && columns.length === 0) {
+  <div class="my-4 text-lg" *transloco="let t">{{ t('No extra data columns have been created yet.') }}</div>
+}
+<div *transloco="let t" [hidden]="isLoading">
+  <seed-page-table-container [flushTop]="true">
+    <mat-form-field class="w-full">
+      <mat-label>{{ t('Filter') }}</mat-label>
+      <input #input [placeholder]="t('Ex. ium')" (keyup)="applyFilter($event)" matInput />
+    </mat-form-field>
+    <form [formGroup]="dataTypesForm" (ngSubmit)="save()">
+      <div class="table-scroll">
+        <table [dataSource]="columnTableDataSource" mat-table>
+          <ng-container matColumnDef="display_name">
+            <th class="w-2/3" *matHeaderCellDef mat-header-cell>{{ t('Display Name') }}</th>
+            <td class="w-2/3" *matCellDef="let c" [id]="'data-types-name-' + c.id" mat-cell>{{ c.display_name }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="data_type">
+            <th class="w-1/3" id="data-types-data-type-header" *matHeaderCellDef mat-header-cell>{{ t('Data Type') }}</th>
+            <td class="w-1/3" *matCellDef="let c" mat-cell>
+              <mat-select
+                class="text-secondary"
+                [aria-labelledby]="'data-types-name-' + c.id + ' data-types-data-type-header'"
+                formControlName="{{ c.id }}"
+              >
+                @for (type of dataTypes; track type.id) {
+                  <mat-option [value]="type.id">{{ t(type.label) }}</mat-option>
+                }
+              </mat-select>
+            </td>
+          </ng-container>
+
+          <tr *matHeaderRowDef="columnTableColumns; sticky: true" mat-header-row></tr>
+          <tr *matRowDef="let row; columns: columnTableColumns" mat-row></tr>
+        </table>
+      </div>
+      <mat-paginator [attr.aria-label]="t('Select page')" [pageSizeOptions]="[10, 20]" showFirstLastButtons></mat-paginator>
+
+      <div class="my-4 flex items-center gap-2">
+        <button [disabled]="dataTypesForm.invalid || isSaving" mat-flat-button color="primary">
+          {{ isSaving ? t('Saving…') : t('Save Changes') }}
+        </button>
+        @if (isSaving) {
+          <mat-progress-spinner [diameter]="24" mode="indeterminate" aria-hidden="true"></mat-progress-spinner>
+        }
+      </div>
+    </form>
+  </seed-page-table-container>
+</div>

@@ -1,0 +1,28 @@
+{% extends "landing/base.html" %}
+{% load i18n %}
+
+{% block js %}{% endblock %}
+
+{% block content %}
+  <div class="page login">
+    <div class="page_section">
+      {% include "landing/_marketing_bullets.html" %}
+      <!-- END .section_marketing -->
+      <div class="section_forms">
+        <div class="form_title">
+          <h2>{% trans "Too many attempts" %}</h2>
+
+          <div class="signup_form">
+            <p>{% trans "Please wait a few minutes before trying again." %}<br></p>
+            <div>
+              <a href="{% url "landing:login" %}" type="submit" class="btn">{% trans "Back to Home" %}</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- END .section_forms -->
+    </div>
+    <!-- END .page_section .content -->
+  </div>
+  <!-- END .page -->
+{% endblock %}

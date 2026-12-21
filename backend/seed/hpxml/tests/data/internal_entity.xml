@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!DOCTYPE HPXML [ <!ENTITY x "INTERNAL-ENTITY"> ]>
+<HPXML xmlns="http://hpxmlonline.com/2014/6" schemaVersion="2.2.1">
+  <XMLTransactionHeaderInformation>
+    <XMLType>A&x;B</XMLType>
+  </XMLTransactionHeaderInformation>
+</HPXML>

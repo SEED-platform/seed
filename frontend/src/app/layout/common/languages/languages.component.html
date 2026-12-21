@@ -1,0 +1,30 @@
+<ng-container *transloco="let t">
+  <!-- Button -->
+  <button [attr.aria-label]="t('Change language')" [matTooltip]="t('Change language')" [matMenuTriggerFor]="languages" mat-icon-button>
+    <ng-container *ngTemplateOutlet="flagImage; context: { $implicit: activeLang }"></ng-container>
+  </button>
+
+  <!-- Language menu -->
+  <mat-menu #languages="matMenu" xPosition="before">
+    @for (lang of availableLangs; track lang.id || $index) {
+      <button (click)="setActiveLang(lang.id)" mat-menu-item>
+        <span class="flex items-center">
+          <ng-container *ngTemplateOutlet="flagImage; context: { $implicit: lang.id }"></ng-container>
+          <span class="ml-3">{{ t(lang.label) }}</span>
+        </span>
+      </button>
+    }
+  </mat-menu>
+
+  <!-- Language menu items -->
+  <ng-template #flagImage let-lang>
+    <span class="relative w-6 overflow-hidden rounded-xs shadow-sm">
+      <span class="absolute inset-0 ring-1 ring-black/10 ring-inset"></span>
+      <img
+        class="w-full"
+        [src]="'images/flags/' + flagCodes[lang].toLowerCase() + '.svg'"
+        [alt]="t('{{countryCode}} flag', { countryCode: flagCodes[lang].toUpperCase() })"
+      />
+    </span>
+  </ng-template>
+</ng-container>

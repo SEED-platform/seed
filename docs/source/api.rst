@@ -4,7 +4,7 @@ API
 Authentication
 --------------
 Authentication is handled via an encoded authorization token set in a HTTP header.
-To request an API token, go to ``/app/#/profile/developer`` and click 'Get a New API Key'.
+To request an API token, go to ``/ng-app/profile/developer`` and click 'Get a New API Key'.
 
 Authenticate every API request with your username (email, all lowercase) and the API key via `Basic Auth`_.
 The header is sent in the form of ``Authorization: Basic <credentials>``, where credentials is the base64 encoding of the email and key joined by a single colon ``:``.
@@ -16,13 +16,13 @@ Using Python, use the requests library::
     import requests
 
     result = requests.get('https://seed-platform.org/api/version/', auth=(user_email, api_key))
-    print result.json()
+    print(result.json())
 
 Using curl, pass the username and API key as follows::
 
   curl -u user_email:api_key https://seed-platform.org/api/version/
 
-If authentication fails, the response's status code will be 302, redirecting the user to ``/app/login``.
+If the credentials are invalid, the response's status code will be 401, with a JSON error message. Requests without credentials get a 403 response.
 
 Payloads
 --------
@@ -30,21 +30,24 @@ Payloads
 Many requests require a JSON-encoded payload and parameters in the query string of the url. A frequent
 requirement is including the organization_id of the org you belong to. For example::
 
-  curl -u user_email:api_key https://seed-platform.org/api/v2/organizations/12/
+  curl -u user_email:api_key "https://seed-platform.org/api/v3/cycles/?organization_id=12"
 
-Or in a JSON payload::
+Or with a JSON payload::
 
-  curl -u user_email:api_key \
-    -d '{"organization_id":6, "role": "viewer"}' \
-    https://seed-platform.org/api/v2/users/12/update_role/
+  curl -u user_email:api_key -X PUT \
+    -H "Content-Type: application/json" \
+    -d '{"role": "viewer"}' \
+    "https://seed-platform.org/api/v3/users/12/role/?organization_id=6"
 
 Using Python::
 
-  params = {'organization_id': 6, 'role': 'viewer'}
-  result = requests.post('https://seed-platform.org/api/v2/users/12/update_role/',
-                         data=json.dumps(params),
-                         auth=(user_email, api_key))
-  print result.json()
+  import requests
+
+  result = requests.put('https://seed-platform.org/api/v3/users/12/role/',
+                        params={'organization_id': 6},
+                        json={'role': 'viewer'},
+                        auth=(user_email, api_key))
+  print(result.json())
 
 Responses
 ---------
@@ -61,8 +64,18 @@ API Endpoints
 -------------
 
 A list of interactive endpoints are available by accessing the API menu item on the left navigation
-pane within you account on your SEED instance.
+pane within your account on your SEED instance.
 
-To view a list of non-interactive endpoints without an account, view swagger_ on the development server.
+Every running SEED server also serves swagger documentation at ``/api/swagger/``. Sign in with its Login link first, since
+signing in to the Angular UI doesn't sign you in there: signed out, it leaves out most endpoints, though it still lists
+many that need an account. Signed in, it lists every endpoint, including ones your organizations and roles don't let you
+call. To get the full schema without an account, run
+``uv run python manage.py spectacular --file schema.yml`` from ``backend/`` in a SEED development environment.
+The OpenAPI 3 schema itself is available at ``/api/schema/`` (YAML by default, or JSON with ``?format=json``).
 
-.. _swagger: https://seed-platform.org/api/swagger/
+Python Client
+-------------
+
+`py-seed`_ is a Python client for the SEED API.
+
+.. _py-seed: https://github.com/SEED-platform/py-seed

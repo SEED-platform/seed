@@ -1,0 +1,41 @@
+<seed-page *transloco="let t" [config]="{ title: 'Contact', titleIcon: 'fa-solid:circle-question' }">
+  <div class="flex-auto p-6 sm:p-10">
+    <div class="prose max-w-3xl">
+      <h2>{{ t('For SEED Platform™ Users:') }}</h2>
+      <ul>
+        <li>
+          <p>{{ t('Please visit our website for information, tutorials, and documentation to help you learn how to use SEED.') }}</p>
+          <a href="https://seed-platform.org/">https://seed-platform.org</a>
+        </li>
+        <li>
+          <p>
+            {{
+              t(
+                'The SEED Users Forum is where you can review user announcements, workflow questions, and join to connect with other users.'
+              )
+            }}
+          </p>
+          <a href="https://lists.buildingenergytools.org/g/SEEDusers/topics">https://lists.buildingenergytools.org/g/SEEDusers/topics</a>
+        </li>
+        <li>
+          <p>{{ t('For direct help on a specific problem, please fill out a request on the building data tools website help desk:') }}</p>
+          <a href="https://buildingdata.energy.gov/#/help-desk">https://buildingdata.energy.gov/#/help-desk</a>
+        </li>
+      </ul>
+
+      <h2>{{ t('For SEED Platform™ Developers:') }}</h2>
+      <ul>
+        <li>
+          <p>{{ t('CONTACT_GITHUB') }}</p>
+          <a href="https://github.com/seed-platform">https://github.com/seed-platform</a>
+        </li>
+        <li>
+          <p>{{ t('DEVELOPERS_FORUM') }}</p>
+          <a href="https://lists.buildingenergytools.org/g/SEEDdevelopers/topics"
+            >https://lists.buildingenergytools.org/g/SEEDdevelopers/topics</a
+          >
+        </li>
+      </ul>
+    </div>
+  </div>
+</seed-page>

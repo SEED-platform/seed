@@ -4,10 +4,10 @@ General Linux Setup
 While Amazon Web Services (`AWS`_) provides the preferred hosting for SEED,
 running on a bare-bones Linux server follows a similar setup. Use managed
 services or Docker containers for PostgreSQL/PostGIS/TimescaleDB and Redis;
-do not install those services directly on the host for SEED development.
+do not install those services directly on the host.
 
 **SEED** is a `Django project`_ and Django's documentation
-is an excellent place to general understanding of this project's layout.
+is an excellent place for a general understanding of this project's layout.
 
 .. _Django project: https://www.djangoproject.com/
 
@@ -16,34 +16,66 @@ is an excellent place to general understanding of this project's layout.
 Prerequisites
 ^^^^^^^^^^^^^^
 
-Ubuntu server/desktop 16.04 or newer (18.04 recommended)
+Ubuntu Server 24.04 LTS or another currently supported release.
 
 Install the following base packages to run SEED:
 
 .. code-block:: console
 
-    sudo apt update
-    sudo apt upgrade
-    sudo apt install libpq-dev python3-dev libatlas-base-dev \
-    gfortran build-essential nodejs npm libxml2-dev libxslt1-dev git \
-    libssl-dev libffi-dev curl nginx mercurial
+    sudo apt-get update
+    sudo apt-get install -y curl ca-certificates gdal-bin git nginx
 
-Install Docker Engine and Docker Compose v2 using Docker's Linux
-instructions, then run PostgreSQL/PostGIS/TimescaleDB and Redis through the
-repository's Compose services.
+Install `uv`_ and Node.js (24.15 or newer 24.x, or 26 and newer). On Ubuntu 24.04, Django warns about the GDAL
+version; see the :ref:`GDAL version note <gdal-version-warning>` in :doc:`aws`.
 
 .. note:: PostgreSQL is still required, but it should be provided by a managed
-   service or by the repository's Docker image.
+   service that offers PostGIS and TimescaleDB (Amazon RDS doesn't offer TimescaleDB;
+   see :doc:`aws`) or by the repository's Docker image.
+
+.. _linux-docker-services:
 
 Configure Docker Services
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The development Compose stack provides the required services:
+Install Docker Engine and Docker Compose v2 using `Docker's Ubuntu instructions
+<https://docs.docker.com/engine/install/ubuntu/>`_. Then either add your user to the
+``docker`` group (Docker's `Linux post-installation steps
+<https://docs.docker.com/engine/install/linux-postinstall/>`_) or run the ``docker``
+commands below with ``sudo``.
+
+.. _linux-clone:
+
+Clone the **seed** repository from **github**. The clone checks out the default
+branch, ``develop``, which includes unreleased changes. For a production server,
+check out a release after cloning (``git checkout v<version>`` in ``seed/``) and follow
+that version's documentation, since the steps differ between releases.
+
+.. code-block:: console
+
+    $ git clone git@github.com:SEED-platform/seed.git
+    $ cd seed
+
+On a server, set your own ``POSTGRES_PASSWORD`` before the first start, since the
+database keeps the password it was created with. Put it in a
+``docker-compose.override.yml`` in the repository root (see :doc:`docker`):
+
+.. code-block:: yaml
+
+    services:
+      db-postgres:
+        environment:
+          - POSTGRES_PASSWORD=<database password>
+
+Then start the services from the repository root. The development override,
+``docker-compose.dev.yml``, also publishes Redis on the host's loopback address for
+Django running on the host. Compose only loads ``docker-compose.override.yml`` on its
+own when no ``-f`` is given, so it's listed last; leave that ``-f`` out if you didn't
+create the file. Use the same password in ``DATABASES`` later on.
 
 .. code-block:: console
 
     $ docker volume create --name=seed_pgdata
-    $ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db-postgres db-redis
+    $ docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.override.yml up -d db-postgres db-redis
 
 The database service uses the repository's configured
 ``timescale/timescaledb-ha`` image, which includes PostgreSQL with the required
@@ -55,28 +87,45 @@ configured Redis image. Local Django connects to those services on
 Python Dependencies
 ^^^^^^^^^^^^^^^^^^^
 
-clone the **seed** repository from **github**
+If you use managed services instead of the Docker services above, clone the repository first, as described in
+:ref:`Configure Docker Services <linux-clone>`:
 
 .. code-block:: console
 
     $ git clone git@github.com:SEED-platform/seed.git
+    $ cd seed
 
-enter the repo and sync the Python environment with `uv`_
+From the repository root, enter the Django project and sync the Python environment with `uv`_. Run the commands in
+the rest of this guide from ``backend/``. On a production server, also run the ``export UV_NO_DEV=1`` line, and set
+the variable in your shell profile and in the environment of the Celery and web server processes, so that
+``uv sync`` and ``uv run`` leave out the development dependency group.
 
-.. _uv: https://docs.astral.sh/uv/
+.. _uv: https://docs.astral.sh/uv/getting-started/installation/
 
 .. code-block:: console
 
-    $ cd seed
+    $ cd backend
+    $ export UV_NO_DEV=1  # production servers only
     $ uv sync --frozen
 
 
 JavaScript Dependencies
 ^^^^^^^^^^^^^^^^^^^^^^^
 
+With Node 24, ``corepack enable`` provides the pnpm version that each project pins; with Node 26 and newer, install
+pnpm another way (see :ref:`JavaScript Dependencies <aws-javascript-dependencies>` in :doc:`aws`). From ``backend/``,
+install the libraries for the legacy AngularJS application, then build the new Angular application into
+``collected_static/ng-app``, which Django serves at ``/ng-app/``:
+
 .. code-block:: console
 
-    $ pnpm install
+    $ pnpm install --frozen-lockfile
+    $ pnpm --dir ../frontend install --frozen-lockfile
+    $ pnpm --dir ../frontend build
+
+On a production server, install the backend libraries with ``pnpm install --prod --frozen-lockfile --ignore-scripts``
+instead, as :doc:`aws` does. The full install also adds the lint and test tools, and Puppeteer's install script
+downloads a Chrome build.
 
 
 Django Database Configuration
@@ -84,8 +133,8 @@ Django Database Configuration
 
 Copy the ``local_untracked.py.dist`` file in the ``config/settings`` directory to
 ``config/settings/local_untracked.py``, and add a ``DATABASES`` configuration with your database username, password,
-host, and port. Your database configuration can point to an AWS RDS instance or a PostgreSQL 9.4 database instance
-provided by Docker or managed infrastructure.
+host, and port. Point it at the Docker PostgreSQL service above, or at another PostgreSQL server that provides the
+PostGIS and TimescaleDB extensions (Amazon RDS doesn't offer TimescaleDB; see :doc:`aws`).
 
 .. code-block:: python
 
@@ -107,18 +156,15 @@ provided by Docker or managed infrastructure.
     Other databases could be used such as MySQL, but are not supported
     because SEED depends on PostgreSQL-specific behavior.
 
-In in the above database configuration, ``seed`` is the database name created by
+In the above database configuration, ``seed`` is the database name created by
 the Docker service. If you use managed infrastructure, enter the database name,
 user, password, host, and port from that service.
-
-The database settings can be tested using the Django management command, ``python3 manage.py dbshell`` to connect to the
-configured database.
 
 create the database tables and migrations:
 
 .. code-block:: console
 
-    $ python3 manage.py migrate
+    $ uv run manage.py migrate
 
 Cache and Message Broker
 ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -127,8 +173,9 @@ The SEED project relies on `redis`_ for both cache and message brokering, and
 is available as an AWS `ElastiCache`_ service or through the repository's
 Docker Redis service.
 
-``local_untracked.py`` should be updated with the ``CACHES`` and ``CELERY_BROKER_URL``
-settings.
+Update the ``CELERY_BROKER_URL``, ``CACHES``, and ``CELERY_RESULT_BACKEND`` settings in ``local_untracked.py``.
+Edit the lines that the copied ``local_untracked.py.dist`` already has, so that none of them keeps its placeholder
+host. Celery needs the result backend for the chords that run imports and other background jobs.
 
 .. _ElastiCache: https://aws.amazon.com/elasticache/
 
@@ -144,16 +191,24 @@ settings.
             'LOCATION': CELERY_BROKER_URL,
         }
     }
+    CELERY_RESULT_BACKEND = CELERY_BROKER_URL
 
 
 Creating the initial user
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-create a superuser to access the system
+create a superuser to access the system. This command doesn't check the password against SEED's password rules, so
+choose a strong one:
 
 .. code-block:: console
 
-    $ python3 manage.py create_default_user --username=admin@my.org --organization=lbnl --password=badpass
+    $ uv run manage.py create_default_user --username=admin@example.com --organization=example --password='<password>'
+
+Then set the domain that SEED uses for the links in invitation and password reset emails (a host name, not a URL):
+
+.. code-block:: console
+
+    $ uv run manage.py update_site --domain seed.example.org --name SEED
 
 
 .. note::
@@ -161,7 +216,7 @@ create a superuser to access the system
     Of course, you need to save this user/password somewhere, since this is what
     you will use to login to the SEED website.
 
-    Every user must be tied to an organization, visit ``/app/#/profile/admin``
+    Every user must be tied to an organization, visit ``/ng-app/profile/admin``
     as the superuser to create parent organizations and add users to them.
 
 
@@ -170,12 +225,12 @@ Running celery the background task worker
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 `Celery`_ is used for background tasks (saving data, matching, data quality checks, etc.)
-and must be connected to the message broker queue. From the project directory, ``celery``
+and must be connected to the message broker queue. From the ``backend`` directory, ``celery``
 can be started:
 
 .. code-block:: console
 
-    DJANGO_SETTINGS_MODULE=config.settings.dev celery -A seed worker -l INFO -c 2 --max-tasks-per-child 1000 -EBS django_celery_beat.schedulers:DatabaseScheduler
+    $ DJANGO_SETTINGS_MODULE=config.settings.dev uv run celery -A seed worker -l INFO -c 2 --max-tasks-per-child 1000 -EBS django_celery_beat.schedulers:DatabaseScheduler
 
 .. _Celery: https://docs.celeryq.dev/en/stable/
 
@@ -191,6 +246,8 @@ Hypercorn can be used directly during development to run the ASGI app on port
     $ DJANGO_SETTINGS_MODULE=config.settings.dev uv run hypercorn config.asgi:seed --bind 127.0.0.1:8000 --reload
 
 
+.. _linux-production-web-server:
+
 Running a production web server
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -200,40 +257,88 @@ to install.
 
 .. note::
 
-    The use of the ``dev`` settings file is production ready, and should be
-    used for non-AWS installs with ``DEBUG`` set to ``False`` for production use.
-
-
-.. code-block:: console
-
-    $ uv sync --frozen
+    Installs without Docker, including the one in :doc:`aws`, use the ``dev`` settings file
+    (``config.settings.dev``, the default for ``manage.py``, Celery, and Hypercorn). For production, it needs
+    the overrides below.
 
 
 Generate static files:
 
 .. code-block:: console
 
-    $ python3 manage.py collectstatic --settings=config.settings.prod -i package.json -i package-lock.json -i node_modules/ol-ext/index.html
+    $ uv run manage.py collectstatic --no-input
 
-Update ``config/settings/local_untracked.py``:
+It leaves out the lockfiles, package manifests, and other files listed in ``config/staticfiles.py``. Delete any that
+earlier commands collected, such as ``collected_static/pnpm-lock.yaml`` and ``collected_static/seed/AGENTS.md``. Don't
+add ``--clear``, which also deletes the Angular app's build in ``collected_static/ng-app``.
+
+Update ``config/settings/local_untracked.py``. With ``DEBUG`` off, SEED refuses to start unless ``SECRET_KEY`` is set
+to a key of your own. The dev settings also accept any host name, serve media files from a route that only exists with
+``DEBUG`` on, and point BETTER and Audit Template at development services, so override those too:
 
 .. code-block:: python
 
     DEBUG = False
-    # static files
+    # e.g., from `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`
+    SECRET_KEY = '<secret key>'
+    ALLOWED_HOSTS = ['seed.example.org']
+    # static and media files
     STATIC_ROOT = 'collected_static'
     STATIC_URL = '/static/'
+    MEDIA_URL = '/api/v3/media/'
+    # production services
+    BETTER_HOST = 'https://better.lbl.gov'
+    AUDIT_TEMPLATE_HOST = 'https://buildingenergyscore.energy.gov'
+    # served over HTTPS by nginx, which passes the scheme in X-Forwarded-Proto
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
-Start the web server (this also starts celery):
+SEED's security headers come from its nginx configuration, so start from ``docker/nginx/nginx.conf.template``. It
+includes ``seed-security-headers.conf``, ``seed-csp.conf``, and ``seed-proxy.conf`` from ``docker/nginx/``, and
+defines the maps that they need, such as ``$csp_for_html``. The template is the Docker image's ``nginx.conf``, so adapt
+it for an Ubuntu host:
+
+* Save the adapted template as ``/etc/nginx/nginx.conf``, replacing Ubuntu's, and copy the three ``seed-*.conf`` files
+  next to it in ``/etc/nginx/``.
+* Change ``user nginx;`` to ``user www-data;`` (the account that Ubuntu's own ``nginx.conf`` uses), and remove
+  ``daemon off;`` (Ubuntu's nginx service sets ``daemon on`` itself).
+* Change ``error_log /dev/stderr warn;`` and ``access_log /dev/stdout main;`` to log files, such as Ubuntu's
+  ``/var/log/nginx/error.log`` and ``/var/log/nginx/access.log``. Under systemd, nginx can't open ``/dev/stdout`` or
+  ``/dev/stderr``, so it won't start.
+* Remove the ``brotli`` directives and the ``/etc/nginx/modules/*.conf`` include, or install nginx's brotli modules and
+  include ``/etc/nginx/modules-enabled/*.conf`` instead.
+* Remove ``${NGINX_LISTEN_OPTS}``, which the Docker image fills in, and change the ``/seed/...`` paths to the matching
+  absolute paths in your clone's ``backend/`` directory, such as ``/srv/seed/backend/collected_static``. ``www-data``
+  must be able to read them, which a clone in a home directory may not allow.
+* Serve SEED over HTTPS: browsers don't keep the secure cookies above over plain HTTP, so nobody could log in. Set
+  ``server_name`` to your host name, and add a ``listen 443 ssl`` server with a certificate (for example, from Let's
+  Encrypt's certbot) and redirect port 80 to it, or terminate TLS at a load balancer in front of nginx (then set
+  ``NUM_PROXIES=2``).
+
+Then check the configuration and restart nginx:
 
 .. code-block:: console
 
-    $ ./bin/start-seed
+    $ sudo nginx -t && sudo systemctl restart nginx
 
 .. warning::
 
-    Note that nginx should receive requests on port ``80`` and pass them to Hypercorn
-    running on a different port, e.g. ``8000``.
+    nginx should receive the requests and pass them to Hypercorn on ``127.0.0.1:8000``. Set ``NUM_PROXIES=1`` in
+    Hypercorn's environment (see `Environment Variables`_ below) and have nginx append the client's address to
+    X-Forwarded-For, as ``seed-proxy.conf`` does, so that login rate limits and lockouts apply to each client (see
+    :ref:`Login Rate Limits and Lockouts <login-rate-limits>`).
+
+Stop the Celery worker and the development Hypercorn server that you started above, and start Celery again so that
+it uses these settings. Then, with ``NUM_PROXIES`` in its environment (``1``, or ``2`` behind a load balancer; see
+`Environment Variables`_), start Hypercorn on ``127.0.0.1:8000``:
+
+.. code-block:: console
+
+    $ bin/start_hypercorn.sh
+
+Restart Celery and the web server whenever you change ``local_untracked.py`` or their environment, including for the
+`Environment Variables`_ and `Mail Services`_ below.
 
 
 
@@ -241,14 +346,16 @@ Start the web server (this also starts celery):
 Environment Variables
 ^^^^^^^^^^^^^^^^^^^^^
 
-The following environment variables can be set within the ``~/.bashrc`` file to
-override default Django settings.
+SEED reads some settings from environment variables, such as ``SECRET_KEY``, ``JWT_SIGNING_KEY``,
+``COOKIE_EXPIRATION`` (the session length in seconds), ``NUM_PROXIES``, and the variables in
+:ref:`Login Rate Limits and Lockouts <login-rate-limits>`. Set them in the environment of the Celery and web server
+processes, for example in their service configuration; ``~/.bashrc`` only applies to your own interactive shells.
+``DEBUG`` is not read from the environment: set it in ``local_untracked.py`` as above.
 
 .. code-block:: bash
 
-    export SENTRY_DSN=https://xyz@app.getsentry.com/123
-    export DEBUG=False
-    export ONLY_HTTPS=True
+    export NUM_PROXIES=1
+    export COOKIE_EXPIRATION=1209600
 
 
 Mail Services
@@ -258,11 +365,23 @@ AWS SES Service
 ---------------
 
 In the AWS setup, we can use SES to provide an email service for Django. The service is
-configured in the config/settings/local_untracked.py:
+configured in the config/settings/local_untracked.py (the copied ``local_untracked.py.dist`` has the AWS settings,
+commented out). Use a sender that SES has verified:
 
 .. code-block:: python
 
     EMAIL_BACKEND = 'django_ses.SESBackend'
+    # the From address; the common settings derive the other two from their own default, so set all three
+    SERVER_EMAIL = DEFAULT_FROM_EMAIL = PASSWORD_RESET_EMAIL = 'seed@example.org'
+
+Outside Docker, also send the emails that SEED queues through django-post-office (such as the emails to property
+owners) with the same backend. The common settings send those to the console:
+
+.. code-block:: python
+
+    from config.settings.common import POST_OFFICE
+
+    POST_OFFICE = {**POST_OFFICE, 'BACKENDS': {'default': EMAIL_BACKEND, 'post_office_backend': EMAIL_BACKEND}}
 
 
 In general, the following steps are needed to configure SES:
@@ -280,17 +399,33 @@ SMTP service
 ------------
 
 Many options for setting up your own `SMTP`_ service/server or using other SMTP
-third party services are available and compatible including `gmail`_. SMTP is not configured for working within Docker at the moment.
+third party services are available and compatible including `gmail`_. In Docker, set ``DJANGO_EMAIL_BACKEND`` to
+``django.core.mail.backends.smtp.EmailBackend``, along with ``EMAIL_HOST``, ``EMAIL_PORT``, ``EMAIL_HOST_USER``,
+``EMAIL_HOST_PASSWORD``, ``EMAIL_USE_TLS`` or ``EMAIL_USE_SSL``, and ``SERVER_EMAIL`` (the From address), for the web
+and Celery containers (for example, in ``docker-compose.override.yml``). Outside Docker, set them in
+``local_untracked.py``, along with the ``POST_OFFICE`` backends shown for SES above:
 
-.. _SMTP: https://docs.djangoproject.com/en/2.0/ref/settings/#email-backend
+.. _SMTP: https://docs.djangoproject.com/en/stable/ref/settings/#email-backend
 .. _gmail: https://stackoverflow.com/questions/19264907/python-django-gmail-smtp-setup
 
 .. code-block:: python
 
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = 'smtp.example.org'
+    EMAIL_PORT = 587
+    EMAIL_HOST_USER = '<user>'
+    EMAIL_HOST_PASSWORD = '<password>'
+    EMAIL_USE_TLS = True
+    # the From address; the common settings derive the other two from their own default, so set all three
+    SERVER_EMAIL = DEFAULT_FROM_EMAIL = PASSWORD_RESET_EMAIL = 'seed@example.org'
 
 local_untracked.py
 ^^^^^^^^^^^^^^^^^^
+
+For a development install, this guide changes these values in the copied ``local_untracked.py.dist``. Edit the
+matching lines rather than appending these. A production install also needs the settings in
+:ref:`Running a production web server <linux-production-web-server>` and a mail service from
+`Mail Services`_.
 
 .. code-block:: python
 
@@ -306,9 +441,6 @@ local_untracked.py
         }
     }
 
-    # config for local storage backend
-    DOMAIN_URLCONFS = {'default': 'config.urls'}
-
     CELERY_BROKER_URL = 'redis://127.0.0.1:6379/1'
     CACHES = {
         'default': {
@@ -316,10 +448,4 @@ local_untracked.py
             'LOCATION': CELERY_BROKER_URL,
         }
     }
-
-    # SMTP config
-    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-
-    # static files
-    STATIC_ROOT = 'collected_static'
-    STATIC_URL = '/static/'
+    CELERY_RESULT_BACKEND = CELERY_BROKER_URL

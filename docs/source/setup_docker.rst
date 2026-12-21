@@ -9,20 +9,15 @@ Docker Compose starts the required PostgreSQL/PostGIS/TimescaleDB and Redis
 containers. Developers do not need to install PostgreSQL, PostGIS, TimescaleDB,
 or Redis on the host machine.
 
-Before building, initialize the Angular UI submodule:
-
-.. code-block:: bash
-
-    git submodule update --init ng_seed/seed-angular
-
-The Dockerfiles install Python with ``uv`` and use Node 24 with pnpm through
-Corepack. The development image also builds the Angular UI assets that Django
-serves from ``/ng-app/``.
+Run the Docker commands below from the repository root, which is the build
+context for both images. The Dockerfiles install Python with ``uv`` and use
+Node 24 with pnpm through Corepack. Both images build the Angular UI in
+``frontend/`` into the assets that Django serves from ``/ng-app/``.
 
 Docker Native (Ubuntu)
 ----------------------
 
-Follow instructions `here <https://docs.docker.com/engine/installation/linux/docker-ce/ubuntu/>`_.
+Follow instructions `here <https://docs.docker.com/engine/install/ubuntu/>`_.
 
 * `Install Docker Compose <https://docs.docker.com/compose/install/>`_ if your
   Docker installation does not already include Compose v2.
@@ -31,8 +26,8 @@ Follow instructions `here <https://docs.docker.com/engine/installation/linux/doc
 Docker Native (Windows/macOS)
 -----------------------------
 
-Follow instructions `for Mac <https://docs.docker.com/docker-for-mac/install/>`_
-or `for Windows <https://docs.docker.com/docker-for-windows/install/>`_.
+Follow instructions `for Mac <https://docs.docker.com/desktop/setup/install/mac-install/>`_
+or `for Windows <https://docs.docker.com/desktop/setup/install/windows-install/>`_.
 Docker Desktop includes Compose v2.
 
 On Windows, use Docker Desktop with the WSL 2 backend. Run repository commands
@@ -58,7 +53,10 @@ If you do not need the old data, recreate the database volume instead.
 
         docker compose build
 
-    `Be Patient`_ ... If the containers build successfully, then start the containers
+    `Be Patient`_ ... If the containers build successfully, create a ``docker-compose.override.yml`` with your own
+    ``SECRET_KEY`` and database password, and optionally ``SEED_ADMIN_USER`` and ``SEED_ADMIN_PASSWORD`` for an admin
+    user, as described in :doc:`docker`. The web and Celery containers refuse to start without a ``SECRET_KEY`` of
+    your own. Then start the containers:
 
     .. code-block:: bash
 
@@ -68,21 +66,8 @@ If you do not need the old data, recreate the database volume instead.
 
     **Note that you may need to build the containers a couple times for everything to converge**
 
-* Login to container
-
-    The Docker Compose file creates a default user and password. Below are the defaults but can
-    be overridden by setting environment variables.
-
-    .. code-block:: bash
-
-        username: user@seed-platform.org
-        password: super-secret-password
-
-
-.. note::
-
-    Don't forget that you need to reset your default username and password if you are going
-    to use these Docker images in production mode!
+* Log in with the ``SEED_ADMIN_USER`` and ``SEED_ADMIN_PASSWORD`` you set. Without them, no admin user is created;
+  create one with ``docker exec -it seed_web ./manage.py create_default_user --username=<email> --password=<password>``.
 
 Using Docker for Development
 ----------------------------
@@ -100,9 +85,6 @@ Build
     docker volume create --name=seed_pgdata
     docker volume create --name=seed_media
 
-    # initialize the Angular UI submodule
-    git submodule update --init ng_seed/seed-angular
-
     # build the images
     docker compose -f docker-compose.yml -f docker-compose.dev.yml build
 
@@ -110,16 +92,18 @@ Running the Server
 ^^^^^^^^^^^^^^^^^^
 
 NOTE: the server config is sourced from config.settings.docker_dev, which will include
-your local_untracked.py if it exists. If you have a local_untracked.py, make sure it doesn't
-overwrite the database or celery configuration!
+your backend/config/settings/local_untracked.py if it exists. If you have a local_untracked.py,
+make sure it doesn't overwrite the database or celery configuration!
 
 .. code-block:: bash
 
     docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 
-The AngularJS application is available at ``http://localhost/app/``. To see the
-new Angular application at ``http://localhost/ng-app/``, build the Angular
-assets and launch the container stack.
+``http://localhost/`` opens the Angular application at ``http://localhost/ng-app/``.
+The legacy AngularJS application is available at ``http://localhost/app/``. The image build
+compiles ``frontend/`` into the image, and the dev Compose file mounts only
+``backend/seed`` and ``backend/config``, so rebuild the image after changing the
+Angular code.
 
 The health check is available at ``http://localhost/api/health_check/``. A
 healthy container stack returns ``200 OK`` with ``postgres``, ``redis``, and
@@ -159,9 +143,9 @@ While the containers are running (i.e., after running the docker compose up comm
 
     docker exec -it seed_web uv run manage.py test --settings config.settings.docker_test
 
-Add the setting  :code:`--nocapture` in order to see :code:`stdout` while running tests.  You will need to do this in order to make use of debugging as described below or the output to your debug commands will not display until after the break point has passed and the tests are finished.
+Django's test runner doesn't capture :code:`stdout` unless you add :code:`--buffer`, so :code:`print` output appears while the tests run.
 
-Also worth noting: output from logging (_log.debug, etc) will not display in any situation unless a test fails.
+Also worth noting: SEED's debug and info log messages (:code:`_log.debug`, :code:`_log.info`, etc.) don't display, whether or not a test fails, because the :code:`LOGGING` setting (from :code:`config/settings/docker_dev.py`, or from your :code:`local_untracked.py` if it sets one) has no handler that prints them. Set :code:`LOGGING` in your :code:`local_untracked.py` to see them.
 
 Debugging
 ^^^^^^^^^
@@ -178,6 +162,45 @@ To connect to the remote session, run netcat from inside the container (using th
 
 .. code-block:: bash
 
-    docker exec -it seed_web nc 127.0.0.1:41653
+    docker exec -it seed_web nc 127.0.0.1 41653
+
+Debugging with VS Code
+^^^^^^^^^^^^^^^^^^^^^^
+
+The dev image includes `debugpy <https://github.com/microsoft/debugpy>`_ and the web container publishes
+port 5678 on localhost, so you can set breakpoints in VS Code and attach to a process running in the container.
+Rebuild the image and recreate the containers after pulling these changes.
+
+Add the following configuration to the repository root's ``.vscode/launch.json`` (``.vscode`` is git-ignored, so this is a local file):
+
+.. code-block:: json
+
+    {
+        "name": "Docker: Attach to seed_web (debugpy)",
+        "type": "debugpy",
+        "request": "attach",
+        "connect": {"host": "localhost", "port": 5678},
+        "pathMappings": [
+            {"localRoot": "${workspaceFolder}/backend/seed", "remoteRoot": "/seed/seed"},
+            {"localRoot": "${workspaceFolder}/backend/config", "remoteRoot": "/seed/config"}
+        ],
+        "django": true,
+        "justMyCode": false
+    }
+
+Then:
+
+1. Set a breakpoint in a file under ``backend/seed/``.
+2. Start a process in the container that waits for the debugger, for example a test module:
+
+   .. code-block:: bash
+
+       docker exec -it seed_web python -Xfrozen_modules=off -m debugpy --listen 0.0.0.0:5678 --wait-for-client manage.py test --settings config.settings.docker_test seed.tests.test_benchmark_data_views
+
+3. In VS Code, run the "Docker: Attach to seed_web (debugpy)" configuration. Execution stops at your breakpoint.
+
+The command blocks until VS Code attaches, and you must attach again every time you start a new process. This approach
+is intended for tests and one-off commands such as ``manage.py shell``; it is not reliable for the hypercorn server
+because of ``--reload``.
 
 .. _Be Patient: https://www.youtube.com/watch?v=f4hkPn0Un_Q

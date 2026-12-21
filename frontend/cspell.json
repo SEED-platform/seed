@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/@cspell/cspell-types/cspell.schema.json",
+  "version": "0.2",
+  "import": ["../.cspell.json"],
+  "ignorePaths": [
+    "node_modules/",
+    "*.svg",
+    "/dist/",
+    "/public/i18n/",
+    "/src/app/mock-api/ui/icons/data.ts",
+    "/pnpm-lock.yaml"
+  ],
+  "useGitignore": true
+}

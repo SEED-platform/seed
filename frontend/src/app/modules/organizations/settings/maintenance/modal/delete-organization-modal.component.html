@@ -1,0 +1,27 @@
+<ng-container *transloco="let t">
+  <seed-modal-header [title]="t('Delete Organization')" titleIcon="fa-solid:trash-can"></seed-modal-header>
+
+  @if (deleting()) {
+    <div class="outline-none" #progressStatus role="status" tabindex="-1">
+      <seed-progress-bar [progress]="progress()" [title]="t('Deleting in progress...')" [total]="100"></seed-progress-bar>
+    </div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
+      <div class="mx-4 flex flex-col gap-4">
+        <div>
+          {{ t('Are you absolutely sure you want to delete the organization') }} <strong>{{ organization.name }}</strong>?
+        </div>
+        <div class="text-warn-600 dark:text-warn-400">{{ t('DELETE_ORG_WARNING') }}</div>
+        <mat-form-field>
+          <mat-label>{{ t('Type the organization name to confirm') }}</mat-label>
+          <input #nameInput formControlName="name" matInput autocomplete="off" />
+        </mat-form-field>
+      </div>
+
+      <mat-dialog-actions align="end">
+        <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+        <button [disabled]="form.invalid" mat-raised-button color="warn" type="submit">{{ t('Yes, Delete Organization') }}</button>
+      </mat-dialog-actions>
+    </form>
+  }
+</ng-container>

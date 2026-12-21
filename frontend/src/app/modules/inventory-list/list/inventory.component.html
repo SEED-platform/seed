@@ -1,0 +1,116 @@
+@if (!groupId) {
+  <seed-page
+    [config]="{
+      title: pageTitle,
+      titleIcon: 'fa-solid:building',
+      tabs: ['properties', 'taxlots'],
+      dense: true,
+      switchLink: true,
+    }"
+  >
+  </seed-page>
+}
+
+<div class="flex min-w-0 flex-auto flex-col" *transloco="let t">
+  <!-- Main -->
+  <div class="z-1 -mt-px flex min-h-0 flex-auto flex-col border-t">
+    <!-- GRID CONFIG -->
+    <div class="relative mx-2 mt-1 mb-1 flex items-start">
+      <!-- Actions -->
+      <seed-inventory-grid-actions
+        [cycleId]="cycleId"
+        [cycles]="cycles"
+        [gridApi]="gridApi"
+        [groupMode]="!!groupId"
+        [inventory]="inventory"
+        [orgId]="orgId"
+        [profile]="profile"
+        [profiles]="profiles"
+        [selectedStateIds]="selectedStateIds"
+        [selectedViewIds]="selectedViewIds"
+        [showAccessLevelInstances]="accessLevelsShown"
+        [type]="type"
+        (refreshInventory)="onRefreshInventory($event)"
+        (selectedAll)="selectAllMatching()"
+        (toggleAccessLevels)="onToggleAccessLevelInstances()"
+      ></seed-inventory-grid-actions>
+
+      <!-- Cycles -->
+      <seed-inventory-grid-config-selector
+        [items]="cycles"
+        [selectedId]="cycleId"
+        [label]="t('Cycle')"
+        (selectionChange)="onCycleChange($event)"
+      >
+      </seed-inventory-grid-config-selector>
+
+      <!-- Profiles -->
+      <seed-inventory-grid-config-selector
+        [items]="profiles"
+        [selectedId]="profileId"
+        [label]="t('Profile')"
+        (selectionChange)="onProfileChange($event)"
+      >
+      </seed-inventory-grid-config-selector>
+
+      <!-- Filter Groups -->
+      @if (gridApi && currentUser) {
+        <seed-filter-group-selector
+          [currentUser]="currentUser"
+          [filters]="userSettings?.filters?.[type]"
+          [inventoryType]="filterGroupInventoryType"
+          [labels]="labels"
+          [orgId]="orgId"
+          (filterGroupApplied)="onFilterGroupApplied($event)"
+          (labelSelectionsChanged)="onLabelSelectionsChanged($event)"
+        ></seed-filter-group-selector>
+      }
+    </div>
+
+    <!-- INVENTORY GRID -->
+    <seed-inventory-grid
+      #grid
+      [accessLevelNames]="accessLevelNames"
+      [columnDefs]="columnDefs"
+      [currentUser]="currentUser"
+      [inventoryType]="type"
+      [labelMap]="labelMap"
+      [orgId]="orgId"
+      [orgUserId]="orgUserId"
+      [pagination]="pagination"
+      [rowData]="rowData"
+      [selectedViewIds]="selectedViewIds"
+      [type]="type"
+      [userSettings]="userSettings"
+      (pageChange)="onPageChange($event)"
+      (filterSortChange)="onGridFilterSortChange($event)"
+      (gridReady)="onGridReady($event)"
+      (selectionChanged)="onSelectionChanged()"
+      (selectAllMatching)="selectAllMatching()"
+    >
+      <!-- Access levels (rendered next to the reset grid icon) -->
+      @if (accessLevelColumnNames.length) {
+        <seed-access-levels-toggle
+          [names]="accessLevelColumnNames"
+          [shown]="accessLevelsShown"
+          (toggled)="onToggleAccessLevelInstances()"
+        ></seed-access-levels-toggle>
+      }
+
+      <!-- Filter, label, and sort badges (rendered next to the reset grid icon) -->
+      @if (gridApi && columnDefs) {
+        <seed-inventory-filter-sort-chips
+          [columns]="columns"
+          [columnDefs]="columnDefs"
+          [gridApi]="gridApi"
+          [labels]="labels"
+          [labelSelections]="labelSelections"
+          [type]="type"
+          [userSettings]="userSettings"
+          (labelRemoved)="onLabelChipRemoved($event)"
+          (savedFilterSortRemoved)="onFilterSortChange($event)"
+        ></seed-inventory-filter-sort-chips>
+      }
+    </seed-inventory-grid>
+  </div>
+</div>

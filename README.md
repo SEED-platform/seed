@@ -1,6 +1,6 @@
 ## Standard Energy Efficiency Data (SEED) Platform™
 
-[![Build Status][build-img]][build-url] [![Coverage Status][coveralls-img]][coveralls-url]
+[![Build Status][build-img]][build-url] [![Coverage Status][coveralls-img]][coveralls-url] [![Latest Release][release-img]][release-url] [![Docker Pulls][docker-img]][docker-url] [![Python Version][python-img]][python-url]
 
 The SEED Platform is a web-based application that helps organizations easily
 manage data on the energy performance of large groups of buildings. Users can
@@ -11,31 +11,33 @@ help demonstrate the economic and environmental benefits of energy efficiency,
 to implement programs, and to target investment activity.
 
 The SEED application is written in Python/Django. The front end includes the
-legacy AngularJS application and a newer Angular application in the
-`ng_seed/seed-angular` submodule. The back-end database is PostgreSQL with
-PostGIS; Docker development currently uses the repository's configured
-TimescaleDB/Postgres image.
+legacy AngularJS application and a newer Angular application. The back-end
+database is PostgreSQL with the PostGIS and TimescaleDB extensions (the Docker
+Compose files use the `timescale/timescaledb-ha` image).
+
+The repository holds both projects:
+
+- `backend/`: the Django project, including the legacy AngularJS application
+- `frontend/`: the Angular application (see [frontend/README.md](frontend/README.md))
+- `docker/`, `docs/`, and the Dockerfiles and Compose files at the root, which
+  build and document SEED as a whole
 
 The SEED web application provides both a browser-based interface for users to
 upload and manage their building data, as well as a full set of APIs that app
 developers can use to access these same data management functions. From a
-running server, the Swagger API documentation can be found at `/api/swagger`
-or from the front end by clicking the API documentation link in the sidebar.
+running server, the Swagger API documentation can be found at `/api/swagger/`
+(OpenAPI 3 schema at `/api/schema/`) or from the front end by clicking the API
+documentation link in the sidebar.
 
 ### Installation
 
-- Production on Amazon Web Service: See [Installation Notes][production-aws-url]
+- Production (Docker Compose, Kubernetes, or a Linux server, for example on AWS): See the [Deployment Guide][production-url]
 - Development on macOS or Windows: [Installation Notes][development-local]
 - Development using Docker: [Installation Notes][development-docker]
 
-For local development, initialize the Angular UI submodule before installing
-dependencies or building Docker images:
-
-```bash
-git submodule update --init ng_seed/seed-angular
-```
-
 ### Starting SEED Platform
+
+Run the backend commands below from the `backend/` directory.
 
 In production the following two commands will run the web server (Hypercorn) and
 the background task manager (Celery) with:
@@ -64,8 +66,11 @@ deployments should run Celery as a separate worker/task. For that mode, set
 uv run celery -A seed worker -l INFO -c 4 --max-tasks-per-child 1000 -EBS django_celery_beat.schedulers:DatabaseScheduler
 ```
 
-The legacy AngularJS app is served at `/app/`. The newer Angular app is served
-at `/ng-app/` after its static assets have been built.
+The Angular app is the default UI: `/` redirects to it at `/ng-app/`. Build its
+static assets first with `pnpm build` (or `pnpm watch`) in `frontend/`. The legacy
+AngularJS app is still served at `/app/`, until it is retired on March 31, 2027. Each
+UI has a link that opens the other one and makes it that browser's default (in a
+`seed_ui` cookie).
 
 ### Deployment appearance
 
@@ -101,9 +106,9 @@ files into a deployment-owned directory, not this repository: Compose mounts
 `${SEED_BRANDING_DIR:-./branding}` read-only at `/seed/branding` in the web container.
 Set `SEED_BRANDING_DIR` to an absolute host path in production. Non-Compose deployments
 must mount that directory at `/seed/branding` for nginx; Django's debug server uses the
-repository's ignored `branding/` directory. The logo is public so it works before sign-in.
+ignored `backend/branding/` directory. The logo is public so it works before sign-in.
 Use a suitably sized SVG or WebP and confirm both image URLs load before enabling them.
-For a local preview, place `us-army.svg` in that ignored directory, start Django with
+For a local preview, place `us-army.svg` in `backend/branding/`, start Django with
 `SEED_BRAND_LOGO_URL=/branding/us-army.svg`, and restart the Angular dev server so its
 `/branding/` proxy is loaded. No frontend rebuild is needed when the image or Django
 settings change. Leave image variables unset when no corresponding file is present.
@@ -117,7 +122,7 @@ remain accessible. Audit Template is independent of the Salesforce and BETTER fl
 
 ### Developer Resources
 
-- Source code documentation is on the [SEED website][code-documentation] and there are links to [older versions][code-documentations-links] as needed.
+- Source code documentation is on the [SEED website][code-documentation] and there are links to [older versions][code-documentation-links] as needed.
 - Several notes regarding Django and AngularJS integration: See [Developer Resources][developer-resources]
 
 #### Testing
@@ -132,10 +137,16 @@ See the information in the [LICENSE.md](LICENSE.md) file.
 [code-documentation-links]: https://seed-platform.org/developer_resources/
 [development-docker]: https://github.com/SEED-platform/seed/blob/develop/docs/source/setup_docker.rst
 [development-local]: https://github.com/SEED-platform/seed/blob/develop/docs/source/setup_osx.rst
-[production-aws-url]: https://github.com/seed-platform/seed/wiki/Installation
+[production-url]: https://github.com/SEED-platform/seed/blob/develop/docs/source/deployment.rst
 [developer-resources]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst
 [developer-testing-notes]: https://github.com/SEED-platform/seed/blob/develop/docs/source/developer_resources.rst#testing
-[build-img]: https://github.com/SEED-platform/seed/workflows/CI/badge.svg?branch=develop
-[build-url]: https://github.com/SEED-platform/seed/actions?query=branch%3Adevelop
-[coveralls-img]: https://coveralls.io/repos/github/SEED-platform/seed/badge.svg?branch=HEAD
-[coveralls-url]: https://coveralls.io/github/SEED-platform/seed?branch=HEAD
+[build-img]: https://github.com/SEED-platform/seed/actions/workflows/ci.yml/badge.svg?branch=develop
+[build-url]: https://github.com/SEED-platform/seed/actions/workflows/ci.yml?query=branch%3Adevelop
+[coveralls-img]: https://img.shields.io/coverallsCoverage/github/SEED-platform/seed?branch=develop
+[coveralls-url]: https://coveralls.io/github/SEED-platform/seed?branch=develop
+[release-img]: https://img.shields.io/github/v/release/SEED-platform/seed
+[release-url]: https://github.com/SEED-platform/seed/releases/latest
+[docker-img]: https://img.shields.io/docker/pulls/seedplatform/seed
+[docker-url]: https://hub.docker.com/r/seedplatform/seed
+[python-img]: https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2FSEED-platform%2Fseed%2Fdevelop%2Fbackend%2Fpyproject.toml
+[python-url]: https://github.com/SEED-platform/seed/blob/develop/backend/pyproject.toml

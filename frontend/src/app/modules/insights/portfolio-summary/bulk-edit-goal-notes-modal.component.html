@@ -1,0 +1,114 @@
+<ng-container *transloco="let t">
+  <seed-modal-header
+    [close]="close.bind(this)"
+    [title]="t('Edit Fields for Selected')"
+    titleIcon="fa-solid:pen-to-square"
+  ></seed-modal-header>
+
+  <form class="flex flex-col gap-4" [formGroup]="form">
+    <div class="text-sm text-secondary">
+      {{
+        data.viewIds.length === 1
+          ? t('Check a field to update it for all {{count}} selected property.', { count: data.viewIds.length })
+          : t('Check a field to update it for all {{count}} selected properties.', { count: data.viewIds.length })
+      }}
+      {{ t('Unchecked fields will remain unchanged.') }}
+    </div>
+
+    <!-- Question -->
+    <div class="flex items-start gap-3">
+      <mat-checkbox class="mt-1" aria-labelledby="bulk-edit-question-label" formControlName="question_selected"></mat-checkbox>
+      <div class="flex flex-1 flex-col gap-1" [class.opacity-40]="!form.value.question_selected">
+        <div class="text-sm font-medium" id="bulk-edit-question-label">{{ t('Question') }}</div>
+        <mat-select
+          (click)="form.get('question_selected')!.setValue(true)"
+          aria-labelledby="bulk-edit-question-label"
+          formControlName="question"
+        >
+          @for (option of questionOptions; track $index) {
+            <mat-option [value]="option">{{ option ? t(option) : t('(none)') }}</mat-option>
+          }
+        </mat-select>
+      </div>
+    </div>
+
+    <!-- Resolution -->
+    <div class="flex items-start gap-3">
+      <mat-checkbox class="mt-1" aria-labelledby="bulk-edit-resolution-label" formControlName="resolution_selected"></mat-checkbox>
+      <div class="flex flex-1 flex-col gap-1" [class.opacity-40]="!form.value.resolution_selected">
+        <div class="text-sm font-medium" id="bulk-edit-resolution-label">{{ t('Resolution') }}</div>
+        <mat-form-field class="w-full">
+          <textarea
+            (focus)="form.get('resolution_selected')!.setValue(true)"
+            aria-labelledby="bulk-edit-resolution-label"
+            formControlName="resolution"
+            matInput
+            rows="2"
+          ></textarea>
+        </mat-form-field>
+      </div>
+    </div>
+
+    <!-- Historical Note -->
+    <div class="flex items-start gap-3">
+      <mat-checkbox
+        class="mt-1"
+        aria-labelledby="bulk-edit-historical-note-label"
+        formControlName="historical_note_selected"
+      ></mat-checkbox>
+      <div class="flex flex-1 flex-col gap-1" [class.opacity-40]="!form.value.historical_note_selected">
+        <div class="text-sm font-medium" id="bulk-edit-historical-note-label">{{ t('Historical Note') }}</div>
+        <mat-form-field class="w-full">
+          <textarea
+            (focus)="form.get('historical_note_selected')!.setValue(true)"
+            aria-labelledby="bulk-edit-historical-note-label"
+            formControlName="historical_note"
+            matInput
+            rows="2"
+          ></textarea>
+        </mat-form-field>
+      </div>
+    </div>
+
+    <!-- Passed Checks -->
+    <div class="flex items-start gap-3">
+      <mat-checkbox class="mt-1" aria-labelledby="bulk-edit-passed-checks-label" formControlName="passed_checks_selected"></mat-checkbox>
+      <div class="flex flex-1 flex-col gap-1" [class.opacity-40]="!form.value.passed_checks_selected">
+        <div class="text-sm font-medium" id="bulk-edit-passed-checks-label">{{ t('Passed Checks') }}</div>
+        <mat-select
+          (click)="form.get('passed_checks_selected')!.setValue(true)"
+          aria-labelledby="bulk-edit-passed-checks-label"
+          formControlName="passed_checks"
+        >
+          <mat-option [value]="true">{{ t('true') }}</mat-option>
+          <mat-option [value]="false">{{ t('false') }}</mat-option>
+        </mat-select>
+      </div>
+    </div>
+
+    <!-- New Build or Acquisition -->
+    <div class="flex items-start gap-3">
+      <mat-checkbox
+        class="mt-1"
+        aria-labelledby="bulk-edit-new-or-acquired-label"
+        formControlName="new_or_acquired_selected"
+      ></mat-checkbox>
+      <div class="flex flex-1 flex-col gap-1" [class.opacity-40]="!form.value.new_or_acquired_selected">
+        <div class="text-sm font-medium" id="bulk-edit-new-or-acquired-label">{{ t('New Build or Acquisition') }}</div>
+        <mat-select
+          (click)="form.get('new_or_acquired_selected')!.setValue(true)"
+          aria-labelledby="bulk-edit-new-or-acquired-label"
+          formControlName="new_or_acquired"
+        >
+          <mat-option [value]="true">{{ t('true') }}</mat-option>
+          <mat-option [value]="false">{{ t('false') }}</mat-option>
+        </mat-select>
+      </div>
+    </div>
+  </form>
+
+  <div class="mt-4 flex justify-end gap-2">
+    <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
+    <button [disabled]="isSaveDisabled" (click)="onSubmit()" mat-flat-button color="primary">{{ t('Save') }}</button>
+  </div>
+</ng-container>

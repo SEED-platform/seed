@@ -1,0 +1,326 @@
+<seed-page
+  [config]="{
+    title: 'Summary',
+    titleIcon: 'fa-solid:clipboard-list',
+  }"
+>
+  <div class="h-full-page flex flex-col gap-2" *transloco="let t">
+    <div class="m-5 flex gap-4">
+      <!-- CYCLE SELECT -->
+      <mat-label class="mt-3 mr-2 text-sm text-secondary">{{ t('Cycles') }}</mat-label>
+      <div class="relative w-60">
+        <button
+          class="h-10 w-full rounded-sm border border-gray-300 bg-white px-3 text-left text-sm text-gray-900"
+          [title]="t('Selected cycles: {{cycles}}', { cycles: getCyclePickerLabel(999) })"
+          (click)="toggleCyclePicker()"
+          type="button"
+        >
+          {{ getCyclePickerLabel() }}
+        </button>
+        @if (cyclePickerOpen) {
+          <div class="absolute right-0 left-0 z-40 mt-1 rounded-sm border border-gray-300 bg-white p-2 shadow-lg">
+            <div class="mb-2 text-xs text-gray-600">{{ t('Selections are applied when you click Done.') }}</div>
+            <div class="max-h-56 overflow-auto rounded-sm border border-gray-300 bg-white">
+              @for (cycle of cycles; track cycle.cycle_id) {
+                <label class="flex cursor-pointer items-center gap-2 px-3 py-1 text-sm text-gray-900 hover:bg-gray-50">
+                  <input
+                    [checked]="isCycleSelected(cycle.cycle_id)"
+                    (change)="toggleCycleSelection(cycle.cycle_id, $any($event.target).checked)"
+                    type="checkbox"
+                  />
+                  <span>{{ cycle.name }}</span>
+                </label>
+              }
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-2">
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Select every cycle')"
+                (click)="selectAllCycles()"
+                type="button"
+              >
+                {{ t('Select all') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Clear all selected cycles')"
+                (click)="clearAllCycles()"
+                type="button"
+              >
+                {{ t('Clear all') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Discard changes and close the picker')"
+                (click)="cancelCyclePicker()"
+                type="button"
+              >
+                {{ t('Cancel') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Apply cycle selections and close the picker')"
+                (click)="closeCyclePicker()"
+                type="button"
+              >
+                {{ t('Done') }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- COLUMN SELECT -->
+      <mat-label class="mt-3 mr-2 text-sm text-secondary">{{ t('Columns') }}</mat-label>
+      <div class="relative w-96">
+        <button
+          class="h-10 w-full rounded-sm border border-gray-300 bg-white px-3 text-left text-sm text-gray-900"
+          [title]="t('Open or close the column picker. Changes apply when you close the picker.')"
+          (click)="toggleColumnPicker()"
+          type="button"
+        >
+          {{ t('{{count}} columns selected', { count: selectedColumnNames.length }) }}
+        </button>
+        @if (columnPickerOpen) {
+          <div class="absolute right-0 left-0 z-40 mt-1 rounded-sm border border-gray-300 bg-white p-2 shadow-lg">
+            <div class="mb-2 text-xs text-gray-600">{{ t('Selections are applied when you click Done.') }}</div>
+            <label class="mb-2 flex items-center gap-2 text-xs text-gray-700">
+              <input
+                [checked]="columnPickerShowSelectedOnly"
+                (change)="setColumnPickerShowSelectedOnly($any($event.target).checked)"
+                type="checkbox"
+              />
+              <span [title]="t('Show only currently selected columns in this list')">{{ t('Show selected only') }}</span>
+            </label>
+            <input
+              class="h-10 w-full rounded-sm border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-500"
+              [attr.aria-label]="t('Type to find a column')"
+              [placeholder]="t('Type to find a column')"
+              [value]="columnSearchTerm"
+              (input)="setColumnSearchTerm($any($event.target).value)"
+            />
+            <div class="mt-2 max-h-56 overflow-auto rounded-sm border border-gray-300 bg-white">
+              @for (column of filteredAvailableColumns(); track column.column_name) {
+                <label class="flex cursor-pointer items-center gap-2 px-3 py-1 text-sm text-gray-900 hover:bg-gray-50">
+                  <input
+                    [checked]="isColumnSelected(column.column_name)"
+                    (change)="toggleColumnSelection(column.column_name, $any($event.target).checked)"
+                    type="checkbox"
+                  />
+                  <span>{{ column.display_name || column.column_name }}</span>
+                </label>
+              }
+              @if (!filteredAvailableColumns().length) {
+                <div class="px-3 py-2 text-sm text-gray-500">{{ t('No columns match your search.') }}</div>
+              }
+            </div>
+            <div class="mt-2 grid grid-cols-3 gap-2">
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Select every available column')"
+                (click)="selectAllColumns()"
+                type="button"
+              >
+                {{ t('Select all') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Add all currently filtered columns to your selection')"
+                (click)="selectFilteredColumns()"
+                type="button"
+              >
+                {{ t('Add filtered') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Clear all selected columns')"
+                (click)="clearAllColumns()"
+                type="button"
+              >
+                {{ t('Clear all') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Discard changes and close the picker')"
+                (click)="cancelColumnPicker()"
+                type="button"
+              >
+                {{ t('Cancel') }}
+              </button>
+              <button
+                class="col-span-2 rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Apply column selections and close the picker')"
+                (click)="closeColumnPicker()"
+                type="button"
+              >
+                {{ t('Done') }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- STAT SELECT -->
+      <mat-label class="mt-3 mr-2 text-sm text-secondary">{{ t('Stats') }}</mat-label>
+      <div class="relative w-72">
+        <button
+          class="h-10 w-full rounded-sm border border-gray-300 bg-white px-3 text-left text-sm text-gray-900"
+          [title]="t('Open or close the stats picker. Changes apply when you close the picker.')"
+          (click)="toggleStatPicker()"
+          type="button"
+        >
+          {{ t('{{count}} stats selected', { count: selectedStatKeys.length }) }}
+        </button>
+        @if (statPickerOpen) {
+          <div class="absolute right-0 left-0 z-40 mt-1 rounded-sm border border-gray-300 bg-white p-2 shadow-lg">
+            <div class="mb-2 text-xs text-gray-600">{{ t('Selections are applied when you click Done.') }}</div>
+            <div class="max-h-56 overflow-auto rounded-sm border border-gray-300 bg-white">
+              @for (stat of availableStatColumns; track stat.key) {
+                <label class="flex cursor-pointer items-center gap-2 px-3 py-1 text-sm text-gray-900 hover:bg-gray-50">
+                  <input
+                    [checked]="isStatSelected(stat.key)"
+                    (change)="toggleStatSelection(stat.key, $any($event.target).checked)"
+                    type="checkbox"
+                  />
+                  <span>{{ t(stat.label) }}</span>
+                </label>
+              }
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-2">
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Select every statistic column')"
+                (click)="selectAllStats()"
+                type="button"
+              >
+                {{ t('Select all') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Clear all selected statistics')"
+                (click)="clearAllStats()"
+                type="button"
+              >
+                {{ t('Clear all') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Discard changes and close the picker')"
+                (click)="cancelStatPicker()"
+                type="button"
+              >
+                {{ t('Cancel') }}
+              </button>
+              <button
+                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
+                [title]="t('Apply statistic selections and close the picker')"
+                (click)="closeStatPicker()"
+                type="button"
+              >
+                {{ t('Done') }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- SUMMARY STATS -->
+      @if (summary) {
+        <div class="font-bold">
+          <div class="flex">
+            <div class="ml-4 w-40 text-secondary">{{ t('Total Records:') }}</div>
+            <div>{{ totalRecords }}</div>
+          </div>
+          <div class="flex">
+            <div class="ml-4 w-40 text-secondary">{{ t('Extra Data Fields:') }}</div>
+            <div>{{ totalExtraData }}</div>
+          </div>
+        </div>
+      }
+    </div>
+    <mat-divider></mat-divider>
+
+    <div class="mx-5 mt-3 flex items-center gap-2 text-sm">
+      <button
+        class="rounded-sm border border-gray-300 bg-white px-3 py-1 text-xs text-gray-900"
+        [title]="t('Export the current grid view to CSV')"
+        (click)="exportSummaryCsv()"
+        type="button"
+      >
+        {{ t('Export CSV') }}
+      </button>
+      <span class="ml-2 text-secondary">{{ getRowDisplayLabel() }}</span>
+    </div>
+
+    <!-- INDIVIDUAL STATS -->
+    @if (rowData.length) {
+      <ag-grid-angular
+        class="filter-border summary-grid"
+        [columnDefs]="columnDefs"
+        [defaultColDef]="defaultColDef"
+        [rowData]="rowData"
+        [rowSelection]="rowSelection"
+        [suppressContextMenu]="suppressContextMenu"
+        [theme]="gridTheme$ | async"
+        (gridReady)="onGridReady($event)"
+        (selectionChanged)="onSelectionChanged()"
+        (contextmenu)="onGridNativeContextMenu($event)"
+        style="width: 100%; height: 100%"
+      ></ag-grid-angular>
+
+      @if (contextMenuVisible) {
+        <div
+          class="fixed z-50 min-w-44 rounded-sm border border-gray-300 bg-white py-1 text-sm text-gray-900 shadow-lg"
+          [style.left.px]="contextMenuX"
+          [style.top.px]="contextMenuY"
+          (click)="$event.stopPropagation()"
+        >
+          @if (contextMenuMode === 'field') {
+            <button
+              class="block w-full bg-white px-3 py-1 text-left text-gray-900 hover:bg-gray-100"
+              [title]="t('Show only this field and hide all others')"
+              (click)="showOnlyContextColumn()"
+              type="button"
+            >
+              {{ t('Show only this field') }}
+            </button>
+            <button
+              class="block w-full bg-white px-3 py-1 text-left text-gray-900 hover:bg-gray-100"
+              [title]="t('Hide this field from the summary')"
+              (click)="hideContextColumn()"
+              type="button"
+            >
+              {{ t('Hide this field') }}
+            </button>
+            <button
+              class="block w-full bg-white px-3 py-1 text-left text-gray-900 hover:bg-gray-100"
+              [title]="t('Show all fields again')"
+              (click)="unhideAllContextColumns()"
+              type="button"
+            >
+              {{ t('Unhide all fields') }}
+            </button>
+          }
+          @if (contextMenuMode === 'stat') {
+            <button
+              class="block w-full bg-white px-3 py-1 text-left text-gray-900 hover:bg-gray-100"
+              [title]="t('Hide this statistic column')"
+              (click)="hideContextStatistic()"
+              type="button"
+            >
+              {{ t('Hide this statistic') }}
+            </button>
+          }
+        </div>
+      }
+
+      <div class="ml-4 text-sm text-gray-500 italic">
+        <span class="mr-4"
+          ><span class="material-icons ml-1 text-md text-gray-500" aria-hidden="true">emergency</span>{{ t('Extra Data Column') }}</span
+        >
+      </div>
+    } @else {
+      <seed-not-found [message]="t('No Inventory Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+    }
+  </div>
+</seed-page>
