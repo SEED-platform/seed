@@ -8,6 +8,7 @@ import type { CellClickedEvent, CellKeyDownEvent, ColDef, ColumnState, GridApi, 
 import { map } from 'rxjs'
 import type { CurrentUser, Label, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
+import { FootprintTooltipComponent } from '@seed/components'
 import { ConfigService } from '@seed/services'
 import type { AgFilter, FiltersSorts, InventoryType, Pagination, State } from '../../../inventory'
 import { CellHeaderMenuComponent } from './cell-header-menu.component'
@@ -99,6 +100,13 @@ export const canShowFilter = (model: AgFilter, columnFilterType?: string): boole
   )
 }
 
+// The columns of a footprint, which the API names with the column's id (e.g., `property_footprint_30`)
+const FOOTPRINT_FIELD = /^(property|taxlot)_footprint_\d+$/
+
+// A footprint's cell shows a picture of its shape when hovered
+const footprintTooltip = (field?: string): Pick<ColDef, 'tooltip' | 'tooltipComponent'> =>
+  FOOTPRINT_FIELD.test(field ?? '') ? { tooltip: true, tooltipComponent: FootprintTooltipComponent } : {}
+
 // The API's column context: its filter type, and whether it's a derived column (see `CellHeaderMenuComponent`)
 export type ApiColumnContext = { filterType?: string; derived?: boolean }
 
@@ -157,6 +165,8 @@ export class InventoryGridComponent implements OnChanges {
   gridOptions: GridOptions = {
     // The server filters each page, so show every row it returns
     alwaysPassFilter: () => true,
+    // As the legacy list shows the picture of a footprint, rather than after the grid's two seconds
+    tooltipShowDelay: 500,
     // Always show a full-size horizontal scrollbar (styled in styles.scss) so it's clear the grid scrolls right,
     // even where the OS uses hidden overlay scrollbars
     alwaysShowHorizontalScroll: true,
@@ -311,6 +321,7 @@ export class InventoryGridComponent implements OnChanges {
       ...c,
       // The API sends `filter: false` for columns it can't filter (e.g., geometry)
       ...(c.filter === false ? { cellDataType: 'text' } : serverFilterColDef((c.context as ApiColumnContext | undefined)?.filterType)),
+      ...footprintTooltip(c.field),
       headerComponent: CellHeaderMenuComponent,
       headerComponentParams: {
         currentUser: this.currentUser,
