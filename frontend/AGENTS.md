@@ -227,6 +227,33 @@ file is a flat `Record<string, string>` (no nesting).
   that's easy to copy/paste. Many existing modals hardcode English strings — that's tech debt, not
   the intended pattern; new modals should use `*transloco`.
 
+### Maps (OpenLayers)
+SEED maps use **OpenLayers** (`ol`, with `ol-ext` for hex bins), which is already a dependency.
+**Do not add another mapping package** (Leaflet, MapLibre, Mapbox, …). The default mapping
+configuration is in `src/@seed/services/map/map.config.ts` (and `map-location.ts` for reading a
+record's geometry); import it instead of retyping literals, and change a default there.
+
+| Setting | Default |
+|---------|---------|
+| Library | `ol` (OpenLayers); no `ol.css`, so a map draws its own controls |
+| Data projection | `MAP_DATA_PROJECTION` = `EPSG:4326` (lon/lat). The API's WKT is `SRID=4326;…`, so strip the prefix with `stripSrid` |
+| View projection | `MAP_VIEW_PROJECTION` = `EPSG:3857`. Read features with `dataProjection` and `featureProjection`, and place a point with `fromLonLat` |
+| Base maps | `BASE_MAPS`: **Map** (OpenStreetMap, `ol/source/OSM`) and **Satellite** (Esri World Imagery, `SATELLITE_TILE_URL` on `ol/source/XYZ`), made by `createBaseMapLayers()`. The user's choice is `MapService.baseMap`, kept while the app is open |
+| Default view | `MAP_DEFAULT_CENTER` = [-99.066067, 39.390897] (the middle of the US), `MAP_DEFAULT_ZOOM` = 4.5 |
+| Zoom | `MAP_LOCATION_ZOOM` = 17 for one place (about a city block), at most `MAP_MAX_ZOOM` = 19 (the imagery's limit); an outline is fitted to at most 18 |
+| Location | `geometryLocation` gives [lon, lat] from `long_lat`, else `latitude` and `longitude`; `hasMapGeometry` says whether a record has anything to show |
+| Attribution | Each base map's `attribution` is shown on the map; the About page credits both |
+| Controls | The component's own buttons: base map, zoom in and out, reset. In a small map embedded in a page that scrolls, the wheel zooms only with Ctrl or Command, so it does not capture the page's scrolling |
+
+- **Tile hosts and CSP:** tiles load from `tile.openstreetmap.org` and `server.arcgisonline.com`,
+  which must be in the `img-src` of `../docker/nginx/seed-csp.conf`. Add a host there when a map
+  adds a tile source (see `../docker/AGENTS.md`).
+- **Reference implementation:** the property and tax lot detail map,
+  `src/app/modules/inventory-detail/detail/map.component.ts`, shown in the page header through
+  `seed-page`'s `seedPageHeaderControls` slot.
+- **Accessibility:** give a map a labelled region and a focusable target, and keep every control a
+  real button with a label, so a map is never the only way to reach what the page says.
+
 ### Empty & loading states
 - When no program is selected/available, show only the "No Programs Found" empty state — do **not**
   render chart containers, chart grids, table sections, or loading spinners.

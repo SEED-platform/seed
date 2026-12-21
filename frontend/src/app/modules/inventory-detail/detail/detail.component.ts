@@ -10,6 +10,7 @@ import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { hasMapGeometry } from '@seed/services/map'
 import type { GenericView, InventoryType, Profile, ViewResponse } from 'app/modules/inventory/inventory.types'
 import {
   BuildingElementsGridComponent,
@@ -17,6 +18,7 @@ import {
   DocumentsGridComponent,
   HeaderComponent,
   HistoryGridComponent,
+  MapComponent,
   PairedGridComponent,
   ScenariosGridComponent,
 } from '.'
@@ -32,6 +34,7 @@ import {
     DocumentsGridComponent,
     HeaderComponent,
     HistoryGridComponent,
+    MapComponent,
     MaterialImports,
     PageComponent,
     PairedGridComponent,
@@ -136,6 +139,11 @@ export class DetailComponent implements OnDestroy, OnInit {
   get paired() {
     if (!this.view) return []
     return this.type === 'taxlots' ? this.view.properties : this.view.taxlots
+  }
+
+  // Whether the record has a place, outline or UBID to show on the map
+  get hasMap(): boolean {
+    return hasMapGeometry(this.view?.state)
   }
 
   setProfile() {

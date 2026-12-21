@@ -343,6 +343,8 @@ export class InventoryGridComponent implements OnChanges {
       headerComponentParams: { icon, tooltip: heading },
       width: maxWidth,
       maxWidth,
+      // Narrower than ag-grid's minimum width, so a resize handle couldn't resize it
+      resizable: false,
       cellStyle: SHORTCUT_COLUMN_PADDING,
       headerStyle: SHORTCUT_COLUMN_PADDING,
       filter: false,
@@ -377,6 +379,7 @@ export class InventoryGridComponent implements OnChanges {
       suppressMovable: true,
       width: SHORTCUT_COLUMN_WIDTH,
       maxWidth: SHORTCUT_COLUMN_WIDTH,
+      resizable: false,
       cellStyle: SHORTCUT_COLUMN_PADDING,
       headerStyle: SHORTCUT_COLUMN_PADDING,
       cellRenderer: ({ value }) => this.actionRenderer({ value, icon: 'info', action: 'detail', label: 'Info' }),

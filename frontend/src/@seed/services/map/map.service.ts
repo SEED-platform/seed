@@ -1,12 +1,15 @@
 import { HttpClient } from '@angular/common/http'
-import { inject, Injectable } from '@angular/core'
+import { inject, Injectable, signal } from '@angular/core'
 import type { Observable } from 'rxjs'
 import { map, of } from 'rxjs'
+import type { BaseMapId } from './map.config'
 
 @Injectable({ providedIn: 'root' })
 export class MapService {
   private _httpClient: HttpClient = inject(HttpClient)
   disadvantaged: Record<string, boolean> = {}
+  // The base map the user chose, which the maps that offer a choice start with while the app is open
+  readonly baseMap = signal<BaseMapId>('map')
 
   checkDisadvantagedStatus(tractIds: string[]): Observable<void> {
     const idsToFetch = tractIds.filter((id) => !(id in this.disadvantaged))
