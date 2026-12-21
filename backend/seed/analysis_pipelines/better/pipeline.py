@@ -10,7 +10,6 @@ from datetime import date, datetime, time, timedelta
 from celery import chain, shared_task
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db.models import Count
 from django.utils.timezone import is_naive, make_aware
 
 from seed.analysis_pipelines.better.buildingsync import SEED_TO_BSYNC_RESOURCE_TYPE, _build_better_input
@@ -33,7 +32,7 @@ from seed.analysis_pipelines.pipeline import (
     analysis_pipeline_task,
     task_create_analysis_property_views,
 )
-from seed.analysis_pipelines.utils import calendarize_and_extrapolate_meter_readings, get_json_path
+from seed.analysis_pipelines.utils import SimpleMeterReading, calendarize_and_extrapolate_meter_readings, get_json_path
 from seed.models import Analysis, AnalysisInputFile, AnalysisMessage, AnalysisPropertyView, Column, Cycle, Meter
 from seed.utils.encrypt import decrypt_secret
 
@@ -158,6 +157,20 @@ class BETTERPipeline(AnalysisPipeline):
         ).apply_async()
 
 
+# BETTER treats zeros as missing data and asks for this value instead, see https://better.lbl.gov/docs/faq/
+BETTER_MIN_READING = 0.001
+
+
+def _select_or_drop_meter(meter, readings, selected_meters_and_readings, dropped_meters):
+    """Selects the meter if it has at least 12 readings and any usage, otherwise drops it"""
+    # months without usage are valid, e.g., summers when gas is used only for space heating
+    readings = [SimpleMeterReading(r.start_time, r.end_time, max(r.reading, BETTER_MIN_READING)) for r in readings]
+    if len(readings) >= 12 and any(r.reading > BETTER_MIN_READING for r in readings):
+        selected_meters_and_readings.append({"meter_type": meter.type, "readings": readings})
+    else:
+        dropped_meters.append((meter, len(readings)))
+
+
 def get_meter_readings(property_id, preprocess_meters, config):
     """Returns meters and readings which should meet BETTER's requirements
 
@@ -166,10 +179,12 @@ def get_meter_readings(property_id, preprocess_meters, config):
         into monthly readings. If false, don't do any preprocessing of the property's
         meters and readings.
     :param config: dict
-    :return: List[dict], list of dictionaries of the form:
-        { 'meter_type': <Meter.type>, 'readings': List[SimpleMeterReading | MeterReading] }
+    :return: tuple(List[dict], List[tuple]): the selected meters, as dictionaries of the form
+        { 'meter_type': <Meter.type>, 'readings': List[SimpleMeterReading] },
+        and the dropped meters, as (Meter, count of readings) tuples
     """
     selected_meters_and_readings = []
+    dropped_meters = []
     meters = Meter.objects.filter(
         property_id=property_id,
         type__in=list(SEED_TO_BSYNC_RESOURCE_TYPE.keys()),
@@ -203,38 +218,26 @@ def get_meter_readings(property_id, preprocess_meters, config):
             else:
                 meter_readings = meter.meter_readings
             if meter_readings.count() == 0:
+                dropped_meters.append((meter, 0))
                 continue
             monthly_readings = calendarize_and_extrapolate_meter_readings(meter_readings.all())
-            # filtering on readings >= 1.0 b/c BETTER flails when readings are less than 1 currently
-            monthly_readings = [reading for reading in monthly_readings if reading.reading >= 1.0]
-            if len(monthly_readings) >= 12:
-                selected_meters_and_readings.append({"meter_type": meter.type, "readings": monthly_readings})
+            _select_or_drop_meter(meter, monthly_readings, selected_meters_and_readings, dropped_meters)
     else:
-        meters = meters.annotate(readings_count=Count("meter_readings")).filter(
-            readings_count__gte=12,
-        )
         for meter in meters:
-            # filtering on readings >= 1.0 b/c BETTER flails when readings are less than 1 currently
             readings = []
 
             if config.get("select_meters") in {"date_range", "select_cycle"}:
                 try:
-                    readings = meter.meter_readings.filter(start_time__range=[value1, value2], reading__gte=1.0).order_by("start_time")
+                    readings = meter.meter_readings.filter(start_time__range=[value1, value2], reading__isnull=False).order_by("start_time")
                 except Exception as e:
                     logger.error(f"!!! Error retrieving meter readings: {e}")
                     # continue but analysis will fail
                     continue
             else:
-                readings = meter.meter_readings.filter(reading__gte=1.0).order_by("start_time")
+                readings = meter.meter_readings.filter(reading__isnull=False).order_by("start_time")
 
-            if readings.count() >= 12:
-                selected_meters_and_readings.append(
-                    {
-                        "meter_type": meter.type,
-                        "readings": readings,
-                    }
-                )
-    return selected_meters_and_readings
+            _select_or_drop_meter(meter, readings, selected_meters_and_readings, dropped_meters)
+    return selected_meters_and_readings, dropped_meters
 
 
 @shared_task(bind=True)
@@ -255,9 +258,24 @@ def _prepare_all_properties(self, analysis_view_ids_by_property_view_id, analysi
     analysis_property_views = AnalysisPropertyView.objects.filter(id__in=analysis_view_ids_by_property_view_id.values())
     input_file_paths = []
     for analysis_property_view in analysis_property_views:
-        selected_meters_and_readings = get_meter_readings(
+        selected_meters_and_readings, dropped_meters = get_meter_readings(
             analysis_property_view.property_id, analysis.configuration.get("preprocess_meters", False), analysis.configuration
         )
+        for meter, count in dropped_meters:
+            reason = (
+                f"has {count} readings in the selected period; BETTER requires at least 12."
+                if count < 12
+                else "has no usage in the selected period."
+            )
+            source_id = f", source ID {meter.source_id}" if meter.source_id else ""
+            AnalysisMessage.log_and_create(
+                logger=logger,
+                type_=AnalysisMessage.INFO,
+                analysis_id=analysis.id,
+                analysis_property_view_id=analysis_property_view.id,
+                user_message=f"Meter not included in analysis: {meter.get_type_display()} meter (ID {meter.id}{source_id}) {reason}",
+                debug_message="",
+            )
 
         if len(selected_meters_and_readings) == 0:
             AnalysisMessage.log_and_create(
