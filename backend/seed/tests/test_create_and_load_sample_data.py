@@ -49,8 +49,8 @@ class TestCreateAndLoadSampleData(TestCase):
             for view in views:
                 self.assertEqual(view.state.organization_id, org.id)
                 logs = list(log_model.objects.filter(view=view).order_by("pk"))
-                # creation log followed by one edit per audit-depth update; cases B/C/D may touch a view in more than one pass
-                self.assertGreaterEqual(len(logs), 2, view)
+                # creation log followed by one edit per audit-depth update
+                self.assertEqual(len(logs), 3, view)
                 self.assertEqual(logs[0].record_type, AUDIT_IMPORT)
                 self.assertIsNone(logs[0].parent1)
                 for parent, log in pairwise(logs):
@@ -70,8 +70,27 @@ class TestCreateAndLoadSampleData(TestCase):
             self.assertEqual(view.state.extra_data["Tax Year"], "2023")
         for view in early:
             self.assertNotEqual(view.state.extra_data["Tax Year"], "2023")
-        # the same taxlot is carried from one cycle to the next
-        self.assertTrue({v.taxlot_id for v in early} & {v.taxlot_id for v in late})
+
+    def _assert_records_carried_across_cycles(self, audit_depth):
+        org = self._run("2022,2023", audit_depth=audit_depth)
+
+        # A: 2 properties and 2 taxlots, B: 3 and 1, C: 1 and 3, D: 6 (campus and 5 buildings) and 3
+        for view_model, entity_field, count in ((PropertyView, "property_id", 12), (TaxLotView, "taxlot_id", 9)):
+            early, late = (
+                set(view_model.objects.filter(cycle__organization=org, cycle__name=name).values_list(entity_field, flat=True))
+                for name in ("2022 Annual", "2023 Annual")
+            )
+            self.assertEqual(len(early), count)
+            self.assertEqual(early, late)
+
+        campus_buildings = PropertyView.objects.filter(cycle__organization=org, property__parent_property__isnull=False)
+        self.assertEqual(campus_buildings.count(), 10)
+
+    def test_records_are_carried_across_cycles(self):
+        self._assert_records_carried_across_cycles(audit_depth=2)
+
+    def test_records_are_carried_across_cycles_without_audit_history(self):
+        self._assert_records_carried_across_cycles(audit_depth=0)
 
     def test_records_have_history_and_can_be_edited(self):
         for audit_depth in (0, 1):

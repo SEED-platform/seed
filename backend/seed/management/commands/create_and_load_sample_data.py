@@ -361,6 +361,32 @@ def update_taxlot_noise(taxlot):
     return taxlot
 
 
+def _get_or_create_view(org, cycle, view_model, id_field, state_def, extra_data):
+    """
+    Returns the view for a record in this cycle, and whether it was created.
+    Records are matched on their stable ID, since other fields (e.g. site_eui) change every year. A view already in this
+    cycle is reused (e.g. a taxlot shared by several properties). Otherwise a new state and view are created for the
+    Property/TaxLot that has the same ID in another cycle, or for a new one.
+    :param view_model: PropertyView or TaxLotView
+    :param id_field: string, name of the state field that identifies the record
+    """
+    entity_field = "property" if view_model is seed.models.PropertyView else "taxlot"
+    views = view_model.objects.filter(cycle__organization=org, **{f"state__{id_field}": state_def[id_field]}).order_by("pk")
+    view = views.filter(cycle=cycle).first()
+    created = view is None
+    if created:
+        other = views.first()
+        entity_model = view_model._meta.get_field(entity_field).related_model
+        entity = getattr(other, entity_field) if other else entity_model.objects.create(organization=org)
+        state = view_model._meta.get_field("state").related_model.objects.create(organization=org, **state_def)
+        view = view_model.objects.create(cycle=cycle, state=state, **{entity_field: entity})
+        view.initialize_audit_logs(name="Import Creation")
+
+    view.state.extra_data.update(extra_data)
+    view.state.save()
+    return view, created
+
+
 def create_cases(org, cycle, tax_lots, properties):
     """
     Handles the logic for creating the A, B, and C cases.
@@ -396,42 +422,12 @@ def create_cases(org, cycle, tax_lots, properties):
         tl_extra_data = del_datetimes(tl_extra_data)
         prop_extra_data = del_datetimes(prop_extra_data)
 
-        def _get_state_and_entity(view_model, state_model, entity_model, entity_field, state_def, extra_data):
-            """
-            Returns the state for this cycle and the Property/TaxLot it belongs to.
-            A state already attached to a view in this cycle is reused (e.g. a taxlot shared by several properties).
-            Otherwise a new state is created and attached to the entity of the matching record from another cycle, if any.
-            Audit updates leave identical copies of a state, so get_or_create would raise MultipleObjectsReturned.
-            """
-            matches = state_model.objects.filter(organization=org, **state_def)
-            in_cycle = view_model.objects.filter(state__in=matches, cycle=cycle).order_by("pk").first()
-            if in_cycle:
-                state, entity = in_cycle.state, getattr(in_cycle, entity_field)
-            else:
-                other = view_model.objects.filter(state__in=matches).order_by("pk").first()
-                entity = getattr(other, entity_field) if other else entity_model.objects.create(organization=org)
-                state = state_model.objects.create(organization=org, **state_def)
-
-            for k, v in extra_data.items():
-                state.extra_data[k] = v
-            state.save()
-            return state, entity
-
-        prop_state, property = _get_state_and_entity(
-            seed.models.PropertyView, seed.models.PropertyState, seed.models.Property, "property", prop_def, prop_extra_data
-        )
-        taxlot_state, taxlot = _get_state_and_entity(
-            seed.models.TaxLotView, seed.models.TaxLotState, seed.models.TaxLot, "taxlot", tl_def, tl_extra_data
-        )
-
-        taxlot_view, created = seed.models.TaxLotView.objects.get_or_create(taxlot=taxlot, cycle=cycle, state=taxlot_state)
+        taxlot_view, created = _get_or_create_view(org, cycle, seed.models.TaxLotView, "jurisdiction_tax_lot_id", tl_def, tl_extra_data)
         if created:
-            taxlot_view.initialize_audit_logs(name="Import Creation")
             created_taxlot_views.append(taxlot_view)
 
-        prop_view, created = seed.models.PropertyView.objects.get_or_create(property=property, cycle=cycle, state=prop_state)
+        prop_view, created = _get_or_create_view(org, cycle, seed.models.PropertyView, "pm_property_id", prop_def, prop_extra_data)
         if created:
-            prop_view.initialize_audit_logs(name="Import Creation")
             created_property_views.append(prop_view)
 
         _tlp, created = seed.models.TaxLotProperty.objects.get_or_create(property_view=prop_view, taxlot_view=taxlot_view, cycle=cycle)
@@ -579,48 +575,22 @@ def _create_case_d(org, cycle, taxlots, properties, campus, number_records_per_c
     :return: None
     """
 
-    def add_extra_data(state, extra_data):
-        if not extra_data:
-            return state
-
-        for k in extra_data:
-            state.extra_data[k] = extra_data[k]
-        state.save()
-        return state
-
-    def _create_states_with_extra_data(model, records):
-        states = []
-        for rec in records:
-            state = model.objects.create(organization=org, **rec.data)
-            state = add_extra_data(state, rec.extra_data)
-            states.append(state)
-        return states
-
     taxlots = list(map(update_taxlot_noise, taxlots))
     properties = list(map(update_property_noise, properties))
     property_ = update_property_noise(campus)
 
-    campus_property = seed.models.Property.objects.create(organization=org)
-    property_objs = [seed.models.Property.objects.create(organization=org, parent_property=campus_property) for p in properties]
-
-    property_objs.insert(0, campus_property)
-    taxlot_objs = [seed.models.TaxLot.objects.create(organization=org) for t in taxlots]
-
-    property_states = _create_states_with_extra_data(seed.models.PropertyState, [property_, *properties])
     property_views = [
-        seed.models.PropertyView.objects.create(property=property, cycle=cycle, state=prop_state)
-        for (property, prop_state) in list(zip(property_objs, property_states, strict=False))
+        _get_or_create_view(org, cycle, seed.models.PropertyView, "pm_property_id", rec.data, rec.extra_data)[0]
+        for rec in [property_, *properties]
     ]
-    for view in property_views:
-        view.initialize_audit_logs(name="Import Creation")
+    campus_property = property_views[0].property
+    for view in property_views[1:]:
+        view.property.parent_property = campus_property
+        view.property.save()
 
-    taxlot_states = _create_states_with_extra_data(seed.models.TaxLotState, taxlots)
     taxlot_views = [
-        seed.models.TaxLotView.objects.create(taxlot=taxlot, cycle=cycle, state=taxlot_state)
-        for (taxlot, taxlot_state) in list(zip(taxlot_objs, taxlot_states, strict=False))
+        _get_or_create_view(org, cycle, seed.models.TaxLotView, "jurisdiction_tax_lot_id", rec.data, rec.extra_data)[0] for rec in taxlots
     ]
-    for view in taxlot_views:
-        view.initialize_audit_logs(name="Import Creation")
 
     seed.models.TaxLotProperty.objects.get_or_create(property_view=property_views[0], taxlot_view=taxlot_views[0], cycle=cycle)
     seed.models.TaxLotProperty.objects.get_or_create(property_view=property_views[1], taxlot_view=taxlot_views[0], cycle=cycle)
@@ -764,13 +734,12 @@ def create_additional_years_d(org, years, tuples_taxlots_properties_campus, numb
         print(f"Creating additional year for case D:\t{year}")
         cycle = get_cycle(org, year)
 
-        for _i in range(number_records_per_cycle_per_state):
-            for idx, [taxlots, properties, campus] in enumerate(tuples_taxlots_properties_campus):
-                updated_taxlots = [update_taxlot_year(x, year) for x in taxlots]
-                updated_properties = [update_property_year(x, year) for x in properties]
-                updated_campus = update_property_year(campus, year)
-                print(f"Creating {idx}")
-                _create_case_d(org, cycle, updated_taxlots, updated_properties, updated_campus)
+        for idx, [taxlots, properties, campus] in enumerate(tuples_taxlots_properties_campus):
+            updated_taxlots = [update_taxlot_year(x, year) for x in taxlots]
+            updated_properties = [update_property_year(x, year) for x in properties]
+            updated_campus = update_property_year(campus, year)
+            print(f"Creating {idx}")
+            _create_case_d(org, cycle, updated_taxlots, updated_properties, updated_campus, number_records_per_cycle_per_state)
 
 
 def create_sample_data(years, a_ct=0, b_ct=0, c_ct=0, d_ct=0, number_records_per_cycle_per_state=1):
@@ -812,7 +781,7 @@ def create_sample_data(years, a_ct=0, b_ct=0, c_ct=0, d_ct=0, number_records_per
         print(f"Creating Case B {i}")
         property_factory.case_description = "Case B-1: Multiple (3) Properties, 1 Tax Lot"
         pairs_taxlots_and_properties_b.append(
-            create_case_b(org, cycle, taxlot_factory, property_factory, number_records_per_cycle_per_state)
+            create_case_b(org, cycle, taxlot_factory, property_factory, number_records_per_cycle=number_records_per_cycle_per_state)
         )
 
     create_additional_years(org, extra_years, pairs_taxlots_and_properties_b, "B", number_records_per_cycle_per_state)
@@ -821,7 +790,7 @@ def create_sample_data(years, a_ct=0, b_ct=0, c_ct=0, d_ct=0, number_records_per
         print(f"Creating Case C {i}")
         property_factory.case_description = "Case C: 1 Property, Multiple (3) Tax Lots"
         pairs_taxlots_and_properties_c.append(
-            create_case_c(org, cycle, taxlot_factory, property_factory, number_records_per_cycle_per_state)
+            create_case_c(org, cycle, taxlot_factory, property_factory, number_records_per_cycle=number_records_per_cycle_per_state)
         )
 
     create_additional_years(org, extra_years, pairs_taxlots_and_properties_c, "C", number_records_per_cycle_per_state)
