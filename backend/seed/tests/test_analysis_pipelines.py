@@ -24,7 +24,7 @@ from responses import matchers
 
 from config.settings.common import BASE_DIR, TIME_ZONE
 from seed.analysis_pipelines.better.buildingsync import _build_better_input
-from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _process_results
+from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _prepare_all_properties, _process_results
 from seed.analysis_pipelines.bsyncr import PREMISES_ID_NAME, BsyncrPipeline, _build_bsyncr_input, _parse_analysis_property_view_id
 from seed.analysis_pipelines.eeej import _get_data_for_census_tract_fetch, _get_eeej_indicators, _get_location
 from seed.analysis_pipelines.eui import (
@@ -1008,6 +1008,37 @@ class TestBETTERPipeline(TestCase):
         self.assertEqual(2, len(errors))
         self.assertTrue("BETTER analysis requires the property's name." in errors)
         self.assertTrue("BETTER analysis requires the property's city." in errors)
+
+    def _prepare_all_properties_messages(self, **configuration):
+        analysis = self.analysis_property_view.analysis
+        analysis.configuration.update(configuration)
+        analysis.status = Analysis.CREATING
+        analysis.save()
+        BETTERPipeline(analysis.id)._new_progress_data(analysis).save()
+
+        _prepare_all_properties({None: self.analysis_property_view.id}, analysis.id)
+
+        # the property is still analyzed on its electricity meter
+        self.assertEqual(1, analysis.input_files.count())
+        return AnalysisMessage.objects.filter(analysis_property_view=self.analysis_property_view)
+
+    def test_prepare_all_properties_creates_message_for_each_dropped_meter(self):
+        # Setup: gas falls to 11 readings, electricity keeps 12
+        self.meter_nat.meter_readings.order_by("start_time").first().delete()
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertEqual(AnalysisMessage.INFO, messages[0].type)
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 11 readings", messages[0].user_message)
+
+    def test_prepare_all_properties_names_preprocessed_meter_without_readings(self):
+        self.meter_nat.meter_readings.all().delete()
+
+        messages = self._prepare_all_properties_messages(preprocess_meters=True)
+
+        self.assertEqual(1, messages.count())
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 0 readings", messages[0].user_message)
 
     def _process_better_results(self):
         analysis = self.analysis_property_view.analysis
