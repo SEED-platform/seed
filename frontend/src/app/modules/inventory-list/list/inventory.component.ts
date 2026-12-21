@@ -1,5 +1,5 @@
 import type { OnDestroy, OnInit } from '@angular/core'
-import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, Input, ViewChild, ViewEncapsulation } from '@angular/core'
+import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, Injector, Input, ViewChild, ViewEncapsulation } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
 import type { ColDef, ColumnState, GridApi } from 'ag-grid-community'
 import { isEqual } from 'lodash-es'
@@ -21,10 +21,36 @@ import {
   takeUntil,
   tap,
 } from 'rxjs'
-import type { Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
-import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, OrganizationService, UserService } from '@seed/api'
+import type {
+  AgentFiltersSorts,
+  AgentListScope,
+  AgentResult,
+  Column,
+  CurrentUser,
+  Cycle,
+  Label,
+  OrganizationUserResponse,
+  OrganizationUserSettings,
+  StoredAgentResult,
+} from '@seed/api'
+import {
+  agentFeatureOn,
+  AgentService,
+  ColumnService,
+  CycleService,
+  GroupsService,
+  InventoryService,
+  LabelService,
+  OrganizationService,
+  recallAgentResult,
+  recallAgentSession,
+  rememberAgentResult,
+  rememberAgentSession,
+  UserService,
+} from '@seed/api'
 import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
+import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import type {
   AgFilter,
@@ -36,6 +62,7 @@ import type {
   Profile,
   State,
 } from 'app/modules/inventory'
+import { AgentPanelComponent } from './agent'
 import {
   AccessLevelsToggleComponent,
   ActionsComponent,
@@ -127,16 +154,19 @@ export function updatePageSelection(selectedViewIds: number[], pageViewIds: numb
   imports: [
     AccessLevelsToggleComponent,
     ActionsComponent,
+    AgentPanelComponent,
     ConfigSelectorComponent,
     FilterGroupSelectorComponent,
     FilterSortChipsComponent,
     InventoryGridComponent,
+    MaterialImports,
     PageComponent,
     SharedImports,
   ],
 })
 export class InventoryComponent implements OnDestroy, OnInit {
   private _activatedRoute = inject(ActivatedRoute)
+  private _agentService = inject(AgentService)
   private _columnService = inject(ColumnService)
   private _cycleService = inject(CycleService)
   private _groupsService = inject(GroupsService)
@@ -154,10 +184,20 @@ export class InventoryComponent implements OnDestroy, OnInit {
   @Input() groupId?: number
   @ViewChild('grid') gridComponent: InventoryGridComponent
   @ViewChild(FilterGroupSelectorComponent) filterGroupSelector: FilterGroupSelectorComponent
+  @ViewChild(AgentPanelComponent) agentPanel: AgentPanelComponent
+  @ViewChild('agentButton', { read: ElementRef }) agentButton: ElementRef<HTMLButtonElement>
   private _groupPropertyIds: number[] | null = null
   private _loadId = 0
   private _selectAllRequestId = 0
+  // The agent result on the grid, kept for the browser tab and never saved with the user's settings
+  private _agentResult: StoredAgentResult | null = null
   accessLevelNames: string[] = []
+  agentEnabled = false
+  agentPanelOpen = false
+  // The panel fills the page, in place of the grid, instead of being at its side
+  agentExpanded = false
+  // The records of an agent result that its filters alone don't find, which the inventory is also limited to
+  agentViewIds: number[] | null = null
   chunk = 100
   columns: Column[] = []
   columnDefs: ColDef[] = []
@@ -199,6 +239,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
    * 5. set filters and sorts from user settings
    */
   ngOnInit(): void {
+    this._agentService.status$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((status) => {
+      this.agentEnabled = agentFeatureOn(status, 'inventory_questions')
+    })
     this.initPage()
     this.saveToggledAccessLevels()
   }
@@ -325,7 +368,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycles = cycles
     this.cycle = this.cycles.find((c) => c.id === this.userSettings?.cycleId) ?? this.cycles[0]
     this.cycleId = this.cycle?.id
-
+    this.restoreAgentResult()
+    this.restoreAgentPanel()
     this.propertyProfiles = profiles.filter((p) => p.inventory_type === 0)
     this.taxlotProfiles = profiles.filter((p) => p.inventory_type === 1)
 
@@ -452,6 +496,35 @@ export class InventoryComponent implements OnDestroy, OnInit {
     return !this.userSettings?.hideAccessLevels
   }
 
+  // Whether an agent result is on the grid, which the user can clear whether or not the panel still has its conversation
+  get agentResultShown(): boolean {
+    return this._agentResult !== null
+  }
+
+  // Whether the grid shows fewer records than all the cycle has, by its filters, its labels or an agent result's records
+  get agentListNarrowed(): boolean {
+    const { andLabels, orLabels, excludeLabels } = this.labelSelections
+    return Object.keys(this.filters).length > 0 || andLabels.length + orLabels.length + excludeLabels.length > 0 || !!this.agentViewIds
+  }
+
+  // What narrows the grid's records, as the grid sends it to filter its rows, or null if nothing does
+  agentListScope(): AgentListScope | null {
+    const { filters, include_view_ids, exclude_view_ids } = this._inventoryFilterData() as Pick<
+      AgentListScope,
+      'filters' | 'include_view_ids' | 'exclude_view_ids'
+    >
+    if (!Object.keys(filters).length && !include_view_ids?.length && !exclude_view_ids?.length) return null
+
+    return {
+      filters: structuredClone(filters),
+      ...(include_view_ids ? { include_view_ids } : {}),
+      ...(exclude_view_ids ? { exclude_view_ids } : {}),
+    }
+  }
+
+  // The agent reads it when it is asked a question, so that it is what the grid shows then
+  readonly agentListScopeNow = () => this.agentListScope()
+
   onToggleAccessLevelInstances() {
     // The organization's settings haven't loaded yet, e.g., after switching
     if (this.currentUser?.org_id !== this.orgId) return
@@ -518,6 +591,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycle = this.cycles.find((cycle) => cycle.id === id)
     this.page = 1
     this.userSettings.cycleId = id
+    // An agent result's records are one cycle's
+    this._setAgentViewIds(null)
     this._fetchAppliedLabels()
     this.cycleId$.next(id)
   }
@@ -628,6 +703,96 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.filterGroupSelector?.toggleLabel(id, operator)
   }
 
+  // Moves the focus with the panel, which the user can't otherwise reach by keyboard
+  toggleAgentPanel(): void {
+    this.agentPanelOpen = !this.agentPanelOpen
+    // A closed panel has nothing to fill the page with
+    if (!this.agentPanelOpen) this.agentExpanded = false
+    this._rememberAgentPanel()
+    afterNextRender(
+      () => {
+        if (this.agentPanelOpen) {
+          this.agentPanel?.focus()
+        } else {
+          this.agentButton?.nativeElement.focus()
+        }
+      },
+      { injector: this._injector },
+    )
+  }
+
+  // The panel fills the page in place of the grid (still on the inventory page), or goes back to the side
+  onAgentExpandToggled(expanded: boolean): void {
+    this.agentExpanded = expanded
+    this._rememberAgentPanel()
+  }
+
+  /*
+   * Shows the panel as the user left it (only the portfolio's list has one), for when they come back from another page
+   */
+  restoreAgentPanel(): void {
+    const session
+      = this.type === 'properties' && !this.groupId && this.orgUserId && this.orgId ? recallAgentSession({ orgUserId: this.orgUserId, orgId: this.orgId }) : null
+    this.agentPanelOpen = session?.open ?? false
+    this.agentExpanded = (session?.open && session.expanded) ?? false
+  }
+
+  /*
+   * Shows an agent result: its filters and sorts on the grid, and, when its filters alone don't find its records, the
+   * inventory limited to them
+   */
+  onAgentApplied(result: AgentResult): void {
+    const sorts = (result.sort ?? []).map(({ colId, sort }) => (sort === 'desc' ? `-${colId}` : colId))
+    const shown = { filters: structuredClone(result.filter_model ?? {}), sorts: sorts.length ? sorts : [...this.sorts] }
+    // What "Clear" restores, and what is saved meanwhile: the user's own, from before the first result
+    const before = this._agentResult?.before ?? structuredClone({ filters: this.filters, sorts: this.sorts })
+    this._agentResult = { cycleId: this.cycleId, viewIds: null, shown, before }
+    // The result is on the grid, which a full screen panel hides
+    this.agentExpanded = false
+    this._rememberAgentPanel()
+    this._applyFilterSorts({ ...shown, agentViewIds: result.exact ? null : result.view_ids })
+  }
+
+  /*
+   * Shows the agent result the user left the list with (only properties have them): its filters and sorts, and its
+   * records if it was for this cycle. A group's page is not the portfolio's, so it shows the user's own filters and sorts
+   * from before the result, which it leaves for the portfolio's list.
+   */
+  restoreAgentResult(): void {
+    const stored = this.type === 'properties' && this.orgUserId ? recallAgentResult(this.orgUserId) : null
+    if (this.groupId) {
+      this._agentResult = null
+      this.agentViewIds = null
+      if (stored) this._replaceSettings(this._propertiesListSettings(stored.before))
+      return
+    }
+
+    this._agentResult = stored
+    if (!stored) {
+      this.agentViewIds = null
+      return
+    }
+    const { shown, viewIds, cycleId } = stored
+    this._replaceSettings(this._propertiesListSettings(shown))
+    this.agentViewIds = cycleId === this.cycleId ? viewIds : null
+  }
+
+  // Returns the grid to what it showed before the agent's result, which may not have been applied
+  onAgentCleared(): void {
+    if (!this._agentResult) return
+
+    const { before } = this._agentResult
+    this._agentResult = null
+    this._applyFilterSorts({ ...before, agentViewIds: null })
+  }
+
+  onAgentViewIdsRemoved(): void {
+    this._invalidateSelectAllRequest()
+    this._setAgentViewIds(null)
+    this.page = 1
+    this.loadInventory().pipe(take(1)).subscribe()
+  }
+
   // The grid reports only the filters and sorts it can show, so this keeps the saved ones it can't
   onGridFilterSortChange({ sorts, filters }: FiltersSorts) {
     this.onFilterSortChange({ filters: this._withHiddenFilters(filters), sorts: this._withHiddenSorts(sorts) })
@@ -649,6 +814,11 @@ export class InventoryComponent implements OnDestroy, OnInit {
       filters: { ...this.userSettings.filters, [this.type]: filters },
       sorts: { ...this.userSettings.sorts, [this.type]: sorts },
     })
+    // Changes to an agent result stay with it, for the tab, until "Clear"
+    if (this._agentResult) {
+      this._agentResult.shown = structuredClone({ filters, sorts })
+      this._rememberAgentResult()
+    }
     this.refreshInventory$.next(null)
   }
 
@@ -656,6 +826,41 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this._accessLevelsToggled$.complete()
     this._unsubscribeAll$.next()
     this._unsubscribeAll$.complete()
+  }
+
+  /*
+   * Saves, shows, and loads these filters and sorts as one change. The grid's (asynchronous) change events then find
+   * the request has them, rather than loading again.
+   */
+  private _applyFilterSorts({
+    filters,
+    sorts,
+    agentViewIds,
+  }: {
+    filters: Record<string, unknown>;
+    sorts: string[];
+    agentViewIds: number[] | null;
+  }): void {
+    this._invalidateSelectAllRequest()
+    this._setAgentViewIds(agentViewIds)
+    this.page = 1
+    // The list reads the user's settings from the app's copy of the user when it is shown again, which this keeps too
+    this._replaceSettings({
+      filters: { ...this.userSettings.filters, [this.type]: structuredClone(filters) },
+      sorts: { ...this.userSettings.sorts, [this.type]: sorts },
+    })
+
+    if (this.gridApi) {
+      this.gridApi.setFilterModel(savedFilterModel({ filters, columnDefs: this.columnDefs, accessLevelNames: this.accessLevelNames }))
+      const state = sorts.map((sort, index) => ({
+        colId: sort.replace(/^-/, ''),
+        sort: sort.startsWith('-') ? ('desc' as const) : ('asc' as const),
+        sortIndex: index,
+      }))
+      this.gridApi.applyColumnState({ state, defaultState: { sort: null } })
+      this.requestedFilterSorts = structuredClone({ filters: this._withHiddenFilters(this.gridApi.getFilterModel()), sorts })
+    }
+    this.refreshInventory$.next(null)
   }
 
   private _inventoryParams({ idsOnly }: { idsOnly: boolean }): URLSearchParams {
@@ -668,6 +873,36 @@ export class InventoryComponent implements OnDestroy, OnInit {
     })
   }
 
+  // Keeps the panel (open, and whether it fills the page) for when the user comes back to the list
+  private _rememberAgentPanel(): void {
+    if (this.type !== 'properties' || !this.orgUserId || !this.orgId || this.groupId) return
+
+    rememberAgentSession({
+      orgUserId: this.orgUserId,
+      orgId: this.orgId,
+      changes: { open: this.agentPanelOpen, expanded: this.agentExpanded },
+    })
+  }
+
+  // Shows the records of an agent result (or none), and keeps the result for when the user comes back to the list
+  private _setAgentViewIds(viewIds: number[] | null): void {
+    this.agentViewIds = viewIds
+    if (this._agentResult) Object.assign(this._agentResult, { cycleId: this.cycleId, viewIds })
+    this._rememberAgentResult()
+  }
+
+  // Not from a group's page, which has no result of its own to keep, and must not forget the portfolio's
+  private _rememberAgentResult(): void {
+    if (this.type === 'properties' && this.orgUserId && !this.groupId) rememberAgentResult(this.orgUserId, this._agentResult)
+  }
+
+  private _propertiesListSettings({ filters, sorts }: AgentFiltersSorts): Partial<OrganizationUserSettings> {
+    return {
+      filters: { ...this.userSettings?.filters, properties: structuredClone(filters) },
+      sorts: { ...this.userSettings?.sorts, properties: [...sorts] },
+    }
+  }
+
   // A new object, so that FilterSortChipsComponent's OnChanges runs. It is also the app's copy, which other pages use.
   private _replaceSettings(changes: Partial<OrganizationUserSettings> = {}): void {
     this.userSettings = { ...this.userSettings, ...changes }
@@ -677,6 +912,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
   // What was chosen in the previous organization's list, and the rows and labels to choose from until the new ones load
   private _clearPreviousOrganization(): void {
     this._loadId++
+    // An agent result is for an organization's records
+    this.agentViewIds = null
+    this._agentResult = null
     this.cycleId$.next(null)
     this.profileId$.next(null)
     this.page = 1
@@ -724,13 +962,23 @@ export class InventoryComponent implements OnDestroy, OnInit {
       filters: this.filters,
       sorts: this.sorts,
     }
-    if (includeViewIds) {
-      data.include_view_ids = includeViewIds
+    const limitedViewIds = this._limitToAgentViewIds(includeViewIds)
+    if (limitedViewIds) {
+      data.include_view_ids = limitedViewIds
     }
     if (excludeViewIds) {
       data.exclude_view_ids = excludeViewIds
     }
     return data
+  }
+
+  // A record must pass the agent's result as well as the labels' (an empty list would limit nothing, so [0] limits to none)
+  private _limitToAgentViewIds(labelViewIds: number[] | null): number[] | null {
+    if (!this.agentViewIds) return labelViewIds
+
+    const agentViewIds = new Set(this.agentViewIds)
+    const viewIds = (labelViewIds ?? this.agentViewIds).filter((id) => agentViewIds.has(id))
+    return viewIds.length > 0 ? viewIds : [0]
   }
 
   // Compute include/exclude view IDs from label selections and is_applied data

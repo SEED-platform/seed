@@ -8,6 +8,7 @@ import { themeQuartz } from 'ag-grid-community'
 import { of } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
 import { OrganizationService } from '@seed/api'
+import { FootprintTooltipComponent } from '@seed/components'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { AgFilter, FiltersSorts, Pagination } from 'app/modules/inventory/inventory.types'
@@ -455,6 +456,36 @@ describe('InventoryGridComponent server-side filtering', () => {
 
       expect(width('address_line_1_1')).toBeGreaterThan(300)
       expect(width('labels')).toBe(collapsed)
+    })
+  })
+
+  describe('footprint columns', () => {
+    const footprints: ColDef[] = [
+      { field: 'property_footprint_6', headerName: 'Property Footprint', filter: false },
+      { field: 'taxlot_footprint_7', headerName: 'Tax Lot Footprint', filter: false },
+    ]
+
+    it('show the picture of the footprint as a tooltip, and no other column has a tooltip', async () => {
+      fixture.componentRef.setInput('columnDefs', [...apiColumnDefs, ...footprints])
+      fixture.detectChanges()
+      await fixture.whenStable()
+
+      const tooltips = component.columnDefs.filter(({ tooltip }) => tooltip)
+      expect(tooltips.map(({ field }) => field)).toEqual(['property_footprint_6', 'taxlot_footprint_7'])
+      expect(tooltips.every(({ tooltipComponent }) => tooltipComponent === FootprintTooltipComponent)).toBe(true)
+    })
+
+    it('leave alone a column whose name only resembles that of a footprint column', async () => {
+      const lookalikes: ColDef[] = [{ field: 'property_footprint_notes_8' }, { field: 'my_property_footprint_9' }, { field: 'property_footprint' }]
+      fixture.componentRef.setInput('columnDefs', [...apiColumnDefs, ...lookalikes])
+      fixture.detectChanges()
+      await fixture.whenStable()
+
+      expect(component.columnDefs.some(({ tooltip }) => tooltip)).toBe(false)
+    })
+
+    it('show it after half a second, as the legacy list does', () => {
+      expect(component.gridOptions.tooltipShowDelay).toBe(500)
     })
   })
 })

@@ -1,0 +1,128 @@
+<div class="flex min-w-0 flex-col gap-2" *transloco="let t" [class.items-end]="role() === 'user'">
+  <div
+    class="flex max-w-full flex-col gap-2 rounded-lg px-4 py-2 text-sm wrap-break-word sm:max-w-5/6"
+    [ngClass]="role() === 'user' ? 'bg-primary-600 text-white dark:bg-primary-500' : 'border bg-card'"
+  >
+    <span class="sr-only">{{ role() === 'user' ? t('You') : t('SEED Agent') }}:</span>
+    @for (block of blocks(); track $index) {
+      @switch (block.type) {
+        @case ('paragraph') {
+          <p class="whitespace-pre-line">
+            <ng-container *ngTemplateOutlet="inlinesTemplate; context: { $implicit: block.inlines }"></ng-container>
+          </p>
+        }
+        @case ('bullets') {
+          <ul class="list-disc pl-5">
+            @for (item of block.items; track $index) {
+              <li><ng-container *ngTemplateOutlet="inlinesTemplate; context: { $implicit: item }"></ng-container></li>
+            }
+          </ul>
+        }
+        @case ('numbers') {
+          <ol class="list-decimal pl-5">
+            @for (item of block.items; track $index) {
+              <li><ng-container *ngTemplateOutlet="inlinesTemplate; context: { $implicit: item }"></ng-container></li>
+            }
+          </ol>
+        }
+        @case ('table') {
+          <div class="max-w-full overflow-x-auto">
+            <table class="min-w-full border-collapse text-left text-sm">
+              <thead>
+                <tr>
+                  @for (cell of block.header; track $index) {
+                    <th class="border-b px-2 py-1 font-semibold" scope="col">
+                      <ng-container *ngTemplateOutlet="inlinesTemplate; context: { $implicit: cell }"></ng-container>
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of block.rows; track $index) {
+                  <tr>
+                    @for (cell of row; track $index) {
+                      <td class="border-b px-2 py-1 align-top">
+                        <ng-container *ngTemplateOutlet="inlinesTemplate; context: { $implicit: cell }"></ng-container>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (complete()) {
+            <div class="flex">
+              <button (click)="downloadTable({ table: block, index: $index })" mat-stroked-button type="button">
+                <mat-icon svgIcon="fa-solid:file-csv"></mat-icon>
+                {{ t('Download as CSV') }}
+              </button>
+            </div>
+          }
+        }
+      }
+    }
+  </div>
+
+  @if (sources().length) {
+    <div class="w-full sm:max-w-5/6">
+      <h3 class="mb-1 text-xs font-semibold text-secondary uppercase">{{ t('Sources') }}</h3>
+      <mat-accordion class="block" multi>
+        @for (source of sources(); track source.n) {
+          <mat-expansion-panel
+            class="bg-card"
+            [expanded]="isExpanded(source.n)"
+            (expandedChange)="setExpanded({ n: source.n, expanded: $event })"
+          >
+            <mat-expansion-panel-header [attr.data-source]="source.n" collapsedHeight="40px" expandedHeight="48px">
+              <mat-panel-title class="min-w-0 text-sm">
+                <span class="truncate">[{{ source.n }}] {{ source.kind === 'property' ? t('Property record') : source.title }}</span>
+              </mat-panel-title>
+              @if (source.kind === 'reference' || (source.kind === 'document' && hasPage(source))) {
+                <mat-panel-description class="flex-none items-center gap-2 text-sm">
+                  @if (source.kind === 'reference') {
+                    <span class="rounded-full border px-2 text-xs">{{ t('Reference') }}</span>
+                  }
+                  @if (hasPage(source)) {
+                    <span>{{ t('Page {{page}}', { page: source.page }) }}</span>
+                  }
+                </mat-panel-description>
+              }
+            </mat-expansion-panel-header>
+            <p class="text-sm whitespace-pre-line text-secondary">{{ source.excerpt }}</p>
+          </mat-expansion-panel>
+        }
+      </mat-accordion>
+    </div>
+  }
+
+  <!-- Each inline is an element, so no whitespace is added around text in a paragraph, which keeps its line breaks -->
+  <ng-template #inlinesTemplate let-inlines>
+    @for (inline of inlines; track $index) {
+      @switch (inline.type) {
+        @case ('bold') {
+          <strong>{{ inline.text }}</strong>
+        }
+        @case ('code') {
+          <code class="rounded-sm bg-gray-100 px-1 dark:bg-gray-700">{{ inline.text }}</code>
+        }
+        @case ('citation') {
+          @if (sourceNumbers().has(inline.n)) {
+            <button
+              class="cursor-pointer rounded-xs font-medium text-primary underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid dark:text-primary-300 dark:focus-visible:outline-primary-300"
+              [attr.aria-label]="t('Show source {{n}}', { n: inline.n })"
+              (click)="showSource(inline.n)"
+              type="button"
+            >
+              [{{ inline.n }}]
+            </button>
+          } @else {
+            <span>[{{ inline.n }}]</span>
+          }
+        }
+        @default {
+          <span>{{ inline.text }}</span>
+        }
+      }
+    }
+  </ng-template>
+</div>

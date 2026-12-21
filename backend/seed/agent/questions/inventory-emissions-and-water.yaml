@@ -1,0 +1,134 @@
+topic: emissions-and-water
+agent: inventory
+title: Emissions and water use
+summary: >
+  Greenhouse gas emissions and water are reported alongside energy in most benchmarking programs, and are often the
+  first thing a sustainability office is asked about.
+
+questions:
+  - id: inv.emissions-and-water.top-emitters
+    text: Which buildings have the highest greenhouse gas emissions?
+    intent: filter
+    interest: high
+    audience: [policy, program-manager]
+    tags: [ghg, vague-size, percentile]
+    requires: ["column:total_ghg_emissions"]
+    expected:
+      conditions:
+        - { field: total_ghg_emissions, op: top_percent }
+    leads_to:
+      - {
+          id: inv.emissions-and-water.ghg-over-1000,
+          why: Replace the vague reading with a threshold,
+        }
+      - {
+          id: inv.systems.fuel-oil,
+          why: Fuel oil and coal are the most carbon intensive heating fuels,
+        }
+      - {
+          id: inv.emissions-and-water.high-ghg-and-eui,
+          why: "Are the top emitters also the highest energy users?",
+        }
+
+  - id: inv.emissions-and-water.ghg-over-1000
+    text: Which buildings have total GHG emissions over 1,000?
+    intent: filter
+    interest: medium
+    audience: [policy]
+    tags: [ghg, threshold]
+    requires: ["column:total_ghg_emissions"]
+    expected:
+      conditions:
+        - { field: total_ghg_emissions, op: ">", value: 1000 }
+
+  - id: inv.emissions-and-water.high-intensity
+    text: Which buildings have a total GHG emissions intensity over 10?
+    intent: filter
+    interest: high
+    audience: [policy]
+    tags: [ghg, intensity, threshold]
+    requires: ["column:total_ghg_emissions_intensity"]
+    notes: Intensity is per square foot, so it finds inefficient buildings of any size where total emissions finds big ones.
+    expected:
+      conditions:
+        - { field: total_ghg_emissions_intensity, op: ">", value: 10 }
+    leads_to:
+      - {
+          id: inv.emissions-and-water.top-emitters,
+          why: Compare with the largest total emitters,
+        }
+
+  - id: inv.emissions-and-water.high-ghg-and-eui
+    text: Which buildings have total GHG emissions over 1,000 and site EUI over 100?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [ghg, eui, combination]
+    requires: ["column:total_ghg_emissions", "column:site_eui"]
+    expected:
+      conditions:
+        - { field: total_ghg_emissions, op: ">", value: 1000 }
+        - { field: site_eui, op: ">", value: 100 }
+
+  - id: inv.emissions-and-water.low-emitters
+    text: Which buildings have the lowest GHG emissions intensity?
+    intent: filter
+    interest: low
+    audience: [program-manager]
+    tags: [ghg, intensity, vague-size, percentile]
+    requires: ["column:total_ghg_emissions_intensity"]
+    expected:
+      conditions:
+        - { field: total_ghg_emissions_intensity, op: bottom_percent }
+    leads_to:
+      - {
+          id: inv.systems.heat-pumps,
+          why: "Do the cleanest buildings have electric heat?",
+        }
+
+  - id: inv.emissions-and-water.high-water
+    text: Which buildings use the most water?
+    intent: filter
+    interest: medium
+    audience: [program-manager]
+    tags: [water, vague-size, percentile]
+    requires: ["column:water_use"]
+    expected:
+      conditions:
+        - { field: water_use, op: top_percent }
+    leads_to:
+      - {
+          id: inv.emissions-and-water.outdoor-water,
+          why: "Is the water used outdoors, for irrigation?",
+        }
+
+  - id: inv.emissions-and-water.outdoor-water
+    text: Which buildings have outdoor water use over 50,000?
+    intent: filter
+    interest: low
+    audience: [program-manager]
+    tags: [water, threshold]
+    requires: ["column:outdoor_water_use"]
+    expected:
+      conditions:
+        - { field: outdoor_water_use, op: ">", value: 50000 }
+
+  - id: inv.emissions-and-water.high-wui
+    text: Which buildings have a WUI over 50?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [water, intensity, threshold]
+    requires: ["column:wui"]
+    expected:
+      conditions:
+        - { field: wui, op: ">", value: 50 }
+    leads_to:
+      - {
+          id: inv.emissions-and-water.high-water,
+          why: "Compare with total water use",
+        }
+      - {
+          id: inv.emissions-and-water.outdoor-water,
+          why: "Is outdoor use the cause?",
+        }

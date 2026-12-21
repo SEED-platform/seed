@@ -2,6 +2,22 @@
   <!-- Column filters -->
   <seed-filter-chips [chips]="filterChips" (removed)="removeFilter($event.original)"></seed-filter-chips>
 
+  <!-- Agent result, whose records the filters alone don't find -->
+  @if (agentViewIdCount !== null) {
+    <span class="flex items-center gap-1 rounded-full bg-green-700 py-0.5 pr-1 pl-2 text-white">
+      <mat-icon class="icon-size-3 text-white" svgIcon="fa-solid:wand-magic-sparkles"></mat-icon>
+      {{ t('Agent result ({{count}})', { count: agentViewIdCount }) }}
+      <button
+        class="flex rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
+        [attr.aria-label]="t('Remove') + ' ' + t('Agent result ({{count}})', { count: agentViewIdCount })"
+        (click)="agentRemoved.emit()"
+        type="button"
+      >
+        <mat-icon class="icon-size-3.5 text-white" fontIcon="close"></mat-icon>
+      </button>
+    </span>
+  }
+
   <!-- Label filters -->
   @for (chip of labelChips; track chip.id + chip.operator) {
     <span class="flex items-center gap-1 rounded-full bg-blue-600 py-0.5 pr-1 pl-2 text-white">

@@ -18,7 +18,12 @@ atexit.register(shutil.rmtree, MEDIA_ROOT, ignore_errors=True)
 
 # The cache outlives each test, so rate limits and login lockouts would carry over between tests. Their tests enable them.
 # Disabling django-axes also lets the test client's `login()`, which doesn't pass a request, use its backend
-REST_FRAMEWORK = {**REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": {"login": None, "account_email": None}}
+REST_FRAMEWORK = {**REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": {"login": None, "account_email": None, "agent": None}}
 AXES_ENABLED = False
 # django-axes warns that a local memory cache isn't shared between processes, but each test process has its own data
 SILENCED_SYSTEM_CHECKS = ["axes.W001"]
+# Tests read documents in the calling thread, with their test database
+SEED_AGENT_THREAD_WHEN_EAGER = False
+SEED_AGENT_MAX_STREAMS_PER_ORG = 0
+# Each test's model server answers anew (the cache would carry one test's answer into the next)
+SEED_AGENT_STATUS_CACHE_SECONDS = 0

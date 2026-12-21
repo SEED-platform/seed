@@ -131,6 +131,11 @@ Review upstream changelogs/migration notes and actual usage. Update
 `uv lock --check`. Do not bypass transitive constraints silently; document any
 tested override and when it can be removed.
 
+Maps in both UIs use OpenLayers (`ol`); do not add another mapping package. The
+default mapping configuration (projections, base maps, default view and zoom,
+tile hosts) is defined in the Angular guide,
+[frontend/AGENTS.md](frontend/AGENTS.md#maps-openlayers).
+
 ## Conventions and Git Workflow
 
 - Let `backend/ruff.toml`, `backend/ty.toml`, `.pre-commit-config.yaml`, and the

@@ -27,6 +27,7 @@ FLOWRATE
 FRCC
 Fuoj
 Geocoder
+Geographics
 Github
 HIOA
 HJPCWQ
@@ -40,6 +41,7 @@ Landgraf
 MROE
 MROW
 Mainstreet
+Maxar
 ModelSerializer
 Multistorys
 Munday
@@ -158,6 +160,7 @@ dbressan
 dcps
 dedeploy
 derivedcolumnparameter
+describedby
 dest
 dev
 diffupdate
@@ -183,6 +186,7 @@ epsg
 ergx
 esbuild
 estcp
+etrm
 euis
 eula
 femp
@@ -234,6 +238,7 @@ importfile
 importfiles
 importrecord
 infile
+inlines
 io
 isnt
 iterchildren
@@ -275,6 +280,7 @@ mmbtu
 modindex
 moveend
 msgpackr
+multipolygon
 namedtuples
 natively
 nelem
@@ -345,6 +351,8 @@ redis
 rediss
 reengagement
 registerables
+reindex
+reindexing
 replicasets
 repo
 reqs
@@ -459,6 +467,7 @@ webp
 webservers
 weifh
 whatisseed
+wordprocessingml
 wsgi
 xlarge
 xlrd

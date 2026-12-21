@@ -1,0 +1,145 @@
+<section class="rounded-2xl bg-card p-5 shadow-sm" *transloco="let t" aria-labelledby="agent-questions-heading">
+  <h2 class="mb-1 text-lg font-semibold" id="agent-questions-heading">{{ t('Questions the agent can answer') }}</h2>
+  <p class="mb-4 text-sm text-secondary">
+    {{
+      t(
+        'This is the map of questions the agent is built and tested against, and which of them your data supports. The agent does not read it to answer.'
+      )
+    }}
+  </p>
+
+  @if (questionMap(); as map) {
+    <ul class="mb-4 flex flex-wrap gap-2 text-xs" [attr.aria-label]="t('What your data has')">
+      @for (item of map.data; track item.fact) {
+        <li class="rounded-full border px-2 py-0.5" [class.border-green-600]="item.has" [class.text-secondary]="!item.has">
+          {{ t(dataLabel(item.fact).key) }}: {{ item.has ? t('Yes') : t('No') }}
+        </li>
+      }
+    </ul>
+
+    <mat-button-toggle-group
+      class="mb-4"
+      [attr.aria-label]="t('View')"
+      [value]="view()"
+      (change)="view.set($event.value)"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="list">{{ t('List') }}</mat-button-toggle>
+      <mat-button-toggle value="diagrams">{{ t('Diagrams') }}</mat-button-toggle>
+    </mat-button-toggle-group>
+
+    @if (view() === 'list') {
+      <div class="mb-2 flex flex-wrap items-center gap-x-6 gap-y-1">
+        <mat-form-field class="w-72" subscriptSizing="dynamic">
+          <mat-label>{{ t('Search the questions') }}</mat-label>
+          <input [value]="search()" (input)="onSearch($event)" matInput type="search" />
+        </mat-form-field>
+        <mat-checkbox [checked]="onlyAvailable()" (change)="onlyAvailable.set($event.checked)">
+          {{ t('Only questions your data supports') }}
+        </mat-checkbox>
+      </div>
+
+      <mat-tab-group animationDuration="0ms">
+        @for (scope of scopes(); track scope.agent) {
+          <mat-tab>
+            <ng-template mat-tab-label>{{ t(scopeTexts[scope.agent].label) }} ({{ scope.counts.questions }})</ng-template>
+
+            <div class="flex flex-col gap-3 pt-4">
+              <p class="text-sm text-secondary">{{ t(scopeTexts[scope.agent].description) }}</p>
+              <p class="flex flex-wrap gap-x-4 text-sm">
+                <span>{{
+                  t('{{available}} of {{total}} supported by your data', {
+                    available: scope.counts.available,
+                    total: scope.counts.questions,
+                  })
+                }}</span>
+                @if (scope.counts.needs_data) {
+                  <span>{{ t('{{count}} need more data', { count: scope.counts.needs_data }) }}</span>
+                }
+                @if (scope.counts.planned) {
+                  <span>{{ t('{{count}} not built yet', { count: scope.counts.planned }) }}</span>
+                }
+              </p>
+
+              @if (scope.topics.length) {
+                <mat-accordion multi>
+                  @for (topic of scope.topics; track topic.id) {
+                    <mat-expansion-panel class="bg-card" [expanded]="searching()">
+                      <mat-expansion-panel-header collapsedHeight="48px" expandedHeight="56px">
+                        <mat-panel-title class="wrap-break-word">{{ topic.title }}</mat-panel-title>
+                        <mat-panel-description>
+                          {{
+                            t('{{available}} of {{total}} supported by your data', {
+                              available: topic.counts.available,
+                              total: topic.counts.questions,
+                            })
+                          }}
+                        </mat-panel-description>
+                      </mat-expansion-panel-header>
+
+                      <ng-template matExpansionPanelContent>
+                        @if (topic.summary) {
+                          <p class="mb-2 text-sm text-secondary">{{ topic.summary }}</p>
+                        }
+                        <ul class="flex flex-col divide-y">
+                          @for (question of topic.questions; track question.id) {
+                            <li class="flex flex-col gap-1 py-2">
+                              <p class="wrap-break-word">{{ question.text }}</p>
+                              <div class="flex flex-wrap items-center gap-1 text-xs">
+                                <span class="rounded-full px-2 py-0.5" [class]="stateClasses[question.state]">{{
+                                  t(stateLabels[question.state])
+                                }}</span>
+                                <span class="rounded-full border px-2 py-0.5">{{ t(intentLabel(question.intent)) }}</span>
+                                @if (question.support === 'partial') {
+                                  <span class="rounded-full border px-2 py-0.5">{{ t('Partly supported') }}</span>
+                                }
+                                @for (need of question.missing; track need) {
+                                  <span class="rounded-full border border-amber-600 px-2 py-0.5 wrap-break-word">
+                                    {{ t('Needs {{what}}', { what: t(dataLabel(need).key, dataLabel(need).params) }) }}
+                                  </span>
+                                }
+                              </div>
+                              @if (question.notes) {
+                                <p class="text-xs wrap-break-word text-secondary">{{ question.notes }}</p>
+                              }
+                              @if (question.leads_to.length) {
+                                <details class="text-xs">
+                                  <summary class="cursor-pointer text-secondary">
+                                    {{ t('Leads on to ({{count}})', { count: question.leads_to.length }) }}
+                                  </summary>
+                                  <ul class="mt-1 flex flex-col gap-1 pl-4">
+                                    @for (link of question.leads_to; track link.id) {
+                                      <li class="wrap-break-word">
+                                        {{ link.text }}
+                                        <span class="text-secondary">&mdash; {{ link.why }}</span>
+                                      </li>
+                                    }
+                                  </ul>
+                                </details>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      </ng-template>
+                    </mat-expansion-panel>
+                  }
+                </mat-accordion>
+              } @else {
+                <p class="text-sm text-secondary">{{ t('No question matches.') }}</p>
+              }
+            </div>
+          </mat-tab>
+        }
+      </mat-tab-group>
+    } @else {
+      <seed-agent-question-flow [questionMap]="map"></seed-agent-question-flow>
+    }
+  } @else if (failed()) {
+    <div class="flex items-center gap-3" role="alert">
+      <p class="text-secondary">{{ t('The questions could not be loaded.') }}</p>
+      <button (click)="retry()" mat-stroked-button type="button">{{ t('Retry') }}</button>
+    </div>
+  } @else {
+    <mat-progress-bar [attr.aria-label]="t('Loading')" mode="indeterminate"></mat-progress-bar>
+  }
+</section>

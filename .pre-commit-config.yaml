@@ -36,7 +36,7 @@ repos:
         entry: node backend/node_modules/prettier/bin/prettier.cjs --write
         language: unsupported
         require_serial: true
-        exclude: ^frontend/|pnpm-lock\.yaml|pnpm-workspace\.yaml
+        exclude: ^frontend/|pnpm-lock\.yaml|pnpm-workspace\.yaml|backend/seed/agent/questions/generated\.yaml
         types_or: [yaml, markdown, css, scss]
       - id: prettier-angularjs-templates
         name: prettier (AngularJS templates)

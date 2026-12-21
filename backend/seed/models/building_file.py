@@ -8,6 +8,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import logging
 
 import semantic_version
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 
 from seed.building_sync.building_sync import BuildingSync, ParsingError
@@ -30,6 +31,7 @@ from seed.models import (
     PropertyState,
     Scenario,
 )
+from seed.models.agent import AgentChunk
 
 _log = logging.getLogger(__name__)
 
@@ -55,6 +57,11 @@ class BuildingFile(models.Model):
     file = models.FileField(upload_to="buildingsync_files", max_length=500, blank=True, null=True)
     file_type = models.IntegerField(choices=BUILDING_FILE_TYPES, default=UNKNOWN)
     filename = models.CharField(blank=True, max_length=255)
+
+    # Set when the SEED Agent has read the file (see seed.agent.documents); the error explains an unreadable one
+    indexed_at = models.DateTimeField(null=True, blank=True)
+    index_requested_at = models.DateTimeField(null=True, blank=True)
+    index_error = models.CharField(blank=True, default="", max_length=500)
 
     _cache_kbtu_thermal_conversion_factors = None
 
@@ -453,4 +460,20 @@ class BuildingFile(models.Model):
             meter.property = property_view.property
             meter.save()
 
+        from seed.agent.indexing import read_new_building_files
+
+        read_new_building_files(Organization.objects.get(pk=organization_id), states=[property_state])
         return True, property_state, property_view, messages
+
+
+class BuildingFileChunk(AgentChunk):
+    """A passage of a BuildingSync or HPXML file, read only through the property state it is on (`building_file__property_state`)"""
+
+    building_file = models.ForeignKey(BuildingFile, on_delete=models.CASCADE, related_name="chunks")
+    # The part of the file it is from ("Systems", "Measures"), shown with the file when cited
+    title = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["building_file_id", "seq"]
+        constraints = [models.UniqueConstraint(fields=["building_file", "seq"], name="building_file_chunk_unique_seq")]
+        indexes = [GinIndex(fields=["search_vector"], name="building_file_chunk_search")]

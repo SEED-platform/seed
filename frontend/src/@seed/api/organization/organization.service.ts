@@ -8,6 +8,7 @@ import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { naturalSort } from '../../utils'
+import { withoutAgentResult } from '../agent/agent-result-store'
 import { InventoryService } from '../inventory'
 import type { ProgressResponse } from '../progress'
 import type { CurrentUser } from '../user'
@@ -34,6 +35,7 @@ import type {
   OrganizationsResponse,
   OrganizationUser,
   OrganizationUserResponse,
+  OrganizationUserSettings,
   OrganizationUsersResponse,
   QueryThresholdResponse,
   SharedField,
@@ -145,8 +147,11 @@ export class OrganizationService {
     )
   }
 
+  /**
+   * Saves the settings, without an inventory agent result's filters and sorts, which last only for the browser tab
+   */
   updateOrganizationUser(orgUserId: number, orgId: number, settings: Record<string, unknown>): Observable<OrganizationUserResponse> {
-    const data = { settings }
+    const data = { settings: withoutAgentResult(orgUserId, settings as OrganizationUserSettings) }
     const url = `/api/v4/organization_users/${orgUserId}/?organization_id=${orgId}`
     return this._httpClient.put<OrganizationUserResponse>(url, data).pipe(
       catchError((error: HttpErrorResponse) => {

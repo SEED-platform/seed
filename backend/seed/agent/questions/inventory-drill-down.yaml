@@ -1,0 +1,159 @@
+topic: drill-down
+agent: inventory
+title: Combining, narrowing and loosening
+summary: >
+  Real analysis is a conversation: start broad, add a condition, look at the same buildings another way, back off when
+  nothing is left. Conditions on different fields combine with AND. For "A or B" on one text column the agent uses one
+  condition with a list. A follow-up that refers to the earlier answer ("of those") is answered with the conversation's
+  earlier conditions repeated, so it can only be checked with that history.
+
+questions:
+  - id: inv.drill-down.office-large-old-high-eui
+    text: Which office buildings larger than 100,000 sqft built before 1980 have site EUI over 100?
+    intent: filter
+    interest: high
+    audience: [program-manager, auditor]
+    tags: [combination, retrofit-candidates]
+    requires:
+      [
+        "column:property_type",
+        "column:gross_floor_area",
+        "column:year_built",
+        "column:site_eui",
+      ]
+    notes: Four conditions on four fields. The likeliest retrofit candidates in most inventories.
+    expected:
+      conditions:
+        - { field: property_type, op: [contains, "="], value: office }
+        - { field: gross_floor_area, op: ">", value: 100000 }
+        - { field: year_built, op: "<", value: 1980 }
+        - { field: site_eui, op: ">", value: 100 }
+    leads_to:
+      - {
+          id: inv.systems.high-eui-boilers,
+          why: Look for the equipment behind the high use,
+        }
+      - {
+          id: inv.drill-down.loosen-one,
+          why: If nothing matches,
+          loosen a condition and try again,
+        }
+
+  - id: inv.drill-down.either-type
+    text: Which buildings are offices or hospitals?
+    intent: filter
+    interest: medium
+    audience: [program-manager]
+    tags: [combination, or]
+    requires: ["column:property_type"]
+    notes: One condition with a list of words, since repeating a field would mean AND.
+    expected:
+      conditions:
+        - { field: property_type, op: contains_any, value: [office, hospital] }
+    leads_to:
+      - {
+          id: inv.identity-and-location.offices,
+          why: "Look at one of the types alone",
+        }
+      - {
+          id: inv.identity-and-location.hospitals,
+          why: "Look at the other type alone",
+        }
+
+  - id: inv.drill-down.loosen-one
+    text: Which office buildings larger than 50,000 sqft have site EUI over 80?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [combination, loosened]
+    requires:
+      ["column:property_type", "column:gross_floor_area", "column:site_eui"]
+    notes: What to ask when a narrow question finds nothing. The agent says so and suggests loosening a condition.
+    expected:
+      conditions:
+        - { field: property_type, op: [contains, "="], value: office }
+        - { field: gross_floor_area, op: ">", value: 50000 }
+        - { field: site_eui, op: ">", value: 80 }
+
+  - id: inv.drill-down.of-those-large
+    text: Of those, which are larger than 100,000 sqft?
+    intent: filter
+    interest: high
+    audience: [analyst]
+    tags: [follow-up, history]
+    check: manual
+    notes: >
+      Needs the conversation: the agent repeats the earlier conditions and adds this one. Cannot be checked on its own, so a
+      reviewer should try it after any threshold question.
+    leads_to:
+      - {
+          id: inv.drill-down.of-those-boilers,
+          why: "Narrow further by equipment",
+        }
+      - { id: inv.drill-down.of-those-by-type, why: "Break the result down" }
+
+  - id: inv.drill-down.of-those-boilers
+    text: Which of those have boilers?
+    intent: search
+    interest: high
+    audience: [analyst, auditor]
+    tags: [follow-up, history, equipment]
+    check: manual
+    notes: Needs the conversation, like the one above, and adds a search condition.
+    leads_to:
+      - {
+          id: inv.drill-down.of-those-by-type,
+          why: "Break the result down by type",
+        }
+
+  - id: inv.drill-down.of-those-by-type
+    text: Give me a breakdown of those by property type at each access level
+    intent: report
+    interest: medium
+    audience: [program-manager]
+    tags: [follow-up, history, breakdown]
+    check: manual
+    notes: A report on the buildings of the last answer. Needs the conversation.
+    leads_to:
+      - {
+          id: inv.access-levels.type-inconsistencies,
+          why: "Check the type values for mismatches",
+        }
+
+  - id: inv.drill-down.efficient-and-large
+    text: Which buildings over 100,000 sqft have an ENERGY STAR score above 75 and site EUI under 60?
+    intent: filter
+    interest: low
+    audience: [program-manager]
+    tags: [combination, best-practice]
+    requires:
+      ["column:energy_score", "column:site_eui", "column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: ">", value: 100000 }
+        - { field: energy_score, op: ">", value: 75 }
+        - { field: site_eui, op: "<", value: 60 }
+    leads_to:
+      - {
+          id: inv.systems.solar-panels,
+          why: "What do the best large buildings have in common?",
+        }
+
+  - id: inv.drill-down.meters-and-age
+    text: Which buildings built before 1980 have large summer energy use and site EUI over 100?
+    intent: filter
+    interest: medium
+    audience: [auditor]
+    tags: [combination, meters]
+    requires: [meters, "column:year_built", "column:site_eui"]
+    expected:
+      conditions:
+        - { field: year_built, op: "<", value: 1980 }
+        - { field: summer_energy, op: top_percent }
+        - { field: site_eui, op: ">", value: 100 }
+    leads_to:
+      - {
+          id: inv.data-quality.no-meter-data,
+          why: "Which buildings have no meter data at all?",
+        }
+      - { id: inv.size-and-age.built-before-1980, why: "Look at the age alone" }

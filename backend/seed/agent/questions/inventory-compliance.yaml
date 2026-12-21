@@ -1,0 +1,127 @@
+topic: compliance
+agent: inventory
+title: Labels and compliance
+summary: >
+  Labels are an organization's own statuses ("Compliant", "Violation", program groups). Their names are different in every
+  organization, so every question here depends on the labels the organization has, and the agent picks the label closest in
+  meaning to the question's word. Treat the label names below as examples.
+
+questions:
+  - id: inv.compliance.compliant
+    text: Which buildings are labeled Compliant?
+    intent: filter
+    interest: high
+    audience: [program-manager, policy]
+    tags: [labels, compliance]
+    requires: [labels]
+    variants:
+      - Which buildings complied?
+    expected:
+      conditions:
+        - { field: labels, op: has_label, value: [Compliant] }
+    leads_to:
+      - { id: inv.compliance.compliant-large, why: Add a size cut }
+      - {
+          id: inv.compliance.not-compliant,
+          why: And the buildings that are not,
+        }
+
+  - id: inv.compliance.not-compliant
+    text: Which buildings are not labeled Compliant?
+    intent: filter
+    interest: high
+    audience: [program-manager, policy]
+    tags: [labels, compliance, absence]
+    requires: [labels]
+    expected:
+      conditions:
+        - { field: labels, op: not_label, value: [Compliant] }
+    leads_to:
+      - {
+          id: inv.compliance.violation-high-eui,
+          why: "Which of them are the worst performers?",
+        }
+      - {
+          id: inv.data-quality.no-energy-star-score,
+          why: Missing data is a common reason for non-compliance,
+        }
+
+  - id: inv.compliance.compliant-large
+    text: Which buildings are labeled Compliant and larger than 100,000 sqft?
+    intent: filter
+    interest: high
+    audience: [program-manager]
+    tags: [labels, compliance, size, combination]
+    requires: [labels, "column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: labels, op: has_label, value: [Compliant] }
+        - { field: gross_floor_area, op: ">", value: 100000 }
+
+  - id: inv.compliance.violation
+    text: Which buildings have a Violation label?
+    intent: filter
+    interest: high
+    audience: [policy, program-manager]
+    tags: [labels, compliance]
+    requires: [labels]
+    expected:
+      conditions:
+        - { field: labels, op: has_label, value: [Violation] }
+    leads_to:
+      - {
+          id: inv.compliance.violation-high-eui,
+          why: Narrow to the violations that use the most energy,
+        }
+      - {
+          id: inv.access-levels.violation-type-breakdown,
+          why: "Where are the violations?",
+        }
+
+  - id: inv.compliance.violation-high-eui
+    text: Which buildings labeled Violation have site EUI over 150?
+    intent: filter
+    interest: medium
+    audience: [policy]
+    tags: [labels, compliance, eui, combination]
+    requires: [labels, "column:site_eui"]
+    expected:
+      conditions:
+        - { field: labels, op: has_label, value: [Violation] }
+        - { field: site_eui, op: ">", value: 150 }
+
+  - id: inv.compliance.either-label
+    text: Which buildings are labeled either Compliant or Exempt?
+    intent: filter
+    interest: low
+    audience: [program-manager]
+    tags: [labels, compliance]
+    requires: [labels]
+    notes: A building with any of several labels matches, so this is one condition with a list, not two conditions.
+    expected:
+      conditions:
+        - { field: labels, op: has_label, value: [Compliant, Exempt] }
+    leads_to:
+      - { id: inv.compliance.compliant, why: "Look at one of the labels alone" }
+      - { id: inv.compliance.violation, why: "Look at the other label alone" }
+
+  - id: inv.compliance.labeled-with-boilers
+    text: Which buildings labeled Violation mention boilers?
+    intent: search
+    interest: low
+    audience: [auditor]
+    tags: [labels, equipment, combination]
+    requires: [labels]
+    expected:
+      conditions:
+        - { field: labels, op: has_label, value: [Violation] }
+        - { field: search, op: mentions, value: [boiler, boilers] }
+    leads_to:
+      - {
+          id: inv.systems.boilers,
+          why: "See every building with boilers, labeled or not",
+        }
+      - {
+          id: inv.compliance.violation-high-eui,
+          why: "See how the violators perform",
+        }

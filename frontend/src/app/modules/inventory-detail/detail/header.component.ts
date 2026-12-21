@@ -17,7 +17,6 @@ import { AnalysisRunModalComponent, GroupsModalComponent, LabelsModalComponent, 
 import type { GenericView, GroupMapping, Profile, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { AuditTemplateExportModalComponent, AuditTemplateImportModalComponent } from 'app/modules/inventory-list/list/actions'
 import { ModalComponent } from '../../column-list-profile/modal/modal.component'
-import { MapComponent } from './map.component'
 import { ExportBuildingSyncModalComponent } from './modal/export-building-sync-modal.component'
 import { ExportBuildingSyncXlsxModalComponent } from './modal/export-building-sync-xlsx-modal.component'
 import { UpdateWithBuildingSyncModalComponent } from './modal/update-with-building-sync-modal.component'
@@ -44,7 +43,7 @@ export type DetailActionSection = {
   selector: 'seed-inventory-detail-header',
   templateUrl: './header.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, LabelComponent, MapComponent, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CommonModule, LabelComponent, MaterialImports, TranslocoDirective],
 })
 export class HeaderComponent implements OnInit, OnChanges {
   @Input() currentProfile: Profile
@@ -77,7 +76,6 @@ export class HeaderComponent implements OnInit, OnChanges {
   aliColumns: string[] = []
   aliColumnDefs: ColDef[] = []
   aliRowData: Record<string, unknown>[] = []
-  enableMap: boolean
   gridApi: GridApi
   gridTheme$ = this._configService.gridTheme$
   actionSections: DetailActionSection[] = []
@@ -88,14 +86,12 @@ export class HeaderComponent implements OnInit, OnChanges {
       this.salesforceEnabled = integrations.salesforce
       this.buildActions()
     })
-    this.enableMap = Boolean(this.view.state.ubid && this.view.state.bounding_box && this.view.state.centroid)
     this.setAliGrid()
     this.buildActions()
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.org || changes.type || changes.view) {
-      this.enableMap = Boolean(this.view?.state.ubid && this.view?.state.bounding_box && this.view?.state.centroid)
       this.buildActions()
     }
   }

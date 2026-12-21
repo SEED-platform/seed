@@ -1,0 +1,223 @@
+topic: size-and-age
+agent: inventory
+title: Size and age of buildings
+summary: >
+  Size and age are the first cuts for any program: which buildings are big enough to matter, and old enough to have
+  equipment at the end of its life.
+
+questions:
+  - id: inv.size-and-age.largest
+    text: Which are the largest buildings?
+    intent: filter
+    interest: high
+    audience: [program-manager, policy]
+    tags: [size, vague-size, percentile]
+    requires: ["column:gross_floor_area"]
+    notes: A vague term, read as the top 10% of gross floor area.
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: top_percent }
+    leads_to:
+      - {
+          id: inv.benchmarking.high-eui-large,
+          why: "Which large buildings also use a lot of energy per square foot?",
+        }
+      - {
+          id: inv.size-and-age.over-100k,
+          why: Replace the vague reading with a size threshold,
+        }
+
+  - id: inv.size-and-age.over-100k
+    text: Which buildings are larger than 100,000 sqft?
+    intent: filter
+    interest: high
+    audience: [program-manager, policy]
+    tags: [size, threshold]
+    requires: ["column:gross_floor_area"]
+    variants:
+      - Show buildings over 100,000 square feet
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: ">", value: 100000 }
+    leads_to:
+      - {
+          id: inv.size-and-age.old-and-large,
+          why: Add age to find the likeliest retrofit candidates,
+        }
+      - { id: inv.benchmarking.high-eui-large, why: Add energy intensity }
+      - {
+          id: inv.access-levels.large-type-breakdown,
+          why: "Where are the large buildings?",
+        }
+
+  - id: inv.size-and-age.over-1m
+    text: Which buildings are larger than 1,000,000 sqft?
+    intent: filter
+    interest: medium
+    audience: [policy]
+    tags: [size, threshold]
+    requires: ["column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: ">", value: 1000000 }
+    leads_to:
+      - { id: inv.size-and-age.largest, why: "See the whole ranking" }
+      - {
+          id: inv.benchmarking.high-eui-large,
+          why: "Which of the large buildings use the most energy?",
+        }
+
+  - id: inv.size-and-age.smallest
+    text: Which are the smallest buildings?
+    intent: filter
+    interest: low
+    audience: [program-manager]
+    tags: [size, vague-size, percentile]
+    requires: ["column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: bottom_percent }
+    leads_to:
+      - {
+          id: inv.data-quality.tiny-floor-area,
+          why: Very small areas are often data entry errors,
+        }
+
+  - id: inv.size-and-age.mid-size
+    text: Which buildings are between 50,000 and 100,000 sqft?
+    intent: filter
+    interest: low
+    audience: [policy]
+    tags: [size, range]
+    requires: ["column:gross_floor_area"]
+    notes: Mid-size bands are where many benchmarking ordinances start.
+    expected:
+      conditions:
+        - {
+            field: gross_floor_area,
+            op: between,
+            value: 50000,
+            value_to: 100000,
+          }
+    leads_to:
+      - { id: inv.size-and-age.over-100k, why: "Look at the bigger buildings" }
+      - { id: inv.size-and-age.smallest, why: "Look at the smaller ones" }
+
+  - id: inv.size-and-age.built-before-1980
+    text: Which buildings were built before 1980?
+    intent: filter
+    interest: high
+    audience: [program-manager, auditor]
+    tags: [age, threshold]
+    requires: ["column:year_built"]
+    expected:
+      conditions:
+        - { field: year_built, op: "<", value: 1980 }
+    leads_to:
+      - {
+          id: inv.size-and-age.old-and-large,
+          why: Add size,
+          since old and large buildings matter most,
+        }
+      - {
+          id: inv.systems.old-gas-heat,
+          why: Older buildings are likelier to have aging fossil fuel heat,
+        }
+      - {
+          id: inv.data-quality.missing-year-built,
+          why: Buildings with no year built are not in this list,
+        }
+
+  - id: inv.size-and-age.built-after-2000
+    text: Which buildings were built after 2000?
+    intent: filter
+    interest: low
+    audience: [program-manager]
+    tags: [age, threshold]
+    requires: ["column:year_built"]
+    expected:
+      conditions:
+        - { field: year_built, op: ">", value: 2000 }
+    leads_to:
+      - {
+          id: inv.size-and-age.new-construction,
+          why: "Look at the newest buildings",
+        }
+      - {
+          id: inv.systems.led-lighting,
+          why: "Do the newer buildings have LED lighting?",
+        }
+
+  - id: inv.size-and-age.old-and-large
+    text: Which buildings larger than 100,000 sqft were built before 1980?
+    intent: filter
+    interest: high
+    audience: [program-manager, auditor]
+    tags: [age, size, combination]
+    requires: ["column:year_built", "column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: ">", value: 100000 }
+        - { field: year_built, op: "<", value: 1980 }
+    leads_to:
+      - {
+          id: inv.systems.old-gas-heat,
+          why: Look for end-of-life heating equipment,
+        }
+      - {
+          id: inv.benchmarking.high-eui-large,
+          why: Add energy intensity to the old,
+          large buildings,
+        }
+
+  - id: inv.size-and-age.campuses
+    text: Which properties have more than one building?
+    intent: filter
+    interest: low
+    audience: [analyst]
+    tags: [campus]
+    requires: ["column:building_count"]
+    notes: Campuses and multi-building properties are benchmarked as one record, so size and EUI mean something different for them.
+    expected:
+      conditions:
+        - { field: building_count, op: ">", value: 1 }
+    leads_to:
+      - { id: inv.size-and-age.largest, why: "See the whole ranking" }
+      - { id: inv.systems.chillers, why: "Campuses often have central plants" }
+
+  - id: inv.size-and-age.new-construction
+    text: Which buildings were built after 2015?
+    intent: filter
+    interest: low
+    audience: [policy]
+    tags: [age, threshold]
+    requires: ["column:year_built"]
+    expected:
+      conditions:
+        - { field: year_built, op: ">", value: 2015 }
+    leads_to:
+      - { id: inv.size-and-age.built-after-2000, why: "Widen the years" }
+      - {
+          id: inv.benchmarking.energy-star-high,
+          why: "Do the new buildings score well?",
+        }
+
+  - id: inv.size-and-age.mid-century
+    text: Which buildings were built between 1950 and 1980?
+    intent: filter
+    interest: low
+    audience: [auditor]
+    tags: [age, range]
+    requires: ["column:year_built"]
+    expected:
+      conditions:
+        - { field: year_built, op: between, value: 1950, value_to: 1980 }
+    leads_to:
+      - {
+          id: inv.size-and-age.built-before-1980,
+          why: "Widen to everything older",
+        }
+      - {
+          id: inv.systems.old-gas-heat,
+          why: "Look for aging heating equipment",
+        }

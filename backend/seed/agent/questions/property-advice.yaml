@@ -1,0 +1,83 @@
+topic: advice
+agent: property
+title: Efficiency advice
+summary: >
+  The measure advisor: from the building's recorded Uniformat elements (or, when there are none, systems assumed from its type
+  and age), it ranks candidate measures from the TKBL catalog, uses the documents and the reference library as evidence, and
+  appends the catalog and the missing data itself. Two of the questions the page offers to start with ask for it (a summary,
+  and a detailed engineering report); the questions here are wordings people use to ask for the same thing.
+
+questions:
+  - id: prop.advice.measures
+    text: Recommend energy efficiency measures
+    intent: advice
+    interest: high
+    audience: [building-owner, auditor]
+    tags: [advice, measures]
+    leads_to:
+      - { id: prop.advice.detailed, why: Ask for the engineering detail }
+      - {
+          id: prop.advice.replace-first,
+          why: "Which systems are closest to the end of their life?",
+        }
+
+  - id: prop.advice.detailed
+    text: Recommend energy efficiency measures (detailed engineering)
+    intent: advice
+    interest: high
+    audience: [auditor]
+    tags: [advice, measures, detailed]
+    notes: The technical report with an action plan, rather than the summary. Slower, and longer.
+
+  - id: prop.advice.replace-first
+    text: Which systems are closest to the end of their useful life?
+    intent: advice
+    interest: high
+    audience: [auditor, building-owner]
+    tags: [advice, remaining-life, planning]
+    support: partial
+    notes: The advisor orders systems by remaining service life when elements are recorded; when they are assumed from the building's type and age, the order is a guess and the answer says so.
+    requires: [elements]
+
+  - id: prop.advice.missing-for-advice
+    text: What information is missing to give better recommendations?
+    intent: advice
+    interest: medium
+    audience: [analyst]
+    tags: [advice, data-quality]
+    notes: The advisor lists the missing data itself, so this should be answered from that list, not invented.
+    leads_to:
+      - {
+          id: prop.documents.not-found,
+          why: "What if the library or documents do not cover it?",
+        }
+      - { id: prop.advice.measures, why: "Go back to the general advice" }
+
+  - id: prop.advice.recorded-measures
+    text: What measures have already been recorded for this property?
+    intent: advice
+    interest: medium
+    audience: [auditor]
+    tags: [advice, measures, history]
+    requires: [measures]
+    leads_to:
+      - {
+          id: prop.advice.led-savings,
+          why: "Estimate the savings of one measure",
+        }
+
+  - id: prop.advice.led-savings
+    text: How much would an LED lighting retrofit save?
+    intent: advice
+    interest: high
+    audience: [building-owner]
+    tags: [advice, savings, lighting]
+    support: partial
+    notes: >
+      The reference library describes how savings are estimated and gives typical values, but the agent does not compute savings
+      for this building, and says that a number from a reference is not this building's data.
+    leads_to:
+      - {
+          id: prop.reference.estimating-savings,
+          why: "How is a savings number worked out?",
+        }

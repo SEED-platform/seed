@@ -1,0 +1,134 @@
+topic: documents
+agent: property
+title: Uploaded documents and files
+summary: >
+  Questions answered from the documents uploaded for one property (audits, reports, drawings, model files) and its
+  BuildingSync or HPXML files. Every fact is cited with a numbered source, and the answer says so when the sources do not
+  contain it. These need documents to be indexed, so none of them make sense for a property with no documents.
+
+questions:
+  - id: prop.documents.findings
+    text: Summarize the main findings in the uploaded documents.
+    intent: documents
+    interest: high
+    audience: [building-owner, analyst]
+    tags: [documents, summary]
+    requires: [documents]
+    leads_to:
+      - {
+          id: prop.documents.recommended-measures,
+          why: Drill into the recommendations,
+        }
+      - { id: prop.documents.systems, why: Drill into the equipment described }
+
+  - id: prop.documents.systems
+    text: What heating and cooling systems does this building have?
+    intent: documents
+    interest: high
+    audience: [auditor, building-owner]
+    tags: [documents, equipment, hvac]
+    requires: [documents]
+    leads_to:
+      - { id: prop.documents.install-dates, why: "How old is the equipment?" }
+      - { id: prop.advice.measures, why: "What should be done about it?" }
+
+  - id: prop.documents.recommended-measures
+    text: What energy conservation measures are recommended?
+    intent: documents
+    interest: high
+    audience: [building-owner, auditor]
+    tags: [documents, measures]
+    requires: [documents]
+    leads_to:
+      - {
+          id: prop.documents.quick-payback,
+          why: "Which ones pay back fastest?",
+        }
+      - {
+          id: prop.advice.measures,
+          why: Compare with the agent's own recommendations,
+        }
+
+  - id: prop.documents.quick-payback
+    text: Which recommended measures have a payback of less than three years?
+    intent: documents
+    interest: high
+    audience: [building-owner]
+    tags: [documents, measures, payback]
+    requires: [documents]
+    notes: Only as good as the document's tables, since a payback is a number the model must read, not compute.
+
+  - id: prop.documents.install-dates
+    text: When was the equipment installed, according to the audit?
+    intent: documents
+    interest: medium
+    audience: [auditor]
+    tags: [documents, equipment, age]
+    requires: [documents]
+
+  - id: prop.documents.boiler
+    text: What does the audit say about the boiler?
+    intent: documents
+    interest: medium
+    audience: [auditor]
+    tags: [documents, equipment, heating]
+    requires: [documents]
+    leads_to:
+      - { id: prop.documents.install-dates, why: "How old is the equipment?" }
+      - {
+          id: prop.advice.replace-first,
+          why: "Which should be replaced first?",
+        }
+
+  - id: prop.documents.lighting
+    text: What lighting is installed, and what lighting upgrades are suggested?
+    intent: documents
+    interest: medium
+    audience: [auditor]
+    tags: [documents, equipment, lighting]
+    requires: [documents]
+    leads_to:
+      - {
+          id: prop.advice.led-savings,
+          why: "Estimate the savings of LED lighting",
+        }
+
+  - id: prop.documents.building-files
+    text: What is in the BuildingSync file for this property?
+    intent: documents
+    interest: low
+    audience: [analyst]
+    tags: [documents, building-files]
+    requires: [building_files]
+    notes: "Answered from the file's elements, as lines of Parent > Element: value."
+    leads_to:
+      - { id: prop.documents.findings, why: "What do the files find?" }
+
+  - id: prop.documents.feasibility
+    text: What does the feasibility report conclude about the proposed measures?
+    intent: documents
+    interest: medium
+    audience: [building-owner]
+    tags: [documents, feasibility]
+    requires: [documents]
+    notes: A document marked as a feasibility report is cited as a study of proposals, not of what is installed.
+    leads_to:
+      - {
+          id: prop.documents.recommended-measures,
+          why: "Which measures do the documents recommend?",
+        }
+      - {
+          id: prop.documents.quick-payback,
+          why: "Which of them pay back quickly?",
+        }
+
+  - id: prop.documents.not-found
+    text: Which documents mention a green roof?
+    intent: documents
+    interest: low
+    audience: [analyst]
+    tags: [documents, search, negative-answer]
+    requires: [documents]
+    notes: The right answer is often "the sources do not contain it". A reviewer should check the agent says so plainly and does not guess.
+    leads_to:
+      - { id: prop.documents.building-files, why: "See which files exist" }

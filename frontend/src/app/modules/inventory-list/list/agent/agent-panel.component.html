@@ -1,0 +1,261 @@
+<section
+  class="flex min-h-0 min-w-0 flex-auto flex-col bg-card"
+  *transloco="let t"
+  [class.border-l]="!expanded()"
+  (keydown.escape)="onEscape($event)"
+  aria-labelledby="agent-panel-heading"
+>
+  <div class="flex items-center justify-between gap-2 border-b px-4 py-2">
+    <h2 class="flex items-center gap-2 text-lg font-semibold" id="agent-panel-heading">
+      <mat-icon class="icon-size-5 text-primary-900 dark:text-primary-300" svgIcon="fa-solid:wand-magic-sparkles"></mat-icon>
+      {{ t('Ask the agent') }}
+    </h2>
+    <div class="flex items-center">
+      <button
+        [attr.aria-label]="expanded() ? t('Exit full screen') : t('Full screen')"
+        [matTooltip]="expanded() ? t('Exit full screen') : t('Full screen')"
+        (click)="expandToggled.emit(!expanded())"
+        mat-icon-button
+        type="button"
+      >
+        <mat-icon [svgIcon]="expanded() ? 'heroicons-outline:arrows-pointing-in' : 'heroicons-outline:arrows-pointing-out'"></mat-icon>
+      </button>
+      <button [attr.aria-label]="t('Close')" [matTooltip]="t('Close')" (click)="closed.emit()" mat-icon-button type="button">
+        <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
+      </button>
+    </div>
+  </div>
+
+  @if (listNarrowed()) {
+    <div class="border-b px-3 py-1" [class.mx-auto]="expanded()" [class.max-w-5xl]="expanded()" [class.w-full]="expanded()">
+      <mat-checkbox [checked]="withinList()" (change)="withinList.set($event.checked)">
+        {{ t('Only the buildings in the current list') }}
+      </mat-checkbox>
+    </div>
+  }
+
+  <seed-agent-chat
+    [class.mx-auto]="expanded()"
+    [class.max-w-5xl]="expanded()"
+    [class.w-full]="expanded()"
+    [ask]="ask"
+    [disabled]="!cycleId()"
+    [examples]="examples()"
+    [store]="store()"
+    label="Ask about your properties"
+  >
+    <p class="text-sm" seedAgentChatEmpty>
+      {{ t('Ask which properties match a condition. The agent summarizes what it finds and can filter the grid to them.') }}
+    </p>
+
+    <ng-template #agentMessage let-message>
+      @if (message.result; as result) {
+        <div class="flex flex-col gap-2 rounded-lg border p-3 text-sm" [attr.aria-label]="t('Result')" role="group">
+          <p class="font-medium">{{ t('{{count}} of {{total}} properties match', { count: result.count, total: result.total }) }}</p>
+          @if (result.in_list) {
+            <p class="text-xs text-secondary">{{ t('Only the buildings in the list were looked at.') }}</p>
+          }
+          @if (result.interpretation.length) {
+            <ul class="flex flex-wrap gap-1 text-xs" [attr.aria-label]="t('How the question was read')">
+              @for (item of result.interpretation; track $index) {
+                <li class="max-w-full rounded-2xl bg-green-700 px-2 py-0.5 wrap-break-word text-white">{{ item.text }}</li>
+              }
+            </ul>
+          }
+          @if (result.evidence?.length) {
+            <mat-accordion class="block">
+              <mat-expansion-panel class="bg-card">
+                <mat-expansion-panel-header collapsedHeight="40px" expandedHeight="48px">
+                  <mat-panel-title class="text-sm">{{ t('Why these matched') }}</mat-panel-title>
+                </mat-expansion-panel-header>
+                <ul class="flex flex-col gap-3">
+                  @for (building of result.evidence; track building.view_id) {
+                    <li>
+                      <p class="font-medium wrap-break-word">{{ building.name }}</p>
+                      <ul class="mt-1 flex flex-col gap-1">
+                        @for (evidence of building.items; track $index) {
+                          <li class="flex items-start gap-2">
+                            <span class="shrink-0 rounded-full border px-2 text-xs">{{ t(evidenceLabel(evidence.kind)) }}</span>
+                            <span class="min-w-0 wrap-break-word text-secondary">{{ evidence.text }}</span>
+                          </li>
+                        }
+                      </ul>
+                    </li>
+                  }
+                </ul>
+              </mat-expansion-panel>
+            </mat-accordion>
+          }
+          @if (result.truncated) {
+            <p class="text-xs text-secondary">{{ t('The list of matching properties was cut short.') }}</p>
+          }
+          @if (!canApply(result)) {
+            <p class="text-xs text-secondary">{{ t('This result is for a different cycle than the grid shows.') }}</p>
+          }
+          <div class="flex gap-2">
+            <button [disabled]="!canApply(result)" (click)="apply(result)" color="primary" mat-flat-button type="button">
+              {{ t('Apply to grid') }}
+            </button>
+            <button (click)="clear()" mat-stroked-button type="button">{{ t('Clear') }}</button>
+          </div>
+        </div>
+      }
+      @if (message.report; as report) {
+        <div class="flex flex-col gap-3 rounded-lg border p-3 text-sm" [attr.aria-label]="t('Report')" role="group">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-medium wrap-break-word">
+                @if (report.kind === 'breakdown') {
+                  {{ t('{{field}} by access level', { field: report.field }) }}
+                } @else {
+                  {{ t('Inconsistencies in {{field}}', { field: report.field }) }}
+                }
+              </p>
+              <p class="text-xs text-secondary">
+                {{ t('{{count}} of {{total}} properties counted', { count: report.count, total: report.total }) }}
+              </p>
+            </div>
+            @if (report.kind === 'inconsistencies' && report.export) {
+              <button
+                class="shrink-0"
+                [attr.aria-busy]="exporting()"
+                [disabled]="exporting()"
+                (click)="exportValues(report)"
+                mat-stroked-button
+                type="button"
+              >
+                {{ t('Export CSV') }}
+              </button>
+            }
+          </div>
+          @if (report.interpretation.length) {
+            <ul class="flex flex-wrap gap-1 text-xs" [attr.aria-label]="t('How the question was read')">
+              @for (item of report.interpretation; track $index) {
+                <li class="max-w-full rounded-2xl bg-green-700 px-2 py-0.5 wrap-break-word text-white">{{ item.text }}</li>
+              }
+            </ul>
+          }
+          @if (report.kind === 'breakdown') {
+            @for (table of report.tables; track table.level) {
+              <div class="flex flex-col gap-1">
+                <div class="overflow-x-auto">
+                  <table class="w-full border-collapse text-left text-xs">
+                    <caption class="pb-1 text-left text-sm font-medium">
+                      {{
+                        t('By {{level}}', { level: table.level })
+                      }}
+                    </caption>
+                    <thead>
+                      <tr class="border-b">
+                        <th class="py-1 pr-2 font-medium" scope="col">{{ table.level }}</th>
+                        @for (value of table.values; track $index) {
+                          <th class="px-2 py-1 text-right font-medium wrap-break-word" scope="col">{{ value || t('(blank)') }}</th>
+                        }
+                        @if (table.totals.other) {
+                          <th class="px-2 py-1 text-right font-medium" scope="col">{{ t('Other values') }}</th>
+                        }
+                        <th class="py-1 pl-2 text-right font-medium" scope="col">{{ t('Total') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of table.rows; track $index) {
+                        <tr class="border-b">
+                          <th class="py-1 pr-2 text-left font-normal wrap-break-word" scope="row">{{ row.name }}</th>
+                          @for (count of row.counts; track $index) {
+                            <td class="px-2 py-1 text-right tabular-nums" [class.text-secondary]="!count">{{ count }}</td>
+                          }
+                          @if (table.totals.other) {
+                            <td class="px-2 py-1 text-right tabular-nums" [class.text-secondary]="!row.other">{{ row.other }}</td>
+                          }
+                          <td class="py-1 pl-2 text-right font-medium tabular-nums">{{ row.total }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                    <tfoot>
+                      <tr class="font-medium">
+                        <th class="py-1 pr-2 text-left" scope="row">{{ t('Total') }}</th>
+                        @for (count of table.totals.counts; track $index) {
+                          <td class="px-2 py-1 text-right tabular-nums">{{ count }}</td>
+                        }
+                        @if (table.totals.other) {
+                          <td class="px-2 py-1 text-right tabular-nums">{{ table.totals.other }}</td>
+                        }
+                        <td class="py-1 pl-2 text-right tabular-nums">{{ table.totals.total }}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <div class="flex">
+                  <button (click)="exportTable({ field: report.field, table })" mat-stroked-button type="button">
+                    <mat-icon svgIcon="fa-solid:file-csv"></mat-icon>
+                    {{ t('Download as CSV') }}
+                  </button>
+                </div>
+                @if (table.more_rows) {
+                  <p class="text-xs text-secondary">{{ t('{{count}} more not shown', { count: table.more_rows }) }}</p>
+                }
+                @if (table.not_at_level) {
+                  <p class="text-xs text-secondary">
+                    {{
+                      t('{{count}} properties are assigned above {{level}}, so they are not in this table', {
+                        count: table.not_at_level,
+                        level: table.level,
+                      })
+                    }}
+                  </p>
+                }
+              </div>
+            }
+          } @else {
+            @if (!report.groups.length) {
+              <p>{{ t('No inconsistencies were found among {{count}} distinct values', { count: report.distinct }) }}</p>
+            }
+            <ul class="flex flex-col gap-3">
+              @for (group of report.groups; track $index) {
+                <li class="flex flex-col gap-1 rounded-lg border p-2">
+                  <p class="flex flex-wrap items-center gap-1 text-xs text-secondary">
+                    @for (basis of group.basis; track basis) {
+                      <span class="shrink-0 rounded-full border px-2">{{ t(basisLabel(basis)) }}</span>
+                    }
+                    <span>{{ t('{{count}} properties', { count: group.buildings }) }}</span>
+                  </p>
+                  <ul class="flex flex-col gap-1">
+                    @for (variant of group.variants; track $index) {
+                      <li class="flex flex-col">
+                        <span class="font-medium wrap-break-word">
+                          “{{ variant.value }}”
+                          <span class="font-normal text-secondary">{{ variant.buildings }}</span>
+                        </span>
+                        @for (place of variant.where; track place.level) {
+                          <span class="text-xs wrap-break-word text-secondary">
+                            {{ place.level }}: {{ place.places.join(', ') }}
+                            @if (place.more) {
+                              {{ t('and {{count}} more', { count: place.more }) }}
+                            }
+                          </span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </li>
+              }
+            </ul>
+            @if (report.more_groups) {
+              <p class="text-xs text-secondary">{{ t('{{count}} more sets not shown', { count: report.more_groups }) }}</p>
+            }
+            @if (report.blank) {
+              <p class="text-xs text-secondary">{{ t('{{count}} properties have no value', { count: report.blank }) }}</p>
+            }
+          }
+          @if (report.assumptions.length) {
+            <ul class="flex list-disc flex-col gap-1 pl-4 text-xs text-secondary">
+              @for (note of report.assumptions; track $index) {
+                <li class="wrap-break-word">{{ note }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </ng-template>
+  </seed-agent-chat>
+</section>

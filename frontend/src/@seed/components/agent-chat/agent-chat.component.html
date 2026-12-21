@@ -1,0 +1,157 @@
+<div class="flex min-h-0 min-w-0 flex-auto flex-col" *transloco="let t">
+  <div
+    class="min-h-0 flex-auto overflow-y-auto p-4"
+    #scroller
+    [attr.aria-busy]="streaming()"
+    [attr.aria-label]="t('Conversation')"
+    (scroll)="onScroll()"
+    aria-live="polite"
+    role="log"
+    tabindex="0"
+  >
+    @if (!messages().length) {
+      <div class="mb-4 flex flex-col items-start gap-3">
+        <ng-content select="[seedAgentChatEmpty]"></ng-content>
+        @if (actions().length || examples().length) {
+          <p class="text-sm text-secondary" id="agent-chat-examples-label">{{ t('Try asking') }}</p>
+          <div class="flex flex-wrap gap-2" aria-labelledby="agent-chat-examples-label" role="group">
+            <!-- An action is asked for like an example, but it is the page that answers it -->
+            @for (action of actions(); track action.label) {
+              <button
+                class="rounded-full border px-3 py-1 text-left text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid disabled:cursor-default disabled:opacity-50 dark:focus-visible:outline-primary-400"
+                [disabled]="disabled() || streaming()"
+                (click)="runAction({ action, text: t(action.label) })"
+                type="button"
+              >
+                {{ t(action.label) }}
+              </button>
+            }
+            @for (example of examples(); track example) {
+              <button
+                class="rounded-full border px-3 py-1 text-left text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid disabled:cursor-default disabled:opacity-50 dark:focus-visible:outline-primary-400"
+                [disabled]="disabled() || streaming()"
+                (click)="send(t(example))"
+                type="button"
+              >
+                {{ t(example) }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @for (message of messages(); track message.id; let index = $index) {
+      <div class="mb-4 flex flex-col gap-2">
+        @if (message.role === 'user' || message.text || message.sources.length) {
+          <seed-agent-message
+            [complete]="message.done"
+            [question]="questionOf(index)"
+            [role]="message.role"
+            [sources]="message.sources"
+            [subject]="subject()"
+            [text]="message.text"
+          ></seed-agent-message>
+        }
+        @if (message.done && plotCount(message) > 1) {
+          <div class="flex">
+            <button
+              [attr.aria-busy]="downloadingPlots()"
+              [disabled]="downloadingPlots()"
+              (click)="downloadPlots(index)"
+              mat-stroked-button
+              type="button"
+            >
+              <mat-icon svgIcon="fa-solid:download"></mat-icon>
+              {{ t('Download all plots') }}
+            </button>
+          </div>
+        }
+        @for (chart of message.charts; track chart.field_id) {
+          <seed-agent-chart [chart]="chart" [subject]="subject()"></seed-agent-chart>
+        }
+        @for (distribution of message.distributions; track $index) {
+          <seed-agent-distribution [distribution]="distribution" [subject]="subject()"></seed-agent-distribution>
+        }
+        @if (message.role === 'assistant') {
+          @if (message.error) {
+            <div
+              class="flex items-start gap-2 rounded-sm bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950 dark:text-red-100"
+              role="alert"
+            >
+              <mat-icon class="icon-size-5 shrink-0" aria-hidden="true" svgIcon="heroicons-solid:x-circle"></mat-icon>
+              <span class="wrap-break-word">{{ message.error }}</span>
+            </div>
+          }
+          @if (message.stopped) {
+            <p class="text-xs text-secondary">{{ t('Stopped') }}</p>
+          }
+          @if (messageTemplate(); as template) {
+            <ng-container *ngTemplateOutlet="template; context: { $implicit: message }"></ng-container>
+          }
+        }
+      </div>
+    }
+
+    @if (suggestions().length) {
+      <div class="mb-4 flex flex-col items-start gap-2">
+        <p class="text-sm text-secondary" id="agent-chat-suggestions-label">{{ t('Follow-up questions') }}</p>
+        <div class="flex flex-wrap gap-2" aria-labelledby="agent-chat-suggestions-label" role="group">
+          @for (suggestion of suggestions(); track suggestion) {
+            <button
+              class="rounded-full border px-3 py-1 text-left text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:outline-solid disabled:cursor-default disabled:opacity-50 dark:focus-visible:outline-primary-400"
+              [disabled]="disabled() || streaming()"
+              (click)="send(suggestion)"
+              type="button"
+            >
+              {{ suggestion }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Always in the page so a screen reader announces what it later shows -->
+  <div class="min-h-8 px-4" role="status">
+    @if (streaming()) {
+      <div class="flex items-center gap-2 text-sm text-secondary">
+        <mat-progress-spinner [diameter]="16" aria-hidden="true" mode="indeterminate"></mat-progress-spinner>
+        <span>{{ statusText() || t('Working') }}</span>
+      </div>
+    }
+  </div>
+
+  <div class="flex items-start gap-2 border-t p-3" [class.justify-end]="!typing()">
+    @if (typing()) {
+      <mat-form-field class="min-w-0 flex-auto" subscriptSizing="dynamic">
+        <mat-label>{{ t(label()) }}</mat-label>
+        <textarea #input [formControl]="question" (keydown.enter)="onEnter($event)" matInput rows="2"></textarea>
+        <mat-hint>{{ t('Press Enter to send, Shift+Enter for a new line') }}</mat-hint>
+      </mat-form-field>
+    }
+    <div class="flex items-center gap-1 pt-2">
+      @if (streaming()) {
+        <button #stopButton (click)="stop()" mat-stroked-button type="button">
+          <mat-icon svgIcon="fa-solid:stop"></mat-icon>
+          {{ t('Stop') }}
+        </button>
+      } @else if (typing()) {
+        <button [disabled]="!canSend()" (click)="send()" color="primary" mat-flat-button type="button">
+          <mat-icon svgIcon="fa-solid:paper-plane"></mat-icon>
+          {{ t('Send') }}
+        </button>
+      }
+      <button
+        [attr.aria-label]="t('Clear conversation')"
+        [disabled]="!messages().length"
+        [matTooltip]="t('Clear conversation')"
+        (click)="clear()"
+        mat-icon-button
+        type="button"
+      >
+        <mat-icon svgIcon="fa-solid:trash-can"></mat-icon>
+      </button>
+    </div>
+  </div>
+</div>

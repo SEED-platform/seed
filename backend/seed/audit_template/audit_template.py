@@ -18,14 +18,13 @@ from django_celery_beat.models import CrontabSchedule, PeriodicTask
 from lxml import etree
 from lxml.builder import ElementMaker
 from quantityfield.units import ureg
-from tkbl import bsync_by_uniformat_code
 
 from seed.analysis_pipelines.better.buildingsync import SEED_TO_BSYNC_RESOURCE_TYPE
 from seed.building_sync.mappings import BUILDINGSYNC_URI, NAMESPACES, to_bsync_state
 from seed.data_importer.utils import kbtu_thermal_conversion_factors
 from seed.lib.progress_data.progress_data import ProgressData
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
-from seed.lib.tkbl.tkbl import EISA432_CODES
+from seed.lib.tkbl.tkbl import EISA432_CODES, bsync_measures
 from seed.models import Element, Measure, Meter, MeterReading, PropertyView
 from seed.utils.encrypt import decrypt_secret
 
@@ -801,17 +800,16 @@ def _build_federal_element(em, state, org):
 def _get_measures(property_id):
     """Elements/TKBL implementation specific"""
     # TODO: revise this code to be able to export Recommended measures that were added to SEED via Audit Template import?
-    tkbl_elements = Element.objects.filter(property_id=property_id, code__code__in=EISA432_CODES).order_by("remaining_service_life")[:3]
-    bsync_measure_dicts = [x for e in tkbl_elements for x in bsync_by_uniformat_code(e.code.code)]
+    tkbl_elements = Element.objects.filter(property_id=property_id, code__code__in=EISA432_CODES).most_urgent()[:3]
 
     bsync_measure_tuples = set()
-    for bsync_measure_dict in bsync_measure_dicts:
-        category = Measure.objects.filter(category_display_name=bsync_measure_dict["cat_lev1"]).order_by("-schema_version").first().category
+    for bsync_measure in bsync_measures(element.code.code for element in tkbl_elements):
+        category = Measure.objects.filter(category_display_name=bsync_measure["category"]).order_by("-schema_version").first().category
         category = "".join(word.capitalize() for word in category.split("_"))
         # SPECIAL case: HVAC
         category = re.sub(r"Hvac", lambda x: x.group().upper(), category)
 
-        bsync_measure_tuples.add((category, bsync_measure_dict["eem_name"]))
+        bsync_measure_tuples.add((category, bsync_measure["name"]))
 
     return bsync_measure_tuples
 

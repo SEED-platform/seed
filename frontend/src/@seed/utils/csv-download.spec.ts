@@ -1,5 +1,5 @@
 import type { Mock } from 'vitest'
-import { csvDownload } from './csv-download'
+import { csvDownload, csvDownloadRows, neutralizeCsvFormula } from './csv-download'
 
 describe('csvDownload', () => {
   let anchor: HTMLAnchorElement
@@ -38,5 +38,34 @@ describe('csvDownload', () => {
 
     expect(createObjectURL).not.toHaveBeenCalled()
     expect(anchor.click).not.toHaveBeenCalled()
+  })
+
+  it('saves rows of fields, even when two columns share a name', async () => {
+    csvDownloadRows({
+      title: 'by-region',
+      rows: [
+        ['Region', 'Office', 'Office'],
+        ['North', 1, 2],
+      ],
+    })
+
+    expect(anchor.download).toBe('by-region.csv')
+    const [blob] = vi.mocked(createObjectURL).mock.lastCall as [Blob]
+    expect(await blob.text()).toBe('"Region","Office","Office"\n"North","1","2"')
+  })
+})
+
+describe('neutralizeCsvFormula', () => {
+  it('keeps text a spreadsheet would run as a formula from running', () => {
+    expect(neutralizeCsvFormula('=HYPERLINK("http://example.com")')).toBe('\'=HYPERLINK("http://example.com")')
+    expect(neutralizeCsvFormula('@SUM(A1)')).toBe('\'@SUM(A1)')
+    expect(neutralizeCsvFormula('+1-2')).toBe('\'+1-2')
+  })
+
+  it('leaves other text and plain numbers as they are', () => {
+    expect(neutralizeCsvFormula('Office')).toBe('Office')
+    expect(neutralizeCsvFormula('-5')).toBe('-5')
+    expect(neutralizeCsvFormula('-1,234.5%')).toBe('-1,234.5%')
+    expect(neutralizeCsvFormula('')).toBe('')
   })
 })
