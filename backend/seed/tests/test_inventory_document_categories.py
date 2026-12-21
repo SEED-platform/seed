@@ -147,7 +147,8 @@ class DocumentCategoryTests(AgentAdminTestCase):
 
     def test_the_list_says_where_to_get_each_document_and_only_those_who_may_see_it_can_get_it(self):
         media_root = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(override_settings(MEDIA_ROOT=media_root))
+        # the protected media endpoint, whatever the settings module (Docker settings serve /media/ through nginx)
+        self.enterContext(override_settings(MEDIA_ROOT=media_root, MEDIA_URL="/api/v3/media/"))
         self.upload("pdf", category="Audit Report")
         self.upload("xml", category="Audit Report")
         url = reverse("api:v4:agent-documents", kwargs={"property_view_id": self.root_view.id}) + f"?organization_id={self.org.id}"

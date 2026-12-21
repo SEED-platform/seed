@@ -194,6 +194,8 @@ class BuildingFileTests(AgentAdminTestCase):
 
     # Endpoints and the command
 
+    # the protected media endpoint, whatever the settings module (Docker settings serve /media/ through nginx)
+    @override_settings(MEDIA_URL="/api/v3/media/")
     def test_the_property_documents_list_the_buildingsync_files(self):
         self.read(self.root_view)
         self.login_as_root_owner()
