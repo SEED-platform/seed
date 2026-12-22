@@ -2,18 +2,16 @@
   <span class="mt-4 text-xl font-medium">{{ t('Upload Complete') }}</span>
   @if (matchingResults) {
     <div class="flex justify-center gap-2">
-      <a routerLink="/data">
-        <button mat-stroked-button color="primary">{{ t('Add Another File') }}</button>
-      </a>
-      <a [routerLink]="['/' + inventoryType]">
-        <button mat-raised-button color="primary">{{ inventoryType === 'taxlots' ? t('View Taxlots') : t('View Properties') }}</button>
+      <a mat-stroked-button routerLink="/data">{{ t('Add Another File') }}</a>
+      <a [routerLink]="['/' + inventoryType]" mat-flat-button color="primary">
+        {{ inventoryType === 'taxlots' ? t('View Taxlots') : t('View Properties') }}
       </a>
       @if (showMeterButton) {
         <button
           [ngClass]="{ 'animate-pulse': checkingMeterTab }"
           [disabled]="checkingMeterTab"
           (click)="importMeters()"
-          mat-raised-button
+          mat-flat-button
           color="primary"
         >
           {{ t('Import meters') }}

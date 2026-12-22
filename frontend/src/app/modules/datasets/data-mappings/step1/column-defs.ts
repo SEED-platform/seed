@@ -1,7 +1,7 @@
 import type { CellValueChangedEvent, ColDef, ColGroupDef, ICellEditorParams, ICellRendererParams, ValueFormatterParams } from 'ag-grid-community'
 import { EditHeaderComponent } from '@seed/components'
 import { AutocompleteCellComponent } from '@seed/components/ag-grid/autocomplete.component'
-import { escapeHtml } from '@seed/utils'
+import { escapeHtml, openSelectOnEdit } from '@seed/utils'
 import { dataTypeOptions, unitMap } from './constants'
 
 // Special cases
@@ -34,14 +34,6 @@ const dropdownRenderer = (params: ICellRendererParams) => {
 }
 
 const canEditClass = 'bg-primary/25'
-
-/**
- * agSelectCellEditor only opens its list when editing starts with Enter or a typed character, so a single click would
- * need a second one. Treat every other start (a click, F2, etc.) as Enter so the list opens right away.
- */
-export const openSelectOnEdit = ({ eventKey }: Pick<ICellEditorParams, 'eventKey'>) => ({
-  eventKey: eventKey?.length === 1 ? eventKey : 'Enter',
-})
 
 const getColumnOptions = (params: ICellRendererParams, propertyColumnNames: string[], taxlotColumnNames: string[]) => {
   const data = params.data as { to_table_name: 'Property' | 'Tax Lot' }

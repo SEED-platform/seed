@@ -2,13 +2,12 @@ import type { OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, DOCUMENT, EventEmitter, inject, Input, Output, ViewChild } from '@angular/core'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
-import { MatMenuTrigger } from '@angular/material/menu'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { GridApi } from 'ag-grid-community'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Organization } from '@seed/api'
 import { AuditTemplateService, ConfigService, InventoryService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, SelectActionComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { ModalComponent } from 'app/modules/column-list-profile/modal/modal.component'
@@ -40,7 +39,7 @@ import {
   selector: 'seed-inventory-grid-actions',
   templateUrl: './actions.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, TranslocoDirective],
+  imports: [MaterialImports, SelectActionComponent, TranslocoDirective],
 })
 export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   @Input() cycleId: number
@@ -58,7 +57,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   @Output() refreshInventory = new EventEmitter<number | null>()
   @Output() selectedAll = new EventEmitter<void>()
   @Output() toggleAccessLevels = new EventEmitter<void>()
-  @ViewChild(MatMenuTrigger) private _menuTrigger: MatMenuTrigger
+  @ViewChild(SelectActionComponent) private _selectAction: SelectActionComponent
   private _auditTemplateService = inject(AuditTemplateService)
   private _configService = inject(ConfigService)
   private _document = inject(DOCUMENT)
@@ -357,7 +356,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   // The menu item that opened a dialog is gone once the dialog closes, so send focus back to the menu's trigger
   private _restoreFocus() {
     if (this._document.activeElement === this._document.body) {
-      this._menuTrigger.focus()
+      this._selectAction.focus()
     }
   }
 }

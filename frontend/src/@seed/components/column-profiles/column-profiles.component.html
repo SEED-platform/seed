@@ -1,53 +1,51 @@
 <div class="h-full-page-tabs flex flex-col gap-2" *transloco="let t">
-  <div class="m-5 flex flex-wrap items-center gap-2">
-    <div class="flex flex-wrap items-center gap-2">
-      <mat-label class="mr-4 text-sm text-secondary" [id]="profileLabelId">{{ t('Column List Profile') }}</mat-label>
-      <mat-select
-        class="h-10 w-60 rounded-sm border border-gray-500 p-3 text-sm"
-        [aria-labelledby]="profileLabelId"
-        [placeholder]="t('(no profiles)')"
-        [value]="currentProfile?.id"
-        (selectionChange)="selectProfile($event)"
-      >
+  <div class="m-5 flex flex-wrap items-end gap-2">
+    <mat-form-field class="seed-mat-dense seed-mat-compact w-60" floatLabel="always" subscriptSizing="dynamic">
+      <mat-label>{{ t('Column List Profile') }}</mat-label>
+      <mat-select [placeholder]="t('(no profiles)')" [value]="currentProfile?.id" (selectionChange)="selectProfile($event)">
         @for (profile of profiles; track profile.id) {
           <mat-option [value]="profile.id">{{ profile.name }}</mat-option>
         }
       </mat-select>
-    </div>
+    </mat-form-field>
     <button
+      class="seed-icon-button-compact"
       [attr.aria-label]="t('Create New Profile')"
       [matTooltip]="t('Create New Profile')"
       (click)="openProfileModal('create')"
       mat-icon-button
     >
-      <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
+      <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:plus"></mat-icon>
     </button>
     <button
+      class="seed-icon-button-compact"
       [attr.aria-label]="t('Rename this Profile')"
       [disabled]="!currentProfile"
       [matTooltip]="t('Rename this Profile')"
       (click)="openProfileModal('rename')"
       mat-icon-button
     >
-      <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil"></mat-icon>
+      <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
     </button>
     <button
+      class="seed-icon-button-compact"
       [attr.aria-label]="t('Delete This Profile')"
       [disabled]="!currentProfile"
       [matTooltip]="t('Delete This Profile')"
       (click)="openDeleteModal()"
       mat-icon-button
     >
-      <mat-icon class="scale-75 fill-red-700" svgIcon="fa-solid:trash"></mat-icon>
+      <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
     </button>
     <button
+      class="seed-icon-button-compact"
       [attr.aria-label]="t('Copy This Profile')"
       [disabled]="!currentProfile"
       [matTooltip]="t('Copy This Profile')"
       (click)="openProfileModal('create', currentProfile.columns)"
       mat-icon-button
     >
-      <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:copy"></mat-icon>
+      <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:copy"></mat-icon>
     </button>
   </div>
 

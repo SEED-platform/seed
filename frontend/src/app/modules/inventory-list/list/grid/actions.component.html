@@ -1,15 +1,7 @@
-<!-- Labeled like the toolbar's compact Cycle, Profile, and Filter Group fields, with a box of the same size and look -->
+<!-- Labeled like the toolbar's compact Cycle, Profile, and Filter Group fields -->
 <div class="flex flex-col gap-2.25" *transloco="let t">
   <span class="text-sm leading-[normal] font-medium" id="inventory-actions-label">{{ t('Actions') }}</span>
-  <button
-    class="flex h-8 w-50 cursor-pointer items-center justify-between gap-2 rounded-md border border-gray-300 bg-card px-3 text-sm focus-visible:outline-2 focus-visible:outline-primary dark:border-gray-600"
-    [matMenuTriggerFor]="menu"
-    aria-labelledby="inventory-actions-label inventory-actions-value"
-    type="button"
-  >
-    <span class="truncate text-secondary" id="inventory-actions-value">{{ t('Select Action') }}</span>
-    <mat-icon class="icon-size-3 text-secondary" svgIcon="fa-solid:chevron-down"></mat-icon>
-  </button>
+  <seed-select-action class="w-50" [menu]="menu" labelId="inventory-actions-label"></seed-select-action>
 </div>
 
 <!-- mat-menu only adds the mat-menu-items in its own content to keyboard navigation, so don't wrap them in a component.

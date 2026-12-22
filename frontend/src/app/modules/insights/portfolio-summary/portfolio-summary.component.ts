@@ -7,7 +7,15 @@ import type { MatSelectChange } from '@angular/material/select'
 import { Router, RouterLink } from '@angular/router'
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { CellClickedEvent, CellValueChangedEvent, ColDef, GridApi, GridReadyEvent, SelectionChangedEvent } from 'ag-grid-community'
+import type {
+  CellClickedEvent,
+  CellValueChangedEvent,
+  ColDef,
+  GridApi,
+  GridReadyEvent,
+  ICellEditorParams,
+  SelectionChangedEvent,
+} from 'ag-grid-community'
 import { Chart } from 'chart.js/auto'
 import annotationPlugin from 'chartjs-plugin-annotation'
 import { combineLatest, filter, finalize, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
@@ -37,7 +45,7 @@ import { AlertComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { csvDownload, escapeHtml } from '@seed/utils'
+import { csvDownload, escapeHtml, openSelectOnEdit } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { DQCStartModalComponent } from 'app/modules/data-quality/start-modal.component'
 import { LabelsModalComponent } from 'app/modules/inventory/actions'
@@ -1120,8 +1128,9 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         cellStyle: greyCell,
         headerComponent: PortfolioSummaryHeaderMenuComponent,
         editable: true,
+        singleClickEdit: true,
         cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: QUESTION_OPTIONS },
+        cellEditorParams: (params: ICellEditorParams) => ({ ...openSelectOnEdit(params), values: QUESTION_OPTIONS }),
         // Show the stored (English) question in the user's language, in the cell and in the editor's options
         valueFormatter: (params) => {
           const value = params.value as string | null | undefined
@@ -1180,8 +1189,9 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         filter: false,
         headerComponent: PortfolioSummaryHeaderMenuComponent,
         editable: true,
+        singleClickEdit: true,
         cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: [true, false] },
+        cellEditorParams: (params: ICellEditorParams) => ({ ...openSelectOnEdit(params), values: [true, false] }),
         valueGetter: gnGetter('passed_checks'),
         valueSetter: (params) => {
           const row = params.data as GoalProperty
@@ -1204,8 +1214,9 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerStyle: lgHdr,
         headerComponent: PortfolioSummaryHeaderMenuComponent,
         editable: true,
+        singleClickEdit: true,
         cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: [true, false] },
+        cellEditorParams: (params: ICellEditorParams) => ({ ...openSelectOnEdit(params), values: [true, false] }),
         valueGetter: gnGetter('new_or_acquired'),
         valueSetter: (params) => {
           const row = params.data as GoalProperty

@@ -18,8 +18,7 @@ import type { InventoryDisplayType, InventoryType, Profile, ProfileColumn, Profi
 
 type CellRendererParams = { value: string; data: ProfileColumn & { is_extra_data: boolean } }
 type ProfileColumnSettings = Pick<ProfileColumn, 'id'> & Partial<Pick<ProfileColumn, 'order' | 'pinned'>>
-// Gives each instance its own label id, so aria-labelledby stays unique if the component renders more than once
-let nextInstanceId = 0
+
 @Component({
   selector: 'seed-column-profiles',
   templateUrl: './column-profiles.component.html',
@@ -47,7 +46,6 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
   orgId: number
   profiles: Profile[]
   profileLocation: 'List View Profile' | 'Detail View Profile'
-  readonly profileLabelId = `column-profiles-select-label-${nextInstanceId++}`
   updateCLP$ = new Subject<unknown>()
   updateOrgUserSettings$ = new Subject<void>()
   rowData: ProfileColumn[] = []

@@ -10,8 +10,8 @@ import { MaterialImports } from '@seed/materials'
  * <seed-card [title]="t('Members')" [subtitle]="t('Everyone in this organization')" titleIcon="fa-solid:users">
  *   <!-- Text or stroked button actions: the slot element is the flex container (flex shrink-0 items-center gap-2) -->
  *   <div seedCardActions><button mat-stroked-button>...</button></div>
- *   <!-- A lone icon-button action instead sits in a `-mt-2 -mr-3` wrapper, so its state layer lines up with the title -->
- *   <div class="-mt-2 -mr-3" seedCardActions><button mat-icon-button>...</button></div>
+ *   <!-- `-mr-2` puts a lone icon button's icon, rather than its round hover area, on the card's right margin -->
+ *   <div class="-mr-2" seedCardActions><button mat-icon-button>...</button></div>
  *
  *   ...body content (p-6 sm:p-8)...
  *

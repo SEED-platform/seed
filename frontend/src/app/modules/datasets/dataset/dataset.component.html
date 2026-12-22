@@ -18,7 +18,7 @@
 >
   <ng-container *transloco="let t">
     @if (loadError) {
-      <seed-alert [showIcon]="true" type="error" appearance="outline" role="alert">
+      <seed-alert [showIcon]="true" type="error" role="alert">
         <div class="flex flex-wrap items-center gap-4">
           <span>{{ t('This dataset could not be loaded.') }}</span>
           <button (click)="loadDataset()" mat-stroked-button type="button">{{ t('Retry') }}</button>

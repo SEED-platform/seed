@@ -9,7 +9,7 @@ import type { ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, take, tap } from 'rxjs'
 import type { AccessLevelInstance, Cycle, Label, Organization } from '@seed/api'
 import { AuditTemplateService, CycleService, ConfigService as DeploymentConfigService, InventoryService } from '@seed/api'
-import { CardComponent, LabelComponent, MODAL_WIDTH } from '@seed/components'
+import { CardComponent, LabelComponent, MODAL_WIDTH, SelectActionComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService, ConfirmationService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -43,7 +43,16 @@ export type DetailActionSection = {
   selector: 'seed-inventory-detail-header',
   templateUrl: './header.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CardComponent, CommonModule, LabelComponent, MaterialImports, RouterLink, TranslocoDirective],
+  imports: [
+    AgGridAngular,
+    CardComponent,
+    CommonModule,
+    LabelComponent,
+    MaterialImports,
+    RouterLink,
+    SelectActionComponent,
+    TranslocoDirective,
+  ],
 })
 export class HeaderComponent implements OnInit, OnChanges {
   @Input() currentProfile: Profile

@@ -18,7 +18,7 @@
               </div>
 
               <div class="mb-6 flex">
-                <mat-slide-toggle (click)="toggleForm()" formControlName="salesforce_enabled">{{
+                <mat-slide-toggle (change)="setFormEnabled($event.checked)" formControlName="salesforce_enabled">{{
                   t('Enable Salesforce Integration (Individual Properties)')
                 }}</mat-slide-toggle>
               </div>
@@ -389,9 +389,11 @@
               </div>
 
               <div class="mb-6 flex">
-                <mat-slide-toggle [formControl]="bbSalesforceForm.controls.bb_salesforce_enabled" (click)="toggleBbForm()">{{
-                  t('Enable Salesforce Integration (Portfolio of Properties)')
-                }}</mat-slide-toggle>
+                <mat-slide-toggle
+                  [formControl]="bbSalesforceForm.controls.bb_salesforce_enabled"
+                  (change)="setBbFormEnabled($event.checked)"
+                  >{{ t('Enable Salesforce Integration (Portfolio of Properties)') }}</mat-slide-toggle
+                >
               </div>
 
               @if (bbSalesforceForm.controls.bb_salesforce_enabled.value) {
@@ -454,7 +456,10 @@
                         <button (click)="bbLogout()" type="button" mat-stroked-button>{{ t('Logout') }}</button>
                       } @else {
                         <seed-alert type="error" appearance="soft">{{ t('Not connected to Salesforce') }}</seed-alert>
-                        <button (click)="bbLogin()" type="button" mat-stroked-button>{{ t('Login') }}</button>
+                        <!-- Logging in leaves the page with the saved settings, so an unsaved integration can't log in yet -->
+                        <button [disabled]="!organization.bb_salesforce_enabled" (click)="bbLogin()" type="button" mat-stroked-button>
+                          {{ t('Login') }}
+                        </button>
                       }
                     </div>
                   </div>

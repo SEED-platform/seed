@@ -38,7 +38,7 @@
 
     <!-- Meter Readings -->
     <seed-card [title]="t('Readings')">
-      <div class="-mt-2" seedCardActions>
+      <div seedCardActions>
         <mat-form-field class="seed-mat-dense w-40" subscriptSizing="dynamic">
           <mat-select [aria-label]="t('Interval')" [value]="interval" (selectionChange)="changeInterval($event.value)">
             @for (i of intervals; track i) {

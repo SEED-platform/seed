@@ -13,14 +13,14 @@
         <mat-progress-spinner [diameter]="32" mode="indeterminate"></mat-progress-spinner>
       </div>
     } @else if (loadError) {
-      <seed-alert class="mx-auto w-full max-w-(--breakpoint-xl)" [showIcon]="true" type="error" appearance="outline">
+      <seed-alert class="mx-auto w-full max-w-(--breakpoint-xl)" [showIcon]="true" type="error">
         {{ t('Failed to load Public Data Sharing settings. Please try refreshing the page.') }}
       </seed-alert>
     } @else if (organization) {
       <!-- Centered at the same width as the other settings pages' cards -->
       <div class="mx-auto flex w-full max-w-(--breakpoint-xl) flex-col gap-6">
         @if (!canManage) {
-          <seed-alert [showIcon]="true" type="warning" appearance="outline">
+          <seed-alert [showIcon]="true" type="warning">
             @if (!organization.is_parent) {
               {{ t('Sharing settings are not available for sub-organizations.') }}
             } @else {
@@ -139,7 +139,7 @@
                   field that isn't listed yet sharable (e.g. one that doesn't have data yet), use
                   "Add a field" at the bottom to append it as a new row first.
                 -->
-                <seed-alert [showIcon]="true" type="info" appearance="outline">
+                <seed-alert [showIcon]="true" type="info">
                   {{ t('PUBLIC_SHARE_FIELDS_HELP') }}
                 </seed-alert>
 

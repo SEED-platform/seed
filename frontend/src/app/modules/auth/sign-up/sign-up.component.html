@@ -8,7 +8,7 @@
 
   <!-- Alert -->
   @if (showAlert) {
-    <seed-alert class="mt-8 -mb-4" [@shake]="alert.type === 'error'" [showIcon]="false" [type]="alert.type" appearance="outline">
+    <seed-alert class="mt-8 -mb-4" [@shake]="alert.type === 'error'" [showIcon]="false" [type]="alert.type">
       {{ alert.message }}
     </seed-alert>
   }

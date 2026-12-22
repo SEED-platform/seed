@@ -4,15 +4,7 @@
       <!--  Actions -->
       <div class="m-1 flex flex-row items-center gap-4">
         <mat-label class="w-15 text-sm text-secondary" id="detail-actions-label">{{ t('Actions') }}</mat-label>
-        <button
-          class="flex h-8 w-60 cursor-pointer items-center justify-between rounded-sm border border-gray-500 bg-card px-3 text-sm"
-          [matMenuTriggerFor]="actionMenu"
-          aria-labelledby="detail-actions-label detail-actions-value"
-          type="button"
-        >
-          <span class="text-sm text-secondary" id="detail-actions-value">{{ t('Select Action') }}</span>
-          <mat-icon class="scale-50" svgIcon="fa-solid:chevron-down"></mat-icon>
-        </button>
+        <seed-select-action class="w-60" [menu]="actionMenu" labelId="detail-actions-label"></seed-select-action>
       </div>
 
       <!-- mat-menu only adds the mat-menu-items in its own content to keyboard navigation, so don't wrap them in a component.
@@ -39,35 +31,37 @@
       <!--  Cycles -->
       <div class="m-1 flex flex-row items-center gap-4">
         <mat-label class="w-15 text-sm text-secondary" id="inventory-detail-cycle-label">{{ t('Cycle') }}</mat-label>
-        <mat-select
-          class="h-8 w-60 rounded-sm border border-gray-500 p-3 text-sm"
-          [placeholder]="t('Select Cycle')"
-          [value]="selectedView.id"
-          (selectionChange)="onChangeView($event.value)"
-          aria-labelledby="inventory-detail-cycle-label"
-        >
-          <!-- Tracked by ID, so going to another record replaces the option and the select picks up the new value -->
-          @for (item of views; track item.id) {
-            <mat-option class="h-3! text-sm" [value]="item.id">{{ item.cycle.name }}</mat-option>
-          }
-        </mat-select>
+        <mat-form-field class="seed-mat-dense seed-mat-compact w-60" subscriptSizing="dynamic">
+          <mat-select
+            [placeholder]="t('Select Cycle')"
+            [value]="selectedView.id"
+            (selectionChange)="onChangeView($event.value)"
+            aria-labelledby="inventory-detail-cycle-label"
+          >
+            <!-- Tracked by ID, so going to another record replaces the option and the select picks up the new value -->
+            @for (item of views; track item.id) {
+              <mat-option [value]="item.id">{{ item.cycle.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
       </div>
 
       <!-- Profiles -->
       @if (profiles && profiles.length) {
         <div class="m-1 flex flex-row items-center gap-4">
           <mat-label class="w-15 text-sm text-secondary" id="inventory-detail-profile-label">{{ t('Profile') }}</mat-label>
-          <mat-select
-            class="h-8 w-60 rounded-sm border border-gray-500 p-3 text-sm"
-            [placeholder]="t('(no profiles)')"
-            [value]="currentProfile.id"
-            (selectionChange)="onChangeProfile($event.value)"
-            aria-labelledby="inventory-detail-profile-label"
-          >
-            @for (item of profiles; track item.id) {
-              <mat-option class="h-3! text-sm" [value]="item.id">{{ item.name }}</mat-option>
-            }
-          </mat-select>
+          <mat-form-field class="seed-mat-dense seed-mat-compact w-60" subscriptSizing="dynamic">
+            <mat-select
+              [placeholder]="t('(no profiles)')"
+              [value]="currentProfile.id"
+              (selectionChange)="onChangeProfile($event.value)"
+              aria-labelledby="inventory-detail-profile-label"
+            >
+              @for (item of profiles; track item.id) {
+                <mat-option [value]="item.id">{{ item.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
         </div>
       }
 

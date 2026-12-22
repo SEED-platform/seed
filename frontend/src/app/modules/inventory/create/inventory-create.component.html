@@ -3,7 +3,7 @@
   <div class="flex items-start justify-between gap-4">
     <div class="flex-1">
       @if (formErrors.length) {
-        <seed-alert [showIcon]="false" type="error" appearance="outline">
+        <seed-alert [showIcon]="false" type="error">
           <ul class="list-disc">
             @for (message of formErrors; track $index) {
               <li class="ml-6">{{ message }}</li>

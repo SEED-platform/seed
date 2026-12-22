@@ -768,7 +768,9 @@
     --mat-form-field-container-text-size: 0.75rem;
 
     .mat-mdc-text-field-wrapper {
-      margin-top: 20px;
+      &:not(.mdc-text-field--no-label) {
+        margin-top: 20px;
+      }
 
       .mat-mdc-form-field-flex {
         padding: 0 12px;
