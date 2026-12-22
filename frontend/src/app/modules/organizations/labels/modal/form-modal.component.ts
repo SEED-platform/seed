@@ -6,13 +6,14 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject } from 'rxjs'
 import type { Label } from '@seed/api'
 import { LabelService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
 @Component({
   selector: 'seed-labels-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

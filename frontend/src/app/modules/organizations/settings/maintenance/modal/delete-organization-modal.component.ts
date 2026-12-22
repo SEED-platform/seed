@@ -7,7 +7,7 @@ import { TranslocoService } from '@jsverse/transloco'
 import { last, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Organization } from '@seed/api'
 import { OrganizationService, ProgressService } from '@seed/api'
-import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -15,7 +15,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 @Component({
   selector: 'seed-delete-organization-modal',
   templateUrl: './delete-organization-modal.component.html',
-  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, ReactiveFormsModule, SharedImports],
+  imports: [AlertComponent, MaterialImports, ModalHeaderComponent, ProgressBarComponent, ReactiveFormsModule, SharedImports],
 })
 export class DeleteOrganizationModalComponent implements OnDestroy {
   private _dialogRef = inject(MatDialogRef<DeleteOrganizationModalComponent>)

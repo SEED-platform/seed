@@ -202,4 +202,26 @@ describe('MapComponent', () => {
     expect(checkbox.checked).toBe(true)
     expect(element.classList.contains('opacity-40')).toBe(false)
   })
+
+  it('should close the popup with its labeled icon button without opening the record', () => {
+    component.groupId = 1
+    component.data = []
+    component.popupInfo = { displayValue: 'Building 1', viewId: 7 }
+    const navigate = vi.spyOn(component, 'navigateToDetail').mockImplementation(() => undefined)
+    fixture.detectChanges()
+
+    const closeButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('#popup-element button')
+    expect(closeButton).toBeTruthy()
+    if (!closeButton) throw new Error('Expected the popup close button')
+    expect(closeButton.type).toBe('button')
+    expect(closeButton.getAttribute('aria-label')).toBe('Close')
+    expect(closeButton.querySelector('mat-icon')?.getAttribute('svgIcon')).toBe('heroicons-outline:x-mark')
+
+    closeButton.click()
+    fixture.detectChanges()
+
+    expect(component.popupInfo).toBeNull()
+    expect(navigate).not.toHaveBeenCalled()
+    expect((fixture.nativeElement as HTMLElement).querySelector('#popup-element button')).toBeNull()
+  })
 })

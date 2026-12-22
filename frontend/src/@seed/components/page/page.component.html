@@ -1,10 +1,10 @@
-<div class="flex min-w-0 flex-auto flex-col" *transloco="let t">
+<div class="flex min-w-0 flex-auto flex-col has-[seed-page-table-container_.table-scroll]:min-h-0" *transloco="let t">
   <div
     class="flex flex-none flex-col border-b bg-card px-6 sm:flex-row sm:items-center sm:justify-between sm:px-10 dark:bg-transparent"
     [ngClass]="headerPaddingClass"
     [style.padding-bottom]="tabsPaddingBottom"
   >
-    <div class="min-w-0 flex-1 sm:self-start">
+    <div class="min-w-0 flex-1 sm:min-h-9 sm:self-start">
       <div class="flex items-center" [class]="sideNavToggleClass">
         @if (config.sideNavToggle) {
           <button [attr.aria-label]="t('Toggle navigation')" (click)="toggleDrawer()" mat-icon-button>
@@ -43,24 +43,24 @@
             }
             {{ t(config.title) }}
             @if (config.subTitle) {
-              <span class="ml-2 text-2xl font-normal text-secondary">({{ config.subTitle }})</span>
+              <span class="ml-2 text-2xl leading-none font-normal text-secondary">({{ config.subTitle }})</span>
             }
           </h2>
           @if (config.switchLink && otherInventoryType) {
-            <button class="ml-4 self-center capitalize" (click)="toggleInventoryType(otherInventoryType)" mat-button>
+            <button class="-my-1 ml-4 self-center capitalize" (click)="toggleInventoryType(otherInventoryType)" mat-button>
               <mat-icon class="icon-size-4" svgIcon="heroicons-outline:arrows-right-left"></mat-icon>
-              <span class="ml-2">{{ t('Switch to {{type}}', { type: t(otherInventoryType) }) }}</span>
+              <span>{{ t('Switch to {{type}}', { type: t(otherInventoryType) }) }}</span>
             </button>
           }
         </div>
       </div>
     </div>
     <!-- Actions -->
-    <div class="flex justify-end" [ngClass]="actionsClass">
+    <div class="flex items-center justify-end" [ngClass]="actionsClass">
       <!-- Page-specific header controls, e.g. a Properties | Tax Lots toggle -->
       <ng-content select="[seedPageHeaderControls]"></ng-content>
       @if (config.action2) {
-        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4">
+        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4 sm:h-9">
           @if (config.action2Icon && !config.action2Text) {
             <button
               [class]="config.action2Classes"
@@ -77,14 +77,14 @@
                 <mat-icon class="icon-size-4" [svgIcon]="config.action2Icon"></mat-icon>
               }
               @if (config.action2Text) {
-                <span [class.ml-2]="config.action2Icon">{{ t(config.action2Text) }}</span>
+                <span>{{ t(config.action2Text) }}</span>
               }
             </button>
           }
         </div>
       }
       @if (config.action) {
-        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4">
+        <div class="mt-6 flex shrink-0 items-center sm:mt-0 sm:ml-4 sm:h-9">
           @if (config.actionIcon && !config.actionText) {
             <button
               [class]="config.actionClasses"
@@ -102,7 +102,7 @@
                 <mat-icon class="icon-size-4" [svgIcon]="config.actionIcon"></mat-icon>
               }
               @if (config.actionText) {
-                <span [class.ml-2]="config.actionIcon">{{ t(config.actionText) }}</span>
+                <span>{{ t(config.actionText) }}</span>
               }
             </button>
           }
@@ -126,7 +126,13 @@
     @if (loading()) {
       <div class="absolute inset-0 animate-pulse bg-gray-300 dark:bg-gray-700"></div>
     }
-    <div class="flex min-h-0 flex-auto flex-col" [class.opacity-0]="loading()" [class.pointer-events-none]="loading()">
+    <div
+      class="seed-page-content flex min-h-0 flex-auto flex-col"
+      [class.gap-6]="padded"
+      [class.opacity-0]="loading()"
+      [class.page-gutter]="padded"
+      [class.pointer-events-none]="loading()"
+    >
       <ng-content></ng-content>
     </div>
   </div>

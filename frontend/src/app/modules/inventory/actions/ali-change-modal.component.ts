@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
-import { combineLatest, Subject, take, takeUntil, tap } from 'rxjs'
+import { catchError, combineLatest, of, Subject, take, takeUntil, tap } from 'rxjs'
 import type { AccessLevelInstancesByDepth, AccessLevelsByDepth } from '@seed/api'
 import { InventoryService, OrganizationService } from '@seed/api'
 import { ModalHeaderComponent } from '@seed/components'
@@ -24,6 +24,8 @@ export class AliChangeModalComponent implements OnInit, OnDestroy {
   accessLevelNames: AccessLevelInstancesByDepth['accessLevelNames']
   accessLevelInstancesByDepth: AccessLevelsByDepth = {}
   accessLevelInstances: AccessLevelsByDepth[keyof AccessLevelsByDepth] = []
+  // The distinct instances the selected properties are currently in
+  currentAliIds: number[] = []
 
   data = inject(MAT_DIALOG_DATA) as {
     orgId: number;
@@ -35,32 +37,53 @@ export class AliChangeModalComponent implements OnInit, OnDestroy {
     access_level_instance: new FormControl<number | null>(null, Validators.required),
   })
 
+  // Moving every property to the instance they are all already in would do nothing
+  get isUnchanged(): boolean {
+    return this.currentAliIds.length === 1 && this.currentAliIds[0] === this.form.value.access_level_instance
+  }
+
   ngOnInit(): void {
-    this.getTree()
     this.watchAccessLevel()
+    this.getTree()
   }
 
   getTree() {
-    combineLatest([this._organizationService.accessLevelTree$, this._organizationService.accessLevelInstancesByDepth$])
+    const { orgId, viewIds } = this.data
+    // Without the current instances the dialog still works, just with nothing selected
+    const currentAliIds$ = this._organizationService.filterAccessLevelsByViews(orgId, 'properties', viewIds).pipe(catchError(() => of([])))
+    combineLatest([this._organizationService.accessLevelTree$, this._organizationService.accessLevelInstancesByDepth$, currentAliIds$])
       .pipe(
-        tap(([tree, accessLevelsByDepth]) => {
+        tap(([tree, accessLevelsByDepth, currentAliIds]) => {
           this.accessLevelNames = tree.accessLevelNames
           this.accessLevelInstancesByDepth = accessLevelsByDepth
+          this.currentAliIds = currentAliIds
           this.getPossibleAccessLevelInstances(this.form.get('access_level')?.value)
+          if (this.form.pristine) this.selectCurrentInstance()
         }),
         takeUntil(this._unsubscribeAll$),
       )
       .subscribe()
   }
 
+  // Preselect the instance the properties are in when they share one
+  selectCurrentInstance() {
+    if (this.currentAliIds.length !== 1) return
+    const [aliId] = this.currentAliIds
+    const depth = this.accessLevelNames.findIndex((_, d) => this.accessLevelInstancesByDepth[d]?.some(({ id }) => id === aliId))
+    if (depth === -1) return
+    this.form.controls.access_level.setValue(this.accessLevelNames[depth])
+    this.form.controls.access_level_instance.setValue(aliId)
+  }
+
   watchAccessLevel() {
-    // update access level instances if the access level changes
+    // update access level instances if the access level changes, and clear an instance from another level
     this.form
       .get('access_level')
       .valueChanges.pipe(
         takeUntil(this._unsubscribeAll$),
         tap((accessLevel) => {
           this.getPossibleAccessLevelInstances(accessLevel)
+          this.form.controls.access_level_instance.setValue(null)
         }),
       )
       .subscribe()

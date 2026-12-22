@@ -9,7 +9,7 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset } from '@seed/api'
 import { CycleService, DatasetService, UserService } from '@seed/api'
-import { AlertComponent, DeleteModalComponent, PageComponent } from '@seed/components'
+import { AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { escapeHtml, naturalSort } from '@seed/utils'
@@ -22,7 +22,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   templateUrl: './datasets.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
+  imports: [AgGridAngular, AlertComponent, CardComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class DatasetsComponent implements OnDestroy, OnInit {
   private _configService = inject(ConfigService)
@@ -189,12 +189,12 @@ export class DatasetsComponent implements OnDestroy, OnInit {
 
     if (action === 'addDataFiles' && this.cycles.length) {
       this._dialog.open(DataUploadModalComponent, {
-        width: '40rem',
+        width: MODAL_WIDTH.md,
         data: { orgId: this.orgId, dataset, cycles: this.cycles },
       })
     } else if (action === 'addMeterData' && this.cycles.length) {
       this._dialog.open(MeterDataUploadModalComponent, {
-        width: '60rem',
+        width: MODAL_WIDTH.xl,
         data: { orgId: this.orgId, datasetId: dataset.id, cycleId: this.cycles[0].id, file: null },
       })
     } else if (action === 'rename') {
@@ -209,14 +209,14 @@ export class DatasetsComponent implements OnDestroy, OnInit {
   editDataset(dataset: Dataset) {
     const existingNames = this.existingNames.filter((n) => n !== dataset.name)
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, dataset, existingNames },
     })
   }
 
   deleteDataset(dataset: Dataset) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Dataset'), instance: dataset.name },
     })
 
@@ -231,7 +231,7 @@ export class DatasetsComponent implements OnDestroy, OnInit {
 
   createDataset = () => {
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, dataset: null, existingNames: this.existingNames },
     })
   }

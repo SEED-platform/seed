@@ -1,106 +1,91 @@
-<div class="relative flex h-full w-full flex-col" *transloco="let t">
-  <div class="flex flex-auto flex-col p-6">
-    <div class="mb-4 text-xl font-medium">{{ t('Configure Meter Details') }}</div>
+<ng-container *transloco="let t">
+  <seed-modal-header [close]="dismiss" [title]="t('Configure Meter Details')" titleIcon="fa-solid:bolt"></seed-modal-header>
 
-    <div class="flex flex-col gap-4">
-      <!-- Property (read-only) -->
-      @if (meter.property_display_field) {
-        <mat-form-field class="w-full">
-          <mat-label>{{ t('Property') }}</mat-label>
-          <input [value]="meter.property_display_field" matInput disabled />
-        </mat-form-field>
-      }
+  <mat-dialog-content class="flex flex-col gap-6">
+    @if (submitted || (loading && connection === 'service')) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
 
-      <!-- Alias -->
-      <mat-form-field class="w-full">
-        <mat-label>{{ t('Alias') }}</mat-label>
-        <input [(ngModel)]="alias" matInput autocomplete="off" />
+    <!-- Property (read-only) -->
+    @if (meter.property_display_field) {
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Property') }}</mat-label>
+        <input [value]="meter.property_display_field" matInput disabled />
       </mat-form-field>
+    }
 
-      <mat-divider></mat-divider>
+    <!-- Alias -->
+    <mat-form-field class="w-full" subscriptSizing="dynamic">
+      <mat-label>{{ t('Alias') }}</mat-label>
+      <input [(ngModel)]="alias" matInput autocomplete="off" />
+    </mat-form-field>
 
-      <!-- Flow Direction -->
-      <mat-form-field class="w-full">
-        <mat-label>{{ t('Flow Direction') }}</mat-label>
-        <mat-select [(ngModel)]="direction">
-          <mat-option value="imported">{{ t('Imported') }}</mat-option>
-          <mat-option value="exported">{{ t('Exported') }}</mat-option>
+    <!-- Flow Direction -->
+    <mat-form-field class="w-full" subscriptSizing="dynamic">
+      <mat-label>{{ t('Flow Direction') }}</mat-label>
+      <mat-select [(ngModel)]="direction">
+        <mat-option value="imported">{{ t('Imported') }}</mat-option>
+        <mat-option value="exported">{{ t('Exported') }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <!-- Connection -->
+    <mat-form-field class="w-full" subscriptSizing="dynamic">
+      <mat-label>{{ t('Connection') }}</mat-label>
+      <mat-select [(ngModel)]="connection" (ngModelChange)="onConnectionChanged()">
+        <mat-option value="outside">{{ t('Connected to Outside') }}</mat-option>
+        <mat-option value="service">{{ t('Connected to a Service') }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    @if (!loading && connection === 'service') {
+      <!-- Meter Usage -->
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>
+          {{ t('Meter Usage') }}
+          <mat-icon class="ml-1 text-sm" [matTooltip]="t('Is the meter using a service, or offering a service?')" matTooltipPosition="right"
+            >info</mat-icon
+          >
+        </mat-label>
+        <mat-select [(ngModel)]="use" [disabled]="isPropertyMeter" (ngModelChange)="onUseSelected()">
+          @for (option of useOptions; track option.value) {
+            <mat-option [value]="option.value">{{ t(option.display) }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
 
-      <!-- Connection -->
-      <mat-form-field class="w-full">
-        <mat-label>{{ t('Connection') }}</mat-label>
-        <mat-select [(ngModel)]="connection" (ngModelChange)="onConnectionChanged()">
-          <mat-option value="outside">{{ t('Connected to Outside') }}</mat-option>
-          <mat-option value="service">{{ t('Connected to a Service') }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-
-      @if (!loading && connection === 'service') {
-        <!-- Meter Usage -->
-        <mat-form-field class="w-full">
-          <mat-label>
-            {{ t('Meter Usage') }}
-            <mat-icon
-              class="ml-1 text-sm"
-              [matTooltip]="t('Is the meter using a service, or offering a service?')"
-              matTooltipPosition="right"
-              >info</mat-icon
-            >
-          </mat-label>
-          <mat-select [(ngModel)]="use" [disabled]="isPropertyMeter" (ngModelChange)="onUseSelected()">
-            @for (option of useOptions; track option.value) {
-              <mat-option [value]="option.value">{{ t(option.display) }}</mat-option>
+      <!-- System -->
+      @if (use) {
+        <mat-form-field class="w-full" subscriptSizing="dynamic">
+          <mat-label>{{ t('System') }}</mat-label>
+          <mat-select [(ngModel)]="selectedSystemId" [disabled]="use === 'offering'" (ngModelChange)="onSystemSelected()">
+            @for (system of systemOptions; track system.id) {
+              <mat-option [value]="system.id">{{ system.name }}</mat-option>
             }
           </mat-select>
         </mat-form-field>
-
-        <!-- System -->
-        @if (use) {
-          <mat-form-field class="w-full">
-            <mat-label>{{ t('System') }}</mat-label>
-            <mat-select [(ngModel)]="selectedSystemId" [disabled]="use === 'offering'" (ngModelChange)="onSystemSelected()">
-              @for (system of systemOptions; track system.id) {
-                <mat-option [value]="system.id">{{ system.name }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        }
-
-        <!-- Service -->
-        @if (selectedSystemId !== null) {
-          <mat-form-field class="w-full">
-            <mat-label>{{ t('Service') }}</mat-label>
-            <mat-select [(ngModel)]="selectedServiceId">
-              @for (service of serviceOptions; track service.id) {
-                <mat-option [value]="service.id">{{ service.name }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        }
       }
 
-      @if (loading && connection === 'service') {
-        <div class="flex items-center justify-center py-4">
-          <mat-progress-spinner [diameter]="32" mode="indeterminate"></mat-progress-spinner>
-        </div>
+      <!-- Service -->
+      @if (selectedSystemId !== null) {
+        <mat-form-field class="w-full" subscriptSizing="dynamic">
+          <mat-label>{{ t('Service') }}</mat-label>
+          <mat-select [(ngModel)]="selectedServiceId">
+            @for (service of serviceOptions; track service.id) {
+              <mat-option [value]="service.id">{{ service.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
       }
-    </div>
+    }
 
     @if (error) {
-      <div class="mt-4 rounded-sm bg-red-50 p-3 text-center text-red-700">{{ error }}</div>
+      <seed-alert type="error" appearance="soft">{{ error }}</seed-alert>
     }
-  </div>
+  </mat-dialog-content>
 
-  <div class="flex items-center justify-end gap-2 bg-gray-50 px-6 py-4 dark:bg-black/10">
-    <button [matDialogClose]="false" [disabled]="submitted" mat-stroked-button>{{ t('Cancel') }}</button>
-    <button [disabled]="submitted || !formValid" (click)="save()" mat-flat-button color="primary">
-      @if (!submitted) {
-        {{ t('Confirm') }}
-      } @else {
-        <mat-progress-spinner [diameter]="24" mode="indeterminate"></mat-progress-spinner>
-      }
-    </button>
-  </div>
-</div>
+  <mat-dialog-actions>
+    <button [matDialogClose]="false" [disabled]="submitted" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="submitted || !formValid" (click)="save()" mat-flat-button color="primary" type="button">{{ t('Confirm') }}</button>
+  </mat-dialog-actions>
+</ng-container>

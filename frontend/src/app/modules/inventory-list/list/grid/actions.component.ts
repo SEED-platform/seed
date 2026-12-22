@@ -2,13 +2,12 @@ import type { OnChanges, OnDestroy, OnInit, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, DOCUMENT, EventEmitter, inject, Input, Output, ViewChild } from '@angular/core'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
-import { MatMenuTrigger } from '@angular/material/menu'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { GridApi } from 'ag-grid-community'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Organization } from '@seed/api'
 import { AuditTemplateService, ConfigService, InventoryService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, SelectActionComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { ModalComponent } from 'app/modules/column-list-profile/modal/modal.component'
@@ -40,7 +39,7 @@ import {
   selector: 'seed-inventory-grid-actions',
   templateUrl: './actions.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, TranslocoDirective],
+  imports: [MaterialImports, SelectActionComponent, TranslocoDirective],
 })
 export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   @Input() cycleId: number
@@ -58,7 +57,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   @Output() refreshInventory = new EventEmitter<number | null>()
   @Output() selectedAll = new EventEmitter<void>()
   @Output() toggleAccessLevels = new EventEmitter<void>()
-  @ViewChild(MatMenuTrigger) private _menuTrigger: MatMenuTrigger
+  @ViewChild(SelectActionComponent) private _selectAction: SelectActionComponent
   private _auditTemplateService = inject(AuditTemplateService)
   private _configService = inject(ConfigService)
   private _document = inject(DOCUMENT)
@@ -113,7 +112,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openAuditTemplateExportModal() {
     const dialogRef = this._dialog.open(AuditTemplateExportModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewIds: this.selectedViewIds },
     })
     this.afterClosed(dialogRef)
@@ -121,7 +120,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openAuditTemplateImportModal() {
     const dialogRef = this._dialog.open(AuditTemplateImportModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       disableClose: true,
       data: { orgId: this.orgId, viewIds: this.selectedViewIds, org: this.organization, cycles: this.cycles },
     })
@@ -153,12 +152,10 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   deleteStates = () => {
     const count = this.selectedViewIds.length
-    const model
-      = this.type === 'taxlots'
-        ? this._transloco.translate('{{count}} Tax Lot States', { count })
-        : this._transloco.translate('{{count}} Property States', { count })
+    const [one, many] = this.type === 'taxlots' ? ['{{count}} Tax Lot', '{{count}} Tax Lots'] : ['{{count}} Property', '{{count}} Properties']
+    const model = this._transloco.translate(count === 1 ? one : many, { count })
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model, instance: '' },
     })
 
@@ -184,7 +181,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openExportModal() {
     const dialogRef = this._dialog.open(ExportModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { ...this.baseData(), profileId: this.profile?.id || null },
     })
     this.afterClosed(dialogRef)
@@ -192,7 +189,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openMergeModal() {
     const dialogRef = this._dialog.open(MergeModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { ...this.baseData(), cycleId: this.cycleId, profileId: this.profile?.id || null },
     })
     this.afterClosed(dialogRef)
@@ -200,7 +197,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openCopyToCycleModal() {
     const dialogRef = this._dialog.open(CopyToCycleModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { ...this.baseData(), cycles: this.cycles, profiles: this.profiles, currentCycleId: this.cycleId },
     })
     this.afterClosed(dialogRef)
@@ -208,7 +205,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openShowPopulatedColumnsModal() {
     const dialogRef = this._dialog.open(ModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         columns: [],
         cycleId: this.cycleId,
@@ -227,7 +224,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openAliChangeModal() {
     const dialogRef = this._dialog.open(AliChangeModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -235,7 +232,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openAnalysisRunModal() {
     const dialogRef = this._dialog.open(AnalysisRunModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -243,7 +240,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openDataQualityCheck() {
     const dialogRef = this._dialog.open(DQCStartModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       disableClose: true,
       data: this.baseData(),
     })
@@ -252,7 +249,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openDerivedDataUpdateModal() {
     const dialogRef = this._dialog.open(UpdateDerivedDataComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -260,7 +257,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openGroupsModal() {
     const dialogRef = this._dialog.open(GroupsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -268,7 +265,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openLabelsModal() {
     const dialogRef = this._dialog.open(LabelsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -276,7 +273,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openRefreshMetadataModal() {
     const dialogRef = this._dialog.open(RefreshMetadataModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -286,7 +283,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
     if (!this.canEmailSelection) return
 
     const dialogRef = this._dialog.open(EmailModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         orgId: this.orgId,
         stateIds: this.selectedStateIds,
@@ -298,7 +295,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openFempExportModal() {
     const dialogRef = this._dialog.open(FempExportModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -306,7 +303,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openGeocodeModal() {
     const dialogRef = this._dialog.open(GeocodeModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -314,7 +311,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openUbidModal() {
     const dialogRef = this._dialog.open(UbidModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -322,7 +319,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openUbidCompareModal() {
     const dialogRef = this._dialog.open(UbidCompareComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -330,7 +327,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
 
   openUbidDecodeModal() {
     const dialogRef = this._dialog.open(UbidDecodeComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: this.baseData(),
     })
     this.afterClosed(dialogRef)
@@ -359,7 +356,7 @@ export class ActionsComponent implements OnDestroy, OnChanges, OnInit {
   // The menu item that opened a dialog is gone once the dialog closes, so send focus back to the menu's trigger
   private _restoreFocus() {
     if (this._document.activeElement === this._document.body) {
-      this._menuTrigger.focus()
+      this._selectAction.focus()
     }
   }
 }

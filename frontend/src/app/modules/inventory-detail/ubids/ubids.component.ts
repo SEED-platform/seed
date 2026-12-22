@@ -10,10 +10,10 @@ import type { Observable } from 'rxjs'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Ubid } from '@seed/api'
 import { InventoryService, OrganizationService, UbidService, UserService } from '@seed/api'
-import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { MapComponent } from '../detail'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -141,7 +141,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
 
   setRowData() {
     this.rowData = this.ubids
-    this.gridHeight = this.rowData.length * 42 + 50
+    this.gridHeight = agGridHeight(this.rowData.length)
   }
 
   onGridReady(agGrid: GridReadyEvent) {
@@ -169,7 +169,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
 
   createUbid = () => {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         orgId: this.orgId,
         viewId: this.viewId,
@@ -191,7 +191,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
 
   editUbid(ubid: Ubid) {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         orgId: this.orgId,
         viewId: this.viewId,
@@ -213,7 +213,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
 
   deleteUbid(ubid: Ubid) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: 'UBID', instance: ubid.ubid },
     })
 

@@ -1,11 +1,10 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t('GEOCODE_INVENTORY_BASE_TITLE')" titleIcon="fa-solid:map"> </seed-modal-header>
+  <seed-modal-header [close]="close.bind(this)" [title]="t('GEOCODE_INVENTORY_BASE_TITLE')" titleIcon="fa-solid:map"></seed-modal-header>
 
-  <!-- CONTENT -->
-  <div>
+  <mat-dialog-content class="flex flex-col gap-4">
     @if (geocodeState === 'verify') {
       @if (!hasGeoColumns) {
-        <seed-alert class="my-2" type="error" appearance="outline">
+        <seed-alert type="error" appearance="soft">
           <div class="flex flex-col gap-4">
             <span>{{ t('GEOCODING_COL_COUNT_REQUIREMENT') }}</span>
             <span>{{ t('SUGGEST_UPDATE_GEOCODE_COLS') }}</span>
@@ -14,7 +13,7 @@
       }
 
       @if (!hasApiKey) {
-        <seed-alert class="my-2" type="error" appearance="outline">
+        <seed-alert type="error" appearance="soft">
           <div class="flex flex-col gap-4">
             <span>{{ t('NO_MAPQUEST_API_KEY_FOR_ORG') }}</span>
             <span>{{ t('DIRECTIONS_FOR_UPDATING_MQ_API_KEY') }}</span>
@@ -23,31 +22,29 @@
       }
 
       @if (!geocodingEnabled) {
-        <seed-alert class="my-2" type="error" appearance="outline">
+        <seed-alert type="error" appearance="soft">
           {{ t('Geocoding has been disabled for this organization.') }}
         </seed-alert>
       }
 
       @if (pSummary?.not_geocoded || tSummary?.not_geocoded) {
-        <seed-alert class="my-2" type="info" appearance="border" showIcon="false">
+        <seed-alert type="info" appearance="soft" showIcon="false">
           <span>{{ t('NOT_GEOCODED_PREVIOUSLY') }}</span>
-          @if (pSummary?.not_geocoded) {
-            <li>{{ t('{{count}} properties', { count: pSummary?.not_geocoded }) }}</li>
-          }
-          @if (tSummary?.not_geocoded) {
-            <li>{{ t('{{count}} tax lots', { count: tSummary?.not_geocoded }) }}</li>
-          }
+          <ul class="ml-8 list-disc">
+            @if (pSummary?.not_geocoded; as count) {
+              <li>{{ count === 1 ? t('{{count}} property', { count }) : t('{{count}} properties', { count }) }}</li>
+            }
+            @if (tSummary?.not_geocoded; as count) {
+              <li>{{ count === 1 ? t('{{count}} tax lot', { count }) : t('{{count}} tax lots', { count }) }}</li>
+            }
+          </ul>
         </seed-alert>
       }
     }
 
-    <!-- @if (suggestVerify) {
-      <div translate>{{ t('SUGGEST_TO_VERIFY') }}</div>
-    } -->
-
     <!--  General messages -->
     @if (pMessages || tMessages) {
-      <seed-alert class="my-2" [type]="typeMap[geocodeState]" appearance="border" showIcon="false">
+      <seed-alert [type]="typeMap[geocodeState]" appearance="soft" showIcon="false">
         @if (geocodeState === 'verify') {
           <div class="flex flex-col gap-4">
             <span>{{ t('GEOCODE_ATTEMPTED_PREVIOUSLY') }}</span>
@@ -61,51 +58,55 @@
         <!-- PROPERTIES -->
         @if (pMessages) {
           <div class="mt-4">{{ t('Properties') }}</div>
-        }
-        @if (pSummary?.high_confidence) {
-          <li>{{ pSummary?.high_confidence }} {{ t('GEOCODED_WITH_HIGH_CONFIDENCE') }}</li>
-        }
-        @if (pSummary?.low_confidence) {
-          <li>{{ pSummary?.low_confidence }} {{ t('GEOCODED_WITH_LOW_CONFIDENCE') }}</li>
-        }
-        @if (pSummary?.manual) {
-          <li>
-            {{ pSummary?.manual }} {{ t('GEOCODED_MANUALLY') }}
-            @if (geocodeState === 'verify') {
-              - <b>{{ t('ITEMS_WILL_NOT_CHANGE') }}</b>
+          <ul class="ml-8 list-disc">
+            @if (pSummary?.high_confidence) {
+              <li>{{ pSummary?.high_confidence }} {{ t('GEOCODED_WITH_HIGH_CONFIDENCE') }}</li>
             }
-          </li>
-        }
-        @if (pSummary?.missing_address_components) {
-          <li>{{ pSummary?.missing_address_components }} {{ t('GEOCODE_UNSUCCESSFUL_MISSING_FIELDS') }}</li>
+            @if (pSummary?.low_confidence) {
+              <li>{{ pSummary?.low_confidence }} {{ t('GEOCODED_WITH_LOW_CONFIDENCE') }}</li>
+            }
+            @if (pSummary?.manual) {
+              <li>
+                {{ pSummary?.manual }} {{ t('GEOCODED_MANUALLY') }}
+                @if (geocodeState === 'verify') {
+                  - <b>{{ t('ITEMS_WILL_NOT_CHANGE') }}</b>
+                }
+              </li>
+            }
+            @if (pSummary?.missing_address_components) {
+              <li>{{ pSummary?.missing_address_components }} {{ t('GEOCODE_UNSUCCESSFUL_MISSING_FIELDS') }}</li>
+            }
+          </ul>
         }
 
         <!-- TAX LOTS -->
         @if (tMessages) {
           <div class="mt-4">{{ t('Tax Lots') }}</div>
-        }
-        @if (tSummary?.high_confidence) {
-          <li>{{ tSummary?.high_confidence }} {{ t('GEOCODED_WITH_HIGH_CONFIDENCE') }}</li>
-        }
-        @if (tSummary?.low_confidence) {
-          <li>{{ tSummary?.low_confidence }} {{ t('GEOCODED_WITH_LOW_CONFIDENCE') }}</li>
-        }
-        @if (tSummary?.manual) {
-          <li>
-            {{ tSummary?.manual }} {{ t('GEOCODED_MANUALLY') }}
-            @if (geocodeState === 'verify') {
-              - <b>{{ t('ITEMS_WILL_NOT_CHANGE') }}</b>
+          <ul class="ml-8 list-disc">
+            @if (tSummary?.high_confidence) {
+              <li>{{ tSummary?.high_confidence }} {{ t('GEOCODED_WITH_HIGH_CONFIDENCE') }}</li>
             }
-          </li>
-        }
-        @if (tSummary?.missing_address_components) {
-          <li>{{ tSummary?.missing_address_components }} {{ t('GEOCODE_UNSUCCESSFUL_MISSING_FIELDS') }}</li>
+            @if (tSummary?.low_confidence) {
+              <li>{{ tSummary?.low_confidence }} {{ t('GEOCODED_WITH_LOW_CONFIDENCE') }}</li>
+            }
+            @if (tSummary?.manual) {
+              <li>
+                {{ tSummary?.manual }} {{ t('GEOCODED_MANUALLY') }}
+                @if (geocodeState === 'verify') {
+                  - <b>{{ t('ITEMS_WILL_NOT_CHANGE') }}</b>
+                }
+              </li>
+            }
+            @if (tSummary?.missing_address_components) {
+              <li>{{ tSummary?.missing_address_components }} {{ t('GEOCODE_UNSUCCESSFUL_MISSING_FIELDS') }}</li>
+            }
+          </ul>
         }
       </seed-alert>
     }
 
     @if (geocodeState === 'fail') {
-      <seed-alert class="my-2" type="error" appearance="outline">
+      <seed-alert type="error" appearance="soft">
         {{ errorMessage }}
       </seed-alert>
     }
@@ -113,13 +114,16 @@
     @if (geocodeState === 'geocoding') {
       <seed-progress-bar [title]="t('Geocoding...')"></seed-progress-bar>
     }
-  </div>
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    @if (geocodeState === 'verify') {
-      <button [disabled]="!valid" (click)="geocodeBuildings()" mat-raised-button color="primary">{{ t('Geocode') }}</button>
-    } @else if (['result', 'fail'].includes(geocodeState)) {
-      <button (click)="close(geocodeState === 'result')" mat-raised-button color="primary">{{ t('Close') }}</button>
-    }
-  </div>
+  @if (geocodeState === 'verify') {
+    <mat-dialog-actions>
+      <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+      <button [disabled]="!valid" (click)="geocodeBuildings()" mat-flat-button color="primary" type="button">{{ t('Geocode') }}</button>
+    </mat-dialog-actions>
+  } @else if (['result', 'fail'].includes(geocodeState)) {
+    <mat-dialog-actions>
+      <button (click)="close(geocodeState === 'result')" mat-stroked-button type="button">{{ t('Close') }}</button>
+    </mat-dialog-actions>
+  }
 </ng-container>

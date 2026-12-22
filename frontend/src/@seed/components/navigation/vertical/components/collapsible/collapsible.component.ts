@@ -46,6 +46,7 @@ export class VerticalNavigationCollapsibleItemComponent implements OnInit, OnDes
 
   isCollapsed = true
   isExpanded = false
+  hasActivePage = false
   private _verticalNavigationComponent: VerticalNavigationComponent
   private readonly _unsubscribeAll$ = new Subject<void>()
 
@@ -56,6 +57,8 @@ export class VerticalNavigationCollapsibleItemComponent implements OnInit, OnDes
     return {
       'seed-vertical-navigation-item-collapsed': this.isCollapsed,
       'seed-vertical-navigation-item-expanded': this.isExpanded,
+      // Holds the current page, which is what highlights the group (its icon in the icon-only navigation), not being open
+      'seed-vertical-navigation-item-active-group': this.hasActivePage,
     }
   }
 
@@ -64,11 +67,12 @@ export class VerticalNavigationCollapsibleItemComponent implements OnInit, OnDes
     this._verticalNavigationComponent = this._navigationService.getComponent(this.name())
 
     // If the item has a children that has a matching url with the current url, expand...
-    if (this._hasActiveChild(this.item(), this._router.url)) {
+    this.hasActivePage = this._hasActiveChild(this.item(), this._router.url)
+    if (this.hasActivePage) {
       this.expand()
     } else {
       // If the autoCollapse is on, collapse...
-      if (this.autoCollapse) {
+      if (this.autoCollapse()) {
         this.collapse()
       }
     }
@@ -87,7 +91,7 @@ export class VerticalNavigationCollapsibleItemComponent implements OnInit, OnDes
     })
 
     // Listen for the onCollapsibleItemExpanded from the service if the autoCollapse is on
-    if (this.autoCollapse) {
+    if (this.autoCollapse()) {
       this._verticalNavigationComponent.onCollapsibleItemExpanded.pipe(takeUntil(this._unsubscribeAll$)).subscribe((expandedItem) => {
         // Check if the expanded item is null
         if (expandedItem === null) {
@@ -122,15 +126,24 @@ export class VerticalNavigationCollapsibleItemComponent implements OnInit, OnDes
       )
       .subscribe((event: NavigationEnd) => {
         // If the item has a children that has a matching url with the current url, expand...
-        if (this._hasActiveChild(this.item(), event.urlAfterRedirects)) {
+        this.hasActivePage = this._hasActiveChild(this.item(), event.urlAfterRedirects)
+        this._changeDetectorRef.markForCheck()
+        if (this.hasActivePage) {
           this.expand()
         } else {
           // If the autoCollapse is on, collapse...
-          if (this.autoCollapse) {
+          if (this.autoCollapse()) {
             this.collapse()
           }
         }
       })
+
+    // Close again if opened by hand without holding the current page (see onCollapseInactiveGroups)
+    this._verticalNavigationComponent.onCollapseInactiveGroups.pipe(takeUntil(this._unsubscribeAll$)).subscribe(() => {
+      if (!this.hasActivePage) {
+        this.collapse()
+      }
+    })
 
     // Subscribe to onRefreshed on the navigation component
     this._verticalNavigationComponent.onRefreshed.pipe(takeUntil(this._unsubscribeAll$)).subscribe(() => {
@@ -228,8 +241,12 @@ export class VerticalNavigationCollapsibleItemComponent implements OnInit, OnDes
         }
       }
 
-      // Check if the child has a link and is active
-      if (child.link && untracked(isActive(child.link, this._router, child.exactMatch ? exactMatchOptions : subsetMatchOptions))) {
+      // Check if the child matches the URL the way its item highlights: by its regexMatch, or else by its link
+      if (child.regexMatch) {
+        if (child.regexMatch.test(currentUrl)) {
+          return true
+        }
+      } else if (child.link && untracked(isActive(child.link, this._router, child.exactMatch ? exactMatchOptions : subsetMatchOptions))) {
         return true
       }
     }

@@ -7,7 +7,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { filter, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { DerivedColumn } from '@seed/api'
 import { DerivedColumnService, UserService } from '@seed/api'
-import { DeleteModalComponent, InventoryTabComponent, PageComponent, TableContainerComponent } from '@seed/components'
+import { DeleteModalComponent, InventoryTabComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
@@ -70,8 +70,7 @@ export class DerivedColumnsComponent implements OnDestroy, OnInit {
 
   createDerivedColumn = () => {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
-      maxHeight: '75vh',
+      width: MODAL_WIDTH.md,
       data: {
         derivedColumn: null,
         orgId: this._orgId,
@@ -87,8 +86,7 @@ export class DerivedColumnsComponent implements OnDestroy, OnInit {
 
   editDerivedColumn(derivedColumn: DerivedColumn) {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
-      maxHeight: '50rem',
+      width: MODAL_WIDTH.md,
       data: {
         derivedColumn,
         orgId: this._orgId,
@@ -104,7 +102,7 @@ export class DerivedColumnsComponent implements OnDestroy, OnInit {
 
   deleteDerivedColumn(derivedColumn: DerivedColumn) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Derived Column'), instance: derivedColumn.name },
     })
 

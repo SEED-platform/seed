@@ -1,28 +1,23 @@
 <ng-container *transloco="let t">
-  <div class="mt-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:copy"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">
-      {{ t('Create a copy from: {{profileName}}', { profileName: data.selectedProfileName }) }}
-    </div>
-  </div>
-  <mat-divider class="mb-8"></mat-divider>
+  <seed-modal-header
+    [title]="t('Create a copy from: {{profileName}}', { profileName: data.selectedProfileName })"
+    titleIcon="fa-solid:copy"
+  ></seed-modal-header>
 
-  <form class="flex flex-col gap-4" [formGroup]="form">
-    <mat-form-field>
-      <mat-label>{{ t('Name') }}</mat-label>
-      <input [placeholder]="t('Profile Name')" matInput formControlName="name" />
-      @if (form.controls.name?.hasError('required')) {
-        <mat-error>{{ t('Name is a required field') }}</mat-error>
-      }
-    </mat-form-field>
-  </form>
+  <mat-dialog-content>
+    <form [formGroup]="form">
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Name') }}</mat-label>
+        <input [placeholder]="t('Profile Name')" matInput formControlName="name" />
+        @if (form.controls.name?.hasError('required')) {
+          <mat-error>{{ t('Name is a required field') }}</mat-error>
+        }
+      </mat-form-field>
+    </form>
+  </mat-dialog-content>
 
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Create Profile') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
-    </mat-dialog-actions>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid" (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Create Profile') }}</button>
+  </mat-dialog-actions>
 </ng-container>

@@ -1,20 +1,16 @@
-<div class="relative mr-1 flex flex-col" *transloco="let t">
-  <mat-label class="text-sm text-secondary">{{ t('Filter Group') }}</mat-label>
-  <!-- The bottom padding centers the buttons on the 26px select, which sits at the top of this 32px row -->
-  <div class="flex h-8 items-center gap-1 pb-1.5">
-    <mat-select
-      class="h-6 w-50 self-start rounded-sm border border-gray-500 bg-card p-3 text-sm"
-      [(value)]="selectedFilterGroupId"
-      [aria-label]="t('Filter Group')"
-      [placeholder]="t('None')"
-      (selectionChange)="onFilterGroupChange($event.value)"
-    >
-      <mat-option class="text-sm" [value]="null">{{ t('None') }}</mat-option>
+<div class="relative flex items-end gap-1" *transloco="let t">
+  <mat-form-field class="seed-mat-dense seed-mat-compact w-50" floatLabel="always" subscriptSizing="dynamic">
+    <mat-label>{{ t('Filter Group') }}</mat-label>
+    <mat-select [(value)]="selectedFilterGroupId" [placeholder]="t('None')" (selectionChange)="onFilterGroupChange($event.value)">
+      <mat-option [value]="null">{{ t('None') }}</mat-option>
       @for (fg of filterGroups; track fg.id) {
-        <mat-option class="text-sm" [value]="fg.id">{{ fg.name }}</mat-option>
+        <mat-option [value]="fg.id">{{ fg.name }}</mat-option>
       }
     </mat-select>
+  </mat-form-field>
 
+  <!-- The 32px row centers the controls on the compact field -->
+  <div class="flex h-8 items-center gap-1">
     @if (modified) {
       <span
         class="text-xs text-warn"
@@ -28,65 +24,70 @@
     @if (isAliRoot) {
       <div class="flex items-center gap-2">
         <button
-          class="size-8! min-w-0!"
+          class="seed-icon-button-compact"
           [attr.aria-label]="t('Save Filter Group')"
           [disabled]="!selectedFilterGroup || !modified"
           [matTooltip]="t('Save')"
           (click)="saveFilterGroup()"
           mat-icon-button
         >
-          <mat-icon class="scale-75 text-green-600" svgIcon="fa-solid:floppy-disk" />
+          <mat-icon class="scale-75 fill-green-700 dark:fill-green-500" svgIcon="fa-solid:floppy-disk" />
         </button>
         <button
-          class="size-8! min-w-0!"
+          class="seed-icon-button-compact"
           [attr.aria-label]="t('Rename Filter Group')"
           [disabled]="!selectedFilterGroup"
           [matTooltip]="t('Rename')"
           (click)="renameFilterGroup()"
           mat-icon-button
         >
-          <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil" />
+          <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil" />
         </button>
         <button
-          class="size-8! min-w-0!"
+          class="seed-icon-button-compact"
           [attr.aria-label]="t('Delete Filter Group')"
           [disabled]="!selectedFilterGroup"
           [matTooltip]="t('Delete')"
           (click)="deleteFilterGroup()"
           mat-icon-button
         >
-          <mat-icon class="scale-75 text-red-500" svgIcon="fa-solid:trash" />
+          <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" />
         </button>
         <button
-          class="size-8! min-w-0!"
+          class="seed-icon-button-compact"
           [attr.aria-label]="t('New Filter Group')"
           [matTooltip]="t('New Filter Group')"
           (click)="newFilterGroup()"
           mat-icon-button
         >
-          <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus" />
+          <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:plus" />
         </button>
       </div>
     }
 
-    <!-- Label toggle -->
+    <!-- Label toggle: an outlined icon until labels are selected, then a filled primary one -->
     <button
-      class="ml-1 flex h-8 items-center gap-1 rounded-sm px-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+      class="ml-1 flex h-8 items-center gap-1 rounded-sm px-2 text-sm hover:bg-hover"
+      #labelToggle
       [attr.aria-expanded]="showLabelPanel"
       (click)="showLabelPanel = !showLabelPanel"
       type="button"
     >
-      <mat-icon class="icon-size-5 text-blue-600!" [class.text-blue-800!]="hasLabelSelections" fontIcon="label" />
+      <mat-icon
+        class="icon-size-5"
+        [class]="hasLabelSelections ? 'text-primary! dark:text-primary-400!' : ''"
+        [fontIcon]="hasLabelSelections ? 'label' : 'label_outline'"
+      />
       <span>{{ t('Filter by labels') }}</span>
     </button>
   </div>
 
   <!-- Label filter panel (collapsible popover) -->
   @if (showLabelPanel && labels.length > 0) {
-    <div class="absolute top-full right-0 z-10 mt-1 w-96 rounded-sm border bg-white p-3 shadow-md dark:bg-gray-900">
+    <div class="absolute top-full right-0 z-10 mt-1 w-96 rounded-md border bg-card px-3 pt-1.5 pb-3 shadow-lg">
       <div class="mb-2 flex items-center justify-between">
         <span class="text-sm font-semibold">{{ t('Label Filters') }}</span>
-        <button class="size-6! min-w-0!" [attr.aria-label]="t('Close')" (click)="showLabelPanel = false" mat-icon-button>
+        <button class="seed-icon-button-compact" [attr.aria-label]="t('Close')" (click)="closeLabelPanel(true)" mat-icon-button>
           <mat-icon class="icon-size-4" fontIcon="close" />
         </button>
       </div>

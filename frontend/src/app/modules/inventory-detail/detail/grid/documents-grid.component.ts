@@ -5,12 +5,13 @@ import { MatDialog } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
-import { map, Subject, takeUntil, tap } from 'rxjs'
+import { Subject, takeUntil, tap } from 'rxjs'
 import type { Organization } from '@seed/api'
 import { InventoryService, MediaService } from '@seed/api'
+import { CardComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryDocument, InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { DocumentUploadModalComponent } from '../modal/document-upload.component'
 
@@ -18,7 +19,7 @@ import { DocumentUploadModalComponent } from '../modal/document-upload.component
   selector: 'seed-inventory-detail-documents-grid',
   templateUrl: './documents-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class DocumentsGridComponent implements OnChanges, OnDestroy {
   @Input() org: Organization
@@ -33,7 +34,7 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
   private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   gridApi: GridApi
-  gridTheme$ = this._configService.gridTheme$.pipe(map((t) => t.withParams({ oddRowBackgroundColor: 'rgba(0,0,0,0.04)' })))
+  gridTheme$ = this._configService.gridTheme$
   columnDefs: ColDef[] = []
   rowData: Record<string, unknown>[] = []
   defaultColDef = {
@@ -89,7 +90,7 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
   }
 
   get gridHeight() {
-    return Math.min(this.rowData.length * 42 + 50, 500)
+    return agGridHeight(this.rowData.length, 500)
   }
 
   onGridReady(agGrid: GridReadyEvent) {
@@ -131,7 +132,7 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
 
   addDocument() {
     const dialogRef = this._dialog.open(DocumentUploadModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.org.id, viewId: this.viewId },
     })
 

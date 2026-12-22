@@ -4,7 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Column, RenameColumnResponse } from '@seed/api'
 import { ColumnService } from '@seed/api'
-import { AlertComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 
@@ -12,7 +12,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-columns-rename-modal',
   templateUrl: './rename-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, TranslocoDirective],
+  imports: [AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class RenameModalComponent {
   private _dialogRef = inject(MatDialogRef<RenameModalComponent>)
@@ -29,6 +29,11 @@ export class RenameModalComponent {
   overwritePreference = false
   inProgress = false
   result: RenameColumnResponse | null = null
+
+  // Bound to the header's close button: after a rename it refreshes like Done
+  dismiss = () => {
+    this.close(this.step === 2 && this.result?.success === true)
+  }
 
   checkNameExists() {
     this.nameExists = this.data.allColumnNames.includes(this.newName)

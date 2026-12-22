@@ -5,6 +5,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { take } from 'rxjs'
 import type { FacilitiesPlanRun } from '@seed/api'
 import { InventoryService, UserService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
 type BulkEditModalData = {
@@ -16,7 +17,7 @@ type BulkEditModalData = {
   selector: 'seed-facilities-plan-bulk-edit-modal',
   templateUrl: './bulk-edit-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class BulkEditModalComponent {
   private _dialogRef = inject(MatDialogRef<BulkEditModalComponent>)

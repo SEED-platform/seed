@@ -1,35 +1,35 @@
 <ng-container *transloco="let t">
-  <h2 class="text-3xl leading-7 font-extrabold tracking-tight capitalize sm:leading-10 md:text-4xl" mat-dialog-title>
-    {{ create ? t('Create a Salesforce Field Mapping') : t('Edit a Salesforce Field Mapping') }}
-  </h2>
-  <form class="flex flex-col gap-4" [formGroup]="form">
-    <mat-form-field>
-      <mat-label>{{ t('Salesforce Field Name') }}</mat-label>
-      <input matInput formControlName="salesforce_fieldname" placeholder="address_c" />
-      @if (form.controls.salesforce_fieldname?.hasError('required')) {
-        <mat-error>{{ t('Salesforce Field Name is a required field') }}</mat-error>
-      }
-    </mat-form-field>
+  <seed-modal-header
+    [title]="create ? t('Create a Salesforce Field Mapping') : t('Edit a Salesforce Field Mapping')"
+    titleIcon="fa-solid:pen-to-square"
+  ></seed-modal-header>
 
-    <mat-form-field>
-      <mat-label>{{ t('SEED Field Name') }}</mat-label>
-      <mat-select formControlName="column">
-        @for (c of columns; track c.id) {
-          <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
+  <mat-dialog-content>
+    <form class="flex flex-col gap-6" [formGroup]="form">
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Salesforce Field Name') }}</mat-label>
+        <input matInput formControlName="salesforce_fieldname" placeholder="address_c" />
+        @if (form.controls.salesforce_fieldname?.hasError('required')) {
+          <mat-error>{{ t('Salesforce Field Name is a required field') }}</mat-error>
         }
-      </mat-select>
-      @if (form.controls.column?.hasError('required')) {
-        <mat-error>{{ t('SEED Column Name is a required field') }}</mat-error>
-      }
-    </mat-form-field>
-  </form>
+      </mat-form-field>
 
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Submit') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close()" mat-stroked-button>{{ t('Dismiss') }}</button>
-    </mat-dialog-actions>
-  </div>
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('SEED Field Name') }}</mat-label>
+        <mat-select formControlName="column">
+          @for (c of columns; track c.id) {
+            <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.column?.hasError('required')) {
+          <mat-error>{{ t('SEED Column Name is a required field') }}</mat-error>
+        }
+      </mat-form-field>
+    </form>
+  </mat-dialog-content>
+
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid" (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Submit') }}</button>
+  </mat-dialog-actions>
 </ng-container>

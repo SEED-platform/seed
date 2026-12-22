@@ -1,119 +1,30 @@
 // Styles from this file will override 'vendors.scss' and SEED's base styles.
 @reference '#tailwind';
 
-// colors for text alerts
-:root {
-  --primary-text-color: rgb(29 78 216);
-  --success-text-color: rgb(21 128 61);
-  --info-text-color: --theme(--color-cyan-600);
-  --warning-text-color: rgb(180 83 9);
-  --error-text-color: rgb(185 28 28);
-  --header-row-bg: #f2f2f2; /* Light mode background */
-}
+// Soft snackbars (SnackBarService), in the colors of the soft seed-alert
+$soft-snackbars: (
+  success: green,
+  info: blue,
+  alert: red,
+  warning: amber,
+);
 
-seed-page.portfolio-summary-compact-buttons {
-  .mat-mdc-button,
-  .mat-mdc-raised-button,
-  .mat-mdc-outlined-button,
-  .mat-mdc-unelevated-button {
-    height: 36px !important;
-    min-height: 36px !important;
-    max-height: 36px !important;
-    padding: 0 16px !important;
-    font-size: 0.8125rem !important;
-  }
+@each $name, $color in $soft-snackbars {
+  .mat-mdc-snack-bar-container.soft-#{$name}-snackbar {
+    --mat-snack-bar-container-color: --theme(--color-#{$color}-50);
+    --mat-snack-bar-supporting-text-color: --theme(--color-#{$color}-800);
+    --mat-snack-bar-button-color: --theme(--color-#{$color}-900);
 
-  .mat-mdc-icon-button {
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
-    min-height: 36px !important;
-  }
-}
-
-.mat-mdc-snack-bar-container {
-  &.success-snackbar {
-    --mat-snack-bar-button-color: #fff;
-    --mat-snackbar-container-color: rgb(22 163 74 / var(--tw-bg-opacity, 1));
-    --mat-snackbar-supporting-text-color: #fff;
-  }
-
-  &.info-snackbar {
-    --mat-snack-bar-button-color: #fff;
-    --mat-snackbar-container-color: rgb(37 99 235 / var(--tw-bg-opacity, 1));
-    --mat-snackbar-supporting-text-color: #fff;
-  }
-
-  &.alert-snackbar {
-    --mat-snack-bar-button-color: #fff;
-    --mat-snackbar-container-color: rgb(220 38 38 / var(--tw-bg-opacity, 1));
-    --mat-snackbar-supporting-text-color: #fff;
-  }
-
-  &.warning-snackbar {
-    --mat-snack-bar-button-color: #fff;
-    --mat-snackbar-container-color: rgb(245 158 11 / var(--tw-bg-opacity, 1));
-    --mat-snackbar-supporting-text-color: #fff;
-  }
-
-  &.soft-success-snackbar {
-    border-width: 1px;
-    border-color: rgb(22 163 74);
+    border: 1px solid --theme(--color-#{$color}-600);
     border-radius: 4px;
 
-    button {
-      span {
-        color: rgb(20 83 45);
-      }
+    .dark & {
+      --mat-snack-bar-container-color: --theme(--color-#{$color}-600);
+      --mat-snack-bar-supporting-text-color: --theme(--color-white);
+      --mat-snack-bar-button-color: --theme(--color-white);
+
+      border-color: --theme(--color-#{$color}-500);
     }
-
-    --mat-snackbar-container-color: rgb(240 253 244 / var(--tw-bg-opacity, 1));
-    --mat-snackbar-supporting-text-color: rgb(21 128 61);
-  }
-
-  &.soft-info-snackbar {
-    border-width: 1px;
-    border-color: rgb(37 99 235);
-    border-radius: 4px;
-
-    button {
-      span {
-        color: rgb(30 58 138);
-      }
-    }
-
-    --mat-snackbar-container-color: rgb(239 246 255 / var(--tw-bg-opacity, 1));
-    --mat-snackbar-supporting-text-color: rgb(29 78 216);
-  }
-
-  &.soft-alert-snackbar {
-    border-width: 1px;
-    border-color: rgb(220 38 38);
-    border-radius: 4px;
-
-    button {
-      span {
-        color: rgb(127 29 29);
-      }
-    }
-
-    --mat-snackbar-container-color: rgb(254 242 242);
-    --mat-snackbar-supporting-text-color: rgb(185 28 28);
-  }
-
-  &.soft-warning-snackbar {
-    border-width: 1px;
-    border-radius: 4px;
-    border-color: rgb(217 119 6);
-
-    button {
-      span {
-        color: rgb(120 53 15);
-      }
-    }
-
-    --mat-snackbar-container-color: rgb(255 251 235 / var(--tw-bg-opacity, 1));
-    --mat-snackbar-supporting-text-color: rgb(180 83 9);
   }
 }
 
@@ -122,27 +33,11 @@ seed-page.portfolio-summary-compact-buttons {
 }
 
 .access-level-header:not(.ag-floating-filter) {
-  background-color: rgb(219 234 254) !important; // blue-100
+  @apply bg-blue-100! dark:bg-blue-900/40!;
 }
 
 .access-level-cell {
-  background-color: rgb(239 246 255) !important; // blue-50
-}
-
-.dark .access-level-header:not(.ag-floating-filter) {
-  background-color: rgb(30 58 138 / 40%) !important; // blue-900/40
-}
-
-.dark .access-level-cell {
-  background-color: rgb(30 64 175 / 20%) !important; // blue-800/20
-}
-
-.mat-mdc-slide-toggle.mat-mdc-slide-toggle-checked:not(.mat-disabled) .mdc-switch__shadow {
-  background-color: rgb(50 170 118);
-}
-
-.mat-mdc-slide-toggle.mat-mdc-slide-toggle-checked:not(.mat-disabled) .mdc-switch__track::after {
-  background-color: rgb(113 226 147) !important;
+  @apply bg-blue-50! dark:bg-blue-800/20!;
 }
 
 .label {
@@ -201,12 +96,13 @@ seed-page.portfolio-summary-compact-buttons {
   background-color: var(--seed-bg-default);
 }
 
-.inventory-grid {
-  // The pinned columns' border already divides the last pinned column from the next, so hide its line (not its handle)
-  .ag-header-cell-last-left-pinned .ag-header-cell-resize::after {
-    display: none;
-  }
+// In every grid, the pinned columns' border already divides the last pinned column from the next, so hide its resize line
+// (not its handle, so the column can still be resized)
+.ag-header-cell-last-left-pinned .ag-header-cell-resize::after {
+  display: none;
+}
 
+.inventory-grid {
   .ag-header-cell {
     .cell-menu {
       overflow: visible !important;
@@ -217,109 +113,26 @@ seed-page.portfolio-summary-compact-buttons {
     width: 100%;
   }
 
-  // The inventory is usually far wider than the screen, so keep its horizontal scrollbar visible and easy to grab
-  // instead of the thin auto-hiding overlay scrollbar (macOS) or the faint global 8px one. Its height matches the
-  // grid's `scrollbarWidth` option.
-  // On macOS ag-grid marks the scrollbar `ag-scrollbar-invisible` and hides it (opacity 0, floating over the last
-  // row) until the user scrolls, so nothing on screen shows the grid scrolls right. Keep it in the layout and visible.
+  // The inventory is usually far wider than the screen, so keep its horizontal scrollbar on screen. Its scrollbars are
+  // the thin ones every grid has. On macOS ag-grid marks the scrollbar `ag-scrollbar-invisible` and hides it (opacity
+  // 0, floating over the last row) until the user scrolls, so nothing on screen shows the grid scrolls right.
   .ag-body-horizontal-scroll.ag-scrollbar-invisible {
     position: relative !important;
     visibility: visible !important;
     opacity: 1 !important;
   }
-
-  .ag-body-horizontal-scroll-viewport {
-    scrollbar-color: auto;
-
-    &::-webkit-scrollbar {
-      height: 14px;
-      background-color: --theme(--color-gray-200);
-    }
-
-    &::-webkit-scrollbar-thumb {
-      border: 3px solid transparent;
-      border-radius: 7px;
-      background-clip: padding-box;
-      background-color: --theme(--color-gray-500);
-    }
-
-    &::-webkit-scrollbar-thumb:hover {
-      background-color: --theme(--color-gray-600);
-    }
-  }
-}
-
-.dark .inventory-grid .ag-body-horizontal-scroll-viewport {
-  &::-webkit-scrollbar {
-    background-color: --theme(--color-gray-800);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background-color: --theme(--color-gray-400);
-  }
-
-  &::-webkit-scrollbar-thumb:hover {
-    background-color: --theme(--color-gray-300);
-  }
-}
-
-.seed-dialog-panel {
-  @apply md:w-128;
-
-  .mat-mdc-dialog-container {
-    .mat-mdc-dialog-surface {
-      padding: 0 !important;
-    }
-  }
 }
 
 .seed-chip .mat-mdc-chip-action-label {
-  @apply inline text-xs! text-gray-700! dark:text-secondary!;
+  @apply inline text-xs! dark:text-secondary!;
 }
 
 .fit-content-select.mat-mdc-select-panel {
   min-height: fit-content !important;
 }
 
-// dark components
-.dark {
-  --header-row-bg: #0f172b;
-
-  .even-row {
-    @apply bg-slate-900;
-  }
-
-  .mat-mdc-option-active {
-    .mdc-list-item__primary-text,
-    .mat-pseudo-checkbox::after {
-      color: lightblue !important;
-    }
-  }
-
-  .mat-mdc-table {
-    background: transparent;
-    color: --theme(--color-gray-200);
-  }
-
-  .mat-mdc-header-cell {
-    color: --theme(--color-gray-300);
-  }
-
-  .mat-mdc-cell {
-    color: --theme(--color-gray-200);
-  }
-
-  .mat-mdc-paginator {
-    color: --theme(--color-gray-300);
-  }
-
-  .nw-editor {
-    background-color: --theme(--color-gray-800);
-  }
-
-  .mat-pseudo-checkbox-full.mat-pseudo-checkbox-checked {
-    background: white !important;
-  }
+.dark .even-row {
+  @apply bg-slate-900;
 }
 
 .h-full-page {
@@ -331,24 +144,14 @@ seed-page.portfolio-summary-compact-buttons {
 }
 
 .fp-in-plan {
-  background-color: rgb(220 252 231) !important; // green-100
-}
-
-.dark .fp-in-plan {
-  background-color: rgb(20 83 45 / 40%) !important; // green-900/40
+  @apply bg-green-100! dark:bg-green-900/40!;
 }
 
 .filter-border {
   .ag-floating-filter-input {
-    outline: 1px solid #cecece;
+    outline: 1px solid var(--seed-border);
     border-radius: 4px;
     margin: 7px 0;
-  }
-
-  .dark & {
-    .ag-floating-filter-input {
-      outline: 1px solid #484848;
-    }
   }
 }
 
@@ -364,7 +167,7 @@ seed-page.portfolio-summary-compact-buttons {
 }
 
 .menu-option {
-  @apply flex w-full cursor-pointer items-center gap-4 rounded-sm p-2 text-sm hover:bg-[#F4F5F4] hover:dark:bg-[#2E3B4A];
+  @apply flex w-full cursor-pointer items-center gap-4 rounded-sm p-2 text-sm hover:bg-hover;
 }
 
 .vertical-divider {
@@ -375,84 +178,42 @@ seed-page.portfolio-summary-compact-buttons {
   @apply rounded-full border border-primary bg-primary px-2 py-1 whitespace-nowrap text-white;
 }
 
-// Fix Material button color theming (M2 color attribute removed in AM v21)
-.mat-mdc-unelevated-button,
-.mat-mdc-raised-button {
-  &.mat-primary:not(:disabled),
-  &[color='primary']:not(:disabled) {
-    @apply bg-primary! text-white! hover:bg-primary-800!;
-  }
-
-  &.mat-primary:disabled,
-  &[color='primary']:disabled {
-    @apply cursor-not-allowed! bg-primary/40! text-white/70!;
-  }
-
-  &.mat-warn:not(:disabled),
-  &[color='warn']:not(:disabled) {
-    @apply bg-warn! text-white! hover:bg-warn-800!;
-  }
-
-  &.mat-warn:disabled,
-  &[color='warn']:disabled {
-    @apply cursor-not-allowed! bg-warn/40! text-white/70!;
-  }
-}
-
-.dark {
-  .mat-mdc-unelevated-button,
-  .mat-mdc-raised-button {
-    &.mat-primary:not(:disabled),
-    &[color='primary']:not(:disabled) {
-      background-color: #2196f3 !important;
-      color: #fff !important;
-
-      --mdc-filled-button-container-color: #2196f3;
-      --mdc-protected-button-container-color: #2196f3;
-      --mdc-filled-button-label-text-color: #fff;
-      --mdc-protected-button-label-text-color: #fff;
-
-      &:hover {
-        background-color: #74b0f5 !important;
-      }
-    }
-
-    &.mat-primary:disabled,
-    &[color='primary']:disabled {
-      background-color: rgba(#2196f3, 0.4) !important;
-      color: rgb(255 255 255 / 70%) !important;
-    }
-
-    &.mat-warn:not(:disabled),
-    &[color='warn']:not(:disabled) {
-      background-color: #ef4444 !important;
-      color: #fff !important;
-
-      --mdc-filled-button-container-color: #ef4444;
-      --mdc-protected-button-container-color: #ef4444;
-
-      &:hover {
-        background-color: #f87171 !important;
-      }
-    }
-
-    &.mat-warn:disabled,
-    &[color='warn']:disabled {
-      background-color: rgba(#ef4444, 0.4) !important;
-      color: rgb(255 255 255 / 70%) !important;
-    }
-  }
-}
-
 .menu-compact {
-  padding: 0.5rem;
+  padding: 0.25rem 0.5rem;
   max-height: 60vh;
   overflow-y: auto;
 
-  // Compact items. Items without an icon get leading space for one (0.25rem padding + 1.5rem icon +
-  // 1rem spacing) so every label lines up
+  // Size the panel to its longest item rather than wrapping it at Material's 280px cap, so items stay on one line in
+  // every browser (font metrics differ, so wrapping at a fixed width varied between Chrome and Firefox)
+  &.mat-mdc-menu-panel {
+    max-width: none;
+  }
+
+  .mat-mdc-menu-item-text {
+    white-space: nowrap;
+  }
+
+  // The panel's own padding is the only space above the first item and below the last
+  .mat-mdc-menu-content {
+    padding-block: 0;
+
+    // Section headings: the spans placed directly in the menu, between its items
+    > span {
+      font-weight: 700;
+    }
+
+    // Dividers span the panel's full width, past the side padding that insets the text
+    .mat-divider {
+      margin-inline: -0.5rem;
+    }
+  }
+
+  // Compact 28px items, in the panel's text-sm rather than Material's 0.875rem. Items without an icon get leading space
+  // for one (0.25rem padding + 1.25rem icon + 1rem spacing) so every label lines up
+  --mat-menu-item-label-text-size: var(--text-sm);
+  --mat-menu-item-label-text-line-height: 1.25rem;
   --mat-menu-item-spacing: 1rem;
-  --mat-menu-item-leading-spacing: 2.75rem;
+  --mat-menu-item-leading-spacing: 2.5rem;
   --mat-menu-item-trailing-spacing: 0.25rem;
   --mat-menu-item-with-icon-leading-spacing: 0.25rem;
   --mat-menu-item-with-icon-trailing-spacing: 0.25rem;
@@ -462,61 +223,21 @@ seed-page.portfolio-summary-compact-buttons {
     padding-block: 0.25rem;
     border-radius: 0.25rem;
 
-    // Keep disabled items readable, as they were before: grey them like secondary text instead of fading them or using
-    // the dimmer [disabled] color from src/styles/tailwind.css, which is hard to read on dark backgrounds
+    // Smaller than the 24px set on every .mat-icon, so icon rows are as short as the rest
+    .mat-icon {
+      width: 1.25rem;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      min-height: 1.25rem;
+    }
+
+    // Mute disabled items with the hint color, which sets them apart from both the items and the secondary-colored
+    // section headings, instead of fading them or using the [disabled] color from src/styles/tailwind.css, which is
+    // hard to read on dark backgrounds
     &[disabled] {
       opacity: 1;
-      color: rgb(var(--seed-text-secondary-rgb)) !important;
+      color: var(--seed-text-hint) !important;
     }
-  }
-}
-
-.border-button-toggle-group {
-  @apply w-fit! gap-0! rounded-full!;
-
-  border: 1px solid rgb(170 170 170) !important;
-
-  .mat-button-toggle {
-    @apply m-0! rounded-none!;
-  }
-
-  .mat-button-toggle:not(:first-child) {
-    border-left: 1px solid rgb(170 170 170) !important;
-  }
-
-  // Tint the selected option so it stands out by more than bold text
-  .mat-button-toggle-checked {
-    @apply bg-primary/10! text-primary! dark:bg-primary/50! dark:text-white!;
-  }
-}
-
-.border-button-toggle-group-vertical {
-  @apply w-fit! gap-0!;
-
-  .mat-button-toggle {
-    border: 1px solid rgb(170 170 170) !important;
-  }
-
-  .mat-button-toggle-checked {
-    @apply dark:bg-primary/50!;
-  }
-}
-
-.compact-form {
-  label,
-  span {
-    @apply text-sm!;
-  }
-
-  .mat-mdc-form-field-flex,
-  .mat-mdc-form-field-infix {
-    @apply my-auto! h-10! min-h-10! text-sm!;
-  }
-}
-
-.no-sub {
-  .mat-mdc-form-field-subscript-wrapper {
-    display: none !important;
   }
 }
 
@@ -524,16 +245,8 @@ seed-page.portfolio-summary-compact-buttons {
   display: none !important;
 }
 
-.mat-mdc-text-field-wrapper .mdc-notched-outline__notch {
-  border-left: none !important;
-}
-
 .cdk-overlay-pane:has(.wide-select-lg) {
   width: 700px !important;
-}
-
-.cdk-overlay-pane:has(.wide-select-md) {
-  width: 500px !important;
 }
 
 .cdk-overlay-pane:has(.wide-select-sm) {
@@ -546,29 +259,4 @@ seed-page.portfolio-summary-compact-buttons {
       @apply line-through;
     }
   }
-}
-
-.accordion-sub-tables {
-  .mat-expansion-panel {
-    @apply m-0 rounded-none! border;
-  }
-
-  .mat-expansion-panel-body {
-    @apply p-0;
-  }
-}
-
-.vertical-stripe {
-  th {
-    @apply bg-gray-100!;
-  }
-
-  td,
-  th {
-    @apply border-collapse border border-gray-200;
-  }
-}
-
-.mat-select-panel {
-  @apply max-w-50;
 }

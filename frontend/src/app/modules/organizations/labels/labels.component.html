@@ -1,10 +1,11 @@
 <seed-page
   *transloco="let t"
   [config]="{ title: 'Labels', titleIcon: 'fa-solid:tags', action: create, actionIcon: 'fa-solid:plus', actionText: 'Create Label' }"
+  padded
 >
   <seed-page-table-container>
     <div class="table-scroll">
-      <table [dataSource]="labelsDataSource" mat-table>
+      <table class="w-full bg-transparent" [dataSource]="labelsDataSource" mat-table>
         <ng-container matColumnDef="label">
           <th *matHeaderCellDef mat-header-cell>{{ t('Label') }}</th>
           <td *matCellDef="let label" mat-cell><seed-label [label]="label"></seed-label></td>

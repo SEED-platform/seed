@@ -1,25 +1,24 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t('Add / Remove Labels')" titleIcon="fa-solid:tags"></seed-modal-header>
+  <seed-modal-header [title]="t('Add / Remove Labels')" titleIcon="fa-solid:tags"></seed-modal-header>
 
-  <ag-grid-angular
-    [rowData]="rowData"
-    [columnDefs]="columnDefs"
-    [style.height.px]="gridHeight"
-    [style.--ag-spacing.px]="6"
-    [theme]="gridTheme$ | async"
-    (cellValueChanged)="onCellValueChanged($event)"
-  ></ag-grid-angular>
+  <mat-dialog-content class="flex flex-col gap-4">
+    <ag-grid-angular
+      [rowData]="rowData"
+      [columnDefs]="columnDefs"
+      [style.height.px]="gridHeight"
+      [style.--ag-spacing.px]="6"
+      [theme]="gridTheme$ | async"
+      (cellValueChanged)="onCellValueChanged($event)"
+    ></ag-grid-angular>
 
-  <div class="mt-4">
-    <mat-divider class="my-4"></mat-divider>
-    <div class="px-2 pb-4 text-secondary italic">{{ t('Not seeing the right Label? Create a new one.') }}</div>
-    <form class="flex items-center gap-2" [formGroup]="form" (ngSubmit)="onSubmit()">
-      <mat-form-field class="no-sub flex-1 items-center" appearance="outline">
+    <p class="text-secondary">{{ t('Not seeing the right Label? Create a new one.') }}</p>
+    <form class="flex items-center gap-4" [formGroup]="form" (ngSubmit)="onSubmit()">
+      <mat-form-field class="flex-1" subscriptSizing="dynamic">
         <mat-label>{{ t('Label Name') }}</mat-label>
         <input matInput formControlName="name" />
       </mat-form-field>
 
-      <mat-form-field class="no-sub flex-1" appearance="outline">
+      <mat-form-field class="flex-1" subscriptSizing="dynamic">
         <mat-label>{{ t('Color') }}</mat-label>
         <mat-select formControlName="color">
           <mat-select-trigger>
@@ -34,11 +33,12 @@
       </mat-form-field>
 
       <mat-checkbox formControlName="show_in_list">{{ t('Show in list') }}</mat-checkbox>
-      <button [disabled]="!form.value.name || form.invalid" mat-raised-button color="primary">{{ t('Create') }}</button>
+      <button [disabled]="!form.value.name || form.invalid" mat-flat-button color="primary" type="submit">{{ t('Create') }}</button>
     </form>
-  </div>
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    <button (click)="done()" mat-raised-button color="primary">{{ t('Done') }}</button>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button (click)="done()" mat-flat-button color="primary" type="button">{{ t('Done') }}</button>
+  </mat-dialog-actions>
 </ng-container>

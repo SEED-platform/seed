@@ -1,16 +1,12 @@
-<seed-page *transloco="let t" [config]="{ title: 'Custom Reports', titleIcon: 'fa-solid:chart-area' }">
+<seed-page *transloco="let t" [config]="{ title: 'Custom Reports', titleIcon: 'fa-solid:chart-area' }" padded>
   @if (loading) {
-    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    <!-- Spans the top edge of the content, outside the page gutter, without shifting it -->
+    <mat-progress-bar class="absolute inset-x-0 top-0" mode="indeterminate"></mat-progress-bar>
   }
 
-  <div class="px-5 pt-2.5">
-    <!-- Config Panel -->
-    <mat-expansion-panel
-      class="mb-4 rounded-sm! bg-white! shadow-xs! dark:bg-gray-900!"
-      [expanded]="showConfig"
-      (expandedChange)="showConfig = $event"
-      hideToggle
-    >
+  <!-- Config Panel -->
+  <mat-accordion>
+    <mat-expansion-panel [expanded]="showConfig" (expandedChange)="showConfig = $event" hideToggle>
       <mat-expansion-panel-header>
         <mat-panel-title class="flex items-center gap-1 font-semibold">
           <mat-icon class="text-lg" [fontIcon]="showConfig ? 'expand_less' : 'expand_more'" />
@@ -21,7 +17,7 @@
         <!-- Top row: Report list + config columns -->
         <div class="flex gap-4">
           <!-- Report List -->
-          <div class="border-hint flex min-w-48 flex-col gap-2 border-r pr-4">
+          <div class="flex min-w-48 flex-col gap-2 border-r pr-4">
             <div class="font-semibold text-secondary">{{ t('Custom Reports') }}</div>
 
             @if (selectedReport) {
@@ -84,7 +80,7 @@
             <!-- Name + Filter Groups column -->
             <div class="flex min-w-48 flex-col gap-2">
               <div class="font-semibold text-secondary">{{ t('Name') }}</div>
-              <mat-form-field class="w-full" appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field class="w-full" subscriptSizing="dynamic">
                 <input
                   [(ngModel)]="fields.name"
                   [disabled]="!editing"
@@ -172,7 +168,7 @@
             <!-- Left Axis column -->
             <div class="flex min-w-48 flex-col gap-2">
               <div class="font-semibold text-secondary">{{ t('Left Axis') }}</div>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field subscriptSizing="dynamic">
                 <mat-label>{{ t('Column') }}</mat-label>
                 <mat-select [(ngModel)]="firstAxisColumnId" [disabled]="!auth.requires_member">
                   <mat-option [value]="null">{{ t('-- None --') }}</mat-option>
@@ -219,7 +215,7 @@
             <!-- Right Axis column -->
             <div class="flex min-w-48 flex-col gap-2">
               <div class="font-semibold text-secondary">{{ t('Right Axis') }}</div>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field subscriptSizing="dynamic">
                 <mat-label>{{ t('Column') }}</mat-label>
                 <mat-select [(ngModel)]="secondAxisColumnId" [disabled]="!auth.requires_member">
                   <mat-option [value]="null">{{ t('-- None --') }}</mat-option>
@@ -286,20 +282,15 @@
 
                 @if (editing) {
                   @if (createErrors.length > 0) {
-                    <div class="rounded-sm border border-warn bg-warn/10 p-2 text-sm">
+                    <seed-alert [showIcon]="false" type="error">
                       @for (error of createErrors; track error) {
                         <div>{{ error }}</div>
                       }
-                    </div>
+                    </seed-alert>
                   }
                   <div class="flex gap-2">
                     <button (click)="clickCancel()" mat-stroked-button>{{ t('Cancel') }}</button>
-                    <button
-                      class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-primary px-4 text-sm text-white hover:bg-primary-800"
-                      (click)="clickSave()"
-                    >
-                      {{ t('Save Changes') }}
-                    </button>
+                    <button (click)="clickSave()" mat-flat-button color="primary">{{ t('Save Changes') }}</button>
                   </div>
                 }
 
@@ -315,26 +306,28 @@
         </div>
       </div>
     </mat-expansion-panel>
+  </mat-accordion>
 
-    <!-- Chart -->
-    @if (selectedReport) {
-      <div class="mx-auto rounded-sm bg-white p-4 shadow-xs dark:bg-gray-900" style="margin-left: 10vw; margin-right: 5vw">
-        <canvas #chartCanvas [attr.aria-label]="t('Selected Configuration: {{name}}', { name: selectedReport.name })" role="img"></canvas>
-      </div>
-    }
+  <!-- Chart -->
+  @if (selectedReport) {
+    <seed-card>
+      <canvas #chartCanvas [attr.aria-label]="t('Selected Configuration: {{name}}', { name: selectedReport.name })" role="img"></canvas>
+    </seed-card>
+  }
 
-    <!-- Data Table -->
-    @if (selectedReport && !editing && evaluateData) {
-      <div class="mt-6 overflow-x-auto rounded-sm bg-white p-4 shadow-xs dark:bg-gray-900">
+  <!-- Data Table -->
+  @if (selectedReport && !editing && evaluateData) {
+    <seed-card>
+      <div class="overflow-x-auto">
         <table class="w-full border-collapse text-sm">
           <thead>
-            <tr class="border-hint border-b">
+            <tr class="border-b">
               @if (hasFilterGroups) {
                 <th class="p-2 text-left font-semibold" rowspan="2">{{ t('Filter Group') }}</th>
               }
               <th class="p-2" [attr.colspan]="selectedCyclesCount">
                 <div class="flex items-center gap-2">
-                  <mat-form-field class="min-w-0!" appearance="outline" subscriptSizing="dynamic">
+                  <mat-form-field class="seed-mat-dense min-w-0!" subscriptSizing="dynamic">
                     <mat-select [(ngModel)]="selectedTableLocation" [aria-label]="t('Column')">
                       @if (sourceColumnByLocation.first_axis) {
                         <mat-option value="first_axis">{{ sourceColumnByLocation.first_axis.display_name }}</mat-option>
@@ -344,7 +337,7 @@
                       }
                     </mat-select>
                   </mat-form-field>
-                  <mat-form-field class="min-w-0!" appearance="outline" subscriptSizing="dynamic">
+                  <mat-form-field class="seed-mat-dense min-w-0!" subscriptSizing="dynamic">
                     <mat-select [(ngModel)]="selectedTableAggregation" [aria-label]="t('Aggregation Type')">
                       @for (agg of aggregations; track agg.id) {
                         <mat-option [value]="agg.id">{{ t(agg.name) }}</mat-option>
@@ -354,7 +347,7 @@
                 </div>
               </th>
             </tr>
-            <tr class="border-hint border-b">
+            <tr class="border-b">
               @for (cycle of selectedCyclesList; track cycle.id) {
                 <th class="p-2 text-right font-semibold">{{ cycle.name }}</th>
               }
@@ -364,7 +357,7 @@
             @if (hasFilterGroups) {
               @for (fg of selectedFilterGroupsList; track fg.id) {
                 <!-- Filter group summary row -->
-                <tr class="border-hint border-b hover:bg-hover">
+                <tr class="border-b hover:bg-hover">
                   <td
                     class="cursor-pointer rounded-sm bg-primary-200 p-2 font-medium select-none dark:bg-primary-700"
                     (click)="togglePropertyExpansion(fg.id)"
@@ -383,7 +376,7 @@
                 <!-- Expanded property rows -->
                 @if (showPropertiesForFilterGroup[fg.id]) {
                   @for (prop of getPropertiesForFilterGroup(fg.id); track prop[0]) {
-                    <tr class="border-hint/50 border-b text-secondary hover:bg-hover">
+                    <tr class="border-b text-secondary hover:bg-hover">
                       <td class="p-2 pl-6">
                         <a class="underline" [routerLink]="['/properties', prop[0]]"> {{ t('Property - {{name}}', { name: prop[1] }) }} </a>
                       </td>
@@ -400,7 +393,7 @@
               }
             } @else if (evaluateData) {
               <!-- No filter groups: show aggregate row from first available filter group key -->
-              <tr class="border-hint border-b hover:bg-hover">
+              <tr class="border-b hover:bg-hover">
                 @for (cycle of selectedCyclesList; track cycle.id) {
                   <td class="p-2 text-right">
                     @if (activeTableColumnId) {
@@ -413,6 +406,6 @@
           </tbody>
         </table>
       </div>
-    }
-  </div>
+    </seed-card>
+  }
 </seed-page>

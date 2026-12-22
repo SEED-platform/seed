@@ -1,7 +1,6 @@
 import type { OnDestroy } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import type { MatStepper } from '@angular/material/stepper'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, switchMap } from 'rxjs'
 import { AuditTemplateService } from '@seed/api'
@@ -17,7 +16,6 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class AuditTemplateExportModalComponent implements OnDestroy {
-  @ViewChild('stepper') stepper!: MatStepper
   private _dialogRef = inject(MatDialogRef<AuditTemplateExportModalComponent>)
   private _auditTemplateService = inject(AuditTemplateService)
   private _uploaderService = inject(UploaderService)
@@ -27,9 +25,10 @@ export class AuditTemplateExportModalComponent implements OnDestroy {
 
   data = inject(MAT_DIALOG_DATA) as { orgId: number; viewIds: number[] }
   progressBarObj = this._uploaderService.defaultProgressBarObj
+  inProgress = false
 
   onSubmit(): void {
-    this.stepper.next()
+    this.inProgress = true
     this._auditTemplateService
       .batchExportToAuditTemplate(this.data.orgId, this.data.viewIds)
       .pipe(

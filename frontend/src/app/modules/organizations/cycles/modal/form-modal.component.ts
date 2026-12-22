@@ -8,6 +8,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { Cycle } from '@seed/api'
 import { CycleService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
 
@@ -29,7 +30,7 @@ export const MY_DATE_FORMATS = {
   templateUrl: './form-modal.component.html',
   providers: [DatePipe, { provide: MAT_DATE_FORMATS, useValue: MY_DATE_FORMATS }],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _cycleService = inject(CycleService)

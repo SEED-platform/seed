@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { ColumnMapping, ColumnMappingProfile, ColumnMappingProfileType } from '@seed/api'
 import { ColumnMappingProfileService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
 
@@ -11,7 +12,7 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-data-mapping-create-profile',
   templateUrl: './create-profile.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class CreateProfileComponent {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)

@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { TranslocoService } from '@jsverse/transloco'
+import { MODAL_WIDTH } from '@seed/components/modal'
 import type { ConfirmationConfig } from '@seed/services'
 import { ConfirmationDialogComponent } from './dialog'
 
@@ -33,13 +34,12 @@ export class ConfirmationService {
       },
     }
 
-    // Open the dialog
+    // Open the dialog. The normal width is Fuse's confirmation dialog width (w-128)
     return this._matDialog.open(ConfirmationDialogComponent, {
-      width: userConfig.width === 'wide' ? '1024px' : undefined,
+      width: userConfig.width === 'wide' ? MODAL_WIDTH.xl : '32rem',
       autoFocus: false,
       disableClose: !userConfig.dismissible,
       data: userConfig,
-      panelClass: 'seed-confirmation-dialog-panel',
     })
   }
 

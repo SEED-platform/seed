@@ -5,7 +5,7 @@ import { TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { Organization } from '@seed/api'
 import { OrganizationService } from '@seed/api'
-import { PageComponent, TableContainerComponent } from '@seed/components'
+import { CardComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 
@@ -13,7 +13,7 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-organizations-settings-email',
   templateUrl: './email.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
+  imports: [CardComponent, MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
 })
 export class EmailComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)

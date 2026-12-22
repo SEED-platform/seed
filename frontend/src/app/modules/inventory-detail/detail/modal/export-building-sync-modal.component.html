@@ -1,7 +1,7 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t('Export BuildingSync')" titleIcon="fa-solid:download"></seed-modal-header>
+  <seed-modal-header [title]="t('Export BuildingSync')" titleIcon="fa-solid:download"></seed-modal-header>
 
-  <div class="flex flex-col gap-4">
+  <mat-dialog-content class="flex flex-col gap-4">
     @if (errorMessage) {
       <seed-alert type="error">{{ errorMessage }}</seed-alert>
     }
@@ -17,10 +17,12 @@
         <mat-hint>{{ t('No BuildingSync profiles found for this organization.') }}</mat-hint>
       }
     </mat-form-field>
-  </div>
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    <button [disabled]="downloading" (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
-    <button [disabled]="!selectedProfileId || downloading" (click)="download()" mat-flat-button color="primary">{{ t('Download') }}</button>
-  </div>
+  <mat-dialog-actions>
+    <button [disabled]="downloading" (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="!selectedProfileId || downloading" (click)="download()" mat-flat-button color="primary" type="button">
+      {{ t('Download') }}
+    </button>
+  </mat-dialog-actions>
 </ng-container>

@@ -14,6 +14,13 @@ import { PageComponent } from './page.component'
 })
 class OnPushHostComponent {}
 
+@Component({
+  selector: 'seed-padded-host',
+  template: '<seed-page [config]="{ title: \'Test\' }" padded><p id="content">Content</p></seed-page>',
+  imports: [PageComponent],
+})
+class PaddedHostComponent {}
+
 describe('PageComponent', () => {
   let fixture: ComponentFixture<OnPushHostComponent>
   let loadingService: LoadingService
@@ -27,7 +34,7 @@ describe('PageComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [OnPushHostComponent, getTranslocoTestingModule()],
+      imports: [OnPushHostComponent, PaddedHostComponent, getTranslocoTestingModule()],
       providers: [provideRouter([])],
     })
     loadingService = TestBed.inject(LoadingService)
@@ -50,5 +57,19 @@ describe('PageComponent', () => {
     loadingService.show()
     await fixture.whenStable()
     expect(isContentHidden()).toBe(false)
+  })
+
+  it('wraps the content in the page gutter only when padded', async () => {
+    await createPage()
+    const contentParent = (root: HTMLElement) => root.querySelector('#content').parentElement
+    expect(contentParent(fixture.nativeElement as HTMLElement).classList).not.toContain('page-gutter')
+
+    const padded = TestBed.createComponent(PaddedHostComponent)
+    padded.autoDetectChanges()
+    await padded.whenStable()
+    const gutter = contentParent(padded.nativeElement as HTMLElement)
+    expect(gutter.classList).toContain('page-gutter')
+    expect(gutter.classList).toContain('gap-6')
+    expect(gutter.classList).toContain('flex-col')
   })
 })

@@ -1,82 +1,82 @@
-<seed-page [config]="{ titleIcon: 'fa-solid:gears', title: 'Display Fields', breadcrumbs: ['Organization Settings'], sideNavToggle: true }">
+<seed-page
+  [config]="{ titleIcon: 'fa-solid:gears', title: 'Display Fields', breadcrumbs: ['Organization Settings'], sideNavToggle: true }"
+  padded
+>
   @if (organization) {
-    <div class="flex-auto p-4" *transloco="let t">
-      <seed-page-table-container [flushTop]="true">
-        <div class="max-w-2xl">
-          <form class="flex flex-col" [formGroup]="defaultDisplayFieldsForm" (ngSubmit)="submit()">
-            <div class="flex flex-col">
-              <h3 class="text-lg font-medium">{{ t('Property Display Field') }}</h3>
-              <div class="prose mb-6 text-secondary">
-                <p>
-                  {{ t('Determines which column field is used when displaying and identifying a property. Defaults to "Address Line 1".') }}
-                </p>
-              </div>
-              <mat-form-field class="mb-6">
-                <mat-label>{{ t('Property Display Field') }}</mat-label>
-                <mat-select formControlName="property_display_field">
-                  <mat-option value="">{{ t('None') }}</mat-option>
-                  @for (col of propertyColumns; track col.name) {
-                    <mat-option [value]="col.column_name">{{ col.display_name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </div>
-            <mat-divider class="mat-divider mat-divider-horizontal mt-4 mb-6" role="separator" aria-orientation="horizontal"></mat-divider>
-            <div class="flex flex-col">
-              <h3 class="text-lg font-medium">{{ t('TaxLot Display Field') }}</h3>
-              <div class="prose mb-6 text-secondary">
-                <p>
-                  {{ t('Determines which column field is used when displaying and identifying a taxlot. Defaults to "Address Line 1".') }}
-                </p>
-              </div>
-              <mat-form-field class="mb-6">
-                <mat-label>{{ t('TaxLot Display Field') }}</mat-label>
-                <mat-select formControlName="taxlot_display_field">
-                  <mat-option value="">{{ t('None') }}</mat-option>
-                  @for (col of taxLotColumns; track col.name) {
-                    <mat-option [value]="col.column_name">{{ col.display_name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </div>
-            <mat-divider class="mat-divider mat-divider-horizontal mt-4 mb-6" role="separator" aria-orientation="horizontal"></mat-divider>
-            <div class="flex flex-col">
-              <h3 class="text-lg font-medium">{{ t('Columns to Include in Reports x axis Options') }}</h3>
+    <form class="mx-auto w-full max-w-(--breakpoint-xl)" *transloco="let t" [formGroup]="defaultDisplayFieldsForm" (ngSubmit)="submit()">
+      <seed-card>
+        <div class="flex max-w-2xl flex-col">
+          <h3 class="text-lg font-medium">{{ t('Property Display Field') }}</h3>
+          <div class="prose mb-6 text-secondary">
+            <p>
+              {{ t('Determines which column field is used when displaying and identifying a property. Defaults to "Address Line 1".') }}
+            </p>
+          </div>
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>{{ t('Property Display Field') }}</mat-label>
+            <mat-select formControlName="property_display_field">
+              <mat-option value="">{{ t('None') }}</mat-option>
+              @for (col of propertyColumns; track col.name) {
+                <mat-option [value]="col.column_name">{{ col.display_name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
 
-              <mat-form-field class="mb-6">
-                <mat-label>{{ t('X Axis Columns') }} </mat-label>
-                <mat-select formControlName="default_reports_x_axis_options" multiple>
-                  <mat-option value="">{{ t('None') }}</mat-option>
-                  @for (col of xAxisColumns; track col.id) {
-                    <mat-option [value]="col.id">{{ col.display_name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </div>
-            <mat-divider class="mat-divider mat-divider-horizontal mt-4 mb-6" role="separator" aria-orientation="horizontal"></mat-divider>
-            <div class="flex flex-col">
-              <h3 class="text-lg font-medium">{{ t('Columns to Include in Reports Y Axis Options') }}</h3>
+          <div class="my-8 border-t"></div>
 
-              <mat-form-field class="mb-6">
-                <mat-label>{{ t('Y Axis Columns') }} </mat-label>
-                <mat-select formControlName="default_reports_y_axis_options" multiple>
-                  <mat-option value="">{{ t('None') }}</mat-option>
-                  @for (col of yAxisColumns; track col.id) {
-                    <mat-option [value]="col.id">{{ col.display_name }}</mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
-            </div>
-            <mat-divider class="mat-divider mat-divider-horizontal mt-4 mb-6" role="separator" aria-orientation="horizontal"></mat-divider>
+          <h3 class="text-lg font-medium">{{ t('TaxLot Display Field') }}</h3>
+          <div class="prose mb-6 text-secondary">
+            <p>
+              {{ t('Determines which column field is used when displaying and identifying a taxlot. Defaults to "Address Line 1".') }}
+            </p>
+          </div>
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>{{ t('TaxLot Display Field') }}</mat-label>
+            <mat-select formControlName="taxlot_display_field">
+              <mat-option value="">{{ t('None') }}</mat-option>
+              @for (col of taxLotColumns; track col.name) {
+                <mat-option [value]="col.column_name">{{ col.display_name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
 
-            <div>
-              <button [disabled]="defaultDisplayFieldsForm.invalid || defaultDisplayFieldsForm.pending" mat-flat-button color="primary">
-                <span class="">{{ t('Save Changes') }}</span>
-              </button>
-            </div>
-          </form>
+          <div class="my-8 border-t"></div>
+
+          <h3 class="mb-6 text-lg font-medium">{{ t('Columns to Include in Reports x axis Options') }}</h3>
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>{{ t('X Axis Columns') }} </mat-label>
+            <mat-select formControlName="default_reports_x_axis_options" multiple>
+              <mat-option value="">{{ t('None') }}</mat-option>
+              @for (col of xAxisColumns; track col.id) {
+                <mat-option [value]="col.id">{{ col.display_name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <div class="my-8 border-t"></div>
+
+          <h3 class="mb-6 text-lg font-medium">{{ t('Columns to Include in Reports Y Axis Options') }}</h3>
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>{{ t('Y Axis Columns') }} </mat-label>
+            <mat-select formControlName="default_reports_y_axis_options" multiple>
+              <mat-option value="">{{ t('None') }}</mat-option>
+              @for (col of yAxisColumns; track col.id) {
+                <mat-option [value]="col.id">{{ col.display_name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
         </div>
-      </seed-page-table-container>
-    </div>
+        <div seedCardFooter>
+          <button
+            [disabled]="defaultDisplayFieldsForm.invalid || defaultDisplayFieldsForm.pending"
+            mat-flat-button
+            color="primary"
+            type="submit"
+          >
+            {{ t('Save Changes') }}
+          </button>
+        </div>
+      </seed-card>
+    </form>
   }
 </seed-page>

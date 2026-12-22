@@ -1,11 +1,5 @@
 <ng-container *transloco="let t">
-  <table
-    class="mat-elevation-z8 w-full bg-transparent [&_td]:whitespace-nowrap"
-    [dataSource]="rulesDataSource"
-    [trackBy]="trackByFn"
-    mat-table
-    matSort
-  >
+  <table class="w-full bg-transparent [&_td]:whitespace-nowrap" [dataSource]="rulesDataSource" [trackBy]="trackByFn" mat-table matSort>
     <ng-container matColumnDef="enabled">
       <th *matHeaderCellDef mat-header-cell>{{ t('Enabled') }}</th>
       <td *matCellDef="let rule" mat-cell>

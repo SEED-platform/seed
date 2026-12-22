@@ -38,7 +38,21 @@ export class ConfigService {
     this._config.next(config)
   }
 
+  /**
+   * The ag-Grid theme, with colors from the `--seed-*` tokens, which follow the light or dark scheme. The header keeps
+   * Alpine's own shade of the background, so it stands out from both the rows and the page
+   */
   get gridTheme$(): Observable<Theme> {
-    return this.scheme$.pipe(map((theme) => themeAlpine.withPart(theme === 'dark' ? colorSchemeDarkBlue : colorSchemeLight)))
+    return this.scheme$.pipe(
+      map((theme) =>
+        themeAlpine.withPart(theme === 'dark' ? colorSchemeDarkBlue : colorSchemeLight).withParams({
+          backgroundColor: 'var(--seed-bg-card)',
+          foregroundColor: 'var(--seed-text-default)',
+          borderColor: 'var(--seed-border)',
+          accentColor: 'var(--seed-primary)',
+          oddRowBackgroundColor: { ref: 'foregroundColor', mix: 0.03 },
+        }),
+      ),
+    )
   }
 }

@@ -1,7 +1,7 @@
-import type { CellValueChangedEvent, ColDef, ColGroupDef, ICellRendererParams, ValueFormatterParams } from 'ag-grid-community'
+import type { CellValueChangedEvent, ColDef, ColGroupDef, ICellEditorParams, ICellRendererParams, ValueFormatterParams } from 'ag-grid-community'
 import { EditHeaderComponent } from '@seed/components'
 import { AutocompleteCellComponent } from '@seed/components/ag-grid/autocomplete.component'
-import { escapeHtml } from '@seed/utils'
+import { escapeHtml, openSelectOnEdit } from '@seed/utils'
 import { dataTypeOptions, unitMap } from './constants'
 
 // Special cases
@@ -77,9 +77,7 @@ export const buildColumnDefs = (
         name: translate('Inventory Type'),
       },
       cellEditor: 'agSelectCellEditor',
-      cellEditorParams: {
-        values: ['Property', 'Tax Lot'],
-      },
+      cellEditorParams: (params: ICellEditorParams) => ({ ...openSelectOnEdit(params), values: ['Property', 'Tax Lot'] }),
       valueFormatter: translateValue,
       cellRenderer: dropdownRenderer,
       editable: true,
@@ -113,9 +111,7 @@ export const buildColumnDefs = (
         name: translate('Data Type'),
       },
       cellEditor: 'agSelectCellEditor',
-      cellEditorParams: {
-        values: dataTypeOptions,
-      },
+      cellEditorParams: (params: ICellEditorParams) => ({ ...openSelectOnEdit(params), values: dataTypeOptions }),
       valueFormatter: translateValue,
       cellRenderer: dropdownRenderer,
       editable: (params) => {
@@ -139,11 +135,10 @@ export const buildColumnDefs = (
         name: translate('Units'),
       },
       cellEditor: 'agSelectCellEditor',
-      cellEditorParams: ({ data }: { data: { to_data_type: string } }) => {
-        return {
-          values: unitMap[data.to_data_type] ?? [],
-        }
-      },
+      cellEditorParams: (params: ICellEditorParams<{ to_data_type: string }>) => ({
+        ...openSelectOnEdit(params),
+        values: unitMap[params.data.to_data_type] ?? [],
+      }),
       cellRenderer: dropdownRenderer,
       editable: (params) => {
         const data = params?.data as { to_data_type: string }

@@ -84,8 +84,6 @@ export const appRoutes: Route[] = [
       },
       { path: 'contact', title: 'Contact', component: ContactComponent },
       { path: 'about', title: 'About', component: AboutComponent },
-      { path: 'contact', title: 'Contact', component: ContactComponent },
-      { path: 'documentation', title: 'Documentation', component: DocumentationComponent },
       { path: 'salesforce-login', title: 'Salesforce Login', component: SalesforceLoginComponent },
       {
         path: 'organizations',

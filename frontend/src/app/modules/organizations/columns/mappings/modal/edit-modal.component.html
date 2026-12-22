@@ -1,25 +1,21 @@
 <ng-container *transloco="let t">
-  <div class="mt-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:pen-to-square"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ t('{{profileName}} - Edit Mapping', { profileName: profile.name }) }}</div>
-  </div>
-  <mat-divider class="mb-8"></mat-divider>
-  <form class="flex flex-col gap-4" [formGroup]="form">
-    <div class="flex">
-      <mat-slide-toggle formControlName="is_omitted"
-        ><mat-label>{{ t('Omit From Import?') }}</mat-label></mat-slide-toggle
-      >
-    </div>
+  <seed-modal-header
+    [title]="t('{{profileName}} - Edit Mapping', { profileName: profile.name })"
+    titleIcon="fa-solid:pen-to-square"
+  ></seed-modal-header>
 
-    <mat-form-field>
-      <mat-label>{{ t('Inventory Type') }}</mat-label>
-      <mat-select formControlName="to_table_name">
-        <mat-option value="PropertyState">{{ t('Property') }}</mat-option>
-        <mat-option value="TaxLotState">{{ t('Taxlot') }}</mat-option>
-      </mat-select>
-    </mat-form-field>
+  <mat-dialog-content>
+    <form class="flex flex-col gap-4" [formGroup]="form">
+      <mat-slide-toggle formControlName="is_omitted">{{ t('Omit From Import?') }}</mat-slide-toggle>
 
-    <div class="flex">
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Inventory Type') }}</mat-label>
+        <mat-select formControlName="to_table_name">
+          <mat-option value="PropertyState">{{ t('Property') }}</mat-option>
+          <mat-option value="TaxLotState">{{ t('Taxlot') }}</mat-option>
+        </mat-select>
+      </mat-form-field>
+
       <seed-header-autocomplete
         class="w-full"
         [formControl]="form.controls['to_field']"
@@ -27,34 +23,31 @@
         [label]="t('SEED Header')"
         tableName="{{ form.controls['to_table_name'].value }}"
       />
-    </div>
 
-    <mat-form-field>
-      <mat-label>{{ t('From Field') }}</mat-label>
-      <input matInput formControlName="from_field" />
-      @if (form.controls.from_field?.hasError('required')) {
-        <mat-error>{{ t('From Field is a required field') }}</mat-error>
-      }
-      @if (form.controls.from_field?.hasError('valueExists')) {
-        <mat-error>{{ t('Duplicate From Field Name') }}</mat-error>
-      }
-    </mat-form-field>
-    <mat-form-field>
-      <mat-label>{{ t('Measurement Units') }}</mat-label>
-      <mat-select formControlName="from_units">
-        @for (option of unitSelections(); track option.id) {
-          <mat-option [value]="option.id">{{ option.value }}</mat-option>
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('From Field') }}</mat-label>
+        <input matInput formControlName="from_field" />
+        @if (form.controls.from_field?.hasError('required')) {
+          <mat-error>{{ t('From Field is a required field') }}</mat-error>
         }
-      </mat-select>
-    </mat-form-field>
-  </form>
+        @if (form.controls.from_field?.hasError('valueExists')) {
+          <mat-error>{{ t('Duplicate From Field Name') }}</mat-error>
+        }
+      </mat-form-field>
 
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Finish Editing') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
-    </mat-dialog-actions>
-  </div>
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Measurement Units') }}</mat-label>
+        <mat-select formControlName="from_units">
+          @for (option of unitSelections(); track option.id) {
+            <mat-option [value]="option.id">{{ option.value }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </form>
+  </mat-dialog-content>
+
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid" (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Finish Editing') }}</button>
+  </mat-dialog-actions>
 </ng-container>

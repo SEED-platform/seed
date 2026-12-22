@@ -183,7 +183,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   profileId: number
   profileId$ = new BehaviorSubject<number>(null)
   propertyProfiles: Profile[]
-  refreshInventory$ = new Subject<number | null>()
+  refreshInventory$ = new Subject<void>()
   rowData: Record<string, unknown>[]
   selectedViewIds: number[] = []
   selectedStateIds: number[] = []
@@ -260,14 +260,22 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.refreshInventory$
       .pipe(
         takeUntil(this._unsubscribeAll$),
-        switchMap((profileId) => this.refreshInventory(profileId)),
+        switchMap(() => this.refreshInventory()),
       )
       .subscribe()
   }
 
   onRefreshInventory(profileId: number | null) {
+    /*
+     * A profile an action made or changed (e.g., Only Show Populated Columns) loads as if chosen in the dropdown: selected
+     * first, so another refresh meanwhile can't load the previous one, and not lost if the first load hasn't ended yet
+     */
+    if (profileId) {
+      this.onProfileChange(profileId)
+      return
+    }
     this._invalidateSelectAllRequest()
-    this.refreshInventory$.next(profileId)
+    this.refreshInventory$.next()
   }
 
   refreshInventory(newProfileId?: number | null) {
@@ -529,7 +537,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   onPageChange(page: number) {
     this._invalidateSelectAllRequest()
     this.page = page
-    this.refreshInventory$.next(null)
+    this.refreshInventory$.next()
   }
 
   // Even when there are none, to clear a previous organization's filter on an access level of the same name
@@ -649,7 +657,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
       filters: { ...this.userSettings.filters, [this.type]: filters },
       sorts: { ...this.userSettings.sorts, [this.type]: sorts },
     })
-    this.refreshInventory$.next(null)
+    this.refreshInventory$.next()
   }
 
   ngOnDestroy(): void {

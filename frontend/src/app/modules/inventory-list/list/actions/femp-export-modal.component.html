@@ -1,30 +1,21 @@
 <ng-container *transloco="let t">
   <seed-modal-header [close]="close.bind(this)" [title]="t('FEMP CTS Reporting Export')" titleIcon="fa-solid:download"></seed-modal-header>
 
-  <div class="flex flex-col gap-6">
-    <div class="mx-5 flex gap-2">
-      <mat-icon class="m-4" svgIcon="fa-solid:circle-info"></mat-icon>
-      <div class="text-secondary">
-        {{
-          t(
-            'Select a reporting template to export for the Federal Energy Management Program (FEMP) Energy Independence and Security Act of 2007 (EISA) Compliance Tracking System (CTS)'
-          )
-        }}
-      </div>
-    </div>
+  <mat-dialog-content class="flex flex-col gap-6">
+    <p class="text-secondary">
+      {{
+        t(
+          'Select a reporting template to export for the Federal Energy Management Program (FEMP) Energy Independence and Security Act of 2007 (EISA) Compliance Tracking System (CTS)'
+        )
+      }}
+    </p>
 
-    <mat-divider></mat-divider>
-
-    <mat-button-toggle-group
-      class="pb-4flex border-button-toggle-group-vertical w-full flex-col gap-2"
-      [(ngModel)]="exportType"
-      [disabled]="inProgress"
-    >
+    <mat-button-toggle-group class="w-full gap-1" [(ngModel)]="exportType" [disabled]="inProgress" vertical>
       <mat-button-toggle value="evaluation">{{ t('CTS Comprehensive Evaluation Upload Template') }}</mat-button-toggle>
       <mat-button-toggle value="facility">{{ t('CTS Facility Upload Template for BPS') }}</mat-button-toggle>
     </mat-button-toggle-group>
 
-    <mat-form-field appearance="outline">
+    <mat-form-field class="w-full" subscriptSizing="dynamic">
       <mat-label>{{ t('Export File Name') }}</mat-label>
       <input [(ngModel)]="filename" [disabled]="inProgress" matInput />
     </mat-form-field>
@@ -32,9 +23,12 @@
     @if (inProgress) {
       <seed-progress-bar [title]="t('Exporting...')"></seed-progress-bar>
     }
-  </div>
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    <button [disabled]="!filename.trim() || inProgress" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Export') }}</button>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="!filename.trim() || inProgress" (click)="onSubmit()" mat-flat-button color="primary" type="button">
+      {{ t('Export') }}
+    </button>
+  </mat-dialog-actions>
 </ng-container>

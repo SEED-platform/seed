@@ -13,7 +13,7 @@ import { LabelService } from '@seed/api'
 import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService, ConfirmationService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import { SEEDValidators } from '@seed/validators'
 import type { InventoryType } from '../inventory.types'
 
@@ -177,7 +177,7 @@ export class LabelsModalComponent implements OnInit, OnDestroy {
   }
 
   getGridHeight() {
-    this.gridHeight = Math.min(this.labels.length * 42 + 52, 500)
+    this.gridHeight = agGridHeight(this.labels.length, 500)
   }
 
   onSubmit() {

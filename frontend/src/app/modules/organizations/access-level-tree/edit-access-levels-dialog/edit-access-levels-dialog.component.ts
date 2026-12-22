@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
@@ -6,7 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { finalize, Subject, takeUntil } from 'rxjs'
 import type { AccessLevelsByDepth } from '@seed/api'
 import { OrganizationService } from '@seed/api'
-import { AlertComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { arraysEqual } from '@seed/utils'
@@ -17,7 +16,7 @@ import type { EditAccessLevelsData } from '..'
   templateUrl: './edit-access-levels-dialog.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, CommonModule, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
+  imports: [AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SharedImports],
 })
 export class EditAccessLevelsDialogComponent implements OnInit, OnDestroy {
   private _data = inject(MAT_DIALOG_DATA) as EditAccessLevelsData
@@ -31,6 +30,11 @@ export class EditAccessLevelsDialogComponent implements OnInit, OnDestroy {
     levels: new FormArray(this.originalAccessLevels.map((level) => new FormControl(level, Validators.required))),
   })
   private _accessLevelInstancesByDepth: AccessLevelsByDepth
+
+  // Bound to the header's close button (the dialog is opened with disableClose)
+  dismiss = () => {
+    if (!this.submitted) this._dialogRef.close('canceled')
+  }
 
   get levels(): FormArray<FormControl<string>> {
     return this.form?.get('levels') as FormArray<FormControl<string>>

@@ -1,9 +1,9 @@
-<div *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t('Authenticator QR Code')" titleIcon="fa-solid:qrcode"></seed-modal-header>
+<ng-container *transloco="let t">
+  <seed-modal-header [close]="close" [title]="t('Authenticator QR Code')" titleIcon="fa-solid:qrcode"></seed-modal-header>
 
-  <div class="flex flex-col gap-4">
-    <p class="text-sm">
-      <strong>{{ t('Important') }}</strong> -
+  <mat-dialog-content class="flex flex-col gap-4">
+    <p class="text-secondary">
+      <strong class="text-default">{{ t('Important') }}</strong> -
       {{
         t(
           'Scan the QR code below using your authenticator app of choice (ex: Google Authenticator, Microsoft Authenticator, Authy, etc...)'
@@ -15,8 +15,8 @@
       <img class="h-48 w-48" [src]="qrCodeImg" [alt]="t('QR Code')" />
     </div>
 
-    <form class="flex flex-wrap items-end gap-4" [formGroup]="codeForm" (ngSubmit)="verify()">
-      <mat-form-field class="flex-auto">
+    <form id="two-factor-verify-form" [formGroup]="codeForm" (ngSubmit)="verify()">
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Verification Code') }}</mat-label>
         <input matInput formControlName="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
         @if (codeForm.controls.code.hasError('required')) {
@@ -27,28 +27,22 @@
           <mat-error>{{ codeForm.controls.code.getError('serverError') }}</mat-error>
         }
       </mat-form-field>
-      <button [disabled]="codeForm.invalid || verifying" mat-flat-button color="primary" type="submit">
-        @if (verifying) {
-          <mat-progress-spinner class="mr-2 inline-block" diameter="18" mode="indeterminate"></mat-progress-spinner>
-        }
-        <span>{{ t('Verify') }}</span>
-      </button>
     </form>
 
-    <p class="text-sm text-secondary">
+    <p class="text-secondary">
       {{ t('If you are unable to scan the QR code, select a different method below.') }}
     </p>
-  </div>
+  </mat-dialog-content>
 
-  <div class="mt-6 flex flex-wrap justify-end gap-2">
-    <mat-dialog-actions>
-      <button [disabled]="regenerating" (click)="regenerate()" mat-stroked-button>{{ t('Re-Generate Token') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close(false)" mat-stroked-button>{{ t('Select a Different Method') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close(false)" mat-raised-button color="warn">{{ t('Cancel') }}</button>
-    </mat-dialog-actions>
-  </div>
-</div>
+  <mat-dialog-actions>
+    <button [disabled]="regenerating" (click)="regenerate()" mat-button type="button">{{ t('Re-Generate Token') }}</button>
+    <button (click)="close()" mat-button type="button">{{ t('Select a Different Method') }}</button>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="codeForm.invalid || verifying" form="two-factor-verify-form" mat-flat-button color="primary" type="submit">
+      @if (verifying) {
+        <mat-progress-spinner class="mr-2 inline-block" diameter="18" mode="indeterminate"></mat-progress-spinner>
+      }
+      <span>{{ t('Verify') }}</span>
+    </button>
+  </mat-dialog-actions>
+</ng-container>

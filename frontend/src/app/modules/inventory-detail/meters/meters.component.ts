@@ -10,7 +10,7 @@ import { Chart } from 'chart.js/auto'
 import { catchError, EMPTY, filter, type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset, GroupService, Meter, MeterUsage } from '@seed/api'
 import { CycleService, DatasetService, GroupsService, InventoryService, MeterService, OrganizationService, UserService } from '@seed/api'
-import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import { CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { escapeHtml } from '@seed/utils'
@@ -22,7 +22,7 @@ import { GreenButtonUploadModalComponent } from './modal/green-button-upload-mod
   selector: 'seed-inventory-detail-meters',
   templateUrl: './meters.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class MetersComponent implements OnDestroy, OnInit {
   private readonly _unsubscribeAll$ = new Subject<void>()
@@ -315,12 +315,10 @@ export class MetersComponent implements OnDestroy, OnInit {
     return Math.min(this.meterData.length * 34 + 50, 500)
   }
 
+  // Fit the rows, up to 90% of the viewport below the page header
   getReadingGridHeight() {
-    const div = document.querySelector('#content')
-    if (!div || !this.readingData?.length) return
-
-    const divHeight = div.getBoundingClientRect().height ?? 1
-    this.readingGridHeight = Math.min(this.readingData.length * 29 + 97, divHeight * 0.9)
+    if (!this.readingData?.length) return
+    this.readingGridHeight = Math.min(this.readingData.length * 29 + 97, (window.innerHeight - 265) * 0.9)
   }
 
   onMeterGridReady(agGrid: GridReadyEvent) {
@@ -351,7 +349,7 @@ export class MetersComponent implements OnDestroy, OnInit {
 
   deleteMeter(meter: Meter) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Meter'), instance: meter.alias },
     })
 
@@ -366,14 +364,14 @@ export class MetersComponent implements OnDestroy, OnInit {
 
   editMeter(meter: Meter) {
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { meter, orgId: this.orgId, groupId: null, viewId: this.viewId },
     })
   }
 
   uploadGreenButtonData = () => {
     this._dialog.open(GreenButtonUploadModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         orgId: this.orgId,
         viewId: this.viewId,

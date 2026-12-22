@@ -2,29 +2,20 @@
   <div class="m-5 mb-2 flex flex-wrap items-start justify-between gap-4">
     <div class="flex flex-wrap items-end gap-4">
       @if (mode === 'list') {
-        <div class="flex flex-col">
-          <mat-label class="text-sm text-secondary" [id]="cycleLabelId">{{ t('Cycle') }}</mat-label>
-          <mat-select
-            class="h-8 w-60 rounded-sm border border-gray-500 p-3 text-sm"
-            [(value)]="selectedCycleIds"
-            [aria-labelledby]="cycleLabelId"
-            [placeholder]="t('Select Cycles')"
-            (closed)="onSelectCycleClosed()"
-            multiple
-          >
+        <mat-form-field class="seed-mat-dense seed-mat-compact w-60" floatLabel="always" subscriptSizing="dynamic">
+          <mat-label>{{ t('Cycle') }}</mat-label>
+          <mat-select [(value)]="selectedCycleIds" [placeholder]="t('Select Cycles')" (closed)="onSelectCycleClosed()" multiple>
             @for (cycle of cycles; track cycle.id) {
               <mat-option [value]="cycle.id">{{ cycle.name }}</mat-option>
             }
           </mat-select>
-        </div>
+        </mat-form-field>
       }
 
-      <div class="flex flex-col">
-        <mat-label class="text-sm text-secondary" [id]="profileLabelId">{{ t('Column List Profile') }}</mat-label>
+      <mat-form-field class="seed-mat-dense seed-mat-compact w-60" floatLabel="always" subscriptSizing="dynamic">
+        <mat-label>{{ t('Column List Profile') }}</mat-label>
         <mat-select
-          class="h-8 w-60 rounded-sm border border-gray-500 p-3 text-sm"
           [(value)]="selectedProfileId"
-          [aria-labelledby]="profileLabelId"
           [placeholder]="profiles.length ? t('Select Profile') : t('(no profiles)')"
           (selectionChange)="onSelectProfile()"
         >
@@ -32,7 +23,7 @@
             <mat-option [value]="profile.id">{{ profile.name }}</mat-option>
           }
         </mat-select>
-      </div>
+      </mat-form-field>
 
       <div class="self-end pb-2 text-xs font-medium text-secondary italic">{{ t('MATCHING_COLUMN_SORT_PRIORITY') }}</div>
       <div class="self-end pb-2 text-xs font-medium text-secondary italic">

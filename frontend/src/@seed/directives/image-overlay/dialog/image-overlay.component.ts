@@ -9,7 +9,6 @@ import type { ImageOverlayData } from '../image-overlay.types'
   templateUrl: './image-overlay.component.html',
   imports: [MaterialImports, TranslocoDirective],
   changeDetection: ChangeDetectionStrategy.Eager,
-  styles: ':host { display: flex; }',
 })
 export class OverlayImageComponent {
   data = inject(MAT_DIALOG_DATA) as ImageOverlayData

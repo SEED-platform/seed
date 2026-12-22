@@ -174,9 +174,47 @@ Import order/sorting and the single-quote/no-semicolon style are eslint/prettier
   `AsyncPipe`. `HttpClient` observables auto-complete and don't need manual unsubscription.
 - Prefer Observables over Promises throughout.
 
+### UI consistency (read before changing how anything looks)
+The same kind of element looks and behaves the same on every page. Consistency wins over a nicer
+one-off.
+- **Style changes are site-wide by default.** A request about one element ("make this button's icon
+  gap bigger", "these scrollbars are too thick") is a request about that *kind* of element. Change
+  the shared definition below so every page gets it, not the page where it was noticed. Then remove
+  the local classes it makes redundant, and list the pages it affects in your summary.
+- **Reuse, then extend, then create.** Look for a shared component, class, or helper first. If it's
+  close, add an input or a named variant to it. Create a new shared piece only when nothing fits.
+- **The second use makes it shared.** Never copy a block of markup, a class string, or a renderer to
+  another page. Move it to `@seed` and use it in both places.
+- **A size or look that differs is a named variant** (`seed-mat-compact`, `seed-icon-button-compact`),
+  defined once beside the default. Don't resize or recolor a shared element with utilities on a page.
+- **Shared logic counts too:** the delete flow, error messages, grid heights, and column icons come
+  from shared code, so a fix reaches every page.
+- **Special cases are fine when the purpose differs**, not just the taste (e.g. the 48px buttons on
+  the auth pages). Keep one local, say why in a comment, and mention it in your summary. If a second
+  page needs it, it's a variant.
+- **Older pages may still break these rules.** The rules win over the nearest example, so don't copy a
+  deviation. Fix it when it's in the code you're changing; otherwise report it.
+- **Before finishing a shared change,** search `src/` for every use, then look at a page of each kind
+  in light and dark mode.
+
+| To change | Edit |
+|-----------|------|
+| Material colors, light and dark | `src/@seed/styles/themes.scss` |
+| Buttons, form fields, dialogs, tabs, and other Material components | `src/@seed/styles/overrides/angular-material.scss` |
+| Utilities, type scale, page gutter, scrollbars | `src/styles/tailwind.css` |
+| ag-Grid details, Actions menus, snackbars | `src/styles/styles.scss` |
+| Defaults: field appearance, dialog size, control colors | `src/@seed/seed.provider.ts` |
+| Grid colors, borders, and striping | `gridTheme$` in `src/@seed/services/config/config.service.ts` |
+| Page header, card, table card, dialog header, delete dialog | `src/@seed/components/{page,card,page/table,modal,delete-modal}/` |
+
 ### CSS & UI (TailwindCSS + Angular Material)
 - Tailwind utility-first, mobile-first; **all new UI must support both light and dark themes**.
-  Avoid broad/global SCSS — scope styles to the component.
+- **Where styles go:** a shared element's look belongs in the shared files above. A component's own
+  layout belongs in its template or its scoped SCSS. Don't put page-specific selectors in the shared
+  files.
+- **Type scale:** SEED's is smaller than Tailwind's default: `text-xs` is 10px, `text-sm` 12px,
+  `text-md` 13px, `text-base` 14px, and `text-lg` 16px. Every utility is `!important`, so one on a
+  page overrides the shared styles.
 - **Tailwind CSS v4** is configured CSS-first in `src/styles/tailwind.css` (theme, custom
   utilities, global base styles); there is no `tailwind.config.ts`. Angular compiles each stylesheet
   separately, so an SCSS file that uses `@apply`, `@variant` or `--theme()` must start with
@@ -189,26 +227,101 @@ Import order/sorting and the single-quote/no-semicolon style are eslint/prettier
   live in `src/@seed/styles/user-themes.scss`), which already adapt light/dark; add a `dark:` variant
   only for a one-off the theme doesn't cover. On Material components, express intent with
   `color="primary"`/`"accent"`/`"warn"`. If you must reference a `--seed-*` variable in SCSS, use the
-  `rgb(var(--seed-*-rgb) / <alpha>)` form.
-- **Buttons:** primary/main actions are the theme's dark-blue primary with white text — get this by
-  picking the Material variant that matches intent rather than hand-styling: `mat-flat-button` for
-  a primary action, `mat-stroked-button` for secondary/cancel, `mat-icon-button` for icon-only,
-  `mat-raised-button` for a destructive/`warn` action (see any `modal/*.component.html`). Let
-  Material's own padding stand — don't add custom `padding`/`px-*`/`py-*` to resize a button. For a
-  page's primary (and optional secondary) action, don't hand-roll a button at all — pass
-  `action`/`actionIcon`/`actionText` (and `action2*`) into `<seed-page [config]="...">`, which
-  renders it consistently (see `organizations/cycles/cycles.component.html`). Reuse the shared
-  icon-button styles and icons for add/save/edit/delete so the look stays consistent across the site.
-- **Visual consistency:** buttons, badges, chips, labels, icons, and similar elements must match
-  how they already look elsewhere in the app. Find an existing use and reuse its component or
-  classes rather than inventing a new style.
+  `rgb(var(--seed-*-rgb) / <alpha>)` form. Surfaces and text use `bg-card`, `bg-default`,
+  `bg-hover`, `text-default`, `text-secondary`, and `border`, never `bg-white`, `text-gray-900`, or
+  `border-gray-*`.
+- **Material theme:** component colors come from `src/@seed/styles/themes.scss`, which merges SEED's
+  surface, text, and divider colors into Material's `_mat-system` map. Dark mode's primary is the
+  palette's 500 (#2196f3), so Material controls need no `dark:` color fixes, and checkboxes and
+  radios default to `primary` (`seed.provider.ts`), so don't set `color` on them. Restyle a Material
+  component with `mat.<component>-overrides()` in `src/@seed/styles/overrides/angular-material.scss`.
+  Raw `--mat-*` properties and `!important` are a last resort, only in that file, with a comment
+  saying what they have to beat.
+- **Separators:** `border-t` (e.g. `<div class="my-8 border-t"></div>` between sections in a card)
+  or `mat-divider`, which both take the theme's colors; never `border-black`, `border-gray-*`, or hex.
+- **Buttons:** every button is a 40px pill, set centrally. The only size variants are
+  `seed-mat-button-large` (48px, the auth pages) and `seed-icon-button-compact` (a round 32px
+  icon button for toolbars, popups, and tree rows). Pick the variant by intent rather than
+  hand-styling:
+  `mat-flat-button color="primary"` for the primary action, `mat-flat-button color="warn"` for a
+  destructive one, `mat-stroked-button` for Cancel or a secondary action (placed before the
+  primary), `mat-button` for a tertiary action, and `mat-icon-button` for icon-only. Never use
+  `mat-raised-button` or a hand-rolled `bg-primary` button. Padding, height, and the 8px between an
+  icon and its label are set centrally, so add no `h-*`, `size-*`, `px-*`, or `py-*`, and no
+  `ml-*`/`mr-*` on the icon or label. For a page's primary (and optional
+  secondary) action, don't hand-roll a button at all — pass `action`/`actionIcon`/`actionText` (and
+  `action2*`) into `<seed-page [config]="...">`, which renders it consistently (see
+  `organizations/cycles/cycles.component.html`). Reuse the shared icon-button styles and icons for
+  add/save/edit/delete so the look stays consistent across the site.
 - **Icon sizing:** size `mat-icon` with the `icon-size-*` utility (e.g. `icon-size-4`, `icon-size-5`,
   on the spacing scale — defined in `src/styles/tailwind.css`), not raw `w-*`/`h-*` classes.
 - **Spacing:** prefer flex/grid `gap-*` between sibling elements over `space-x-*`/`space-y-*` or
   manual `mr-*`/`ml-*`; use the spacing scale (any multiple of 0.25rem, e.g. `p-13`) rather than
   arbitrary-value classes like `p-[13px]`.
-- **Angular Material form fields:** default appearance is `fill` (set globally in `seed.provider.ts`).
+- **Alignment:** center an icon, label, or control on its neighbor with `flex items-center`, never
+  with a nudge like `mb-2`, `-mt-1`, or `top-px`.
+- **Angular Material form fields:** always the `fill` appearance (the global default in
+  `seed.provider.ts`), with the label above; never `appearance="outline"` or a bare bordered
+  `mat-select`. A toolbar or filter field is
+  `<mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">`, with a `mat-label` or an
+  `aria-label` on its control. Add `seed-mat-compact` (32px, 12px text) in a toolbar above a grid,
+  and use one size for the whole toolbar. A placeholder that stands for a value (e.g. "None") needs
+  `floatLabel="always"`, or it stays hidden until focus. Only inline table-cell selects stay bare.
+- **Actions menus:** the inventory list's and the detail page's are one design, so change them
+  together: a `seed-select-action` box that opens a `menu-compact` `mat-menu`, with a heading over each section, General first and the rest
+  alphabetical, and one divider between sections.
 - **Images/media:** prefer `webp` or `svg` formats.
+
+### Pages, cards, dialogs, and grids
+These shared pieces are the only page, card, and dialog shells; use them instead of hand-rolling
+padding, borders, or headers. The look follows the Fuse admin template that `@seed` derives from.
+- **Page padding:** `<seed-page padded>` wraps the content in the `page-gutter` utility (p-6,
+  sm:p-10) and stacks its children with `gap-6`. Grid and inventory pages stay full-bleed. The
+  gutter is applied once: by the page, or by a layout that shares one header across its child routes
+  (e.g. Columns). Pages add no `p-4`/`m-5`-style wrappers of their own.
+- **Page height:** `seed-page` fills the space between the header and the footer. Use that instead of
+  a `calc(100vh - …)` height. With no content it stays as tall as its header, so a full-bleed grid can
+  follow it.
+- **Cards:** `seed-card` is the only boxed surface (`bg-card rounded-2xl shadow-sm`): `[title]`
+  (bound, so the host shows no tooltip), `count` (shown as "(n)" only above 0; use it on every card
+  that lists rows), `subtitle`, `titleIcon`, a `[seedCardActions]` header slot,
+  a `[seedCardFooter]` slot (a right-aligned row: stroked Cancel, then flat Save), and `flush` to
+  drop the body padding for tables and grids. Titled sections are cards stacked with `gap-6`, not
+  `mat-divider`-separated blocks; see the usage comment in `card.component.ts`. Expansion panels
+  are for FAQ-style disclosure, not page sections; use `seed-expansion-flat` for one inside a card.
+- **Tables:** `seed-page-table-container` is a centered, flush `seed-card` for a page's table or
+  form. A `mat-table` that can grow goes in `<div class="table-scroll">`, directly inside the
+  container, with a sticky header row. The card then fits a short table, and a long one scrolls
+  inside the card with the page header still on screen.
+- **Settings and forms:** one Save Changes in the card's footer saves the whole page, even with
+  several tabs or a single toggle. A settings form's controls don't save on their own.
+- **Dialogs:** the template's direct children are `<seed-modal-header>` (title, optional `subtitle`,
+  `titleIcon` badge with `iconColor`, the close button, and the full-width divider under the
+  header), `<mat-dialog-content>`, and exactly one `<mat-dialog-actions>`: stroked Cancel first,
+  then flat primary or flat warn. Use an `<ng-container *transloco="let t">` root, not a wrapper
+  `<div>`. Padding, the gray footer, and the divider are styled centrally, so add no `panelClass`,
+  padding, or other divider. The default width is 40rem (max height 90vh); for another, pass a
+  `MODAL_WIDTH` preset (`sm`, `md`, `lg`, `xl`, or `full`) as `width`, not px.
+- **Counts in text:** pick a singular or plural key by the count ("Delete 1 Property", "Delete 3
+  Properties"), never "(s)". Give text with an optional value its own key without it, so no stray
+  space is left behind. This goes for titles, bodies, and buttons.
+- **Confirmations and deletes:** `ConfirmationService.open()` for a simple confirm, and the shared
+  `DeleteModalComponent` (`data: { model, instance, action? }`) for deletes; given `action`, it runs
+  the request, shows progress and errors, and closes with `true` on success. Don't add
+  feature-local delete dialogs. Inline status boxes are `<seed-alert>` in its default soft look, not
+  hand-built `bg-red-50`-style boxes. A popover closes on an outside click and on Escape, which
+  returns focus to its trigger.
+- **ag-Grid:** `ConfigService.gridTheme$` gives every grid the theme's colors, borders, and row
+  striping, and scrollbars are styled once for the whole app; don't restyle grids individually. A
+  dropdown cell opens its list on the first click (`singleClickEdit` plus `openSelectOnEdit()` from `@seed/utils`). Size a grid that shows
+  all its rows with `agGridHeight(rowCount, maxHeight)` from `@seed/utils`. Mark extra data and
+  derived columns with `columnNameWithIcon()` in the cell that names the column and explain them with
+  `<seed-column-type-legend>` under the grid (both from `@seed/components`), which keeps the icons
+  vertically centered.
+- **Navigation:** the Organization group and the Settings, Columns, and record detail sidebars list
+  their pages alphabetically. The overview page (Organization or Detail) comes first, above a
+  divider; Settings comes last in the Organization group. A nav item stays highlighted on its child
+  pages; use `regexMatch` where siblings share a prefix.
 
 ### Translations (Transloco)
 Keys are the English strings themselves (identity translation — key = value in `en_US.json`); the
@@ -221,6 +334,9 @@ file is a flat `Record<string, string>` (no nesting).
   Lokalise; `pnpm update-translations` then pulls them and regenerates `public/i18n/*.json`. For
   local dev you can add a key to `public/i18n/en_US.json`, but the next pull overwrites that file,
   so report every key you added in the list described under Setup (see `docs/porting-forms.md` §9).
+- Every added, changed, or removed UI string must be reflected in Lokalise's `angular` branch (the
+  one `update-translations` pulls) and in `public/i18n/*.json`: report the keys to add and the keys
+  your change stops using, so they can be removed.
 - Every user-facing string needs a key. `pnpm lint` does **not** catch missing keys — audit
   manually and **flag** any missing ones rather than silently shipping untranslated strings. When
   asked to list strings that lack translations, print a plain list (no quotation marks or colons)
@@ -265,7 +381,9 @@ record's geometry); import it instead of retyping literals, and change a default
 ---
 
 ## Change discipline
-- Make minimal, targeted edits — don't reformat unrelated code or templates.
+- Make minimal, targeted edits — don't reformat unrelated code or templates. For a style change, the
+  targeted edit is the shared definition plus the overrides it replaces (see "UI consistency"), even
+  when that touches several pages.
 - Preserve existing component `@Input()`/`@Output()` contracts and routing behavior.
 - Don't add dependencies without a clear need.
 - Don't change API payload shapes without explicit approval.

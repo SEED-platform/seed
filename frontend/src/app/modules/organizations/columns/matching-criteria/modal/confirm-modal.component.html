@@ -1,43 +1,33 @@
 <ng-container *transloco="let t">
-  <div class="mt-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:pen-to-square"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ t('Confirm Changes to Matching Criteria') }}</div>
-  </div>
-  <mat-divider class="mb-8"></mat-divider>
+  <seed-modal-header
+    [title]="t('Confirm Changes to Matching Criteria')"
+    iconColor="warn"
+    titleIcon="fa-solid:pen-to-square"
+  ></seed-modal-header>
 
-  <div class="mt-4 mb-4">
+  <mat-dialog-content class="flex flex-col gap-4">
     @if (inProgress) {
       <mat-progress-bar [value]="progressBarObj.progress" mode="determinate"></mat-progress-bar>
-    }
-    @if (!inProgress) {
-      <div class="mx-10">
-        <ul class="list-disc">
-          @for (c of data.columns; track $index) {
-            <li>{{ c.display_name }}</li>
-          }
-        </ul>
-
-        @if (!errorMessage) {
-          <div class="mt-5 flex justify-center gap-4 rounded-lg border border-red-500 p-4">
-            <mat-icon class="text-red-500" svgIcon="fa-solid:triangle-exclamation"></mat-icon>
-            <div class="text-red-500 italic">{{ t('These changes cannot be undone') }}</div>
-          </div>
+    } @else {
+      <ul class="list-disc pl-6">
+        @for (c of data.columns; track $index) {
+          <li>{{ c.display_name }}</li>
         }
-      </div>
+      </ul>
+
+      @if (!errorMessage) {
+        <seed-alert type="warning" appearance="soft">{{ t('These changes cannot be undone') }}</seed-alert>
+      }
     }
     @if (errorMessage) {
-      <seed-alert class="mt-4" type="error">{{ errorMessage }}</seed-alert>
+      <seed-alert type="error" appearance="soft">{{ errorMessage }}</seed-alert>
     }
-  </div>
+  </mat-dialog-content>
 
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button [disabled]="errorMessage || inProgress" (click)="onSubmit()" mat-raised-button color="warn">
-        {{ t('Confirm Changes') }}
-      </button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="dismiss()" mat-stroked-button>{{ t('Dismiss') }}</button>
-    </mat-dialog-actions>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="dismiss()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="errorMessage || inProgress" (click)="onSubmit()" mat-flat-button color="warn" type="button">
+      {{ t('Confirm Changes') }}
+    </button>
+  </mat-dialog-actions>
 </ng-container>

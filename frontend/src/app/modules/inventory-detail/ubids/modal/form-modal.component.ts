@@ -8,6 +8,7 @@ import type { Observable } from 'rxjs'
 import { catchError, map, of, tap } from 'rxjs'
 import type { Ubid, UbidDetails } from '@seed/api'
 import { UbidService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
@@ -16,7 +17,7 @@ import type { InventoryType } from 'app/modules/inventory/inventory.types'
   selector: 'seed-inventory-detail-ubids-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

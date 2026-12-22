@@ -5,6 +5,7 @@ import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { Column } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
@@ -13,7 +14,7 @@ import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventor
   selector: 'seed-inventory-detail-edit-state',
   templateUrl: './edit-state.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class EditStateModalComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<EditStateModalComponent>)
@@ -85,7 +86,8 @@ export class EditStateModalComponent implements OnInit {
     this._dialogRef.close(this.changedData)
   }
 
-  dismiss() {
+  // An arrow function, so the header's close button can call it (the dialog opens with disableClose)
+  dismiss = () => {
     this._dialogRef.close()
   }
 }

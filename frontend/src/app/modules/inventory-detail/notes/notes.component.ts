@@ -10,10 +10,10 @@ import type { Observable } from 'rxjs'
 import { combineLatest, filter, Subject, switchMap, tap } from 'rxjs'
 import type { Note } from '@seed/api'
 import { ColumnService, NoteService, OrganizationService, UserService } from '@seed/api'
-import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryStateType, InventoryType } from 'app/modules/inventory/inventory.types'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -193,12 +193,12 @@ export class NotesComponent implements OnDestroy, OnInit {
     if (!div) return 0
 
     const divHeight = div.getBoundingClientRect().height ?? 1
-    this.gridHeight = Math.min(this.rowData.length * 42 + 50, divHeight)
+    this.gridHeight = agGridHeight(this.rowData.length, divHeight)
   }
 
   createNote = () => {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, type: this.type, note: null },
     })
 
@@ -217,7 +217,7 @@ export class NotesComponent implements OnDestroy, OnInit {
     const note = this.notes.find((n) => n.id === id)
 
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, type: this.type, note },
     })
   }
@@ -227,7 +227,7 @@ export class NotesComponent implements OnDestroy, OnInit {
     const noteDate = this._transloco.translate('from {{date}}', { date: this.formatDate(note.created) })
 
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Note'), instance: noteDate },
     })
 

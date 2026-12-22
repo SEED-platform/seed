@@ -7,7 +7,7 @@ import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridOptions, GridReadyEvent, RowNode, Theme } from 'ag-grid-community'
 import { filter, type Observable, switchMap } from 'rxjs'
 import { type Sensor, SensorService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { CardComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { escapeHtml } from '@seed/utils'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -16,7 +16,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-inventory-detail-sensors-grid',
   templateUrl: './sensors-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class SensorsGridComponent implements OnChanges {
   @Input() sensors: Sensor[]
@@ -118,14 +118,14 @@ export class SensorsGridComponent implements OnChanges {
     const existingColumnNames = otherSensors.map((s) => s.column_name)
     const existingDisplayNames = otherSensors.map((s) => s.display_name)
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, sensor, existingColumnNames, existingDisplayNames },
     })
   }
 
   deleteSensor(sensor: Sensor) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Sensor'), instance: sensor.display_name },
     })
 

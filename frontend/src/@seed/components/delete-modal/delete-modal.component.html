@@ -1,21 +1,34 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [title]="t('Delete {{model}}', { model: data.model })" titleIcon="fa-solid:trash-can"></seed-modal-header>
+  <seed-modal-header
+    [close]="dismiss"
+    [title]="t('Delete {{model}}', { model: data.model })"
+    iconColor="warn"
+    titleIcon="heroicons-outline:exclamation-triangle"
+  ></seed-modal-header>
 
-  <div class="mx-4 my-5 flex justify-evenly">
-    {{
-      t('Are you sure you want to delete {{model}} {{instance}}? This action cannot be undone.', {
-        model: data.model.toLowerCase(),
-        instance: data.instance,
-      })
-    }}
-  </div>
+  <mat-dialog-content class="flex flex-col gap-4 text-secondary">
+    @if (deleting()) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+    <p>
+      @if (data.instance) {
+        {{
+          t('Are you sure you want to delete {{model}} {{instance}}? This action cannot be undone.', {
+            model: bodyModel,
+            instance: data.instance,
+          })
+        }}
+      } @else {
+        {{ t('Are you sure you want to delete {{model}}? This action cannot be undone.', { model: bodyModel }) }}
+      }
+    </p>
+    @if (error()) {
+      <seed-alert type="error" appearance="soft">{{ error() }}</seed-alert>
+    }
+  </mat-dialog-content>
 
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button (click)="onSubmit()" mat-raised-button color="warn">{{ t('Yes') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close()" mat-stroked-button>{{ t('No') }}</button>
-    </mat-dialog-actions>
-  </div>
+  <mat-dialog-actions>
+    <button [disabled]="deleting()" (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="deleting()" (click)="onSubmit()" mat-flat-button color="warn" type="button">{{ t('Delete') }}</button>
+  </mat-dialog-actions>
 </ng-container>

@@ -34,7 +34,6 @@ export class MergeModalComponent implements OnInit, OnDestroy {
   colDefs: ColDef[] = []
   columns: Column[] = []
   errorMessage: string = null
-  gridHeight = 400
   gridOptions: GridOptions = { rowDragManaged: true }
   gridTheme$ = this._configService.gridTheme$
   inventory: FilterResponse
@@ -104,7 +103,6 @@ export class MergeModalComponent implements OnInit, OnDestroy {
 
   setGrid() {
     this.preData = this.inventory.results as State[]
-    this.gridHeight = Math.min(this.preData.length * 35 + 43, 500)
     const dragRow: ColDef = {
       field: 'Drag',
       headerName: this._transloco.translate('Drag'),
@@ -144,14 +142,16 @@ export class MergeModalComponent implements OnInit, OnDestroy {
       .mergeInventory(orgId, viewIds, type)
       .pipe(
         tap(({ match_link_count, match_merged_count }) => {
-          this.results = [
-            isTaxLot
-              ? this._transloco.translate('Resulting tax lot has {{count}} cross cycle links', { count: match_link_count })
-              : this._transloco.translate('Resulting property has {{count}} cross cycle links', { count: match_link_count }),
-            isTaxLot
-              ? this._transloco.translate('{{count}} subsequent taxlots merged', { count: match_merged_count })
-              : this._transloco.translate('{{count}} subsequent properties merged', { count: match_merged_count }),
-          ]
+          const translate = (count: number, one: string, many: string) => this._transloco.translate(count === 1 ? one : many, { count })
+          this.results = isTaxLot
+            ? [
+                translate(match_link_count, 'Resulting tax lot has {{count}} cross cycle link', 'Resulting tax lot has {{count}} cross cycle links'),
+                translate(match_merged_count, '{{count}} subsequent tax lot merged', '{{count}} subsequent tax lots merged'),
+              ]
+            : [
+                translate(match_link_count, 'Resulting property has {{count}} cross cycle link', 'Resulting property has {{count}} cross cycle links'),
+                translate(match_merged_count, '{{count}} subsequent property merged', '{{count}} subsequent properties merged'),
+              ]
           this.status = 'complete'
           this.title = 'Merge Complete'
         }),

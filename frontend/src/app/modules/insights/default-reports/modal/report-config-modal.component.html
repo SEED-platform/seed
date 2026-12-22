@@ -1,28 +1,32 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t(title)" titleIcon="fa-solid:chart-column"></seed-modal-header>
+  <seed-modal-header
+    [close]="close.bind(this)"
+    [iconColor]="data.action === 'delete' ? 'warn' : 'primary'"
+    [title]="t(title)"
+    [titleIcon]="data.action === 'delete' ? 'heroicons-outline:exclamation-triangle' : 'fa-solid:chart-column'"
+  ></seed-modal-header>
 
-  <div class="p-6">
+  <mat-dialog-content>
     @if (data.action === 'delete') {
       <p class="text-secondary">
         {{ t('Are you sure you want to delete') }} <strong>{{ data.config.name }}</strong>?
       </p>
     } @else {
-      <mat-form-field class="w-full">
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Configuration Name') }}</mat-label>
         <input [formControl]="nameControl" (keydown.enter)="isDisabled ? null : onSubmit()" matInput />
       </mat-form-field>
     }
-  </div>
+  </mat-dialog-content>
 
-  <mat-divider></mat-divider>
-  <div class="flex justify-end gap-2 p-4">
-    <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
     @if (data.action === 'delete') {
-      <button [disabled]="isDisabled" (click)="onSubmit()" mat-raised-button color="warn">{{ t('Delete') }}</button>
+      <button [disabled]="isDisabled" (click)="onSubmit()" mat-flat-button color="warn" type="button">{{ t('Delete') }}</button>
     } @else {
-      <button [disabled]="isDisabled" (click)="onSubmit()" mat-raised-button color="primary">
+      <button [disabled]="isDisabled" (click)="onSubmit()" mat-flat-button color="primary" type="button">
         {{ data.action === 'new' ? t('Create') : t('Rename') }}
       </button>
     }
-  </div>
+  </mat-dialog-actions>
 </ng-container>

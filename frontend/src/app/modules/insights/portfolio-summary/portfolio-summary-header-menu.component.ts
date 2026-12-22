@@ -9,7 +9,6 @@ import type { Column, GridApi, IHeaderParams } from 'ag-grid-community'
 import { Subject } from 'rxjs'
 import { takeUntil } from 'rxjs/operators'
 import { MaterialImports } from '@seed/materials'
-import { ConfigService } from '@seed/services'
 
 @Component({
   selector: 'seed-portfolio-summary-header-menu',
@@ -21,7 +20,6 @@ export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, 
   @ViewChild('menu') menuTemplate!: TemplateRef<unknown>
   @ViewChild('trigger') trigger!: FlexibleConnectedPositionStrategyOrigin
 
-  private _configService = inject(ConfigService)
   private _overlay = inject(Overlay)
   private _unsubscribeAll$ = new Subject<void>()
   private _vcr = inject(ViewContainerRef)
@@ -31,7 +29,6 @@ export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, 
   overlayRef: OverlayRef
   params: IHeaderParams
   pinState: unknown
-  scheme: 'dark' | 'light'
   sortIcon = ''
 
   get isOpen(): boolean {
@@ -48,9 +45,6 @@ export class PortfolioSummaryHeaderMenuComponent implements IHeaderAngularComp, 
   }
 
   ngAfterViewInit(): void {
-    this._configService.scheme$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((scheme) => {
-      this.scheme = scheme
-    })
     this._setOverlay()
     this._updateSortState()
     this.pinState = this.column.isPinned()

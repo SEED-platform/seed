@@ -74,7 +74,7 @@ export class QrCodeModalComponent implements OnDestroy {
       })
   }
 
-  close(verified = false): void {
+  close = (verified = false): void => {
     this._dialogRef.close(verified)
   }
 

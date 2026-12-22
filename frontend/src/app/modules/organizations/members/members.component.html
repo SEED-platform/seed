@@ -1,8 +1,8 @@
-<seed-page *transloco="let t" [config]="config">
+<seed-page *transloco="let t" [config]="config" padded>
   <!-- Members table -->
   <seed-page-table-container>
     <div class="table-scroll">
-      <table class="mat-elevation-z8 w-full bg-transparent" [dataSource]="membersDataSource" [trackBy]="trackByFn" mat-table matSort>
+      <table class="w-full bg-transparent" [dataSource]="membersDataSource" [trackBy]="trackByFn" mat-table matSort>
         <ng-container matColumnDef="name">
           <th *matHeaderCellDef mat-header-cell>{{ t('Member Name') }}</th>
           <td *matCellDef="let member" mat-cell>{{ member.first_name }} {{ member.last_name }}</td>

@@ -1,85 +1,83 @@
-<div class="mb-5 flex flex-col gap-4" *transloco="let t">
-  <div class="ml-4 flex items-center gap-2 text-lg font-medium">
-    <mat-icon class="icon-size-5 text-primary-600 dark:text-primary-400" svgIcon="fa-solid:lightbulb"></mat-icon>
-    <span>{{ t('Scenarios & Measures') }}</span>
+<seed-card *transloco="let t" [count]="scenarioCount" [title]="t('Scenarios & Measures')" flush titleIcon="fa-solid:lightbulb">
+  <div class="flex flex-col gap-4 px-6 pb-6">
+    @if (!rowDataEntries.length) {
+      <div class="text-sm text-secondary">{{ t('No scenarios or measures.') }}</div>
+    }
+
+    @for (entry of rowDataEntries; track $index) {
+      <div class="flex items-center gap-2 text-sm text-secondary">
+        <mat-icon class="icon-size-4" svgIcon="fa-solid:calendar-days"></mat-icon>
+        <span>{{ entry.date }}</span>
+      </div>
+      <!-- Flat (bordered) panels, inside the card -->
+      <mat-accordion class="seed-expansion-flat" multi>
+        @for (scenario of entry.rowData; track scenario.id) {
+          <mat-expansion-panel (opened)="onPanelExpanded(scenario.id)">
+            <mat-expansion-panel-header class="h-auto py-3">
+              <mat-panel-title class="flex items-center gap-2 font-medium">
+                <mat-icon class="icon-size-5 text-primary-600 dark:text-primary-400" svgIcon="fa-solid:layer-group"></mat-icon>
+                <span>{{ scenario.name }}</span>
+              </mat-panel-title>
+              <mat-panel-description class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+                <span class="flex items-center gap-1.5" [matTooltip]="t('Annual electricity savings')">
+                  <mat-icon class="icon-size-4 text-amber-500 dark:text-amber-400" svgIcon="fa-solid:bolt"></mat-icon>
+                  <span class="font-semibold">{{ (getElectricitySavings(scenario) | number: '1.0-0') ?? t('N/A') }}</span>
+                  <span class="text-secondary">{{ t('kBtu') }}</span>
+                </span>
+                <span class="flex items-center gap-1.5" [matTooltip]="t('Annual peak electricity reduction')">
+                  <mat-icon class="icon-size-4 text-blue-500 dark:text-blue-400" svgIcon="fa-solid:arrow-trend-down"></mat-icon>
+                  <span class="font-semibold">{{ (getPeakElectricityReduction(scenario) | number: '1.0-0') ?? t('N/A') }}</span>
+                  <span class="text-secondary">{{ t('kW') }}</span>
+                </span>
+                <span class="flex items-center gap-1.5" [matTooltip]="t('Annual natural gas savings')">
+                  <mat-icon class="icon-size-4 text-orange-500 dark:text-orange-400" svgIcon="fa-solid:fire-flame-curved"></mat-icon>
+                  <span class="font-semibold">{{ (getNaturalGasSavings(scenario) | number: '1.0-0') ?? t('N/A') }}</span>
+                  <span class="text-secondary">{{ t('kBtu') }}</span>
+                </span>
+                <span class="flex items-center gap-1.5" [matTooltip]="t('Total first cost of the scenario\'s measures')">
+                  <mat-icon class="icon-size-4 text-rose-500 dark:text-rose-400" svgIcon="fa-solid:money-bill-wave"></mat-icon>
+                  <span class="font-semibold">{{ (getTotalFirstCost(scenario) | currency: 'USD' : 'symbol' : '1.0-0') ?? t('N/A') }}</span>
+                  <span class="text-secondary">{{ t('first cost') }}</span>
+                </span>
+                <span class="flex items-center gap-1.5" [matTooltip]="t('Total annual cost savings of the scenario\'s measures')">
+                  <mat-icon class="icon-size-4 text-green-600 dark:text-green-400" svgIcon="fa-solid:piggy-bank"></mat-icon>
+                  <span class="font-semibold">{{
+                    (getTotalAnnualCostSavings(scenario) | currency: 'USD' : 'symbol' : '1.0-0') ?? t('N/A')
+                  }}</span>
+                  <span class="text-secondary">{{ t('annual savings') }}</span>
+                </span>
+                <span class="flex items-center gap-1.5">
+                  @for (status of getMeasureStatuses(scenario); track status.status) {
+                    <span class="rounded-full px-2 py-0.5 font-semibold {{ status.classes }}">{{ status.count }} {{ status.label }}</span>
+                  }
+                </span>
+              </mat-panel-description>
+            </mat-expansion-panel-header>
+
+            <ng-template matExpansionPanelContent>
+              <div class="mb-2 flex items-center gap-2 text-sm font-medium tracking-wide text-secondary uppercase">
+                <mat-icon class="icon-size-4" svgIcon="fa-solid:wrench"></mat-icon>
+                <span>{{ t('Measures') }}</span>
+              </div>
+
+              <ag-grid-angular
+                [columnDefs]="measureColumnDefs"
+                [rowData]="scenario.measures"
+                [theme]="gridTheme$ | async"
+                [style.height.px]="getMeasuresHeight(scenario.measures)"
+                (gridReady)="onGridReady($event, scenario.id)"
+              ></ag-grid-angular>
+
+              <div class="mt-2 flex justify-end">
+                <button (click)="deleteScenario(scenario.id, scenario.name)" color="warn" mat-stroked-button>
+                  <mat-icon svgIcon="fa-solid:trash"></mat-icon>
+                  {{ t('Delete Scenario') }}
+                </button>
+              </div>
+            </ng-template>
+          </mat-expansion-panel>
+        }
+      </mat-accordion>
+    }
   </div>
-
-  @if (!rowDataEntries.length) {
-    <div class="ml-4 text-sm text-secondary">{{ t('No scenarios or measures.') }}</div>
-  }
-
-  @for (entry of rowDataEntries; track $index) {
-    <div class="ml-1 flex items-center gap-2 text-sm text-secondary">
-      <mat-icon class="icon-size-4" svgIcon="fa-solid:calendar-days"></mat-icon>
-      <span>{{ entry.date }}</span>
-    </div>
-    <mat-accordion multi>
-      @for (scenario of entry.rowData; track scenario.id) {
-        <mat-expansion-panel class="bg-card" (opened)="onPanelExpanded(scenario.id)">
-          <mat-expansion-panel-header class="h-auto py-3">
-            <mat-panel-title class="flex items-center gap-2 font-medium">
-              <mat-icon class="icon-size-5 text-primary-600 dark:text-primary-400" svgIcon="fa-solid:layer-group"></mat-icon>
-              <span>{{ scenario.name }}</span>
-            </mat-panel-title>
-            <mat-panel-description class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
-              <span class="flex items-center gap-1.5" [matTooltip]="t('Annual electricity savings')">
-                <mat-icon class="icon-size-4 text-amber-500 dark:text-amber-400" svgIcon="fa-solid:bolt"></mat-icon>
-                <span class="font-semibold">{{ (getElectricitySavings(scenario) | number: '1.0-0') ?? t('N/A') }}</span>
-                <span class="text-secondary">{{ t('kBtu') }}</span>
-              </span>
-              <span class="flex items-center gap-1.5" [matTooltip]="t('Annual peak electricity reduction')">
-                <mat-icon class="icon-size-4 text-blue-500 dark:text-blue-400" svgIcon="fa-solid:arrow-trend-down"></mat-icon>
-                <span class="font-semibold">{{ (getPeakElectricityReduction(scenario) | number: '1.0-0') ?? t('N/A') }}</span>
-                <span class="text-secondary">{{ t('kW') }}</span>
-              </span>
-              <span class="flex items-center gap-1.5" [matTooltip]="t('Annual natural gas savings')">
-                <mat-icon class="icon-size-4 text-orange-500 dark:text-orange-400" svgIcon="fa-solid:fire-flame-curved"></mat-icon>
-                <span class="font-semibold">{{ (getNaturalGasSavings(scenario) | number: '1.0-0') ?? t('N/A') }}</span>
-                <span class="text-secondary">{{ t('kBtu') }}</span>
-              </span>
-              <span class="flex items-center gap-1.5" [matTooltip]="t('Total first cost of the scenario\'s measures')">
-                <mat-icon class="icon-size-4 text-rose-500 dark:text-rose-400" svgIcon="fa-solid:money-bill-wave"></mat-icon>
-                <span class="font-semibold">{{ (getTotalFirstCost(scenario) | currency: 'USD' : 'symbol' : '1.0-0') ?? t('N/A') }}</span>
-                <span class="text-secondary">{{ t('first cost') }}</span>
-              </span>
-              <span class="flex items-center gap-1.5" [matTooltip]="t('Total annual cost savings of the scenario\'s measures')">
-                <mat-icon class="icon-size-4 text-green-600 dark:text-green-400" svgIcon="fa-solid:piggy-bank"></mat-icon>
-                <span class="font-semibold">{{
-                  (getTotalAnnualCostSavings(scenario) | currency: 'USD' : 'symbol' : '1.0-0') ?? t('N/A')
-                }}</span>
-                <span class="text-secondary">{{ t('annual savings') }}</span>
-              </span>
-              <span class="flex items-center gap-1.5">
-                @for (status of getMeasureStatuses(scenario); track status.status) {
-                  <span class="rounded-full px-2 py-0.5 font-semibold {{ status.classes }}">{{ status.count }} {{ status.label }}</span>
-                }
-              </span>
-            </mat-panel-description>
-          </mat-expansion-panel-header>
-
-          <ng-template matExpansionPanelContent>
-            <div class="mb-2 flex items-center gap-2 text-sm font-medium tracking-wide text-secondary uppercase">
-              <mat-icon class="icon-size-4" svgIcon="fa-solid:wrench"></mat-icon>
-              <span>{{ t('Measures') }}</span>
-            </div>
-
-            <ag-grid-angular
-              [columnDefs]="measureColumnDefs"
-              [rowData]="scenario.measures"
-              [theme]="gridTheme$ | async"
-              [style.height.px]="getMeasuresHeight(scenario.measures)"
-              (gridReady)="onGridReady($event, scenario.id)"
-            ></ag-grid-angular>
-
-            <div class="mt-2 flex justify-end">
-              <button (click)="deleteScenario(scenario.id, scenario.name)" color="warn" mat-stroked-button>
-                <mat-icon svgIcon="fa-solid:trash"></mat-icon>
-                {{ t('Delete Scenario') }}
-              </button>
-            </div>
-          </ng-template>
-        </mat-expansion-panel>
-      }
-    </mat-accordion>
-  }
-</div>
+</seed-card>

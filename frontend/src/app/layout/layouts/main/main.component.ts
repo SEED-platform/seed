@@ -7,7 +7,7 @@ import { TranslocoPipe } from '@jsverse/transloco'
 import { filter, Subject, take, takeUntil, tap } from 'rxjs'
 import { ConfigService, OrganizationService, VersionService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
-import { SEEDLoadingBarComponent, SeedNavigationService, VerticalNavigationComponent } from '@seed/components'
+import { MODAL_WIDTH, SEEDLoadingBarComponent, SeedNavigationService, VerticalNavigationComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { MediaWatcherService } from '@seed/services'
 import { NavigationService } from 'app/core/navigation/navigation.service'
@@ -93,11 +93,10 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
       )
       .subscribe((organizations) => {
         const dialogRef = this._dialog.open(CreateOrganizationModalComponent, {
-          ariaLabelledBy: 'create-organization-title',
           closeOnNavigation: false, // e.g., the browser's Back button
           // Superusers can close it to join an existing organization with the organization selector instead
           disableClose: !organizations.length,
-          width: '32rem',
+          width: MODAL_WIDTH.sm,
         })
         // Leaving this layout means that the user signed out or their session ended
         this._unsubscribeAll$.pipe(takeUntil(dialogRef.afterClosed())).subscribe(() => {

@@ -4,18 +4,18 @@ import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
-import { map } from 'rxjs'
 import { MediaService } from '@seed/api'
+import { CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 
 @Component({
   selector: 'seed-inventory-detail-building-files-grid',
   templateUrl: './building-files-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class BuildingFilesGridComponent implements OnInit {
   @Input() view: ViewResponse
@@ -24,7 +24,7 @@ export class BuildingFilesGridComponent implements OnInit {
   private _mediaService = inject(MediaService)
   private _transloco = inject(TranslocoService)
   gridApi: GridApi
-  gridTheme$ = this._configService.gridTheme$.pipe(map((t) => t.withParams({ oddRowBackgroundColor: 'rgba(0,0,0,0.04)' })))
+  gridTheme$ = this._configService.gridTheme$
   columnDefs: ColDef[] = []
   rowData: Record<string, unknown>[] = []
   defaultColDef = {
@@ -81,7 +81,7 @@ export class BuildingFilesGridComponent implements OnInit {
   }
 
   get gridHeight() {
-    return Math.min(this.rowData.length * 42 + 50, 500)
+    return agGridHeight(this.rowData.length, 500)
   }
 
   onGridReady(params: GridReadyEvent) {

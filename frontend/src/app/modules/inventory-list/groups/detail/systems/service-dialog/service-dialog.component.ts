@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { GroupsService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { ServiceDialogData } from '../dialog-types'
 
@@ -10,7 +11,7 @@ import type { ServiceDialogData } from '../dialog-types'
   selector: 'seed-service-dialog',
   templateUrl: './service-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class ServiceDialogComponent {
   private _data = inject(MAT_DIALOG_DATA) as ServiceDialogData
@@ -24,11 +25,15 @@ export class ServiceDialogComponent {
   emissionFactor: number | null = this._data.service?.emission_factor ?? null
   submitted = false
 
+  // Bound to the header's close button
+  dismiss = () => {
+    if (!this.submitted) this._dialogRef.close(false)
+  }
+
   get title(): string {
     const params = { systemName: this.systemName }
     if (this.action === 'create') return this._transloco.translate('Create Service for {{systemName}}', params)
-    if (this.action === 'edit') return this._transloco.translate('Edit Service for {{systemName}}', params)
-    return this._transloco.translate('Delete Service for {{systemName}}', params)
+    return this._transloco.translate('Edit Service for {{systemName}}', params)
   }
 
   get isValid(): boolean {
@@ -52,20 +57,6 @@ export class ServiceDialogComponent {
         : this._groupsService.updateService(this._data.orgId, this._data.groupId, this._data.systemId, serviceId, payload)
 
     obs.subscribe({
-      next: () => {
-        this._dialogRef.close(true)
-      },
-      error: () => {
-        this.submitted = false
-      },
-    })
-  }
-
-  deleteService() {
-    if (this.submitted) return
-    this.submitted = true
-    const serviceId = this._data.service?.id
-    this._groupsService.deleteService(this._data.orgId, this._data.groupId, this._data.systemId, serviceId).subscribe({
       next: () => {
         this._dialogRef.close(true)
       },

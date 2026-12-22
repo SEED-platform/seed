@@ -96,173 +96,150 @@ body.dark,
   }
 }
 
-/* Set the base colors for light themes */
-$light-base: (
-  foreground: (
-    base: #000,
-    divider: #e2e8f0,
-    /* slate.200 */ dividers: #e2e8f0,
-    /* slate.200 */ disabled: #94a3b8,
-    /* slate.400 */ disabled-button: #94a3b8,
-    /* slate.400 */ disabled-text: #94a3b8,
-    /* slate.400 */ elevation: #000,
-    hint-text: #94a3b8,
-    /* slate.400 */ secondary-text: #64748b,
-    /* slate.500 */ icon: #64748b,
-    /* slate.500 */ icons: #64748b,
-    /* slate.500 */ mat-icon: #64748b,
-    /* slate.500 */ text: #1e293b,
-    /* slate.800 */ slider-min: #1e293b,
-    /* slate.800 */ slider-off: #cbd5e1,
-    /* slate.300 */ slider-off-active: #94a3b8 /* slate.400 */,
-  ),
-  background: (
-    status-bar: #cbd5e1,
-    /* slate.300 */ app-bar: #fff,
-    background: #f1f5f9,
-    /* slate.100 */ hover: rgb(148 163 184 / 12%),
-    /* slate.400 + opacity */ card: #fff,
-    dialog: #fff,
-    disabled-button: rgb(148 163 184 / 38%),
-    /* slate.400 + opacity */ raised-button: #fff,
-    focused-button: #64748b,
-    /* slate.500 */ selected-button: #e2e8f0,
-    /* slate.200 */ selected-disabled-button: #e2e8f0,
-    /* slate.200 */ disabled-button-toggle: #cbd5e1,
-    /* slate.300 */ unselected-chip: #e2e8f0,
-    /* slate.200 */ disabled-list-option: #cbd5e1,
-    /* slate.300 */ tooltip: #1e293b /* slate.800 */,
-  ),
+/*
+ * Angular Material theme. Material 22 component tokens read their colors, typography, and state layers from the
+ * theme's system map, so SEED's slate scheme (the same values as Fuse's) is merged into that map with the
+ * `--seed-*` custom properties above, which switch with the `.light`/`.dark` class.
+ */
+
+/* Fuse type scale, shared by the light and dark themes */
+$seed-typography: mat.m2-define-typography-config(
+  $font-family: var(--font-sans),
+  $headline-1: mat.m2-define-typography-level(1.875rem, 2.25rem, 800, var(--font-sans)),
+  $headline-2: mat.m2-define-typography-level(1.25rem, 1.75rem, 700, var(--font-sans)),
+  $headline-3: mat.m2-define-typography-level(1.125rem, 1.75rem, 600, var(--font-sans)),
+  $headline-4: mat.m2-define-typography-level(0.875rem, 1.25rem, 600, var(--font-sans)),
+  $headline-5: mat.m2-define-typography-level(0.875rem, 1.5rem, 400, var(--font-sans)),
+  $headline-6: mat.m2-define-typography-level(0.875rem, 1.5rem, 400, var(--font-sans)),
+  $subtitle-1: mat.m2-define-typography-level(1rem, 1.75rem, 400, var(--font-sans)),
+  $subtitle-2: mat.m2-define-typography-level(0.875rem, 1.25rem, 600, var(--font-sans)),
+  $body-1: mat.m2-define-typography-level(0.875rem, 1.5rem, 400, var(--font-sans)),
+  $body-2: mat.m2-define-typography-level(0.875rem, 1.5rem, 400, var(--font-sans)),
+  $caption: mat.m2-define-typography-level(0.75rem, 1rem, 400, var(--font-sans)),
+  $button: mat.m2-define-typography-level(0.875rem, 0.875rem, 500, var(--font-sans)),
+  $overline: mat.m2-define-typography-level(0.75rem, 2rem, 500, var(--font-sans)),
 );
 
-/* Set the base colors for dark themes */
-$dark-base: (
-  foreground: (
-    base: #fff,
-    divider: rgb(241 245 249 / 12%),
-    /* slate.100 + opacity */ dividers: rgb(241 245 249 / 12%),
-    /* slate.100 + opacity */ disabled: #475569,
-    /* slate.600 */ disabled-button: #1e293b,
-    /* slate.800 */ disabled-text: #475569,
-    /* slate.600 */ elevation: #000,
-    hint-text: #64748b,
-    /* slate.500 */ secondary-text: #94a3b8,
-    /* slate.400 */ icon: #f1f5f9,
-    /* slate.100 */ icons: #f1f5f9,
-    /* slate.100 */ mat-icon: #94a3b8,
-    /* slate.400 */ text: #fff,
-    slider-min: #fff,
-    slider-off: #64748b,
-    /* slate.500 */ slider-off-active: #94a3b8 /* slate.400 */,
-  ),
-  background: (
-    status-bar: #0f172a,
-    /* slate.900 */ app-bar: #0f172a,
-    /* slate.900 */ background: #0f172a,
-    /* slate.900 */ hover: rgb(255 255 255 / 5%),
-    card: #1e293b,
-    /* slate.800 */ dialog: #1e293b,
-    /* slate.800 */ disabled-button: rgb(15 23 42 / 38%),
-    /* slate.900 + opacity */ raised-button: #0f172a,
-    /* slate.900 */ focused-button: #e2e8f0,
-    /* slate.200 */ selected-button: rgb(255 255 255 / 5%),
-    selected-disabled-button: #1e293b,
-    /* slate.800 */ disabled-button-toggle: #0f172a,
-    /* slate.900 */ unselected-chip: #475569,
-    /* slate.600 */ disabled-list-option: #e2e8f0,
-    /* slate.200 */ tooltip: #64748b /* slate.500 */,
-  ),
+/*
+ * System colors for both schemes. Shadow and the palette-derived keys (primary, secondary, error, and their
+ * containers) keep Material's values. `--color-gray-*` is Tailwind's slate palette (src/styles/tailwind.css).
+ */
+$seed-system-base: (
+  surface: var(--seed-bg-card),
+  surface-container: var(--seed-bg-card),
+  surface-container-lowest: var(--seed-bg-card),
+  surface-container-low: var(--seed-bg-card),
+  surface-container-high: var(--seed-bg-card),
+  surface-container-highest: var(--seed-bg-card),
+  surface-bright: var(--seed-bg-card),
+  surface-dim: var(--seed-bg-card),
+  background: var(--seed-bg-default),
+  on-surface: var(--seed-text-default),
+  on-background: var(--seed-text-default),
+  on-surface-variant: var(--seed-text-secondary),
+  outline: var(--seed-divider),
 );
-
-/* Include the core Angular Material styles */
-@include mat.elevation-classes;
-@include mat.app-background;
-
-/* Create a base theme without any color to set the density and typography */
-@include mat.all-component-themes(
+$seed-system-light: map.merge(
+  $seed-system-base,
   (
-    color: null,
-    density: 0,
-    typography: mat.m2-define-typography-config(
-        $font-family: var(--font-sans),
-        $headline-1: mat.m2-define-typography-level(1.875rem, 2.25rem, 800, var(--font-sans)),
-        $headline-2: mat.m2-define-typography-level(1.25rem, 1.75rem, 700, var(--font-sans)),
-        $headline-3: mat.m2-define-typography-level(1.125rem, 1.75rem, 600, var(--font-sans)),
-        $headline-4: mat.m2-define-typography-level(0.875rem, 1.25rem, 600, var(--font-sans)),
-        $headline-5: mat.m2-define-typography-level(0.875rem, 1.5rem, 400, var(--font-sans)),
-        $headline-6: mat.m2-define-typography-level(0.875rem, 1.5rem, 400, var(--font-sans)),
-        $subtitle-1: mat.m2-define-typography-level(1rem, 1.75rem, 400, var(--font-sans)),
-        $subtitle-2: mat.m2-define-typography-level(0.875rem, 1.25rem, 600, var(--font-sans)),
-        $body-1: mat.m2-define-typography-level(0.875rem, 1.5rem, 400, var(--font-sans)),
-        $body-2: mat.m2-define-typography-level(0.875rem, 1.5rem, 400, var(--font-sans)),
-        $caption: mat.m2-define-typography-level(0.75rem, 1rem, 400, var(--font-sans)),
-        $button: mat.m2-define-typography-level(0.875rem, 0.875rem, 500, var(--font-sans)),
-        $overline: mat.m2-define-typography-level(0.75rem, 2rem, 500, var(--font-sans))
-      ),
+    outline-variant: var(--color-gray-300),
+    inverse-surface: var(--seed-text-default),
+    inverse-on-surface: var(--seed-bg-card),
+  )
+);
+$seed-system-dark: map.merge(
+  $seed-system-base,
+  (
+    outline-variant: var(--color-gray-600),
+    inverse-surface: var(--color-gray-500),
+    inverse-on-surface: var(--seed-text-default),
   )
 );
 
+/*
+ * Merges system values into a theme. `_mat-system` is private, but it is the same key set that the public
+ * `mat.m2-theme()` validates against, and the guard fails the build if a Material upgrade renames it.
+ */
+@function seed-system($theme, $system) {
+  @if not map.has-key($theme, _mat-system) {
+    @error 'Angular Material themes no longer have a `_mat-system` map; update seed-system() in themes.scss';
+  }
+
+  @return map.set($theme, _mat-system, map.merge(map.get($theme, _mat-system), $system));
+}
+
+/* Builds a Material palette whose default, lighter, and darker colors (and contrasts) are the given hues */
+@function seed-palette($colors, $default, $lighter, $darker) {
+  $contrast: map.get($colors, contrast);
+
+  @return map.merge(
+    mat.m2-define-palette($colors),
+    (
+      default: map.get($colors, $default),
+      lighter: map.get($colors, $lighter),
+      darker: map.get($colors, $darker),
+      text: map.get($colors, $default),
+      default-contrast: map.get($contrast, $default),
+      lighter-contrast: map.get($contrast, $lighter),
+      darker-contrast: map.get($contrast, $darker),
+    )
+  );
+}
+
+/* Elevation classes (`mat-elevation-z*`), kept until the page migrations remove their remaining uses */
+@include mat.elevation-classes;
+
 /* Loop through user themes and generate Angular Material themes */
 @each $name, $theme in userThemes.$user-themes {
-  /* Generate the palettes */
+  $selector: map.get($theme, selector);
   $palettes: ();
 
-  @each $name in (primary, accent, warn) {
-    /* Define the Angular Material theme */
-    $palette: mat.m2-define-palette(map.get($theme, $name));
+  @each $palette in (primary, accent, warn) {
+    $palettes: map.set($palettes, $palette, seed-palette(map.get($theme, $palette), DEFAULT, 100, 700));
+  }
 
-    /* Replace the default colors on the defined Material palette */
-    $palette: map.merge(
-      $palette,
+  /*
+   * Dark-mode primary: the theme's navy default lacks contrast on slate-800, so dark mode uses primary 500 (with
+   * 300 and 700), as SEED's dark buttons always have.
+   */
+  $dark-palettes: map.set($palettes, primary, seed-palette(map.get($theme, primary), 500, 300, 700));
+
+  /* Material themes with SEED's system colors */
+  $light: seed-system(
+    mat.m2-define-light-theme(
       (
-        default: map.get(map.get($theme, $name), DEFAULT),
-        lighter: map.get(map.get($theme, $name), 100),
-        darker: map.get(map.get($theme, $name), 700),
-        text: map.get(map.get($theme, $name), DEFAULT),
-        default-contrast: map.get(map.get(map.get($theme, $name), contrast), DEFAULT),
-        lighter-contrast: map.get(map.get(map.get($theme, $name), contrast), 100),
-        darker-contrast: map.get(map.get(map.get($theme, $name), contrast), 700),
+        color: $palettes,
+        typography: $seed-typography,
+        density: 0,
       )
-    );
-    $palettes: map.merge($palettes, (#{$name}: $palette));
+    ),
+    $seed-system-light
+  );
+  $dark: seed-system(
+    mat.m2-define-dark-theme(
+      (
+        color: $dark-palettes,
+        typography: $seed-typography,
+        density: 0,
+      )
+    ),
+    $seed-system-dark
+  );
+
+  /* Base styles, typography, and density once per theme, then the colors per scheme */
+  #{$selector} {
+    @include mat.all-component-bases($light);
+    @include mat.all-component-typographies($light);
+    @include mat.all-component-densities($light);
   }
 
-  /* Define a light & dark Angular Material theme with the generated palettes */
-  $light-theme: mat.m2-define-light-theme(
-    (
-      color: $palettes,
-    )
-  );
-  $dark-theme: mat.m2-define-dark-theme(
-    (
-      color: $palettes,
-    )
-  );
-
-  /* Merge the custom base colors with the generated themes */
-  $light-theme-colors: map.merge(map.get($light-theme, color), $light-base);
-  $light-theme: map.merge(
-    (
-      color: $light-theme-colors,
-    ),
-    $light-theme-colors
-  );
-  $dark-theme-colors: map.merge(map.get($dark-theme, color), $dark-base);
-  $dark-theme: map.merge(
-    (
-      color: $dark-theme-colors,
-    ),
-    $dark-theme-colors
-  );
-
-  /* Generate and encapsulate Angular Material themes */
-  #{map.get($theme, selector)} .light,
-  #{map.get($theme, selector)}.light {
-    @include mat.all-component-colors($light-theme);
+  #{$selector} .light,
+  #{$selector}.light {
+    @include mat.all-component-colors($light);
   }
 
-  #{map.get($theme, selector)} .dark,
-  #{map.get($theme, selector)}.dark {
-    @include mat.all-component-colors($dark-theme);
+  #{$selector} .dark,
+  #{$selector}.dark {
+    @include mat.all-component-colors($dark);
   }
 }

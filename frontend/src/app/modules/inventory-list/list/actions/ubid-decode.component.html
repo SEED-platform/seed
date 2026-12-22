@@ -1,22 +1,25 @@
 <ng-container *transloco="let t">
   <seed-modal-header [close]="close.bind(this)" [title]="t('Decode Inventory UBID')" titleIcon="fa-solid:map"></seed-modal-header>
 
-  <div>
+  <mat-dialog-content>
     @if (status === 'error') {
-      <seed-alert type="error">{{ errorMessage }}</seed-alert>
+      <seed-alert type="error" appearance="soft">{{ errorMessage }}</seed-alert>
     } @else if (status === 'inProgress') {
       <seed-progress-bar></seed-progress-bar>
     } @else {
       <ag-grid-angular [columnDefs]="colDefs" [rowData]="rowData" [style.height.px]="gridHeight" [theme]="gridTheme$ | async">
       </ag-grid-angular>
     }
-  </div>
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    @if (status === 'review') {
-      <button (click)="onSubmit()" mat-raised-button color="primary">{{ t('Decode') }}</button>
-    } @else if (status === 'complete') {
-      <button (click)="close(true)" mat-raised-button color="primary">{{ t('Close') }}</button>
-    }
-  </div>
+  @if (status === 'review') {
+    <mat-dialog-actions>
+      <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+      <button (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Decode') }}</button>
+    </mat-dialog-actions>
+  } @else if (status === 'complete' || status === 'error') {
+    <mat-dialog-actions>
+      <button (click)="close(status === 'complete')" mat-stroked-button type="button">{{ t('Close') }}</button>
+    </mat-dialog-actions>
+  }
 </ng-container>

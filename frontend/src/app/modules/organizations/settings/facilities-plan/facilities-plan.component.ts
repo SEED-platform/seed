@@ -5,7 +5,7 @@ import { TranslocoService } from '@jsverse/transloco'
 import { combineLatest, Subject, takeUntil } from 'rxjs'
 import type { Column, FacilitiesPlan } from '@seed/api'
 import { ColumnService, FacilitiesPlanService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { CardComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 
@@ -13,7 +13,7 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-organizations-settings-facilities-plan',
   templateUrl: './facilities-plan.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
+  imports: [CardComponent, MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
 })
 export class FacilitiesPlanSettingsComponent implements OnDestroy, OnInit {
   private _columnService = inject(ColumnService)

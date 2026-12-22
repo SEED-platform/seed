@@ -1,4 +1,4 @@
-<seed-page-table-container [flushTop]="true">
+<seed-page-table-container>
   <div class="prose mb-4 flex max-w-none flex-col gap-2 prose-p:my-0" *transloco="let t">
     <p>{{ t('COL_MAP_PROFILE_INTRO') }}</p>
     <p>{{ t('Changes made to profiles must be saved - or discarded - before switching to another profile.') }}</p>
@@ -6,8 +6,8 @@
 
   <div class="flex w-full flex-row flex-wrap items-center gap-2" *transloco="let t">
     <form class="flex max-w-sm min-w-56 flex-1" [formGroup]="selectedProfileForm" (ngSubmit)="selectProfile()">
-      <mat-form-field class="w-full" subscriptSizing="dynamic">
-        <mat-select (selectionChange)="selectProfile()" formControlName="selectedProfile">
+      <mat-form-field class="seed-mat-dense w-full" subscriptSizing="dynamic">
+        <mat-select [aria-label]="t('Column Mapping Profile')" (selectionChange)="selectProfile()" formControlName="selectedProfile">
           @for (profile of profiles; track profile.id) {
             <mat-option [value]="profile.id">{{ profile.name }}</mat-option>
           }
@@ -46,7 +46,7 @@
       (click)="create_profile()"
       mat-icon-button
     >
-      <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
+      <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-300" svgIcon="fa-solid:plus"></mat-icon>
     </button>
     <button
       [attr.aria-label]="'Download as CSV' | transloco"
@@ -54,7 +54,7 @@
       (click)="export()"
       mat-icon-button
     >
-      <mat-icon class="scale-75 fill-green-700" svgIcon="fa-solid:download"></mat-icon>
+      <mat-icon class="scale-75 fill-green-700 dark:fill-green-400" svgIcon="fa-solid:download"></mat-icon>
     </button>
     @if (selectedProfile && mappablePropertyColumns && mappableTaxlotColumns) {
       <button
@@ -76,13 +76,13 @@
         <mat-icon class="scale-75 fill-blue-400" svgIcon="fa-solid:clipboard-check"></mat-icon>
       </button>
     }
-    <!-- Save / Discard sit at the right end of the profile row -->
+    <!-- Discard / Save sit at the right end of the profile row -->
     <div class="ml-auto flex gap-2">
-      <button [disabled]="!changesToSave" (click)="save()" mat-flat-button color="primary">
-        <span>{{ t('Save Changes') }}</span>
-      </button>
       <button [disabled]="!changesToSave" (click)="cancel()" mat-stroked-button>
         <span>{{ t('Discard Changes') }}</span>
+      </button>
+      <button [disabled]="!changesToSave" (click)="save()" mat-flat-button color="primary">
+        <span>{{ t('Save Changes') }}</span>
       </button>
     </div>
   </div>

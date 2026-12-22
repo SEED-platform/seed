@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
 import type { GroupMeter, MeterReadingDetail } from '@seed/api'
 import { GroupsService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 
@@ -21,18 +22,16 @@ export type MeterReadingsDialogData = {
   selector: 'seed-meter-readings-dialog',
   template: `
     <ng-container *transloco="let t">
-      <div class="mt-4 ml-4 flex gap-4" mat-dialog-title>
-        <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:chart-line"></mat-icon>
-        <div class="text-2xl leading-6 font-medium">{{ t('Readings: {{alias}}', { alias: data.meter.alias }) }}</div>
-      </div>
-      <mat-divider></mat-divider>
-      <mat-dialog-content class="m-4 min-h-64">
+      <seed-modal-header [title]="t('Readings: {{alias}}', { alias: data.meter.alias })" titleIcon="fa-solid:chart-line"></seed-modal-header>
+      <mat-dialog-content class="flex min-h-64 flex-col gap-2">
         @if (loading) {
           <p class="text-secondary">{{ t('Loading readings...') }}</p>
         } @else if (readings.length === 0) {
           <p class="text-secondary">{{ t('No readings found for this meter.') }}</p>
         } @else {
-          <p class="mb-2 text-xs text-hint">{{ t('{{count}} readings', { count: readings.length }) }}</p>
+          <p class="text-xs text-hint">
+            {{ readings.length === 1 ? t('{{count}} reading', { count: readings.length }) : t('{{count}} readings', { count: readings.length }) }}
+          </p>
           <div class="h-80">
             <ag-grid-angular
               class="h-full w-full"
@@ -44,13 +43,13 @@ export type MeterReadingsDialogData = {
           </div>
         }
       </mat-dialog-content>
-      <div class="flex items-center justify-end gap-2 bg-gray-50 px-6 py-4 dark:bg-black/10">
-        <button mat-stroked-button mat-dialog-close>{{ t('Close') }}</button>
-      </div>
+      <mat-dialog-actions>
+        <button mat-stroked-button mat-dialog-close type="button">{{ t('Close') }}</button>
+      </mat-dialog-actions>
     </ng-container>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AsyncPipe, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, AsyncPipe, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class MeterReadingsDialogComponent implements OnInit {
   private _configService = inject(ConfigService)

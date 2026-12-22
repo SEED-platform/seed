@@ -1,8 +1,8 @@
-import { CommonModule } from '@angular/common'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { finalize } from 'rxjs'
 import { OrganizationService } from '@seed/api'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { DeleteInstanceData } from '..'
@@ -12,7 +12,7 @@ import type { DeleteInstanceData } from '..'
   templateUrl: './delete-instance-dialog.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, SharedImports],
+  imports: [AlertComponent, MaterialImports, ModalHeaderComponent, SharedImports],
 })
 export class DeleteInstanceDialogComponent {
   private _data = inject(MAT_DIALOG_DATA) as DeleteInstanceData
@@ -22,6 +22,11 @@ export class DeleteInstanceDialogComponent {
   readonly instance = this._data.instance
   readonly warnings = this._data.warnings
   submitted = false
+
+  // Bound to the header's close button (the dialog is opened with disableClose)
+  dismiss = () => {
+    if (!this.submitted) this._dialogRef.close('canceled')
+  }
 
   delete() {
     if (!this.submitted) {

@@ -1,12 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject, type OnDestroy, ViewEncapsulation } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
-import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
-import type { Column, Organization } from '@seed/api'
-import { ColumnService, OrganizationService } from '@seed/api'
+import { TranslocoService } from '@jsverse/transloco'
+import type { Observable } from 'rxjs'
+import { filter, last, Subject, switchMap, takeUntil, tap } from 'rxjs'
+import type { Column, Organization, ProgressResponse } from '@seed/api'
+import { ColumnService, OrganizationService, ProgressService } from '@seed/api'
+import type { DeleteModalData } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { SharedImports } from '@seed/directives'
+import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { CreateColumnModalComponent } from './modal/create-modal.component'
-import { DeleteModalComponent } from './modal/delete-modal.component'
 import { FormModalComponent } from './modal/form-modal.component'
 import { RenameModalComponent } from './modal/rename-modal.component'
 
@@ -22,6 +26,9 @@ export class ListComponent implements OnDestroy {
   protected _organizationService = inject(OrganizationService)
   protected readonly _unsubscribeAll$ = new Subject<void>()
   private _dialog = inject(MatDialog)
+  private _progressService = inject(ProgressService)
+  private _snackBar = inject(SnackBarService)
+  private _transloco = inject(TranslocoService)
   columnTableDataSource = new MatTableDataSource<Column>([])
   columnTableColumns: string[]
   type: string
@@ -36,7 +43,7 @@ export class ListComponent implements OnDestroy {
     const tableName = this.type === 'taxlots' ? 'TaxLotState' : 'PropertyState'
     const existingNames = this.columnTableDataSource.data.map((c) => c.column_name)
     const dialogRef = this._dialog.open(CreateColumnModalComponent, {
-      width: '30rem',
+      width: MODAL_WIDTH.sm,
       data: { orgId: this.organization.id, tableName, existingNames },
     })
     dialogRef
@@ -54,20 +61,27 @@ export class ListComponent implements OnDestroy {
 
   delete(column: Column): void {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
-      data: { column },
+      width: MODAL_WIDTH.md,
+      data: {
+        model: this._transloco.translate('Column'),
+        instance: column.display_name,
+        action: () => this._deleteColumn(column),
+      } satisfies DeleteModalData,
     })
 
     dialogRef
       .afterClosed()
       .pipe(
         takeUntil(this._unsubscribeAll$),
+        filter(Boolean),
         tap(() => {
+          this._snackBar.success(this._transloco.translate('Column deleted'))
+        }),
+        switchMap(() => {
           if (column.table_name === 'PropertyState') {
-            this._columnService.getPropertyColumns(column.organization_id).subscribe()
-          } else if (column.table_name === 'TaxLotState') {
-            this._columnService.getTaxLotColumns(column.organization_id).subscribe()
+            return this._columnService.getPropertyColumns(column.organization_id)
           }
+          return this._columnService.getTaxLotColumns(column.organization_id)
         }),
       )
       .subscribe()
@@ -76,7 +90,7 @@ export class ListComponent implements OnDestroy {
   rename(column: Column) {
     const allColumnNames = this.columnTableDataSource.data.map((c) => c.column_name)
     const dialogRef = this._dialog.open(RenameModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { column, allColumnNames },
     })
 
@@ -105,7 +119,7 @@ export class ListComponent implements OnDestroy {
 
   edit(column: Column) {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { column, organization: this.organization },
     })
 
@@ -115,5 +129,23 @@ export class ListComponent implements OnDestroy {
   applyFilter(event: Event): void {
     const filterValue = (event.target as HTMLInputElement).value
     this.columnTableDataSource.filter = filterValue.trim().toLowerCase()
+  }
+
+  /*
+   * Deletes a column in a background task and waits for it. Errors if the task fails, so the delete dialog stays open
+   * and shows the error
+   */
+  private _deleteColumn(column: Column): Observable<ProgressResponse> {
+    return this._columnService.deleteColumn(column).pipe(
+      switchMap(({ progress_key }) => this._progressService.checkProgressLoop$(progress_key)),
+      last(),
+      tap(({ status }) => {
+        if (status !== 'success') {
+          const message = this._transloco.translate('Failed to delete column')
+          this._snackBar.alert(message)
+          throw new Error(message)
+        }
+      }),
+    )
   }
 }

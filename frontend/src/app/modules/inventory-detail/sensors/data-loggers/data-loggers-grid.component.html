@@ -1,10 +1,6 @@
 @if (dataLoggers.length) {
-  <div *transloco="let t">
-    <div class="my-5 flex items-center text-lg font-medium">
-      <mat-icon svgIcon="fa-solid:chart-simple"></mat-icon>
-      <span class="ml-4">{{ t('Data Loggers') }}</span>
-    </div>
-    <div class="my-5">
+  <seed-card *transloco="let t" [title]="t('Data Loggers')" flush titleIcon="fa-solid:chart-simple">
+    <div class="px-6 pb-6">
       <ag-grid-angular
         [columnDefs]="columnDefs"
         [gridOptions]="gridOptions"
@@ -14,5 +10,5 @@
         (gridReady)="onGridReady($event)"
       ></ag-grid-angular>
     </div>
-  </div>
+  </seed-card>
 }

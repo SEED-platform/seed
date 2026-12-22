@@ -1,18 +1,17 @@
-<ng-container *transloco="let t">
-  <div class="my-4 text-sm text-secondary">
+<div class="flex flex-col gap-4" *transloco="let t">
+  <p class="text-secondary">
     {{ t('The HVAC Metrics analysis calculates HVAC-related metrics for the property based on floor area and available meter data.') }}
-    <mat-divider class="mt-2"></mat-divider>
-  </div>
+  </p>
 
-  <form class="compact-form" [formGroup]="form">
-    <mat-form-field class="w-full">
+  <form [formGroup]="form">
+    <mat-form-field class="w-full" subscriptSizing="dynamic">
       <mat-label>{{ t('Floor Area Column') }}</mat-label>
       <mat-select formControlName="floor_area_column">
         @for (column of areaColumns; track column.id) {
-          <mat-option class="compact-form" [value]="column.id">{{ column.display_name }}</mat-option>
+          <mat-option [value]="column.id">{{ column.display_name }}</mat-option>
         }
       </mat-select>
       <mat-hint>{{ t('Select the column containing floor area data') }}</mat-hint>
     </mat-form-field>
   </form>
-</ng-container>
+</div>

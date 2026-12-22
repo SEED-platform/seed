@@ -6,10 +6,11 @@
     actionIcon: 'fa-solid:plus',
     actionText: 'Create Dataset',
   }"
+  padded
 >
-  <div class="h-full-page p-5" id="content" *transloco="let t">
+  <ng-container *transloco="let t">
     @if (loadError) {
-      <seed-alert [showIcon]="true" type="error" appearance="outline" role="alert">
+      <seed-alert [showIcon]="true" type="error" role="alert">
         <div class="flex flex-wrap items-center gap-4">
           <span>{{ t('Datasets could not be loaded.') }}</span>
           <button (click)="loadDatasets()" mat-stroked-button type="button">{{ t('Retry') }}</button>
@@ -20,11 +21,13 @@
         <mat-progress-spinner [diameter]="32" [attr.aria-label]="t('Loading datasets')" mode="indeterminate"></mat-progress-spinner>
       </div>
     } @else if (!datasets.length) {
-      <div class="flex flex-col items-center gap-4 rounded-2xl bg-card p-10 text-center shadow-sm" role="status">
-        <div class="text-lg font-medium">{{ t('No datasets yet') }}</div>
-        <p class="text-secondary">{{ t('Create a dataset, then add data files to it to import property and tax lot data.') }}</p>
-        <button (click)="createDataset()" mat-flat-button color="primary" type="button">{{ t('Create Dataset') }}</button>
-      </div>
+      <seed-card role="status">
+        <div class="flex flex-col items-center gap-4 text-center">
+          <div class="text-lg font-medium">{{ t('No datasets yet') }}</div>
+          <p class="text-secondary">{{ t('Create a dataset, then add data files to it to import property and tax lot data.') }}</p>
+          <button (click)="createDataset()" mat-flat-button color="primary" type="button">{{ t('Create Dataset') }}</button>
+        </div>
+      </seed-card>
     } @else {
       <ag-grid-angular
         [columnDefs]="columnDefs"
@@ -37,5 +40,5 @@
         (gridReady)="onGridReady($event)"
       ></ag-grid-angular>
     }
-  </div>
+  </ng-container>
 </seed-page>
