@@ -13,15 +13,18 @@ import { TwoFactorComponent } from './two-factor/two-factor.component'
 import { UBIDComponent } from './ubid/ubid.component'
 
 export default [
+  // The overview of the organization itself is the settings root
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: 'options',
+    title: 'Organization',
+    component: OptionsComponent,
   },
+  // Its former address, kept for bookmarks and links
   {
     path: 'options',
-    title: 'Options',
-    component: OptionsComponent,
+    pathMatch: 'full',
+    redirectTo: '',
   },
   {
     path: 'api-keys',

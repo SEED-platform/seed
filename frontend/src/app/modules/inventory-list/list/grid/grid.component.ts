@@ -167,10 +167,9 @@ export class InventoryGridComponent implements OnChanges {
     alwaysPassFilter: () => true,
     // As the legacy list shows the picture of a footprint, rather than after the grid's two seconds
     tooltipShowDelay: 500,
-    // Always show a full-size horizontal scrollbar (styled in styles.scss) so it's clear the grid scrolls right,
-    // even where the OS uses hidden overlay scrollbars
+    // Always show the horizontal scrollbar so it's clear the grid scrolls right, even where the OS uses hidden overlay
+    // scrollbars (see styles.scss)
     alwaysShowHorizontalScroll: true,
-    scrollbarWidth: 14,
     rowSelection: {
       mode: 'multiRow',
       checkboxes: true,

@@ -17,13 +17,13 @@ import type {
   SerializedColumn,
 } from '@seed/api'
 import { ColumnService, FacilitiesPlanRunService, FacilitiesPlanService, NUMERIC_DATA_TYPES, UserService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import type { DeleteModalData } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { escapeHtml } from '@seed/utils'
 import { BulkEditModalComponent } from './modal/bulk-edit-modal.component'
-import { DeleteModalComponent } from './modal/delete-modal.component'
 import { FormModalComponent } from './modal/form-modal.component'
 
 @Component({
@@ -151,7 +151,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
 
   openCreateModal(): void {
     const ref = this._dialog.open(FormModalComponent, {
-      width: '600px',
+      width: MODAL_WIDTH.md,
       data: { facilitiesPlans: this.facilitiesPlans, allColumns: this.allColumns, existingRun: null },
     })
     ref.afterClosed().subscribe((created) => {
@@ -162,7 +162,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   openEditModal(): void {
     if (!this.currentRun) return
     const ref = this._dialog.open(FormModalComponent, {
-      width: '600px',
+      width: MODAL_WIDTH.md,
       data: { facilitiesPlans: this.facilitiesPlans, allColumns: this.allColumns, existingRun: this.currentRun },
     })
     ref.afterClosed().subscribe((updated) => {
@@ -171,9 +171,15 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   }
 
   openDeleteModal(): void {
-    if (!this.currentRun) return
+    const run = this.currentRun
+    if (!run) return
     const ref = this._dialog.open(DeleteModalComponent, {
-      data: { run: this.currentRun },
+      width: MODAL_WIDTH.md,
+      data: {
+        instance: run.name,
+        model: this._transloco.translate('Facilities Plan Run'),
+        action: () => this._facilitiesPlanRunService.delete(run.id),
+      } satisfies DeleteModalData,
     })
     ref.afterClosed().subscribe((deleted) => {
       if (deleted) {
@@ -186,7 +192,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   openBulkEditModal(): void {
     if (!this.currentRun || !this.selectedViewIds.length) return
     const ref = this._dialog.open(BulkEditModalComponent, {
-      width: '500px',
+      width: MODAL_WIDTH.sm,
       data: { run: this.currentRun, propertyViewIds: this.selectedViewIds },
     })
     ref.afterClosed().subscribe((saved) => {

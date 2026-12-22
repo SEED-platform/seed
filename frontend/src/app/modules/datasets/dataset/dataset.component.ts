@@ -10,7 +10,7 @@ import type { Observable } from 'rxjs'
 import { catchError, EMPTY, filter, finalize, of, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset, ImportFile } from '@seed/api'
 import { CycleService, DatasetService, MediaService, UserService } from '@seed/api'
-import { AlertComponent, DeleteModalComponent, PageComponent } from '@seed/components'
+import { AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { escapeHtml } from '@seed/utils'
@@ -21,7 +21,7 @@ import { MeterDataUploadModalComponent } from '../data-upload/meter-upload-modal
   selector: 'seed-dataset',
   templateUrl: './dataset.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
+  imports: [AgGridAngular, AlertComponent, CardComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class DatasetComponent implements OnDestroy, OnInit {
   private _configService = inject(ConfigService)
@@ -192,7 +192,7 @@ export class DatasetComponent implements OnDestroy, OnInit {
 
   deleteImportFile(importFile: ImportFile) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Import File'), instance: importFile.uploaded_filename },
     })
 
@@ -210,7 +210,7 @@ export class DatasetComponent implements OnDestroy, OnInit {
     if (!this.dataset || !this.cycles.length) return
     this._dialog
       .open(DataUploadModalComponent, {
-        width: '40rem',
+        width: MODAL_WIDTH.md,
         data: { orgId: this.orgId, dataset: this.dataset, cycles: this.cycles },
       })
       .afterClosed()
@@ -225,7 +225,7 @@ export class DatasetComponent implements OnDestroy, OnInit {
     if (!this.dataset || !this.cycles.length) return
     this._dialog
       .open(MeterDataUploadModalComponent, {
-        width: '60rem',
+        width: MODAL_WIDTH.xl,
         data: { orgId: this.orgId, datasetId: this.dataset.id, cycleId: this.cycles[0].id, file: null },
       })
       .afterClosed()

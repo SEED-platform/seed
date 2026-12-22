@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { take } from 'rxjs'
 import { ColumnService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 
@@ -11,7 +12,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-columns-create-modal',
   templateUrl: './create-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class CreateColumnModalComponent {
   private _dialogRef = inject(MatDialogRef<CreateColumnModalComponent>)

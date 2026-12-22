@@ -1,19 +1,18 @@
-<div class="flex-auto p-6 sm:p-10" *transloco="let t">
-  <div class="max-w-2xl">
-    <h2 class="mb-6 flex items-center text-center text-2xl">
-      <mat-icon class="mr-2 text-primary-900 dark:text-primary-300" svgIcon="fa-solid:gear"></mat-icon>
+<div class="flex-auto page-gutter" *transloco="let t">
+  <div class="flex max-w-2xl flex-col gap-8">
+    <h2 class="flex items-center gap-3 text-3xl leading-none font-bold tracking-tight">
+      <mat-icon class="icon-size-6 text-primary-900 dark:text-primary-300" aria-hidden="true" svgIcon="fa-solid:gear"></mat-icon>
       {{ t('Display') }}
     </h2>
 
-    <div class="flex flex-col overflow-hidden rounded-2xl bg-card p-8 shadow-sm">
-      <h3 class="mb-4 text-lg font-medium" id="color-scheme">{{ t('Color scheme') }}</h3>
+    <seed-card [title]="t('Color scheme')">
       <mat-button-toggle-group
-        class="border-button-toggle-group flex w-full"
+        class="flex w-full"
+        [attr.aria-label]="t('Color scheme')"
         [disabled]="saving()"
         [value]="scheme()"
         (change)="setScheme($event.value)"
         disabledInteractive
-        aria-labelledby="color-scheme"
         aria-describedby="color-scheme-hint"
       >
         <mat-button-toggle class="flex-1" value="auto">
@@ -30,6 +29,6 @@
         </mat-button-toggle>
       </mat-button-toggle-group>
       <p class="mt-4 text-secondary" id="color-scheme-hint">{{ t("Auto matches your device's light or dark setting") }}</p>
-    </div>
+    </seed-card>
   </div>
 </div>

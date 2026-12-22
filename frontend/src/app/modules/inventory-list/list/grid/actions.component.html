@@ -1,55 +1,51 @@
-<div class="text-sm text-secondary" *transloco="let t">
-  <span id="inventory-actions-label">{{ t('Actions') }}</span>
+<!-- Labeled like the toolbar's compact Cycle, Profile, and Filter Group fields, with a box of the same size and look -->
+<div class="flex flex-col gap-2.25" *transloco="let t">
+  <span class="text-sm leading-[normal] font-medium" id="inventory-actions-label">{{ t('Actions') }}</span>
   <button
-    class="mr-1 flex w-50 cursor-pointer items-center justify-between rounded-sm border border-gray-500 bg-card px-2"
+    class="flex h-8 w-50 cursor-pointer items-center justify-between gap-2 rounded-md border border-gray-300 bg-card px-3 text-sm focus-visible:outline-2 focus-visible:outline-primary dark:border-gray-600"
     [matMenuTriggerFor]="menu"
     aria-labelledby="inventory-actions-label inventory-actions-value"
     type="button"
   >
-    <span class="text-sm text-secondary" id="inventory-actions-value">{{ t('Select Action') }}</span>
-    <mat-icon class="scale-50" svgIcon="fa-solid:chevron-down"></mat-icon>
+    <span class="truncate text-secondary" id="inventory-actions-value">{{ t('Select Action') }}</span>
+    <mat-icon class="icon-size-3 text-secondary" svgIcon="fa-solid:chevron-down"></mat-icon>
   </button>
 </div>
 
 <!-- mat-menu only adds the mat-menu-items in its own content to keyboard navigation, so don't wrap them in a component.
      Each section is a group labelled by its heading, so screen readers can tell same-named items apart -->
-<mat-menu class="menu-compact w-80 rounded-sm border text-sm" #menu="matMenu">
+<mat-menu class="menu-compact min-w-80 rounded-sm border text-sm" #menu="matMenu">
   <ng-container *transloco="let t">
-    <button (click)="selectAll()" mat-menu-item>{{ t('Select All') }}</button>
-    <button (click)="deselectAll()" mat-menu-item>{{ t('Select None') }}</button>
-    <!-- Labels (kept near the top since it's one of the most-used actions) -->
-    <mat-divider class="my-0"></mat-divider>
-    <span class="text-sm text-secondary" id="inventory-actions-labels">{{ t('Labels') }}</span>
-    <div role="group" aria-labelledby="inventory-actions-labels">
-      <button [disabled]="!hasSelection" (click)="openLabelsModal()" mat-menu-item>
-        {{ groupMode ? t('Add / Remove (applies to inventory, not group)') : t('Add / Remove') }}
+    <!-- General first, then the other sections alphabetically -->
+    <span class="text-sm text-secondary" id="inventory-actions-general">{{ t('General') }}</span>
+    <div role="group" aria-labelledby="inventory-actions-general">
+      <button (click)="selectAll()" mat-menu-item>{{ t('Select All') }}</button>
+      <button (click)="deselectAll()" mat-menu-item>{{ t('Select None') }}</button>
+      @if (!groupMode) {
+        <button [disabled]="!hasSelection" (click)="deleteStates()" mat-menu-item>
+          <mat-icon class="scale-50" svgIcon="fa-solid:trash-can"></mat-icon>
+          <span>{{ t('Delete') }}</span>
+        </button>
+        <button [disabled]="!hasSelection" (click)="openExportModal()" mat-menu-item>
+          <mat-icon class="scale-50" svgIcon="fa-solid:download"></mat-icon>
+          <span>{{ t('Export') }}</span>
+        </button>
+        <button [disabled]="selectedViewIds.length < 2" (click)="openMergeModal()" mat-menu-item>
+          <mat-icon class="scale-50" svgIcon="fa-solid:code-merge"></mat-icon>
+          <span>{{ t('Merge') }}</span>
+        </button>
+        @if (type === 'properties') {
+          <button [disabled]="!hasSelection" (click)="openCopyToCycleModal()" mat-menu-item>
+            <mat-icon class="scale-50" svgIcon="fa-solid:copy"></mat-icon>
+            <span>{{ t('Copy to Different Cycle') }}</span>
+          </button>
+        }
+      }
+      <button (click)="openShowPopulatedColumnsModal()" mat-menu-item>
+        <mat-icon class="scale-50" svgIcon="fa-solid:filter"></mat-icon>
+        <span>{{ t('Only Show Populated Columns') }}</span>
       </button>
     </div>
-    <mat-divider></mat-divider>
-    @if (!groupMode) {
-      <button [disabled]="!hasSelection" (click)="deleteStates()" mat-menu-item>
-        <mat-icon class="scale-50" svgIcon="fa-solid:trash-can"></mat-icon>
-        <span>{{ t('Delete') }}</span>
-      </button>
-      <button [disabled]="!hasSelection" (click)="openExportModal()" mat-menu-item>
-        <mat-icon class="scale-50" svgIcon="fa-solid:download"></mat-icon>
-        <span>{{ t('Export') }}</span>
-      </button>
-      <button [disabled]="selectedViewIds.length < 2" (click)="openMergeModal()" mat-menu-item>
-        <mat-icon class="scale-50" svgIcon="fa-solid:code-merge"></mat-icon>
-        <span>{{ t('Merge') }}</span>
-      </button>
-      @if (type === 'properties') {
-        <button [disabled]="!hasSelection" (click)="openCopyToCycleModal()" mat-menu-item>
-          <mat-icon class="scale-50" svgIcon="fa-solid:copy"></mat-icon>
-          <span>{{ t('Copy to Different Cycle') }}</span>
-        </button>
-      }
-    }
-    <button (click)="openShowPopulatedColumnsModal()" mat-menu-item>
-      <mat-icon class="scale-50" svgIcon="fa-solid:filter"></mat-icon>
-      <span>{{ t('Only Show Populated Columns') }}</span>
-    </button>
     @if (!groupMode) {
       <!-- Access Levels (tax lots only have the show / hide item, so they need levels to have a section) -->
       @if (type === 'properties' || hasAccessLevels) {
@@ -91,21 +87,18 @@
           </button>
         </div>
       }
-      <mat-divider class="my-0"></mat-divider>
-
-      <!-- DATA QUALITY DATA -->
+      <!-- Data Quality -->
       <mat-divider class="my-0"></mat-divider>
       <span class="text-sm text-secondary" id="inventory-actions-data-quality">{{ t('Data Quality') }}</span>
       <div role="group" aria-labelledby="inventory-actions-data-quality">
         <button [disabled]="!hasSelection" (click)="openDataQualityCheck()" mat-menu-item>{{ t('Run Check') }}</button>
       </div>
-      <!-- DERIVED DATA -->
+      <!-- Derived Data -->
       <mat-divider class="my-0"></mat-divider>
       <span class="text-sm text-secondary" id="inventory-actions-derived-data">{{ t('Derived Data') }}</span>
       <div role="group" aria-labelledby="inventory-actions-derived-data">
         <button [disabled]="!hasSelection" (click)="openDerivedDataUpdateModal()" mat-menu-item>{{ t('Update') }}</button>
       </div>
-      <mat-divider class="my-0"></mat-divider>
       <!-- Groups -->
       <mat-divider class="my-0"></mat-divider>
       <span class="text-sm text-secondary" id="inventory-actions-groups">{{ t('Groups') }}</span>
@@ -113,8 +106,15 @@
         <button [disabled]="!hasSelection" (click)="openGroupsModal()" mat-menu-item>{{ t('Add / Remove') }}</button>
       </div>
     }
+    <!-- Labels -->
     <mat-divider class="my-0"></mat-divider>
-    <!-- MISC / OTHER -->
+    <span class="text-sm text-secondary" id="inventory-actions-labels">{{ t('Labels') }}</span>
+    <div role="group" aria-labelledby="inventory-actions-labels">
+      <button [disabled]="!hasSelection" (click)="openLabelsModal()" mat-menu-item>
+        {{ groupMode ? t('Add / Remove (applies to inventory, not group)') : t('Add / Remove') }}
+      </button>
+    </div>
+    <!-- Other -->
     <mat-divider class="my-0"></mat-divider>
     <span class="text-sm text-secondary" id="inventory-actions-other">{{ t('Other') }}</span>
     <div role="group" aria-labelledby="inventory-actions-other">
@@ -127,7 +127,7 @@
         <button [disabled]="!hasSelection" (click)="openRefreshMetadataModal()" mat-menu-item>{{ t('Refresh Updated Timestamp') }}</button>
       }
     </div>
-    <!-- SalesForce -->
+    <!-- Salesforce -->
     @if (showSalesforceUpdate) {
       <mat-divider class="my-0"></mat-divider>
       <span class="text-sm text-secondary" id="inventory-actions-salesforce">{{ t('Salesforce') }}</span>

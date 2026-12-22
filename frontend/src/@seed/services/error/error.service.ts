@@ -10,12 +10,13 @@ export class ErrorService {
   handleError(error: HttpErrorResponse, defaultMessage: string) {
     const errorMessage = this.formatErrorData(this.getErrorData(error, defaultMessage)) || defaultMessage
     this._snackBar.alert(errorMessage)
-    return throwError(() => new Error(error?.message || defaultMessage))
+    // Rethrow the message the user saw (not Angular's "Http failure response for ..." text), so callers can show it too
+    return throwError(() => new Error(errorMessage))
   }
 
   getErrorData(error: HttpErrorResponse, defaultMessage: string) {
     // Handle different error response structures
-    const err: unknown = error.error
+    const err = this._parseJsonText(error.error)
     const status = error.status ? `${error.status}: ` : ''
 
     const isStr = typeof err === 'string'
@@ -50,6 +51,16 @@ export class ErrorService {
         return key === 'non_field_errors' ? message : `${key}: ${message}`
       })
       .join(' ')
+  }
+
+  // A request for text (responseType: 'text') gets a JSON error body as a string, so read the JSON it holds
+  private _parseJsonText(body: unknown): unknown {
+    if (typeof body !== 'string' || !/^\s*[[{]/.test(body)) return body
+    try {
+      return JSON.parse(body) as unknown
+    } catch {
+      return body
+    }
   }
 
   private _isFieldErrors(data: Record<string, unknown>): boolean {

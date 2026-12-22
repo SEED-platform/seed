@@ -6,6 +6,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { AccessLevelInstancesByDepth, AccessLevelsByDepth, InventoryGroup } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
 
@@ -13,7 +14,7 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-inventory-list-groups-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

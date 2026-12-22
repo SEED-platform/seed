@@ -1,14 +1,14 @@
-<div *transloco="let t">
-  <div class="mt-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-primary-600 dark:text-primary-400" svgIcon="fa-solid:building-circle-check"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ isEditing ? t('Edit Plan Run') : t('New Facilities Plan Run') }}</div>
-  </div>
-  <mat-divider class="mb-4"></mat-divider>
+<ng-container *transloco="let t">
+  <seed-modal-header
+    [close]="close.bind(this)"
+    [title]="isEditing ? t('Edit Plan Run') : t('New Facilities Plan Run')"
+    titleIcon="fa-solid:building-circle-check"
+  ></seed-modal-header>
 
   <mat-dialog-content>
-    <form class="flex flex-col gap-4 pt-2" [formGroup]="form">
+    <form class="flex flex-col gap-4" [formGroup]="form">
       <!-- Facilities Plan -->
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Generic Facilities Plan') }}</mat-label>
         <mat-select formControlName="facilities_plan">
           @for (plan of data.facilitiesPlans; track plan.id) {
@@ -19,7 +19,7 @@
       </mat-form-field>
 
       <!-- Name -->
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Name') }}</mat-label>
         <input [placeholder]="t('e.g. FY2025 Campus Plan')" matInput formControlName="name" />
         <mat-hint>{{ t('Unique name shown in the dropdown selector') }}</mat-hint>
@@ -27,7 +27,7 @@
 
       <!-- Baseline Cycle (create only) -->
       @if (!isEditing) {
-        <mat-form-field>
+        <mat-form-field class="w-full">
           <mat-label>{{ t('Baseline Cycle') }}</mat-label>
           <mat-select formControlName="cycle">
             @for (cycle of cycles; track cycle.id) {
@@ -40,7 +40,7 @@
 
       <!-- Access Level (create only) -->
       @if (!isEditing) {
-        <mat-form-field>
+        <mat-form-field class="w-full">
           <mat-label>{{ t('Access Level') }}</mat-label>
           <mat-select [value]="selectedLevelIndex" (selectionChange)="onLevelIndexChange($event.value)">
             @for (name of accessLevelNames; track $index) {
@@ -50,7 +50,7 @@
           <mat-hint>{{ t('Scope of properties included in this plan run') }}</mat-hint>
         </mat-form-field>
 
-        <mat-form-field>
+        <mat-form-field class="w-full">
           <mat-label>{{ t('Access Level Instance') }}</mat-label>
           <mat-select formControlName="ali">
             @for (instance of potentialInstances; track instance.id) {
@@ -65,7 +65,7 @@
         <p class="mb-1 text-sm font-medium">{{ t('Display Columns') }}</p>
 
         @for (colId of selectedColumnIds; track colId) {
-          <div class="flex items-center justify-between border-b border-gray-100 py-1 dark:border-gray-700">
+          <div class="flex items-center justify-between border-b py-1">
             <span class="text-sm">{{ getColumnName(colId) }}</span>
             <button
               [attr.aria-label]="t('Remove {{name}}', { name: getColumnName(colId) })"
@@ -91,10 +91,10 @@
     </form>
   </mat-dialog-content>
 
-  <mat-dialog-actions align="end">
-    <button (click)="close()" mat-button>{{ t('Cancel') }}</button>
-    <button [disabled]="form.invalid || isSaving" (click)="save()" color="primary" mat-flat-button>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid || isSaving" (click)="save()" color="primary" mat-flat-button type="button">
       {{ isSaving ? t('Saving…') : t('Save') }}
     </button>
   </mat-dialog-actions>
-</div>
+</ng-container>

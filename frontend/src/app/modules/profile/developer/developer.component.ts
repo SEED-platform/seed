@@ -5,7 +5,7 @@ import { TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
 import { UserService } from '@seed/api'
-import { ClipboardComponent } from '@seed/components'
+import { CardComponent, ClipboardComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -14,7 +14,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-profile-developer',
   templateUrl: './developer.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ClipboardComponent, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
+  imports: [CardComponent, ClipboardComponent, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
 })
 export class ProfileDeveloperComponent implements OnInit, OnDestroy {
   private _changeDetectorRef = inject(ChangeDetectorRef)

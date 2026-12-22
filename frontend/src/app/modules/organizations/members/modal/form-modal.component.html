@@ -1,66 +1,60 @@
 <ng-container *transloco="let t">
-  <div class="mt-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:pen-to-square"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ data.member ? t('Edit Member') : t('Invite Member') }}</div>
-  </div>
-  <mat-divider class="mb-8"></mat-divider>
-  <form class="flex flex-col gap-4" [formGroup]="form">
-    <mat-form-field>
-      <mat-label>{{ t('Email') }}</mat-label>
-      <input matInput formControlName="email" />
-      @if (form.get('email')?.hasError('email')) {
-        <mat-error>{{ t('Invalid email format') }}</mat-error>
-      }
-    </mat-form-field>
+  <seed-modal-header [title]="data.member ? t('Edit Member') : t('Invite Member')" titleIcon="fa-solid:pen-to-square"></seed-modal-header>
 
-    <div class="flex">
-      <mat-form-field class="mr-1 w-1/2">
-        <mat-label>{{ t('First Name') }}</mat-label>
-        <input matInput formControlName="first_name" maxlength="30" />
+  <mat-dialog-content>
+    <form class="flex flex-col gap-6" [formGroup]="form">
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Email') }}</mat-label>
+        <input matInput formControlName="email" />
+        @if (form.get('email')?.hasError('email')) {
+          <mat-error>{{ t('Invalid email format') }}</mat-error>
+        }
       </mat-form-field>
-      <mat-form-field class="w-1/2">
-        <mat-label>{{ t('Last Name') }}</mat-label>
-        <input matInput formControlName="last_name" maxlength="30" />
+
+      <div class="flex gap-4">
+        <mat-form-field class="min-w-0 flex-1" subscriptSizing="dynamic">
+          <mat-label>{{ t('First Name') }}</mat-label>
+          <input matInput formControlName="first_name" maxlength="30" />
+        </mat-form-field>
+        <mat-form-field class="min-w-0 flex-1" subscriptSizing="dynamic">
+          <mat-label>{{ t('Last Name') }}</mat-label>
+          <input matInput formControlName="last_name" maxlength="30" />
+        </mat-form-field>
+      </div>
+
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Access Level') }}</mat-label>
+        <mat-select formControlName="access_level">
+          @for (level of accessLevelNames; track level) {
+            <mat-option [value]="level">{{ level }}</mat-option>
+          }
+        </mat-select>
       </mat-form-field>
-    </div>
 
-    <mat-form-field>
-      <mat-label>{{ t('Access Level') }}</mat-label>
-      <mat-select formControlName="access_level">
-        @for (level of accessLevelNames; track level) {
-          <mat-option [value]="level">{{ level }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Access Level Instance') }}</mat-label>
+        <mat-select formControlName="access_level_instance_id">
+          @for (ali of accessLevelInstances; track ali.id) {
+            <mat-option [value]="ali.id">{{ ali.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
 
-    <mat-form-field>
-      <mat-label>{{ t('Access Level Instance') }}</mat-label>
-      <mat-select formControlName="access_level_instance_id">
-        @for (ali of accessLevelInstances; track ali.id) {
-          <mat-option [value]="ali.id">{{ ali.name }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Role') }}</mat-label>
+        <mat-select formControlName="role">
+          @for (role of roles; track role) {
+            <mat-option [value]="role">{{ t(role) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </form>
+  </mat-dialog-content>
 
-    <mat-form-field>
-      <mat-label>{{ t('Role') }}</mat-label>
-      <mat-select formControlName="role">
-        @for (role of roles; track role) {
-          <mat-option [value]="role">{{ t(role) }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-  </form>
-
-  <!-- Actions -->
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">
-        {{ data.member ? t('Submit') : t('Invite') }}
-      </button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="dismiss()" mat-stroked-button>{{ t('Dismiss') }}</button>
-    </mat-dialog-actions>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="dismiss()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid" (click)="onSubmit()" mat-flat-button color="primary" type="button">
+      {{ data.member ? t('Submit') : t('Invite') }}
+    </button>
+  </mat-dialog-actions>
 </ng-container>

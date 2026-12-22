@@ -9,10 +9,10 @@
         'Analysis View',
       ],
     }"
+    padded
   >
-    <div class="h-full-page p-5" id="content">
-      <!--  Header -->
-      <div class="mb-5 flex flex-col gap-4">
+    <seed-card>
+      <div class="flex flex-col gap-4">
         <div class="flex gap-4">
           <span class="w-20 text-secondary">{{ t('Cycle') }}</span>
           <span class="text-lg">{{ cycle.name }}</span>
@@ -32,63 +32,59 @@
           </a>
         </div>
       </div>
-      <mat-divider></mat-divider>
-      <div class="my-5 flex gap-4">
-        <div class="bold w-20 text-secondary">{{ t('Messages') }}</div>
-        <div class="max-w-160 text-secondary">
-          <ul class="list-disc pl-5">
-            @for (message of messages; track $index) {
-              <li class="text">{{ message.user_message || message.debug_message }}</li>
-            }
-          </ul>
-        </div>
-      </div>
+    </seed-card>
 
-      <mat-divider></mat-divider>
-      <div class="my-5">
-        <div class="flex justify-between">
-          <div class="m-4 flex items-center text-lg font-medium">
-            <mat-icon svgIcon="fa-solid:chart-bar"></mat-icon>
-            <span class="ml-4">{{ t('Results') }}</span>
-          </div>
-          @if (view.output_files?.length) {
-            <button class="my-auto" [attr.aria-label]="t('Download results')" (click)="downloadOutputFile()" mat-icon-button type="button">
-              <mat-icon class="scale-150" aria-hidden="true" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
-            </button>
-          }
-        </div>
-        <!-- Table Display -->
-        @if (rowData.length) {
-          <ag-grid-angular
-            [columnDefs]="columnDefs"
-            [rowData]="rowData"
-            [theme]="gridTheme$ | async"
-            [domLayout]="'autoHeight'"
-            (gridReady)="onGridReady($event)"
-          ></ag-grid-angular>
-        } @else if (view.output_files?.length) {
-          <mat-divider></mat-divider>
-
-          @for (file of outputFiles; track file.id) {
-            <!--Display HTML-->
-            @if (file.kind === 'html') {
-              <iframe
-                class="h-screen w-full"
-                [srcdoc]="file.html"
-                [title]="t('Analysis report')"
-                sandbox="allow-scripts allow-popups"
-              ></iframe>
-            }
-
-            <!--Display Image-->
-            @if (file.kind === 'image') {
-              <img [src]="file.src" [alt]="t('Analysis result image')" style="width: 100%; min-width: 200px; max-width: 50%" />
-            }
-          }
-        } @else {
-          <seed-not-found [message]="t('No results found for this analysis')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+    <seed-card [title]="t('Messages')">
+      <ul class="max-w-160 list-disc pl-5 text-secondary">
+        @for (message of messages; track $index) {
+          <li>{{ message.user_message || message.debug_message }}</li>
         }
-      </div>
-    </div>
+      </ul>
+    </seed-card>
+
+    <seed-card [title]="t('Results')" titleIcon="fa-solid:chart-bar">
+      @if (view.output_files?.length) {
+        <div class="-mt-2 -mr-3" seedCardActions>
+          <button
+            [attr.aria-label]="t('Download results')"
+            [matTooltip]="t('Download results')"
+            (click)="downloadOutputFile()"
+            mat-icon-button
+            type="button"
+          >
+            <mat-icon aria-hidden="true" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
+          </button>
+        </div>
+      }
+      <!-- Table Display -->
+      @if (rowData.length) {
+        <ag-grid-angular
+          [columnDefs]="columnDefs"
+          [rowData]="rowData"
+          [theme]="gridTheme$ | async"
+          [domLayout]="'autoHeight'"
+          (gridReady)="onGridReady($event)"
+        ></ag-grid-angular>
+      } @else if (view.output_files?.length) {
+        @for (file of outputFiles; track file.id) {
+          <!--Display HTML-->
+          @if (file.kind === 'html') {
+            <iframe
+              class="h-screen w-full"
+              [srcdoc]="file.html"
+              [title]="t('Analysis report')"
+              sandbox="allow-scripts allow-popups"
+            ></iframe>
+          }
+
+          <!--Display Image-->
+          @if (file.kind === 'image') {
+            <img [src]="file.src" [alt]="t('Analysis result image')" style="width: 100%; min-width: 200px; max-width: 50%" />
+          }
+        }
+      } @else {
+        <seed-not-found [message]="t('No results found for this analysis')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+      }
+    </seed-card>
   </seed-page>
 </ng-container>

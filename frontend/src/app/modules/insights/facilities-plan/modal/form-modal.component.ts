@@ -6,6 +6,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { combineLatest, Subject, take, takeUntil } from 'rxjs'
 import type { AccessLevelsByDepth, Column, Cycle, FacilitiesPlan, FacilitiesPlanRun } from '@seed/api'
 import { CycleService, FacilitiesPlanRunService, OrganizationService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
 type FormModalData = {
@@ -18,7 +19,7 @@ type FormModalData = {
   selector: 'seed-facilities-plan-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _cycleService = inject(CycleService)

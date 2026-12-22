@@ -7,7 +7,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { take } from 'rxjs'
 import type { CycleGoal, SalesforceAnnualReport, SalesforceSummaryEntry, SalesforceSummaryResponse } from '@seed/api'
 import { GoalService } from '@seed/api'
-import { ModalHeaderComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { SyncSalesforceData } from '../portfolio-summary.types'
@@ -34,7 +34,7 @@ type PastCycleRow = {
   selector: 'seed-sync-salesforce-dialog',
   templateUrl: './sync-salesforce-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
+  imports: [AlertComponent, CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class SyncSalesforceDialogComponent implements OnInit {
   private _goalService = inject(GoalService)

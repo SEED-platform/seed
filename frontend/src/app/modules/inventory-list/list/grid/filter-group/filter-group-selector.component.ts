@@ -1,11 +1,12 @@
 import type { OnDestroy, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, inject, Input, Output, viewChild } from '@angular/core'
 import { FormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, Subject, take, takeUntil, tap } from 'rxjs'
 import type { CurrentUser, FilterGroup, FilterGroupInventoryType, Label } from '@seed/api'
 import { FilterGroupService } from '@seed/api'
+import { MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { LABEL_COLOR_MAP } from '../grid.component'
@@ -25,8 +26,15 @@ export type LabelSelections = {
   templateUrl: './filter-group-selector.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [FormsModule, MaterialImports, TranslocoDirective],
+  // The label panel is a popover: a click outside it or Escape closes it
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'closeLabelPanel(true)',
+  },
 })
 export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
+  private _host = inject<ElementRef<HTMLElement>>(ElementRef)
+  private readonly _labelToggle = viewChild<ElementRef<HTMLButtonElement>>('labelToggle')
   private _dialog = inject(MatDialog)
   private _filterGroupService = inject(FilterGroupService)
   private _snackBar = inject(SnackBarService)
@@ -95,6 +103,17 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
     this._clearLabels()
   }
 
+  onDocumentClick(event: MouseEvent): void {
+    if (this.showLabelPanel && !this._host.nativeElement.contains(event.target as Node)) this.closeLabelPanel()
+  }
+
+  // Escape returns focus to the toggle, so keyboard users stay in place
+  closeLabelPanel(refocus = false): void {
+    if (!this.showLabelPanel) return
+    this.showLabelPanel = false
+    if (refocus) this._labelToggle()?.nativeElement.focus()
+  }
+
   markModified(): void {
     if (this.selectedFilterGroup) {
       this.modified = true
@@ -105,7 +124,7 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
 
   newFilterGroup(): void {
     const dialogRef = this._dialog.open(FilterGroupModalComponent, {
-      width: '28rem',
+      width: MODAL_WIDTH.sm,
       data: { action: 'new' } satisfies FilterGroupModalData,
     })
 
@@ -171,7 +190,7 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
     if (!selectedFilterGroup) return
 
     const dialogRef = this._dialog.open(FilterGroupModalComponent, {
-      width: '28rem',
+      width: MODAL_WIDTH.sm,
       data: { action: 'rename', name: selectedFilterGroup.name } satisfies FilterGroupModalData,
     })
 
@@ -209,7 +228,7 @@ export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
     if (!selectedFilterGroup) return
 
     const dialogRef = this._dialog.open(FilterGroupModalComponent, {
-      width: '28rem',
+      width: MODAL_WIDTH.sm,
       data: { action: 'delete', name: selectedFilterGroup.name } satisfies FilterGroupModalData,
     })
 

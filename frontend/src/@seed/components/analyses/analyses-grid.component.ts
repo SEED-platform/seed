@@ -9,10 +9,10 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-
 import { filter, switchMap, take } from 'rxjs'
 import type { Analysis, CurrentUser, Cycle, Highlight } from '@seed/api'
 import { AnalysisService, UserService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 
 @Component({
   selector: 'seed-analyses-grid',
@@ -182,7 +182,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     if (!this.parentRef || !this.analyses?.length) return
 
     const divHeight = this.parentRef.getBoundingClientRect().height ?? 1
-    this.gridHeight = Math.min(this.analyses.length * 42 + 52, divHeight * 0.9)
+    this.gridHeight = agGridHeight(this.analyses.length, divHeight * 0.9)
   }
 
   getRowHeight = (params: { data: Analysis }) => {
@@ -221,7 +221,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
 
   deleteAnalysis(analysis: Analysis) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Analysis'), instance: analysis.name },
     })
 

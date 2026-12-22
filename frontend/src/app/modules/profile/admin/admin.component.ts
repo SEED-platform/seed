@@ -25,7 +25,7 @@ import type {
   UserRole,
 } from '@seed/api'
 import { OrganizationService, ProgressService, UserService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { CardComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfirmationService } from '@seed/services'
@@ -40,7 +40,7 @@ type CreateUserOrgMode = 'existing' | 'new'
   selector: 'seed-admin',
   templateUrl: './admin.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DatePipe, DecimalPipe, MaterialImports, NgTemplateOutlet, ReactiveFormsModule, SharedImports],
+  imports: [CardComponent, DatePipe, DecimalPipe, MaterialImports, NgTemplateOutlet, ReactiveFormsModule, SharedImports],
 })
 export class AdminComponent implements OnInit, OnDestroy {
   private _organizationService = inject(OrganizationService)
@@ -224,7 +224,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     if (this.deletions.has(org.id)) return
 
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '400px',
+      width: MODAL_WIDTH.sm,
       data: { instance: org.name, model: this._transloco.translate('Organization') },
     })
 
@@ -371,7 +371,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   removeUserFromOrg(user: OrganizationUser): void {
     const orgId = this.selectedRemoveOrgId
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '400px',
+      width: MODAL_WIDTH.sm,
       data: { instance: user.email, model: this._transloco.translate('User') },
     })
 

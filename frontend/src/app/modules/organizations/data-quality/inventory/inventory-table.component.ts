@@ -10,7 +10,7 @@ import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/tr
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { ColumnService, DataQualityService, LabelService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent, LabelComponent } from '@seed/components'
+import { DeleteModalComponent, LabelComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryTypeGoal } from 'app/modules/inventory/inventory.types'
 import { DataQualityUtils } from '../data-quality.utils'
@@ -116,7 +116,7 @@ export class DataQualityInventoryTableComponent implements AfterViewInit, OnChan
     const columns$ = this.type === 'properties' ? this._columnService.propertyColumns$ : this._columnService.taxLotColumns$
     const tableName = this.type === 'properties' ? 'PropertyState' : 'TaxLotState'
     const dialogRef: MatDialogRef<FormModalComponent, boolean> = this._dialog.open(FormModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { rule, orgId: this._orgId, columns$, tableName, currentRules: this.currentRules },
     })
     dialogRef
@@ -133,7 +133,7 @@ export class DataQualityInventoryTableComponent implements AfterViewInit, OnChan
   deleteRule(rule: Rule) {
     const displayName = `${this.getFieldName(rule.field)} ${this.getCriteria(rule)}`
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Rule'), instance: displayName },
     })
 

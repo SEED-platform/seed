@@ -1,21 +1,20 @@
-<div class="mb-5 flex flex-col gap-4" *transloco="let t">
-  <div class="flex justify-between">
-    <div class="ml-4 flex items-center text-lg font-medium">
-      <mat-icon svgIcon="fa-solid:paperclip"></mat-icon>
-      <span class="ml-4">{{ t('Inventory Documents') }}</span>
-    </div>
-    <button class="w-fit" (click)="addDocument()" mat-stroked-button>
-      <mat-icon class="scale-75" svgIcon="fa-solid:plus"></mat-icon> <span class="ml-2 text-sm">{{ t('Document') }}</span>
+<seed-card *transloco="let t" [count]="rowData.length" [title]="t('Inventory Documents')" flush titleIcon="fa-solid:paperclip">
+  <div seedCardActions>
+    <button (click)="addDocument()" mat-stroked-button>
+      <mat-icon class="icon-size-4" svgIcon="fa-solid:plus"></mat-icon>
+      <span>{{ t('Document') }}</span>
     </button>
   </div>
 
   @if (rowData.length) {
-    <ag-grid-angular
-      [columnDefs]="columnDefs"
-      [rowData]="rowData"
-      [theme]="gridTheme$ | async"
-      [style.height.px]="gridHeight"
-      (gridReady)="onGridReady($event)"
-    ></ag-grid-angular>
+    <div class="px-6 pb-6">
+      <ag-grid-angular
+        [columnDefs]="columnDefs"
+        [rowData]="rowData"
+        [theme]="gridTheme$ | async"
+        [style.height.px]="gridHeight"
+        (gridReady)="onGridReady($event)"
+      ></ag-grid-angular>
+    </div>
   }
-</div>
+</seed-card>

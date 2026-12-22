@@ -5,13 +5,14 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
 import { map } from 'rxjs'
 import { type ColumnMapping, type ColumnMappingProfile, ColumnMappingProfileService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
 @Component({
   selector: 'seed-column-mappings-copy-modal',
   templateUrl: './copy-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class CopyModalComponent implements OnInit {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)

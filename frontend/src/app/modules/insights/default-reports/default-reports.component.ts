@@ -27,7 +27,7 @@ import {
   ReportConfigurationService,
   UserService,
 } from '@seed/api'
-import { PageComponent, ProgressBarComponent } from '@seed/components'
+import { CardComponent, MODAL_WIDTH, PageComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ExportReportModalComponent, ReportConfigModalComponent } from './modal'
 
@@ -47,7 +47,7 @@ const UNIT_MAPPINGS: Record<string, string> = {
   selector: 'seed-default-reports',
   templateUrl: './default-reports.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, ProgressBarComponent, ReactiveFormsModule, RouterLink, TranslocoDirective],
+  imports: [CardComponent, MaterialImports, PageComponent, ProgressBarComponent, ReactiveFormsModule, RouterLink, TranslocoDirective],
 })
 export class DefaultReportsComponent implements OnInit, OnDestroy {
   @ViewChild('scatterCanvas', { static: true }) scatterCanvasRef!: ElementRef<HTMLCanvasElement>
@@ -613,7 +613,7 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
     }
 
     const dialogRef = this._dialog.open(ReportConfigModalComponent, {
-      width: '30rem',
+      width: MODAL_WIDTH.sm,
       data: { action: 'new', config: configData, orgId: this.org.id },
     })
 
@@ -634,7 +634,7 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
     if (!this.currentConfig) return
 
     const dialogRef = this._dialog.open(ReportConfigModalComponent, {
-      width: '30rem',
+      width: MODAL_WIDTH.sm,
       data: { action: 'rename', config: this.currentConfig, orgId: this.org.id },
     })
 
@@ -653,7 +653,7 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
     if (!this.currentConfig) return
 
     const dialogRef = this._dialog.open(ReportConfigModalComponent, {
-      width: '30rem',
+      width: MODAL_WIDTH.sm,
       data: { action: 'delete', config: this.currentConfig, orgId: this.org.id },
     })
 
@@ -678,7 +678,7 @@ export class DefaultReportsComponent implements OnInit, OnDestroy {
     if (!xItem || !yItem) return
 
     this._dialog.open(ExportReportModalComponent, {
-      width: '30rem',
+      width: MODAL_WIDTH.sm,
       data: {
         orgId: this.org.id,
         xVar: yItem.varName,

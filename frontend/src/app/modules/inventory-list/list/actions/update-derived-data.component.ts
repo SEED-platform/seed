@@ -1,7 +1,6 @@
 import type { OnDestroy, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import type { MatStepper } from '@angular/material/stepper'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, switchMap } from 'rxjs'
 import { InventoryService } from '@seed/api'
@@ -17,7 +16,6 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class UpdateDerivedDataComponent implements OnInit, OnDestroy {
-  @ViewChild('stepper') stepper!: MatStepper
   private _dialogRef = inject(MatDialogRef<UpdateDerivedDataComponent>)
   private _inventoryService = inject(InventoryService)
   private _uploaderService = inject(UploaderService)
@@ -43,7 +41,7 @@ export class UpdateDerivedDataComponent implements OnInit, OnDestroy {
       this.close(true)
     }
 
-    this.stepper.next()
+    this.inProgress = true
     this._inventoryService
       .updateDerivedData(this.data.orgId, this.propertyViewIds, this.taxlotViewIds)
       .pipe(

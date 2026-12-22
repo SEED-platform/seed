@@ -105,7 +105,7 @@ describe('MainLayoutComponent', () => {
       expect(open).toHaveBeenCalledExactlyOnceWith(
         CreateOrganizationModalComponent,
         // Neither Escape nor the browser's Back button closes it
-        expect.objectContaining({ ariaLabelledBy: 'create-organization-title', closeOnNavigation: false, disableClose: true }),
+        expect.objectContaining({ closeOnNavigation: false, disableClose: true }),
       )
     })
 

@@ -11,9 +11,9 @@ import type { Observable } from 'rxjs'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { InventoryGroup } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -122,7 +122,7 @@ export class GroupsComponent implements OnDestroy, OnInit {
   }
 
   get gridHeight() {
-    return Math.min(this.rowData.length * 42 + 50, 1000)
+    return agGridHeight(this.rowData.length, 1000)
   }
 
   onCellClicked(event: CellClickedEvent) {
@@ -152,7 +152,7 @@ export class GroupsComponent implements OnDestroy, OnInit {
 
   openGroupModal(data: Record<string, unknown>) {
     const dialogRef: MatDialogRef<FormModalComponent, boolean> = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data,
     })
 
@@ -169,7 +169,7 @@ export class GroupsComponent implements OnDestroy, OnInit {
 
   openDeleteModal(id: number, name: string) {
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Group'), instance: name },
     })
 

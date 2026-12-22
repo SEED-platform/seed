@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
 import { GroupsService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
 export type DeleteMeterDialogData = {
@@ -18,7 +19,7 @@ export type DeleteMeterDialogData = {
   selector: 'seed-delete-meter-dialog',
   templateUrl: './delete-meter-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, TranslocoDirective],
+  imports: [MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class DeleteMeterDialogComponent {
   private _data = inject(MAT_DIALOG_DATA) as DeleteMeterDialogData
@@ -27,6 +28,11 @@ export class DeleteMeterDialogComponent {
 
   meterName = this._data.meter.alias || `${this._data.meter.type} (ID: ${this._data.meter.id})`
   submitted = false
+
+  // Bound to the header's close button
+  dismiss = () => {
+    if (!this.submitted) this._dialogRef.close(false)
+  }
 
   confirm() {
     if (this.submitted) return

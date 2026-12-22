@@ -1,4 +1,4 @@
-<seed-page-table-container *transloco="let t" [flushTop]="true">
+<seed-page-table-container *transloco="let t">
   <div class="mb-4 flex items-center gap-4">
     <label class="font-medium" for="column-list-filter">{{ t('Filter') }}</label>
     <mat-form-field class="flex-auto" subscriptSizing="dynamic">
@@ -6,7 +6,7 @@
     </mat-form-field>
     <button (click)="createColumn()" mat-flat-button color="primary">
       <mat-icon class="icon-size-4" svgIcon="fa-solid:plus"></mat-icon>
-      <span class="ml-2">{{ t('New Column') }}</span>
+      <span>{{ t('New Column') }}</span>
     </button>
   </div>
   <div class="table-scroll">
@@ -60,7 +60,5 @@
       <tr *matRowDef="let row; columns: columnTableColumns" mat-row></tr>
     </table>
   </div>
+  <mat-paginator [attr.aria-label]="t('Select page')" [pageSizeOptions]="[10, 20]" showFirstLastButtons></mat-paginator>
 </seed-page-table-container>
-<ng-container *transloco="let t">
-  <mat-paginator [attr.aria-label]="t('Select page')" [pageSizeOptions]="[10, 20]" showFirstLastButtons> </mat-paginator>
-</ng-container>

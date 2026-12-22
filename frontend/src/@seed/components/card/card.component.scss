@@ -2,10 +2,65 @@
 
 seed-card {
   position: relative;
-  display: flex;
-  overflow: hidden;
 
-  @apply bg-card rounded-2xl shadow-sm;
+  @apply flex flex-col overflow-hidden rounded-2xl bg-card shadow-sm;
+
+  /* Header: title, subtitle, and actions, centered on each other (actions are usually 40px controls) */
+  .card-header {
+    @apply flex items-center justify-between gap-2 px-6 pt-6 sm:px-8 sm:pt-8;
+
+    // Neither a title nor projected actions
+    &:empty {
+      display: none;
+    }
+
+    > [seedCardActions] {
+      @apply flex shrink-0 items-center gap-2;
+    }
+  }
+
+  .card-heading {
+    @apply min-w-0;
+  }
+
+  .card-title {
+    @apply flex min-w-0 items-center gap-2 text-lg leading-6 font-medium tracking-tight;
+  }
+
+  .card-title-icon {
+    @apply icon-size-5 shrink-0 text-primary-900 dark:text-primary-300;
+  }
+
+  .card-subtitle {
+    @apply font-medium text-secondary;
+  }
+
+  /* Body */
+  .card-body {
+    @apply min-w-0 flex-auto p-6 sm:p-8;
+  }
+
+  // 24px between the header and the body at every width
+  .card-header:not(:empty) + .card-body {
+    @apply pt-6;
+  }
+
+  /* Footer: a right-aligned button row */
+  > [seedCardFooter] {
+    @apply flex items-center justify-end gap-4 border-t px-6 py-4 sm:px-8;
+  }
+
+  /* Flush: the body runs to the card edges (tables and grids), and the header keeps a 24px inset */
+  &.card-flush {
+    .card-header {
+      @apply p-6;
+    }
+
+    .card-body,
+    .card-header:not(:empty) + .card-body {
+      @apply p-0;
+    }
+  }
 
   /* Flippable */
   &.card-flippable {
@@ -44,7 +99,7 @@ seed-card {
         opacity 0s ease-in 0.2s;
       backface-visibility: hidden;
 
-      @apply bg-card rounded-2xl shadow-sm;
+      @apply rounded-2xl bg-card shadow-sm;
     }
 
     .card-front {

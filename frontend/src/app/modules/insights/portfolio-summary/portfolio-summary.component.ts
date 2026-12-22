@@ -33,7 +33,7 @@ import {
   SalesforcePortfolioService,
   UserService,
 } from '@seed/api'
-import { NotFoundComponent, PageComponent } from '@seed/components'
+import { AlertComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
@@ -75,6 +75,7 @@ const LABEL_COLOR_MAP: Record<string, string> = {
   templateUrl: './portfolio-summary.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    AlertComponent,
     TranslocoPipe,
     AgGridAngular,
     AsyncPipe,
@@ -308,7 +309,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     this._matDialog.open(ConfigureGoalsDialogComponent, {
       autoFocus: false,
       disableClose: true,
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: {
         goals: this.goals,
         isLoggedIntoBbSalesforce: this.isLoggedIntoBbSalesforce,
@@ -521,7 +522,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   openLabelsModal(): void {
     if (!this.selectedPropertyViewIds.length) return
     const dialogRef = this._matDialog.open(LabelsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: {
         orgId: this.organization.id,
         type: 'properties',
@@ -551,7 +552,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   openBulkEditGoalNotesModal(): void {
     if (!this.currentGoal || !this.selectedPropertyViewIds.length) return
     const dialogRef = this._matDialog.open(BulkEditGoalNotesModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { goalId: this.currentGoal.id, viewIds: this.selectedPropertyViewIds },
     })
     dialogRef
@@ -604,7 +605,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   runDataQualityChecks(): void {
     if (!this.organization || !this.currentGoal) return
     const dialogRef = this._matDialog.open(DQCStartModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.organization.id, type: 'properties', viewIds: [], goalId: this.currentGoal.id },
     })
     dialogRef
@@ -622,7 +623,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     if (!this.currentGoal || !this.currentCycleGoal) return
     this._matDialog.open(SyncSalesforceDialogComponent, {
       autoFocus: false,
-      width: '70rem',
+      width: MODAL_WIDTH.xl,
       data: {
         goal: this.currentGoal,
         currentCycleGoal: this.currentCycleGoal,

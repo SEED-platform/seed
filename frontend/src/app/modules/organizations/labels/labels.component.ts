@@ -6,7 +6,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Label, Organization } from '@seed/api'
 import { LabelService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent, LabelComponent, PageComponent, TableContainerComponent } from '@seed/components'
+import { DeleteModalComponent, LabelComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { FormModalComponent } from './modal'
 
@@ -58,7 +58,7 @@ export class LabelsComponent implements OnInit, OnDestroy {
 
   edit(label: Label) {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { label, organization_id: this.organization.id },
     })
 
@@ -75,7 +75,7 @@ export class LabelsComponent implements OnInit, OnDestroy {
 
   delete(label: Label) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Label'), instance: label.name },
     })
 
@@ -98,7 +98,7 @@ export class LabelsComponent implements OnInit, OnDestroy {
       show_in_list: true,
     }
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { label: newLabel },
     })
 

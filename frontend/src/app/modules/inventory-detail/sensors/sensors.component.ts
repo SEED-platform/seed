@@ -8,7 +8,7 @@ import type { Observable } from 'rxjs'
 import { Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { DataLogger, ReadingInterval, Sensor, SensorUsage, SensorUsageRequestConfig } from '@seed/api'
 import { CycleService, DatasetService, OrganizationService, SensorService, UserService } from '@seed/api'
-import { NotFoundComponent, PageComponent } from '@seed/components'
+import { MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { ConfigService } from '@seed/services'
 import { DataLoggersGridComponent } from './data-loggers/data-loggers-grid.component'
 import { FormModalComponent } from './data-loggers/modal/form-modal.component'
@@ -106,7 +106,7 @@ export class SensorsComponent implements OnDestroy, OnInit {
   createDataLogger = () => {
     const existingDisplayNames = this.dataLoggers.map((dl) => dl.display_name)
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, dataLogger: null, existingDisplayNames },
     })
   }

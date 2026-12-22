@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { DesType, EvseType, GroupSystem, SystemType } from '@seed/api'
 import { GroupsService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { SystemDialogData } from '../dialog-types'
 
@@ -11,7 +12,7 @@ import type { SystemDialogData } from '../dialog-types'
   selector: 'seed-system-dialog',
   templateUrl: './system-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class SystemDialogComponent {
   private _data = inject(MAT_DIALOG_DATA) as SystemDialogData
@@ -39,10 +40,14 @@ export class SystemDialogComponent {
   desTypes: DesType[] = ['Boiler', 'Chiller', 'CHP']
   evseTypes: EvseType[] = ['Level1-120V', 'Level2-240V', 'Level3-DC Fast']
 
+  // Bound to the header's close button
+  dismiss = () => {
+    if (!this.submitted) this._dialogRef.close(false)
+  }
+
   get title(): string {
     if (this.action === 'create') return this._transloco.translate('Create System')
-    if (this.action === 'edit') return this._transloco.translate('Edit System')
-    return this._transloco.translate('Delete System')
+    return this._transloco.translate('Edit System')
   }
 
   get isValid(): boolean {
@@ -87,20 +92,6 @@ export class SystemDialogComponent {
         : this._groupsService.updateSystem(this._data.orgId, this._data.groupId, systemId, payload)
 
     obs.subscribe({
-      next: () => {
-        this._dialogRef.close(true)
-      },
-      error: () => {
-        this.submitted = false
-      },
-    })
-  }
-
-  deleteSystem() {
-    if (this.submitted) return
-    this.submitted = true
-    const systemId = this._data.system?.id
-    this._groupsService.deleteSystem(this._data.orgId, this._data.groupId, systemId).subscribe({
       next: () => {
         this._dialogRef.close(true)
       },

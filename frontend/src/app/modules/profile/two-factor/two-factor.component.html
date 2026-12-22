@@ -1,8 +1,8 @@
-<div class="flex-auto p-6 sm:p-10" *transloco="let t">
-  <div class="max-w-2xl">
-    <h2 class="mb-6 flex items-center text-center text-2xl">
-      <mat-icon class="mr-2 text-primary-900 dark:text-primary-300" svgIcon="fa-solid:user-shield"></mat-icon
-      >{{ t('Two-Factor Authentication') }}
+<div class="flex-auto page-gutter" *transloco="let t">
+  <div class="flex max-w-2xl flex-col gap-8">
+    <h2 class="flex items-center gap-3 text-3xl leading-none font-bold tracking-tight">
+      <mat-icon class="icon-size-6 text-primary-900 dark:text-primary-300" aria-hidden="true" svgIcon="fa-solid:user-shield"></mat-icon>
+      {{ t('Two-Factor Authentication') }}
     </h2>
 
     @if (loading) {
@@ -10,9 +10,7 @@
         <mat-progress-spinner diameter="40" mode="indeterminate"></mat-progress-spinner>
       </div>
     } @else {
-      <div class="flex flex-col overflow-hidden rounded-2xl bg-card p-8 pb-6 shadow-sm">
-        <h3 class="mb-4 text-lg font-medium">{{ t('TWO_FACTOR_ENABLE') }}</h3>
-
+      <seed-card [title]="t('TWO_FACTOR_ENABLE')">
         <div class="mb-4 flex flex-wrap items-center gap-2">
           <span class="text-secondary">{{ t('Current Method') }}</span>
           <span
@@ -54,28 +52,27 @@
           </mat-radio-group>
         </form>
 
-        <div class="mt-6 flex flex-wrap items-center gap-4">
-          <button [disabled]="methodUnchanged || saving" (click)="save()" mat-flat-button color="primary">
-            @if (saving) {
-              <mat-progress-spinner class="mr-2 inline-block" diameter="18" mode="indeterminate"></mat-progress-spinner>
-            }
-            <span>{{ t('Save Changes') }}</span>
-          </button>
+        @if (emailSent) {
+          <seed-alert class="mt-6" [showIcon]="false" type="success" appearance="outline">
+            {{ t('A sample token has been sent to {{email}}', { email: user.email }) }}
+          </seed-alert>
+        }
 
+        <div class="flex-wrap" seedCardFooter>
           @if (user.two_factor_method === 'email') {
             <button (click)="resendTokenEmail()" mat-stroked-button>{{ t('Resend Test Email Token') }}</button>
           }
           @if (user.two_factor_method === 'token') {
             <button (click)="regenerateQrCode()" mat-stroked-button>{{ t('Re-Generate Token') }}</button>
           }
+          <button [disabled]="methodUnchanged || saving" (click)="save()" mat-flat-button color="primary">
+            @if (saving) {
+              <mat-progress-spinner class="mr-2 inline-block" diameter="18" mode="indeterminate"></mat-progress-spinner>
+            }
+            <span>{{ t('Save Changes') }}</span>
+          </button>
         </div>
-
-        @if (emailSent) {
-          <seed-alert class="mt-4" [showIcon]="false" type="success" appearance="outline">
-            {{ t('A sample token has been sent to {{email}}', { email: user.email }) }}
-          </seed-alert>
-        }
-      </div>
+      </seed-card>
     }
   </div>
 </div>

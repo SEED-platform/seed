@@ -189,16 +189,28 @@ Import order/sorting and the single-quote/no-semicolon style are eslint/prettier
   live in `src/@seed/styles/user-themes.scss`), which already adapt light/dark; add a `dark:` variant
   only for a one-off the theme doesn't cover. On Material components, express intent with
   `color="primary"`/`"accent"`/`"warn"`. If you must reference a `--seed-*` variable in SCSS, use the
-  `rgb(var(--seed-*-rgb) / <alpha>)` form.
-- **Buttons:** primary/main actions are the theme's dark-blue primary with white text — get this by
-  picking the Material variant that matches intent rather than hand-styling: `mat-flat-button` for
-  a primary action, `mat-stroked-button` for secondary/cancel, `mat-icon-button` for icon-only,
-  `mat-raised-button` for a destructive/`warn` action (see any `modal/*.component.html`). Let
-  Material's own padding stand — don't add custom `padding`/`px-*`/`py-*` to resize a button. For a
-  page's primary (and optional secondary) action, don't hand-roll a button at all — pass
-  `action`/`actionIcon`/`actionText` (and `action2*`) into `<seed-page [config]="...">`, which
-  renders it consistently (see `organizations/cycles/cycles.component.html`). Reuse the shared
-  icon-button styles and icons for add/save/edit/delete so the look stays consistent across the site.
+  `rgb(var(--seed-*-rgb) / <alpha>)` form. Surfaces and text use `bg-card`, `bg-default`,
+  `bg-hover`, `text-default`, `text-secondary`, and `border`, never `bg-white`, `text-gray-900`, or
+  `border-gray-*`.
+- **Material theme:** component colors come from `src/@seed/styles/themes.scss`, which merges SEED's
+  surface, text, and divider colors into Material's `_mat-system` map. Dark mode's primary is the
+  palette's 500 (#2196f3), so Material controls need no `dark:` color fixes, and checkboxes and
+  radios default to `primary` (`seed.provider.ts`), so don't set `color` on them. Restyle a Material
+  component with `mat.<component>-overrides()` in `src/@seed/styles/overrides/angular-material.scss`,
+  not raw `--mat-*` properties or `!important`.
+- **Separators:** `border-t` (e.g. `<div class="my-8 border-t"></div>` between sections in a card)
+  or `mat-divider`, which both take the theme's colors; never `border-black`, `border-gray-*`, or hex.
+- **Buttons:** every button is a 40px pill, set centrally (`seed-mat-button-large`, 48px, is the
+  only size variant). Pick the variant by intent rather than hand-styling:
+  `mat-flat-button color="primary"` for the primary action, `mat-flat-button color="warn"` for a
+  destructive one, `mat-stroked-button` for Cancel or a secondary action (placed before the
+  primary), `mat-button` for a tertiary action, and `mat-icon-button` for icon-only. Never use
+  `mat-raised-button` or a hand-rolled `bg-primary` button. Let Material's own padding stand — don't
+  add custom `padding`/`px-*`/`py-*` to resize a button. For a page's primary (and optional
+  secondary) action, don't hand-roll a button at all — pass `action`/`actionIcon`/`actionText` (and
+  `action2*`) into `<seed-page [config]="...">`, which renders it consistently (see
+  `organizations/cycles/cycles.component.html`). Reuse the shared icon-button styles and icons for
+  add/save/edit/delete so the look stays consistent across the site.
 - **Visual consistency:** buttons, badges, chips, labels, icons, and similar elements must match
   how they already look elsewhere in the app. Find an existing use and reuse its component or
   classes rather than inventing a new style.
@@ -207,8 +219,46 @@ Import order/sorting and the single-quote/no-semicolon style are eslint/prettier
 - **Spacing:** prefer flex/grid `gap-*` between sibling elements over `space-x-*`/`space-y-*` or
   manual `mr-*`/`ml-*`; use the spacing scale (any multiple of 0.25rem, e.g. `p-13`) rather than
   arbitrary-value classes like `p-[13px]`.
-- **Angular Material form fields:** default appearance is `fill` (set globally in `seed.provider.ts`).
+- **Angular Material form fields:** always the `fill` appearance (the global default in
+  `seed.provider.ts`); never `appearance="outline"` or a bare bordered `mat-select`. A compact
+  toolbar or filter field is `<mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">`,
+  with a `mat-label` or an `aria-label` on its control. Only inline table-cell selects stay bare.
 - **Images/media:** prefer `webp` or `svg` formats.
+
+### Pages, cards, dialogs, and grids
+These shared pieces are the only page, card, and dialog shells; use them instead of hand-rolling
+padding, borders, or headers. The look follows the Fuse admin template that `@seed` derives from.
+- **Page padding:** `<seed-page padded>` wraps the content in the `page-gutter` utility (p-6,
+  sm:p-10) and stacks its children with `gap-6`. Grid and inventory pages stay full-bleed. A layout
+  that hosts child routes (e.g. organization settings) applies `page-gutter` once; pages add no
+  `p-4`/`m-5`-style wrappers of their own.
+- **Cards:** `seed-card` is the only boxed surface (`bg-card rounded-2xl shadow-sm`): `[title]`
+  (bound, so the host shows no tooltip), `subtitle`, `titleIcon`, a `[seedCardActions]` header slot,
+  a `[seedCardFooter]` slot (a right-aligned row: stroked Cancel, then flat Save), and `flush` to
+  drop the body padding for tables and grids. Titled sections are cards stacked with `gap-6`, not
+  `mat-divider`-separated blocks; see the usage comment in `card.component.ts`. Expansion panels
+  are for FAQ-style disclosure, not page sections; use `seed-expansion-flat` for one inside a card.
+- **Tables:** `seed-page-table-container` is a centered, flush `seed-card` for a page's table or
+  form, inside a padded page. A long `mat-table` goes in `<div class="table-scroll">` with a sticky
+  header row, so it scrolls inside the card.
+- **Dialogs:** the template's direct children are `<seed-modal-header>` (title, optional `subtitle`,
+  `titleIcon` badge with `iconColor`, the close button, and the full-width divider under the
+  header), `<mat-dialog-content>`, and exactly one `<mat-dialog-actions>`: stroked Cancel first,
+  then flat primary or flat warn. Use an `<ng-container *transloco="let t">` root, not a wrapper
+  `<div>`. Padding, the gray footer, and the divider are styled centrally, so add no `panelClass`,
+  padding, or other divider. The default width is 40rem (max height 90vh); for another, pass a
+  `MODAL_WIDTH` preset (`sm`, `md`, `lg`, `xl`, or `full`) as `width`, not px.
+- **Confirmations and deletes:** `ConfirmationService.open()` for a simple confirm, and the shared
+  `DeleteModalComponent` (`data: { model, instance, action? }`) for deletes; given `action`, it runs
+  the request, shows progress and errors, and closes with `true` on success. Don't add
+  feature-local delete dialogs. Inline status boxes are `seed-alert` (e.g. `appearance="soft"`), not
+  hand-built `bg-red-50`-style boxes.
+- **ag-Grid:** `ConfigService.gridTheme$` gives every grid the theme's colors, borders, and row
+  striping; don't restyle grids individually. Size a grid that shows all its rows with
+  `agGridHeight(rowCount, maxHeight)` from `@seed/utils`. Mark extra data and derived columns with
+  `columnNameWithIcon()` in the cell that names the column and explain them with
+  `<seed-column-type-legend>` under the grid (both from `@seed/components`), which keeps the icons
+  vertically centered.
 
 ### Translations (Transloco)
 Keys are the English strings themselves (identity translation — key = value in `en_US.json`); the
@@ -221,6 +271,9 @@ file is a flat `Record<string, string>` (no nesting).
   Lokalise; `pnpm update-translations` then pulls them and regenerates `public/i18n/*.json`. For
   local dev you can add a key to `public/i18n/en_US.json`, but the next pull overwrites that file,
   so report every key you added in the list described under Setup (see `docs/porting-forms.md` §9).
+- Every added, changed, or removed UI string must be reflected in Lokalise's `angular` branch (the
+  one `update-translations` pulls) and in `public/i18n/*.json`: report the keys to add and the keys
+  your change stops using, so they can be removed.
 - Every user-facing string needs a key. `pnpm lint` does **not** catch missing keys — audit
   manually and **flag** any missing ones rather than silently shipping untranslated strings. When
   asked to list strings that lack translations, print a plain list (no quotation marks or colons)

@@ -1,19 +1,22 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t('Refresh Inventory')" titleIcon="fa-solid:clock"> </seed-modal-header>
+  <seed-modal-header [close]="close.bind(this)" [title]="t('Refresh Inventory')" titleIcon="fa-solid:clock"></seed-modal-header>
 
-  @if (!inProgress) {
-    <div class="text-secondary">
-      {{ t("This will set the selected inventory's 'Updated' timestamp to {{currentTime}}.", { currentTime: currentTime }) }}
-    </div>
-  } @else {
-    <seed-progress-bar
-      [progress]="progressBarObj.progress"
-      [title]="progressBarObj.statusMessage || t('Refreshing inventory metadata...')"
-      [total]="progressBarObj.total"
-    ></seed-progress-bar>
-  }
+  <mat-dialog-content>
+    @if (!inProgress) {
+      <p class="text-secondary">
+        {{ t("This will set the selected inventory's 'Updated' timestamp to {{currentTime}}.", { currentTime: currentTime }) }}
+      </p>
+    } @else {
+      <seed-progress-bar
+        [progress]="progressBarObj.progress"
+        [title]="progressBarObj.statusMessage || t('Refreshing inventory metadata...')"
+        [total]="progressBarObj.total"
+      ></seed-progress-bar>
+    }
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    <button (click)="refresh()" mat-raised-button color="primary">{{ t('Refresh') }}</button>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="inProgress" (click)="refresh()" mat-flat-button color="primary" type="button">{{ t('Refresh') }}</button>
+  </mat-dialog-actions>
 </ng-container>

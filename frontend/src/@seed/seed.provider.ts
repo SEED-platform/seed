@@ -1,8 +1,15 @@
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http'
 import type { EnvironmentProviders, Provider } from '@angular/core'
 import { importProvidersFrom, inject, provideAppInitializer, provideEnvironmentInitializer } from '@angular/core'
-import { MatDialogModule } from '@angular/material/dialog'
+import type { MatCheckboxDefaultOptions } from '@angular/material/checkbox'
+import { MAT_CHECKBOX_DEFAULT_OPTIONS } from '@angular/material/checkbox'
+import type { MatDialogConfig } from '@angular/material/dialog'
+import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogModule } from '@angular/material/dialog'
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field'
+import type { MatRadioDefaultOptions } from '@angular/material/radio'
+import { MAT_RADIO_DEFAULT_OPTIONS } from '@angular/material/radio'
+import type { MatSlideToggleDefaultOptions } from '@angular/material/slide-toggle'
+import { MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS } from '@angular/material/slide-toggle'
 import { MOCK_API_DEFAULT_DELAY, mockApiInterceptor } from '@seed/mock-api'
 import type { SEEDConfig } from '@seed/services'
 import {
@@ -36,6 +43,25 @@ export const provideSEED = (config: SEEDProviderConfig): (Provider | Environment
       useValue: {
         appearance: 'fill',
       },
+    },
+    {
+      // Checkboxes and radio buttons default to the accent color (slate), which is invisible on dark cards
+      provide: MAT_CHECKBOX_DEFAULT_OPTIONS,
+      useValue: { color: 'primary', clickAction: 'check-indeterminate' } satisfies MatCheckboxDefaultOptions,
+    },
+    {
+      provide: MAT_RADIO_DEFAULT_OPTIONS,
+      useValue: { color: 'primary' } satisfies MatRadioDefaultOptions,
+    },
+    {
+      // Slide toggles also default to accent, which leaves the checked track barely distinguishable from the off track; Fuse uses primary
+      provide: MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
+      useValue: { color: 'primary' } satisfies MatSlideToggleDefaultOptions,
+    },
+    {
+      // Default dialog size; a panelClass default would be replaced by callers' panel classes, so there is none
+      provide: MAT_DIALOG_DEFAULT_OPTIONS,
+      useValue: { width: '40rem', maxHeight: '90vh', maxWidth: '80vw' } satisfies MatDialogConfig,
     },
     {
       provide: MOCK_API_DEFAULT_DELAY,

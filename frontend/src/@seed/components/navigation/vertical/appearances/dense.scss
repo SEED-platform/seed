@@ -109,6 +109,11 @@ seed-vertical-navigation {
             .seed-vertical-navigation-item-children {
               display: none;
             }
+
+            // Its children are hidden, so the group's icon shows where the current page is, as an active item would
+            &.seed-vertical-navigation-item-active-group > .seed-vertical-navigation-item-wrapper > .seed-vertical-navigation-item {
+              @apply bg-gray-800/5 dark:bg-white/12;
+            }
           }
 
           seed-vertical-navigation-group-item {

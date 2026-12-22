@@ -1,32 +1,27 @@
 <ng-container *transloco="let t">
-  <div class="mt-4 mb-5 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:pen-to-square"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ data.ubid ? t('Edit UBID') : t('Create UBID') }}</div>
-  </div>
-  <mat-divider class="mb-8"></mat-divider>
-  <form class="flex flex-col gap-4" [formGroup]="form">
-    <div class="flex">
-      <mat-form-field class="w-2/3">
-        <mat-label>UBID</mat-label>
-        <input matInput formControlName="ubid" />
-        @if (form.get('ubid')?.hasError('invalidUbid')) {
-          <mat-error>{{ t('Invalid ubid') }}</mat-error>
-        }
-        @if (form.get('ubid')?.hasError('valueExists')) {
-          <mat-error>{{ t('UBID must be unique') }}</mat-error>
-        }
-      </mat-form-field>
-      <mat-checkbox class="ml-2" formControlName="preferred" color="primary">{{ t('Preferred') }}</mat-checkbox>
-    </div>
-  </form>
+  <seed-modal-header [title]="data.ubid ? t('Edit UBID') : t('Create UBID')" titleIcon="fa-solid:pen-to-square"></seed-modal-header>
 
-  <!-- Actions -->
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Submit') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close()" mat-stroked-button>{{ t('Dismiss') }}</button>
-    </mat-dialog-actions>
-  </div>
+  <mat-dialog-content>
+    <form class="flex flex-col gap-6" [formGroup]="form">
+      <!-- Top-aligned, so an error under the field doesn't move the checkbox; mt-7 centers it on the input below the label -->
+      <div class="flex items-start gap-4">
+        <mat-form-field class="flex-auto">
+          <mat-label>{{ t('UBID') }}</mat-label>
+          <input matInput formControlName="ubid" />
+          @if (form.get('ubid')?.hasError('invalidUbid')) {
+            <mat-error>{{ t('Invalid ubid') }}</mat-error>
+          }
+          @if (form.get('ubid')?.hasError('valueExists')) {
+            <mat-error>{{ t('UBID must be unique') }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-checkbox class="mt-7" formControlName="preferred">{{ t('Preferred') }}</mat-checkbox>
+      </div>
+    </form>
+  </mat-dialog-content>
+
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid" (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Submit') }}</button>
+  </mat-dialog-actions>
 </ng-container>

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common'
-import { ChangeDetectionStrategy, Component, inject, Input, ViewEncapsulation } from '@angular/core'
+import { booleanAttribute, ChangeDetectionStrategy, Component, inject, Input, ViewEncapsulation } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { takeWhile } from 'rxjs'
@@ -17,10 +17,17 @@ import type { BreadcrumbItem, Config } from './page.types'
   imports: [CommonModule, MaterialImports, InventoryTabComponent, RouterLink, SharedImports],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  styles: ':host { display: flex; flex: 1 1 auto; }',
+  // Fill the layout's content area (a host class, because :host styles don't apply without view encapsulation), so a
+  // page's content can fill the space between the header and the footer. A header-only page (e.g., the inventory list,
+  // which puts its grid after the page) stays its own height, leaving the space to its siblings.
+  host: {
+    class: 'flex flex-auto has-[seed-page-table-container_.table-scroll]:min-h-0 has-[>div>div>.seed-page-content:empty]:flex-none',
+  },
 })
 export class PageComponent {
   @Input() config: Config
+  // Wraps the content in the shared page gutter (p-6, sm:p-10) and stacks its children with gap-6. Grid and inventory pages stay full-bleed
+  @Input({ transform: booleanAttribute }) padded = false
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
   private _drawerService = inject(DrawerService)

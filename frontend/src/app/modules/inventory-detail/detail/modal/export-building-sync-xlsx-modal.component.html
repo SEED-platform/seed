@@ -1,17 +1,19 @@
 <ng-container *transloco="let t">
-  <seed-modal-header
-    [close]="close.bind(this)"
-    [title]="t('Export BuildingSync (Excel)')"
-    titleIcon="fa-solid:download"
-  ></seed-modal-header>
+  <seed-modal-header [title]="t('Export BuildingSync (Excel)')" titleIcon="fa-solid:download"></seed-modal-header>
 
-  <mat-horizontal-stepper class="no-header" #stepper [linear]="true">
-    <mat-step editable="false">
-      <div>{{ t('Preparing export…') }}</div>
-    </mat-step>
-    <mat-step>
-      <seed-progress-bar [progress]="progressBarObj.progress" [total]="progressBarObj.total" [title]="t('Exporting BuildingSync Excel')">
-      </seed-progress-bar>
-    </mat-step>
-  </mat-horizontal-stepper>
+  <mat-dialog-content>
+    <mat-horizontal-stepper class="no-header" #stepper [linear]="true">
+      <mat-step editable="false">
+        <p class="text-secondary">{{ t('Preparing export…') }}</p>
+      </mat-step>
+      <mat-step>
+        <seed-progress-bar [progress]="progressBarObj.progress" [total]="progressBarObj.total" [title]="t('Exporting BuildingSync Excel')">
+        </seed-progress-bar>
+      </mat-step>
+    </mat-horizontal-stepper>
+  </mat-dialog-content>
+
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+  </mat-dialog-actions>
 </ng-container>

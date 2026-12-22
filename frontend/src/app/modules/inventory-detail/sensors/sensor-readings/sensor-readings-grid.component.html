@@ -1,23 +1,14 @@
-@if (readings.length) {
-  <div *transloco="let t">
-    <mat-divider></mat-divider>
-
-    <div class="flex justify-between">
-      <div class="my-5 ml-4 flex items-center text-lg font-medium">
-        <mat-icon svgIcon="fa-solid:table-list"></mat-icon>
-        <span class="ml-4">{{ t('Readings') }}</span>
-      </div>
+<!-- Keep the card, and so its filters, when the filters leave no readings -->
+@if (readings.length || isFiltered) {
+  <seed-card *transloco="let t" [title]="t('Readings')" flush titleIcon="fa-solid:table-list">
+    <div seedCardActions>
+      <mat-checkbox [(ngModel)]="occupiedHoursOnly" (ngModelChange)="occupiedHoursOnlyChange.emit($event)" labelPosition="before">
+        {{ t('Occupied Hours only') }}
+      </mat-checkbox>
       <!-- Interval select -->
-      <div class="m-1 my-auto flex flex-row gap-4">
-        <span class="my-auto text-secondary" id="sensor-readings-occupied-hours-label">{{ t('Occupied Hours only') }}</span>
-        <mat-checkbox
-          [(ngModel)]="occupiedHoursOnly"
-          (ngModelChange)="occupiedHoursOnlyChange.emit($event)"
-          aria-labelledby="sensor-readings-occupied-hours-label"
-        ></mat-checkbox>
-        <mat-label class="my-auto text-secondary" id="sensor-readings-interval-label">{{ t('Interval') }}</mat-label>
+      <span class="text-secondary" id="sensor-readings-interval-label">{{ t('Interval') }}</span>
+      <mat-form-field class="seed-mat-dense w-40" subscriptSizing="dynamic">
         <mat-select
-          class="mt-1 h-8 w-40 rounded-sm border border-gray-500 p-3 text-sm"
           [(value)]="interval"
           (selectionChange)="intervalChange.emit($event.value)"
           aria-labelledby="sensor-readings-interval-label"
@@ -26,22 +17,25 @@
           <mat-option value="Year">{{ t('Year') }}</mat-option>
           <mat-option value="Month">{{ t('Month') }}</mat-option>
         </mat-select>
-      </div>
+      </mat-form-field>
     </div>
 
-    <!-- Grid -->
-    <div class="my-5">
-      <ag-grid-angular
-        [columnDefs]="columnDefs"
-        [rowData]="readings"
-        [gridOptions]="gridOptions"
-        [theme]="gridTheme$ | async"
-        [pagination]="true"
-        [paginationPageSize]="500"
-        [style.height.px]="gridHeight"
-        [style.--ag-spacing.px]="6"
-        (gridReady)="onGridReady($event)"
-      ></ag-grid-angular>
+    <div class="px-6 pb-6">
+      @if (readings.length) {
+        <ag-grid-angular
+          [columnDefs]="columnDefs"
+          [rowData]="readings"
+          [gridOptions]="gridOptions"
+          [theme]="gridTheme$ | async"
+          [pagination]="true"
+          [paginationPageSize]="500"
+          [style.height.px]="gridHeight"
+          [style.--ag-spacing.px]="6"
+          (gridReady)="onGridReady($event)"
+        ></ag-grid-angular>
+      } @else {
+        <div class="text-sm text-secondary">{{ t('No Readings Found') }}</div>
+      }
     </div>
-  </div>
+  </seed-card>
 }

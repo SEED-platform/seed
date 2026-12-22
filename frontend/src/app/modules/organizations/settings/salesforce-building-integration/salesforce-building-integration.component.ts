@@ -4,21 +4,22 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
 import { TranslocoService } from '@jsverse/transloco'
-import { Subject, takeUntil, tap } from 'rxjs'
+import { filter, Subject, takeUntil, tap } from 'rxjs'
 import type { BbSalesforceConfig, Column, Label, Organization, SalesforceConfig, SalesforceMapping } from '@seed/api'
 import { BbSalesforceService, ColumnService, LabelService, OrganizationService, SalesforceService } from '@seed/api'
-import { PageComponent, TableContainerComponent } from '@seed/components'
+import type { DeleteModalData } from '@seed/components'
+import { AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
-import { DeleteModalComponent, FormModalComponent } from './modal'
+import { FormModalComponent } from './modal'
 
 @Component({
   selector: 'seed-organizations-settings-salesforce-building-integration',
   templateUrl: './salesforce-building-integration.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
+  imports: [AlertComponent, CardComponent, MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
 })
 export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
@@ -43,6 +44,8 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
   bbSalesforceConfig: BbSalesforceConfig
   salesforceMappings: SalesforceMapping[]
   salesforceMappingsDataSource = new MatTableDataSource<SalesforceMapping>([])
+  // The tab shown; the settings' Save appears on the Configuration tab only
+  selectedTab = 0
   salesforceMappingColumns = ['salesforce_fieldname', 'column', 'actions']
   salesforceForm = new FormGroup({
     salesforce_enabled: new FormControl(false),
@@ -148,7 +151,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
       organization_id: this.organization.id,
     }
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { salesforceMapping: newMapping, organization_id: this.organization.id },
     })
 
@@ -165,14 +168,19 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
 
   deleteMapping(sfm: SalesforceMapping) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
-      data: { salesforceMapping: sfm, columnName: this.columns.find((c) => c.id === sfm.column).display_name },
+      width: MODAL_WIDTH.md,
+      data: {
+        instance: `${sfm.salesforce_fieldname} -> ${this.columnName(sfm.column)}`,
+        model: this._transloco.translate('Mapping'),
+        action: () => this._salesforceService.deleteMapping(sfm),
+      } satisfies DeleteModalData,
     })
 
     dialogRef
       .afterClosed()
       .pipe(
         takeUntil(this._unsubscribeAll$),
+        filter(Boolean),
         tap(() => {
           this.refreshMappings()
         }),
@@ -182,7 +190,7 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
 
   editMapping(sfm: SalesforceMapping) {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { salesforceMapping: sfm, organization_id: this.organization.id },
     })
 
@@ -249,21 +257,18 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
     }
   }
 
-  submit(): void {
-    if (this.salesforceForm.valid) {
-      this.organization.salesforce_enabled = this.salesforceForm.get('salesforce_enabled').value
-      this.updateConfig()
-      this._organizationService.updateSettings(this.organization).subscribe()
-      if (this.salesforceConfig.id) {
-        this._salesforceService.update(this.organization.id, this.salesforceConfig).subscribe((config) => {
-          this.salesforceConfig = config
-        })
-      } else {
-        this._salesforceService.create(this.organization.id, this.salesforceConfig).subscribe((config) => {
-          this.salesforceConfig = config
-        })
-      }
-    }
+  /**
+   * Saves both integrations' settings: the organization's two enable flags in one request (two requests could finish out
+   * of order and undo a flag), then each integration's configuration
+   */
+  save(): void {
+    if (!this.salesforceForm.valid) return
+
+    this.organization.salesforce_enabled = this.salesforceForm.get('salesforce_enabled').value
+    this.organization.bb_salesforce_enabled = this.bbSalesforceForm.get('bb_salesforce_enabled').value
+    this._organizationService.updateSettings(this.organization).subscribe()
+    this._saveConfig()
+    this._saveBbConfig()
   }
 
   toggleBbForm(): void {
@@ -298,9 +303,17 @@ export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit
     })
   }
 
-  submitBb(): void {
-    this.organization.bb_salesforce_enabled = this.bbSalesforceForm.get('bb_salesforce_enabled').value
-    this._organizationService.updateSettings(this.organization).subscribe()
+  private _saveConfig(): void {
+    this.updateConfig()
+    const request$ = this.salesforceConfig.id
+      ? this._salesforceService.update(this.organization.id, this.salesforceConfig)
+      : this._salesforceService.create(this.organization.id, this.salesforceConfig)
+    request$.subscribe((config) => {
+      this.salesforceConfig = config
+    })
+  }
+
+  private _saveBbConfig(): void {
     const configValues = this.bbSalesforceForm.controls.bbSalesforceConfig.value
     // update_config endpoint handles upsert (create or update) using the org from query param
     this._bbSalesforceService.update(this.organization.id, configValues).subscribe((config) => {

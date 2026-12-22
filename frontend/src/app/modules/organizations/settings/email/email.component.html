@@ -1,59 +1,46 @@
-<seed-page [config]="{ titleIcon: 'fa-solid:gears', title: 'Email', breadcrumbs: ['Organization Settings'], sideNavToggle: true }">
+<seed-page [config]="{ titleIcon: 'fa-solid:gears', title: 'Email', breadcrumbs: ['Organization Settings'], sideNavToggle: true }" padded>
   @if (organization) {
-    <div class="flex-auto p-4" *transloco="let t">
-      <seed-page-table-container [flushTop]="true">
-        <div class="max-w-2xl">
-          <div class="prose mb-4">{{ inviteIntro }}</div>
-          <form class="flex flex-col" [formGroup]="emailForm" (ngSubmit)="submit()">
-            <div class="flex flex-col">
-              <mat-form-field class="mb-6">
-                <mat-label>{{ t('From Email') }}</mat-label>
-                <input [placeholder]="t('Ex. pat@example.com')" type="email" matInput formControlName="new_user_email_from" />
-                @if (
-                  emailForm.controls['new_user_email_from'].hasError('email') &&
-                  !emailForm.controls['new_user_email_from'].hasError('required')
-                ) {
-                  <mat-error>{{ t('Please enter a valid email address') }}</mat-error>
-                }
-                @if (emailForm.controls['new_user_email_from'].hasError('required')) {
-                  <mat-error>{{ t('From Email is a required field') }}</mat-error>
-                }
-              </mat-form-field>
-            </div>
-            <div class="flex flex-col">
-              <mat-form-field class="mb-6">
-                <mat-label>{{ t('Subject') }}</mat-label>
-                <input [placeholder]="t('Welcome to SEED')" type="text" matInput formControlName="new_user_email_subject" />
-                @if (emailForm.controls['new_user_email_subject'].hasError('required')) {
-                  <mat-error>{{ t('Subject is a required field') }}</mat-error>
-                }
-              </mat-form-field>
-            </div>
-            <div class="flex flex-col">
-              <mat-form-field class="mb-6">
-                <mat-label>{{ t('Body') }}</mat-label>
-                <textarea matInput formControlName="new_user_email_content" rows="12"></textarea>
-                @if (emailForm.controls['new_user_email_content'].hasError('required')) {
-                  <mat-error>{{ t('Body is a required field') }}</mat-error>
-                }
-              </mat-form-field>
-            </div>
-            <div class="flex flex-col">
-              <mat-form-field class="mb-6">
-                <mat-label>{{ t('Signature') }}</mat-label>
-                <input [placeholder]="t('The SEED Team')" type="text" matInput formControlName="new_user_email_signature" />
-              </mat-form-field>
-            </div>
-            <mat-divider class="mat-divider mat-divider-horizontal mt-4 mb-6" role="separator" aria-orientation="horizontal"></mat-divider>
-
-            <div>
-              <button [disabled]="emailForm.invalid || emailForm.pending" mat-flat-button color="primary">
-                <span class="">{{ t('Save Changes') }}</span>
-              </button>
-            </div>
-          </form>
+    <form class="mx-auto w-full max-w-(--breakpoint-xl)" *transloco="let t" [formGroup]="emailForm" (ngSubmit)="submit()">
+      <seed-card>
+        <div class="flex max-w-2xl flex-col gap-6">
+          <div class="prose">{{ inviteIntro }}</div>
+          <mat-form-field>
+            <mat-label>{{ t('From Email') }}</mat-label>
+            <input [placeholder]="t('Ex. pat@example.com')" type="email" matInput formControlName="new_user_email_from" />
+            @if (
+              emailForm.controls['new_user_email_from'].hasError('email') && !emailForm.controls['new_user_email_from'].hasError('required')
+            ) {
+              <mat-error>{{ t('Please enter a valid email address') }}</mat-error>
+            }
+            @if (emailForm.controls['new_user_email_from'].hasError('required')) {
+              <mat-error>{{ t('From Email is a required field') }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('Subject') }}</mat-label>
+            <input [placeholder]="t('Welcome to SEED')" type="text" matInput formControlName="new_user_email_subject" />
+            @if (emailForm.controls['new_user_email_subject'].hasError('required')) {
+              <mat-error>{{ t('Subject is a required field') }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('Body') }}</mat-label>
+            <textarea matInput formControlName="new_user_email_content" rows="12"></textarea>
+            @if (emailForm.controls['new_user_email_content'].hasError('required')) {
+              <mat-error>{{ t('Body is a required field') }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>{{ t('Signature') }}</mat-label>
+            <input [placeholder]="t('The SEED Team')" type="text" matInput formControlName="new_user_email_signature" />
+          </mat-form-field>
         </div>
-      </seed-page-table-container>
-    </div>
+        <div seedCardFooter>
+          <button [disabled]="emailForm.invalid || emailForm.pending" mat-flat-button color="primary" type="submit">
+            {{ t('Save Changes') }}
+          </button>
+        </div>
+      </seed-card>
+    </form>
   }
 </seed-page>

@@ -31,10 +31,16 @@ export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
       type: 'group',
       children: [
         {
+          // The overview of the organization itself, above the alphabetical settings pages
           id: 'organizations/settings/options',
-          link: '/organizations/settings/options',
-          title: 'Options',
+          link: '/organizations/settings',
+          title: 'Organization',
           type: 'basic',
+          // Its link is the settings root, so don't highlight it on every settings page
+          exactMatch: true,
+        },
+        {
+          type: 'divider',
         },
         {
           id: 'organizations/settings/api-keys',
@@ -67,9 +73,9 @@ export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
           type: 'basic',
         },
         {
-          id: 'organizations/settings/salesforce-building-integration',
-          link: '/organizations/settings/salesforce-building-integration',
-          title: 'Salesforce Integration',
+          id: 'organizations/settings/facilities-plan',
+          link: '/organizations/settings/facilities-plan',
+          title: 'Facilities Plan',
           type: 'basic',
         },
         {
@@ -79,15 +85,15 @@ export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
           type: 'basic',
         },
         {
-          id: 'organizations/settings/two-factor',
-          link: '/organizations/settings/two-factor',
-          title: 'Two-Factor Authentication',
+          id: 'organizations/settings/salesforce-building-integration',
+          link: '/organizations/settings/salesforce-building-integration',
+          title: 'Salesforce Integration',
           type: 'basic',
         },
         {
-          id: 'organizations/settings/facilities-plan',
-          link: '/organizations/settings/facilities-plan',
-          title: 'Facilities Plan',
+          id: 'organizations/settings/two-factor',
+          link: '/organizations/settings/two-factor',
+          title: 'Two-Factor Authentication',
           type: 'basic',
         },
         {

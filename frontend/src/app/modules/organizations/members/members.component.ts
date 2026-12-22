@@ -7,7 +7,7 @@ import { TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { BriefOrganization, OrganizationUser, UserAuth } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
-import { DeleteModalComponent, PageComponent, TableContainerComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
 import type { Config } from '@seed/components/page/page.types'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
@@ -72,7 +72,7 @@ export class MembersComponent implements OnDestroy, OnInit {
 
   editMember(member: OrganizationUser): void {
     const dialogRef: MatDialogRef<FormModalComponent, boolean> = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { member, orgId: this._organization.org_id },
     })
 
@@ -81,7 +81,7 @@ export class MembersComponent implements OnDestroy, OnInit {
 
   deleteMember(member: OrganizationUser): void {
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Member'), instance: member.email },
     })
 
@@ -100,7 +100,7 @@ export class MembersComponent implements OnDestroy, OnInit {
 
   resetPasswords = (): void => {
     const dialogRef: MatDialogRef<ResetPasswordsModalComponent, boolean> = this._dialog.open(ResetPasswordsModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this._organization.org_id },
     })
     this.fetchMembers(dialogRef)
@@ -108,7 +108,7 @@ export class MembersComponent implements OnDestroy, OnInit {
 
   inviteMember = (): void => {
     const dialogRef: MatDialogRef<FormModalComponent, boolean> = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { member: null, orgId: this._organization.org_id },
     })
 

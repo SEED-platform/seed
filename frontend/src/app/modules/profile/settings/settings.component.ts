@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop'
 import { TranslocoService } from '@jsverse/transloco'
 import { finalize, map } from 'rxjs'
 import { UserService } from '@seed/api'
+import { CardComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { Scheme } from '@seed/services'
@@ -12,7 +13,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 @Component({
   selector: 'seed-profile-settings',
   templateUrl: './settings.component.html',
-  imports: [MaterialImports, SharedImports],
+  imports: [CardComponent, MaterialImports, SharedImports],
 })
 export class ProfileSettingsComponent {
   private _configService = inject(ConfigService)

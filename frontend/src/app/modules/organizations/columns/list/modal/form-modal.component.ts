@@ -6,6 +6,7 @@ import { TranslocoService } from '@jsverse/transloco'
 import { type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, Organization, ProgressResponse } from '@seed/api'
 import { ColumnService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { ProgressBarObj } from '@seed/services'
@@ -16,7 +17,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-labels-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SharedImports],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

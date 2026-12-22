@@ -3,11 +3,12 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTooltipModule } from '@angular/material/tooltip'
 import { ActivatedRoute, Router } from '@angular/router'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { GroupService, GroupSystem } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import type { DeleteModalData } from '@seed/components'
+import { CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { GroupDetailLayoutComponent } from '../group-detail-layout.component'
 import type { ServiceDialogData, SystemDialogData } from './dialog-types'
@@ -18,7 +19,7 @@ import { SystemDialogComponent } from './system-dialog/system-dialog.component'
   selector: 'seed-group-systems',
   templateUrl: './systems.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, MatTooltipModule, PageComponent, TranslocoDirective],
+  imports: [CardComponent, MaterialImports, MatTooltipModule, PageComponent, TranslocoDirective],
 })
 export class GroupSystemsComponent implements OnDestroy, OnInit {
   private _groupsService = inject(GroupsService)
@@ -26,6 +27,7 @@ export class GroupSystemsComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)
   private _dialog = inject(MatDialog)
   private _router = inject(Router)
+  private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   groupId = parseInt(this._route.parent.snapshot.paramMap.get('groupId'))
@@ -35,6 +37,19 @@ export class GroupSystemsComponent implements OnDestroy, OnInit {
   systemTypeKeys: string[] = []
   expandedSystems = new Set<number>()
   loading = true
+
+  // The page header's action, so an arrow function
+  createSystem = () => {
+    const data: SystemDialogData = { action: 'create', orgId: this.orgId, groupId: this.groupId }
+    this._dialog
+      .open(SystemDialogComponent, { data, width: MODAL_WIDTH.md })
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this.loadSystems()),
+      )
+      .subscribe()
+  }
 
   ngOnInit() {
     this._organizationService.currentOrganization$
@@ -61,22 +76,10 @@ export class GroupSystemsComponent implements OnDestroy, OnInit {
     )
   }
 
-  createSystem() {
-    const data: SystemDialogData = { action: 'create', orgId: this.orgId, groupId: this.groupId }
-    this._dialog
-      .open(SystemDialogComponent, { data, width: '500px' })
-      .afterClosed()
-      .pipe(
-        filter(Boolean),
-        switchMap(() => this.loadSystems()),
-      )
-      .subscribe()
-  }
-
   editSystem(system: GroupSystem) {
     const data: SystemDialogData = { action: 'edit', orgId: this.orgId, groupId: this.groupId, system }
     this._dialog
-      .open(SystemDialogComponent, { data, width: '500px' })
+      .open(SystemDialogComponent, { data, width: MODAL_WIDTH.md })
       .afterClosed()
       .pipe(
         filter(Boolean),
@@ -86,9 +89,13 @@ export class GroupSystemsComponent implements OnDestroy, OnInit {
   }
 
   deleteSystem(system: GroupSystem) {
-    const data: SystemDialogData = { action: 'delete', orgId: this.orgId, groupId: this.groupId, system }
+    const data: DeleteModalData = {
+      model: this._transloco.translate('System'),
+      instance: system.name,
+      action: () => this._groupsService.deleteSystem(this.orgId, this.groupId, system.id),
+    }
     this._dialog
-      .open(SystemDialogComponent, { data, width: '400px' })
+      .open(DeleteModalComponent, { data, width: MODAL_WIDTH.md })
       .afterClosed()
       .pipe(
         filter(Boolean),
@@ -106,7 +113,7 @@ export class GroupSystemsComponent implements OnDestroy, OnInit {
       systemName: system.name,
     }
     this._dialog
-      .open(ServiceDialogComponent, { data, width: '450px' })
+      .open(ServiceDialogComponent, { data, width: MODAL_WIDTH.sm })
       .afterClosed()
       .pipe(
         filter(Boolean),
@@ -125,7 +132,7 @@ export class GroupSystemsComponent implements OnDestroy, OnInit {
       service,
     }
     this._dialog
-      .open(ServiceDialogComponent, { data, width: '450px' })
+      .open(ServiceDialogComponent, { data, width: MODAL_WIDTH.sm })
       .afterClosed()
       .pipe(
         filter(Boolean),
@@ -135,16 +142,13 @@ export class GroupSystemsComponent implements OnDestroy, OnInit {
   }
 
   deleteService(system: GroupSystem, service: GroupService) {
-    const data: ServiceDialogData = {
-      action: 'delete',
-      orgId: this.orgId,
-      groupId: this.groupId,
-      systemId: system.id,
-      systemName: system.name,
-      service,
+    const data: DeleteModalData = {
+      model: this._transloco.translate('Service'),
+      instance: service.name,
+      action: () => this._groupsService.deleteService(this.orgId, this.groupId, system.id, service.id),
     }
     this._dialog
-      .open(ServiceDialogComponent, { data, width: '400px' })
+      .open(DeleteModalComponent, { data, width: MODAL_WIDTH.md })
       .afterClosed()
       .pipe(
         filter(Boolean),

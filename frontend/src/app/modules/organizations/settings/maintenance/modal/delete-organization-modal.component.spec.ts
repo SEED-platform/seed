@@ -4,6 +4,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
+import { provideNoopAnimations } from '@angular/platform-browser/animations'
 import { EMPTY, of, throwError } from 'rxjs'
 import type { ProgressStatus } from '@seed/api'
 import { OrganizationService } from '@seed/api'
@@ -57,6 +58,8 @@ describe('DeleteOrganizationModalComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- seed-alert still animates with @angular/animations triggers
+        provideNoopAnimations(),
         { provide: MAT_DIALOG_DATA, useValue: { organization: { id: 7, name: 'My Org' } } },
         { provide: MatDialogRef, useValue: { afterOpened: () => EMPTY, close } },
         { provide: OrganizationService, useValue: { deleteOrganization } },

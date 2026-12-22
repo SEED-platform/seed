@@ -202,11 +202,12 @@ class AuditTemplateViewSet(viewsets.ViewSet, OrgMixin):
 
         try:
             at = AuditTemplate(self.get_organization(request))
-            xml, message = at.export_to_audit_template(property_view.state, None, file_only=True)
+            xml, messages = at.export_to_audit_template(property_view.state, None, file_only=True)
             if xml:
                 return HttpResponse(xml, content_type="application/xml")
-            else:
-                return JsonResponse({"success": False, "message": message or "Unexpected Error"}, status=400)
+            # messages is a [level, text] pair, e.g. a validation error naming the fields that the property is missing
+            message = messages[1] if len(messages or []) > 1 else "Unexpected Error"
+            return JsonResponse({"success": False, "message": message}, status=400)
 
         except Exception:
             logger.exception("Audit Template export failed (property_view_id=%s)", property_view.id)

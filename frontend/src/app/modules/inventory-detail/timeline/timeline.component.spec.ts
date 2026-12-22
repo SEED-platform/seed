@@ -66,7 +66,7 @@ describe('TimelineComponent', () => {
 
     TestBed.overrideComponent(TimelineComponent, { remove: { imports: [PageComponent] }, add: { imports: [PageStubComponent] } })
     TestBed.configureTestingModule({
-      imports: [MatIconTestingModule, getTranslocoTestingModule({ '{{count}} cycle(s)': '{{count}} cycle(s)' })],
+      imports: [MatIconTestingModule, getTranslocoTestingModule({ '{{count}} cycle': '{{count}} cycle', '{{count}} cycles': '{{count}} cycles' })],
       providers: [
         { provide: ActivatedRoute, useValue: { parent: { snapshot: { paramMap: convertToParamMap({ id: '6', type: 'properties' }) } } } },
         { provide: CycleService, useValue: { cycles$ } },
@@ -85,7 +85,7 @@ describe('TimelineComponent', () => {
 
     expect(notFoundText()).toBe('No Timeline Events Found')
     // Nothing to count or sort
-    expect(element().textContent).not.toContain('cycle(s)')
+    expect(element().textContent).not.toContain('1 cycle')
     expect(element().querySelector('button')).toBeNull()
   })
 
@@ -93,7 +93,8 @@ describe('TimelineComponent', () => {
     create()
 
     expect(notFoundText()).toBeUndefined()
-    expect(element().textContent).toContain('1 cycle(s)')
+    expect(element().textContent).toContain('1 cycle')
+    expect(element().textContent).not.toContain('1 cycles')
     expect(element().textContent).toContain('2023 Calendar Year')
     expect(element().querySelector('button').textContent).toContain('Newest to Oldest')
   })
@@ -110,7 +111,7 @@ describe('TimelineComponent', () => {
     respond(events$, [note])
 
     expect(progressBar()).toBeNull()
-    expect(element().textContent).toContain('1 cycle(s)')
+    expect(element().textContent).toContain('1 cycle')
   })
 
   it('names the cycles when they load after the events', () => {
@@ -149,7 +150,7 @@ describe('TimelineComponent', () => {
     create()
 
     expect(progressBar()).toBeNull()
-    expect(element().textContent).toContain('1 cycle(s)')
+    expect(element().textContent).toContain('1 cycle')
   })
 
   it('replaces the timeline when the organization changes, ignoring the earlier response', () => {
@@ -161,7 +162,7 @@ describe('TimelineComponent', () => {
     orgId$.next(2)
     fixture.detectChanges()
     // The previous organization's events are gone while loading
-    expect(element().textContent).not.toContain('cycle(s)')
+    expect(element().textContent).not.toContain('1 cycle')
     expect(progressBar()).not.toBeNull()
 
     httpGet.mockReturnValue(second$)
@@ -184,7 +185,7 @@ describe('TimelineComponent', () => {
     fixture.detectChanges()
 
     expect(notFoundText()).toBeUndefined()
-    expect(element().textContent).toContain('1 cycle(s)')
+    expect(element().textContent).toContain('1 cycle')
   })
 
   it('stops loading once it is destroyed', () => {

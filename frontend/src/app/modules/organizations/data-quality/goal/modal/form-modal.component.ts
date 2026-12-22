@@ -6,7 +6,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { type Observable, Subject } from 'rxjs'
 import type { Column, DataQualityFormGroup, Label, Rule } from '@seed/api'
 import { DataQualityService, LabelService } from '@seed/api'
-import { LabelComponent } from '@seed/components'
+import { AlertComponent, LabelComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { DATATYPE_LOOKUP, SEVERITIES } from '../../constants'
 import { DataQualityValidator } from '../../data-quality.validator'
@@ -15,7 +15,7 @@ import { DataQualityValidator } from '../../data-quality.validator'
   selector: 'seed-organizations-members-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, LabelComponent, ReactiveFormsModule, TranslocoDirective],
+  imports: [AlertComponent, FormsModule, LabelComponent, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

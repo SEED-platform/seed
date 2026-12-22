@@ -1,7 +1,7 @@
 <div class="mx-2 flex items-center justify-between gap-4" *transloco="let t">
   <div class="flex min-w-0 flex-1 items-center gap-2">
     <button
-      class="flex shrink-0 items-center rounded-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+      class="flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-hover"
       [attr.aria-label]="t('Reset Grid')"
       [matTooltip]="t('Reset Grid')"
       (click)="resetGrid()"
@@ -76,24 +76,24 @@
       <div class="my-auto mr-10 flex items-center" [attr.aria-label]="t('Columns')" role="group">
         <span class="mr-1">{{ t('Columns') }}</span>
         <button
-          class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
+          class="m-0.5 flex size-7 items-center justify-center rounded-md enabled:hover:bg-hover disabled:cursor-default disabled:opacity-40"
           [attr.aria-label]="t('Scroll columns left')"
           [disabled]="!canScrollLeft"
           [matTooltip]="t('Scroll columns left')"
           (click)="scrollColumns('left')"
           type="button"
         >
-          <mat-icon class="scale-50" svgIcon="fa-solid:arrow-left"></mat-icon>
+          <mat-icon class="icon-size-3" svgIcon="fa-solid:arrow-left"></mat-icon>
         </button>
         <button
-          class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
+          class="m-0.5 flex size-7 items-center justify-center rounded-md enabled:hover:bg-hover disabled:cursor-default disabled:opacity-40"
           [attr.aria-label]="t('Scroll columns right')"
           [disabled]="!canScrollRight"
           [matTooltip]="t('Scroll columns right')"
           (click)="scrollColumns('right')"
           type="button"
         >
-          <mat-icon class="scale-50" svgIcon="fa-solid:arrow-right"></mat-icon>
+          <mat-icon class="icon-size-3" svgIcon="fa-solid:arrow-right"></mat-icon>
         </button>
       </div>
     }
@@ -102,45 +102,45 @@
         t('{{start}} - {{end}} of {{total}}', { start: pagination.start, end: pagination.end, total: pagination.total })
       }}</span>
       <button
-        class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
+        class="m-0.5 flex size-7 items-center justify-center rounded-md enabled:hover:bg-hover disabled:cursor-default disabled:opacity-40"
         [attr.aria-label]="t('First page')"
         [disabled]="isPageButtonDisabled('first')"
         [matTooltip]="t('First page')"
         (click)="onPageChange('first')"
         type="button"
       >
-        <mat-icon class="scale-50" svgIcon="fa-solid:angles-left"></mat-icon>
+        <mat-icon class="icon-size-3" svgIcon="fa-solid:angles-left"></mat-icon>
       </button>
       <button
-        class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
+        class="m-0.5 flex size-7 items-center justify-center rounded-md enabled:hover:bg-hover disabled:cursor-default disabled:opacity-40"
         [attr.aria-label]="t('Previous page')"
         [disabled]="isPageButtonDisabled('previous')"
         [matTooltip]="t('Previous page')"
         (click)="onPageChange('previous')"
         type="button"
       >
-        <mat-icon class="scale-50" svgIcon="fa-solid:chevron-left"></mat-icon>
+        <mat-icon class="icon-size-3" svgIcon="fa-solid:chevron-left"></mat-icon>
       </button>
       <span class="my-auto">{{ t('Page {{page}} of {{pages}}', { page: pagination.page, pages: pagination.num_pages }) }}</span>
       <button
-        class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
+        class="m-0.5 flex size-7 items-center justify-center rounded-md enabled:hover:bg-hover disabled:cursor-default disabled:opacity-40"
         [attr.aria-label]="t('Next page')"
         [disabled]="isPageButtonDisabled('next')"
         [matTooltip]="t('Next page')"
         (click)="onPageChange('next')"
         type="button"
       >
-        <mat-icon class="scale-50" svgIcon="fa-solid:chevron-right"></mat-icon>
+        <mat-icon class="icon-size-3" svgIcon="fa-solid:chevron-right"></mat-icon>
       </button>
       <button
-        class="m-1 flex h-[25px] items-center rounded-sm hover:bg-white disabled:cursor-default disabled:opacity-40 dark:hover:bg-gray-700"
+        class="m-0.5 flex size-7 items-center justify-center rounded-md enabled:hover:bg-hover disabled:cursor-default disabled:opacity-40"
         [attr.aria-label]="t('Last page')"
         [disabled]="isPageButtonDisabled('last')"
         [matTooltip]="t('Last page')"
         (click)="onPageChange('last')"
         type="button"
       >
-        <mat-icon class="scale-50" svgIcon="fa-solid:angles-right"></mat-icon>
+        <mat-icon class="icon-size-3" svgIcon="fa-solid:angles-right"></mat-icon>
       </button>
     }
   </div>

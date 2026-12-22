@@ -8,17 +8,17 @@ import type { CellClickedEvent, CellValueChangedEvent, ColDef, GridApi, GridRead
 import { filter, finalize, forkJoin, map, of, Subject, switchMap, take, tap } from 'rxjs'
 import type { Ubid } from '@seed/api'
 import { InventoryService, UbidService } from '@seed/api'
-import { AlertComponent, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryType, InventoryTypeSingular, ViewResponse } from '../inventory.types'
 
 @Component({
   selector: 'seed-ubid-modal',
   templateUrl: './ubid-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class UbidModalComponent implements OnInit, OnDestroy {
   private _configService = inject(ConfigService)
@@ -106,7 +106,7 @@ export class UbidModalComponent implements OnInit, OnDestroy {
 
   getGridHeight() {
     const rowLength = this.ubids.length || 1
-    this.gridHeight = Math.min(rowLength * 42 + 50, 400)
+    this.gridHeight = agGridHeight(rowLength, 400)
   }
 
   onGridReady(agGrid: GridReadyEvent) {

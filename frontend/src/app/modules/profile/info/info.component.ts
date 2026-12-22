@@ -6,14 +6,14 @@ import { Subject, takeUntil } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
 import { UserService } from '@seed/api'
 import type { Alert } from '@seed/components'
-import { AlertComponent } from '@seed/components'
+import { AlertComponent, CardComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 @Component({
   selector: 'seed-profile-info',
   templateUrl: './info.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
+  imports: [AlertComponent, CardComponent, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
 })
 export class ProfileInfoComponent implements OnInit, OnDestroy {
   private _userService = inject(UserService)
@@ -52,6 +52,12 @@ export class ProfileInfoComponent implements OnInit, OnDestroy {
     this._unsubscribeAll$.complete()
   }
 
+  // Puts back the saved values
+  cancel(): void {
+    this.showAlert = false
+    this.profileForm.reset({ firstName: this.user.first_name, lastName: this.user.last_name, email: this.user.email })
+  }
+
   onSubmit(): void {
     // Handle form submission
     if (this.profileForm.valid) {
@@ -71,6 +77,8 @@ export class ProfileInfoComponent implements OnInit, OnDestroy {
           this.showAlert = true
         },
         complete: () => {
+          // The saved values are the new baseline, so Cancel has nothing to undo
+          this.profileForm.markAsPristine()
           this.alert = {
             type: 'success',
             message: this._transloco.translate('Changes saved!'),

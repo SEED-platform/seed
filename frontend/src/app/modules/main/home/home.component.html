@@ -53,18 +53,18 @@
         <div class="mt-6 flex flex-col place-content-center gap-4 sm:flex-row">
           <a href="/static/seed/pdf/SEED_Platform_V2_18_Getting_Started_Guide.pdf" mat-stroked-button>
             <mat-icon class="icon-size-4" svgIcon="fa-solid:file-lines"></mat-icon>
-            <span class="ml-2">{{ t('Getting Started Guide') }}</span>
+            <span>{{ t('Getting Started Guide') }}</span>
           </a>
 
           <a href="/static/seed/sample-data/seed-sample-data.zip" mat-stroked-button>
             <mat-icon class="icon-size-4" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
-            <span class="ml-2">{{ t('Download Sample Data') }}</span>
+            <span>{{ t('Download Sample Data') }}</span>
           </a>
 
           @if (currentUser?.org_role !== 'viewer') {
             <a [routerLink]="['/data']" [queryParams]="{ create: true }" mat-flat-button color="primary">
               <mat-icon class="icon-size-4" svgIcon="fa-solid:cloud-arrow-up"></mat-icon>
-              <span class="ml-2">{{ t('Upload your Buildings List') }}</span>
+              <span>{{ t('Upload your Buildings List') }}</span>
             </a>
           }
         </div>

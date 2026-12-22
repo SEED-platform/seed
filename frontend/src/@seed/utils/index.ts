@@ -1,3 +1,4 @@
+export * from './ag-grid-height'
 export * from './arrays-equal'
 export * from './blob-to-data-url'
 export * from './csv-download'

@@ -8,19 +8,20 @@ import { Flow, SankeyController } from 'chartjs-chart-sankey'
 import { catchError, filter, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { GroupDashboard, GroupSankeyEntry, OrgCycle } from '@seed/api'
 import { GroupsService, MeterTypesService, OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { CardComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { GroupDetailLayoutComponent } from '../group-detail-layout.component'
 
 Chart.register(SankeyController, Flow)
 
+// Fuel colors are mid-tone so nodes and flows read on both light and dark cards
 const SANKEY_COLORS: Record<string, string> = {
-  Oil: 'black',
+  Oil: '#a47148', // brown
   'Natural Gas': 'red',
   Coal: 'gray',
   'Fossil Fuels': '#708090', // slate gray
-  Electricity: 'blue',
+  Electricity: '#3b82f6', // blue
   Energy: 'orange',
 }
 
@@ -28,7 +29,7 @@ const SANKEY_COLORS: Record<string, string> = {
   selector: 'seed-group-dashboard',
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, PageComponent, TranslocoDirective],
+  imports: [CardComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class GroupDashboardComponent implements OnDestroy, OnInit {
   @ViewChild('sankeyCanvas') sankeyCanvas: ElementRef<HTMLCanvasElement>
@@ -39,7 +40,6 @@ export class GroupDashboardComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _chart: Chart<'sankey'> | null = null
-  private _isDark = false
 
   groupId = parseInt(this._route.parent.snapshot.paramMap.get('groupId'))
   layout = inject(GroupDetailLayoutComponent) // parent route component; supplies breadcrumb links
@@ -56,8 +56,8 @@ export class GroupDashboardComponent implements OnDestroy, OnInit {
     this._configService.scheme$
       .pipe(
         takeUntil(this._unsubscribeAll$),
-        tap((scheme) => {
-          this._isDark = scheme === 'dark'
+        // The layout sets the scheme class on the body before this runs, so the theme colors are current
+        tap(() => {
           this._updateChart()
         }),
       )
@@ -153,7 +153,7 @@ export class GroupDashboardComponent implements OnDestroy, OnInit {
 
     if (!chartData.length) return
 
-    const labelColor = this._isDark ? '#e5e7eb' : '#1f2937'
+    const { borderColor, labelColor } = this._themeColors()
 
     this._chart = new Chart(this.sankeyCanvas.nativeElement, {
       type: 'sankey',
@@ -164,7 +164,7 @@ export class GroupDashboardComponent implements OnDestroy, OnInit {
             colorFrom: ({ raw }) => this._getColor(raw.from),
             colorTo: ({ raw }) => this._getColor(raw.to),
             borderWidth: 2,
-            borderColor: 'black',
+            borderColor,
             color: labelColor,
           },
         ],
@@ -176,10 +176,21 @@ export class GroupDashboardComponent implements OnDestroy, OnInit {
     })
   }
 
+  /** Canvas needs concrete colors, so read the current scheme's theme tokens */
+  private _themeColors() {
+    const style = getComputedStyle(this.sankeyCanvas.nativeElement)
+    return {
+      borderColor: style.getPropertyValue('--seed-text-secondary').trim(),
+      labelColor: style.getPropertyValue('--seed-text-default').trim(),
+    }
+  }
+
   private _updateChart() {
-    if (!this._chart) return
-    const labelColor = this._isDark ? '#e5e7eb' : '#1f2937'
-    this._chart.data.datasets[0].color = labelColor
+    if (!this._chart || !this.sankeyCanvas?.nativeElement) return
+    const { borderColor, labelColor } = this._themeColors()
+    const [dataset] = this._chart.data.datasets
+    dataset.borderColor = borderColor
+    dataset.color = labelColor
     this._chart.update()
   }
 }

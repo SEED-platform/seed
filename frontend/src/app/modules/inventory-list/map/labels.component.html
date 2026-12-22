@@ -1,41 +1,37 @@
-<div class="flex" *transloco="let t">
-  <mat-label class="my-auto mr-4 text-sm text-secondary">{{ t('Labels') }}</mat-label>
-
+<div class="flex items-end gap-4" *transloco="let t">
   <!-- LABEL SELECT -->
-  <input
-    class="mr-4 h-[40px] rounded-sm border border-gray-500 px-3 text-sm text-secondary"
-    [(ngModel)]="labelInput"
-    [attr.aria-label]="t('Filter by label')"
-    [matAutocomplete]="auto"
-    [placeholder]="t('Filter by label')"
-    (input)="labelInputChange($event)"
-    type="text"
-    matInput
-  />
+  <mat-form-field class="seed-mat-dense w-60" subscriptSizing="dynamic">
+    <mat-label>{{ t('Labels') }}</mat-label>
+    <input
+      [(ngModel)]="labelInput"
+      [matAutocomplete]="auto"
+      [placeholder]="t('Filter by label')"
+      (input)="labelInputChange($event)"
+      type="text"
+      matInput
+    />
+  </mat-form-field>
   <mat-autocomplete #auto="matAutocomplete">
     @for (label of filteredLabels; track $index) {
-      <mat-option class="w-100" [value]="label" (click)="addLabel(label)">
+      <mat-option [value]="label" (click)="addLabel(label)">
         <span class="rounded-lg border p-2 whitespace-nowrap" [style.background-color]="colorMap[label.color]">{{ label.name }}</span>
       </mat-option>
     }
   </mat-autocomplete>
 
   <!-- LABEL OPERATOR -->
-  <mat-select
-    class="mr-4 h-[40px] w-36 rounded-sm border border-gray-500 px-3 text-sm text-secondary"
-    [aria-label]="t('Label filter mode')"
-    [value]="labelOperator"
-    (selectionChange)="selectLabelOperator($event.value)"
-  >
-    @for (operator of labelOperators; track $index) {
-      <mat-option class="text-sm text-secondary" [value]="operator.value">
-        {{ t(operator.name) }}
-      </mat-option>
-    }
-  </mat-select>
+  <mat-form-field class="seed-mat-dense w-40" subscriptSizing="dynamic">
+    <mat-select [aria-label]="t('Label filter mode')" [value]="labelOperator" (selectionChange)="selectLabelOperator($event.value)">
+      @for (operator of labelOperators; track $index) {
+        <mat-option [value]="operator.value">
+          {{ t(operator.name) }}
+        </mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
 
   <!-- LABEL CHIPS -->
-  <mat-chip-set>
+  <mat-chip-set class="flex min-h-10 items-center">
     @for (label of selectedLabels; track $index) {
       <mat-chip class="seed-chip border-2" [style.border-color]="colorMap[label.color]" (removed)="removeLabel(label)">
         {{ label.name }}

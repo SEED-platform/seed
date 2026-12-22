@@ -9,7 +9,7 @@ import type { ColDef, GridApi, GridOptions, GridReadyEvent, ICellRendererParams,
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, CurrentUser } from '@seed/api'
 import { ColumnService, InventoryService, OrganizationService, UserService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { columnNameWithIcon, ColumnTypeLegendComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { escapeHtml, naturalSort } from '@seed/utils'
@@ -24,7 +24,7 @@ let nextInstanceId = 0
   selector: 'seed-column-profiles',
   templateUrl: './column-profiles.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, ColumnTypeLegendComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class ColumnProfilesComponent implements OnDestroy, OnInit {
   @Input() profileType: 'list' | 'detail'
@@ -181,16 +181,16 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
       },
       { field: 'drag', headerName: '', rowDrag: true, width: 44, maxWidth: 44, sortable: false, filter: false, resizable: false },
       { field: 'column_name', hide: true },
-      { field: 'display_name', headerName: this._translocoService.translate('Column Name'), cellRenderer: this.columnRenderer },
-      { field: 'derived_column', hide: true },
-      { field: 'is_extra_data', hide: true },
-      { field: 'id', hide: true },
-      { field: 'name', hide: true },
       {
         field: 'order',
         headerName: this._translocoService.translate('Order'),
-        width: 96,
-        maxWidth: 120,
+        // Right-aligned, header included, like numbers in a spreadsheet
+        type: 'rightAligned',
+        // Just wide enough for the header in every language (Spanish is the widest) plus the cell padding
+        width: 72,
+        minWidth: 72,
+        maxWidth: 72,
+        resizable: false,
         filter: false,
         editable: (params) => (params.data as ProfileColumn).selected === true,
         cellEditor: 'agNumberCellEditor',
@@ -199,6 +199,11 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
           this.setColumnOrder(event.data as ProfileColumn, Number(event.newValue))
         },
       },
+      { field: 'display_name', headerName: this._translocoService.translate('Column Name'), cellRenderer: this.columnRenderer },
+      { field: 'derived_column', hide: true },
+      { field: 'is_extra_data', hide: true },
+      { field: 'id', hide: true },
+      { field: 'name', hide: true },
       { field: 'table_name', hide: true },
     ]
   }
@@ -208,23 +213,8 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
     const { derived_column, is_extra_data } = params.data
     if (!derived_column && !is_extra_data) return escapeHtml(value)
 
-    // add icon to extra data and derived columns
-    const iconName = derived_column ? 'link' : is_extra_data ? 'emergency' : null
-    const textSize = derived_column ? 'text-sm' : 'text-xs'
-
-    const container = document.createElement('div')
-    container.append(document.createTextNode(value))
-    container.append(document.createTextNode(' '))
-
-    const icon = document.createElement('span')
-    icon.className = `material-icons ml-1 mb-2 text-secondary ${textSize}`
-    icon.textContent = iconName
-    // name the icon so screen readers announce its meaning instead of the ligature text
-    icon.setAttribute('role', 'img')
-    icon.setAttribute('aria-label', this._translocoService.translate(derived_column ? 'Derived Column' : 'Extra Data Column'))
-    container.append(icon)
-
-    return container
+    const type = derived_column ? 'derived' : 'extraData'
+    return columnNameWithIcon(value, type, this._translocoService.translate(derived_column ? 'Derived Column' : 'Extra Data Column'))
   }
 
   pinRenderer = (params: ICellRendererParams<ProfileColumn>) => {
@@ -233,13 +223,14 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
 
     const button = document.createElement('button')
     button.type = 'button'
-    button.className = 'flex h-8 w-full items-center justify-center'
+    // Fill the cell, so the icon sits centered in the row
+    button.className = 'flex h-full w-full items-center justify-center'
     button.title = this._translocoService.translate(row.pinned ? 'Unpin column' : 'Pin column to the left')
     button.setAttribute('aria-label', button.title)
     button.setAttribute('aria-pressed', String(row.pinned))
 
     const icon = document.createElement('span')
-    icon.className = `material-icons ${row.pinned ? 'text-primary-700' : 'text-secondary opacity-50'}`
+    icon.className = `material-icons text-lg leading-none ${row.pinned ? 'text-primary-700' : 'text-secondary opacity-50'}`
     icon.textContent = 'push_pin'
     icon.setAttribute('aria-hidden', 'true')
     button.append(icon)
@@ -399,7 +390,7 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
 
   openDeleteModal() {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._translocoService.translate('Column List Profile'), instance: this.currentProfile.name },
     })
 
@@ -421,7 +412,7 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
   openProfileModal(mode: ProfileModalMode, columns: ProfileColumn[] = []) {
     const profile = mode === 'create' ? null : this.currentProfile
     const dialogRef = this._dialog.open(ModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         columns,
         cycleId: null,

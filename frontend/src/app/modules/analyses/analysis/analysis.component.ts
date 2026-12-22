@@ -10,18 +10,18 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { AnalysesMessage, Analysis, AnalysisOutputFile, CurrentUser, Cycle, View } from '@seed/api'
 import { AnalysisService, CycleService, MediaService, OrganizationService, UserService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { CardComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials/material.module'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 
 @Component({
   selector: 'seed-analyses-analysis',
   templateUrl: './analysis.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, PageComponent, SharedImports],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, PageComponent, SharedImports],
 })
 export class AnalysisComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)
@@ -210,12 +210,11 @@ export class AnalysisComponent implements OnDestroy, OnInit {
       `
   }
 
+  // Fits the rows, up to most of the viewport, so a long list scrolls inside its card
   getViewGridHeight() {
-    const div = document.querySelector('#content')
-    if (!div || !this.gridViews?.length) return
+    if (!this.gridViews?.length) return
 
-    const divHeight = div.getBoundingClientRect().height ?? 500
-    this.gridHeight = Math.min(this.gridViews.length * 42 + 50, divHeight * 0.9)
+    this.gridHeight = agGridHeight(this.gridViews.length, window.innerHeight * 0.7)
   }
 
   getRowHeight = (params: { data: View & { messages?: string[] } }) => {

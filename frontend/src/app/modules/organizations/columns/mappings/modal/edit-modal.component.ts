@@ -4,6 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Column, ColumnMapping, ColumnMappingProfile } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
 import { SeedHeaderAutocompleteComponent } from './seed-header-autocomplete.component'
@@ -12,7 +13,7 @@ import { SeedHeaderAutocompleteComponent } from './seed-header-autocomplete.comp
   selector: 'seed-column-mappings-edit-modal',
   templateUrl: './edit-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule, SeedHeaderAutocompleteComponent, TranslocoDirective],
+  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SeedHeaderAutocompleteComponent, TranslocoDirective],
 })
 export class EditModalComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<EditModalComponent>)

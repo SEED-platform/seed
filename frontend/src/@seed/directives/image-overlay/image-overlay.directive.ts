@@ -53,6 +53,8 @@ export class ImageOverlayDirective implements OnInit, OnDestroy {
   // TODO make private
   showOverlay(): void {
     this._matDialog.open(OverlayImageComponent, {
+      // Sized by the image, up to the default 80vw cap
+      width: 'auto',
       autoFocus: false,
       data: {
         imageSrc: this._url,

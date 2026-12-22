@@ -85,6 +85,9 @@ export class VerticalNavigationComponent implements OnChanges, OnInit, AfterView
   onCollapsibleItemCollapsed = new ReplaySubject<NavigationItem>(1)
   onCollapsibleItemExpanded = new ReplaySubject<NavigationItem>(1)
   onRefreshed = new ReplaySubject<boolean>(1)
+  // In the icon-only (dense) appearance, groups that were opened by hand and hold no active page close again, so the
+  // icons show only the current section and hovering opens the navigation as it was
+  onCollapseInactiveGroups = new Subject<void>()
   showScrollbar: boolean
 
   private _animationsEnabled = false
@@ -152,6 +155,9 @@ export class VerticalNavigationComponent implements OnChanges, OnInit, AfterView
   @HostListener('mouseleave') handleMouseLeave(): void {
     this._enableAnimations()
     this._hovered = false
+    if (this.appearance() === 'dense') {
+      this.onCollapseInactiveGroups.next()
+    }
   }
 
   @HostListener('window:resize') handleResize(): void {
@@ -259,6 +265,10 @@ export class VerticalNavigationComponent implements OnChanges, OnInit, AfterView
     if ('appearance' in changes) {
       // Emit the event
       this.appearanceChanged.emit(this.appearance())
+
+      if (this.appearance() === 'dense') {
+        this.onCollapseInactiveGroups.next()
+      }
     }
 
     // Mode

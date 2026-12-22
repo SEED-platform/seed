@@ -7,61 +7,49 @@
   <div class="h-full-page flex flex-col gap-2" *transloco="let t">
     <div class="m-5 flex gap-4">
       <!-- CYCLE SELECT -->
-      <mat-label class="mt-3 mr-2 text-sm text-secondary">{{ t('Cycles') }}</mat-label>
+      <mat-label class="mt-3 mr-2 text-sm text-secondary" id="summary-cycles-label">{{ t('Cycles') }}</mat-label>
       <div class="relative w-60">
         <button
-          class="h-10 w-full rounded-sm border border-gray-300 bg-white px-3 text-left text-sm text-gray-900"
+          class="flex h-10 w-full items-center justify-between gap-2 rounded-md border bg-card px-3 text-left text-sm hover:bg-hover"
+          [attr.aria-expanded]="cyclePickerOpen"
           [title]="t('Selected cycles: {{cycles}}', { cycles: getCyclePickerLabel(999) })"
           (click)="toggleCyclePicker()"
+          aria-labelledby="summary-cycles-label summary-cycles-value"
           type="button"
         >
-          {{ getCyclePickerLabel() }}
+          <span class="truncate" id="summary-cycles-value">{{ getCyclePickerLabel() }}</span>
+          <mat-icon class="icon-size-3 shrink-0" svgIcon="fa-solid:chevron-down"></mat-icon>
         </button>
         @if (cyclePickerOpen) {
-          <div class="absolute right-0 left-0 z-40 mt-1 rounded-sm border border-gray-300 bg-white p-2 shadow-lg">
-            <div class="mb-2 text-xs text-gray-600">{{ t('Selections are applied when you click Done.') }}</div>
-            <div class="max-h-56 overflow-auto rounded-sm border border-gray-300 bg-white">
+          <div class="absolute right-0 left-0 z-40 mt-1 rounded-md border bg-card p-2 shadow-lg">
+            <div class="mb-2 text-xs text-secondary">{{ t('Selections are applied when you click Done.') }}</div>
+            <div class="max-h-56 overflow-auto rounded-sm border">
               @for (cycle of cycles; track cycle.cycle_id) {
-                <label class="flex cursor-pointer items-center gap-2 px-3 py-1 text-sm text-gray-900 hover:bg-gray-50">
-                  <input
-                    [checked]="isCycleSelected(cycle.cycle_id)"
-                    (change)="toggleCycleSelection(cycle.cycle_id, $any($event.target).checked)"
-                    type="checkbox"
-                  />
-                  <span>{{ cycle.name }}</span>
-                </label>
+                <mat-checkbox
+                  class="block hover:bg-hover"
+                  [checked]="isCycleSelected(cycle.cycle_id)"
+                  (change)="toggleCycleSelection(cycle.cycle_id, $event.checked)"
+                >
+                  {{ cycle.name }}
+                </mat-checkbox>
               }
             </div>
-            <div class="mt-2 grid grid-cols-2 gap-2">
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Select every cycle')"
-                (click)="selectAllCycles()"
-                type="button"
-              >
+            <div class="mt-2 flex flex-wrap justify-end gap-2">
+              <button [title]="t('Select every cycle')" (click)="selectAllCycles()" type="button" mat-stroked-button>
                 {{ t('Select all') }}
               </button>
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Clear all selected cycles')"
-                (click)="clearAllCycles()"
-                type="button"
-              >
+              <button [title]="t('Clear all selected cycles')" (click)="clearAllCycles()" type="button" mat-stroked-button>
                 {{ t('Clear all') }}
               </button>
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Discard changes and close the picker')"
-                (click)="cancelCyclePicker()"
-                type="button"
-              >
+              <button [title]="t('Discard changes and close the picker')" (click)="cancelCyclePicker()" type="button" mat-stroked-button>
                 {{ t('Cancel') }}
               </button>
               <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
                 [title]="t('Apply cycle selections and close the picker')"
                 (click)="closeCyclePicker()"
                 type="button"
+                mat-flat-button
+                color="primary"
               >
                 {{ t('Done') }}
               </button>
@@ -71,87 +59,79 @@
       </div>
 
       <!-- COLUMN SELECT -->
-      <mat-label class="mt-3 mr-2 text-sm text-secondary">{{ t('Columns') }}</mat-label>
+      <mat-label class="mt-3 mr-2 text-sm text-secondary" id="summary-columns-label">{{ t('Columns') }}</mat-label>
       <div class="relative w-96">
         <button
-          class="h-10 w-full rounded-sm border border-gray-300 bg-white px-3 text-left text-sm text-gray-900"
+          class="flex h-10 w-full items-center justify-between gap-2 rounded-md border bg-card px-3 text-left text-sm hover:bg-hover"
+          [attr.aria-expanded]="columnPickerOpen"
           [title]="t('Open or close the column picker. Changes apply when you close the picker.')"
           (click)="toggleColumnPicker()"
+          aria-labelledby="summary-columns-label summary-columns-value"
           type="button"
         >
-          {{ t('{{count}} columns selected', { count: selectedColumnNames.length }) }}
+          <span class="truncate" id="summary-columns-value">{{
+            t('{{count}} columns selected', { count: selectedColumnNames.length })
+          }}</span>
+          <mat-icon class="icon-size-3 shrink-0" svgIcon="fa-solid:chevron-down"></mat-icon>
         </button>
         @if (columnPickerOpen) {
-          <div class="absolute right-0 left-0 z-40 mt-1 rounded-sm border border-gray-300 bg-white p-2 shadow-lg">
-            <div class="mb-2 text-xs text-gray-600">{{ t('Selections are applied when you click Done.') }}</div>
-            <label class="mb-2 flex items-center gap-2 text-xs text-gray-700">
+          <div class="absolute right-0 left-0 z-40 mt-1 rounded-md border bg-card p-2 shadow-lg">
+            <div class="mb-2 text-xs text-secondary">{{ t('Selections are applied when you click Done.') }}</div>
+            <mat-checkbox
+              class="mb-2 block"
+              [checked]="columnPickerShowSelectedOnly"
+              [title]="t('Show only currently selected columns in this list')"
+              (change)="setColumnPickerShowSelectedOnly($event.checked)"
+            >
+              {{ t('Show selected only') }}
+            </mat-checkbox>
+            <mat-form-field class="seed-mat-dense w-full" subscriptSizing="dynamic">
               <input
-                [checked]="columnPickerShowSelectedOnly"
-                (change)="setColumnPickerShowSelectedOnly($any($event.target).checked)"
-                type="checkbox"
+                [attr.aria-label]="t('Type to find a column')"
+                [placeholder]="t('Type to find a column')"
+                [value]="columnSearchTerm"
+                (input)="setColumnSearchTerm($any($event.target).value)"
+                matInput
               />
-              <span [title]="t('Show only currently selected columns in this list')">{{ t('Show selected only') }}</span>
-            </label>
-            <input
-              class="h-10 w-full rounded-sm border border-gray-300 bg-white px-3 text-sm text-gray-900 placeholder:text-gray-500"
-              [attr.aria-label]="t('Type to find a column')"
-              [placeholder]="t('Type to find a column')"
-              [value]="columnSearchTerm"
-              (input)="setColumnSearchTerm($any($event.target).value)"
-            />
-            <div class="mt-2 max-h-56 overflow-auto rounded-sm border border-gray-300 bg-white">
+            </mat-form-field>
+            <div class="mt-2 max-h-56 overflow-auto rounded-sm border">
               @for (column of filteredAvailableColumns(); track column.column_name) {
-                <label class="flex cursor-pointer items-center gap-2 px-3 py-1 text-sm text-gray-900 hover:bg-gray-50">
-                  <input
-                    [checked]="isColumnSelected(column.column_name)"
-                    (change)="toggleColumnSelection(column.column_name, $any($event.target).checked)"
-                    type="checkbox"
-                  />
-                  <span>{{ column.display_name || column.column_name }}</span>
-                </label>
+                <mat-checkbox
+                  class="block hover:bg-hover"
+                  [checked]="isColumnSelected(column.column_name)"
+                  (change)="toggleColumnSelection(column.column_name, $event.checked)"
+                >
+                  {{ column.display_name || column.column_name }}
+                </mat-checkbox>
               }
               @if (!filteredAvailableColumns().length) {
-                <div class="px-3 py-2 text-sm text-gray-500">{{ t('No columns match your search.') }}</div>
+                <div class="px-3 py-2 text-sm text-secondary">{{ t('No columns match your search.') }}</div>
               }
             </div>
-            <div class="mt-2 grid grid-cols-3 gap-2">
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Select every available column')"
-                (click)="selectAllColumns()"
-                type="button"
-              >
+            <div class="mt-2 flex flex-wrap justify-end gap-2">
+              <button [title]="t('Select every available column')" (click)="selectAllColumns()" type="button" mat-stroked-button>
                 {{ t('Select all') }}
               </button>
               <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
                 [title]="t('Add all currently filtered columns to your selection')"
                 (click)="selectFilteredColumns()"
                 type="button"
+                mat-stroked-button
               >
                 {{ t('Add filtered') }}
               </button>
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Clear all selected columns')"
-                (click)="clearAllColumns()"
-                type="button"
-              >
+              <button [title]="t('Clear all selected columns')" (click)="clearAllColumns()" type="button" mat-stroked-button>
                 {{ t('Clear all') }}
               </button>
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Discard changes and close the picker')"
-                (click)="cancelColumnPicker()"
-                type="button"
-              >
+              <button [title]="t('Discard changes and close the picker')" (click)="cancelColumnPicker()" type="button" mat-stroked-button>
                 {{ t('Cancel') }}
               </button>
               <button
-                class="col-span-2 rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
                 [title]="t('Apply column selections and close the picker')"
                 (click)="closeColumnPicker()"
                 type="button"
+                mat-flat-button
+                color="primary"
               >
                 {{ t('Done') }}
               </button>
@@ -161,61 +141,49 @@
       </div>
 
       <!-- STAT SELECT -->
-      <mat-label class="mt-3 mr-2 text-sm text-secondary">{{ t('Stats') }}</mat-label>
+      <mat-label class="mt-3 mr-2 text-sm text-secondary" id="summary-stats-label">{{ t('Stats') }}</mat-label>
       <div class="relative w-72">
         <button
-          class="h-10 w-full rounded-sm border border-gray-300 bg-white px-3 text-left text-sm text-gray-900"
+          class="flex h-10 w-full items-center justify-between gap-2 rounded-md border bg-card px-3 text-left text-sm hover:bg-hover"
+          [attr.aria-expanded]="statPickerOpen"
           [title]="t('Open or close the stats picker. Changes apply when you close the picker.')"
           (click)="toggleStatPicker()"
+          aria-labelledby="summary-stats-label summary-stats-value"
           type="button"
         >
-          {{ t('{{count}} stats selected', { count: selectedStatKeys.length }) }}
+          <span class="truncate" id="summary-stats-value">{{ t('{{count}} stats selected', { count: selectedStatKeys.length }) }}</span>
+          <mat-icon class="icon-size-3 shrink-0" svgIcon="fa-solid:chevron-down"></mat-icon>
         </button>
         @if (statPickerOpen) {
-          <div class="absolute right-0 left-0 z-40 mt-1 rounded-sm border border-gray-300 bg-white p-2 shadow-lg">
-            <div class="mb-2 text-xs text-gray-600">{{ t('Selections are applied when you click Done.') }}</div>
-            <div class="max-h-56 overflow-auto rounded-sm border border-gray-300 bg-white">
+          <div class="absolute right-0 left-0 z-40 mt-1 rounded-md border bg-card p-2 shadow-lg">
+            <div class="mb-2 text-xs text-secondary">{{ t('Selections are applied when you click Done.') }}</div>
+            <div class="max-h-56 overflow-auto rounded-sm border">
               @for (stat of availableStatColumns; track stat.key) {
-                <label class="flex cursor-pointer items-center gap-2 px-3 py-1 text-sm text-gray-900 hover:bg-gray-50">
-                  <input
-                    [checked]="isStatSelected(stat.key)"
-                    (change)="toggleStatSelection(stat.key, $any($event.target).checked)"
-                    type="checkbox"
-                  />
-                  <span>{{ t(stat.label) }}</span>
-                </label>
+                <mat-checkbox
+                  class="block hover:bg-hover"
+                  [checked]="isStatSelected(stat.key)"
+                  (change)="toggleStatSelection(stat.key, $event.checked)"
+                >
+                  {{ t(stat.label) }}
+                </mat-checkbox>
               }
             </div>
-            <div class="mt-2 grid grid-cols-2 gap-2">
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Select every statistic column')"
-                (click)="selectAllStats()"
-                type="button"
-              >
+            <div class="mt-2 flex flex-wrap justify-end gap-2">
+              <button [title]="t('Select every statistic column')" (click)="selectAllStats()" type="button" mat-stroked-button>
                 {{ t('Select all') }}
               </button>
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Clear all selected statistics')"
-                (click)="clearAllStats()"
-                type="button"
-              >
+              <button [title]="t('Clear all selected statistics')" (click)="clearAllStats()" type="button" mat-stroked-button>
                 {{ t('Clear all') }}
               </button>
-              <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
-                [title]="t('Discard changes and close the picker')"
-                (click)="cancelStatPicker()"
-                type="button"
-              >
+              <button [title]="t('Discard changes and close the picker')" (click)="cancelStatPicker()" type="button" mat-stroked-button>
                 {{ t('Cancel') }}
               </button>
               <button
-                class="rounded-sm border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900"
                 [title]="t('Apply statistic selections and close the picker')"
                 (click)="closeStatPicker()"
                 type="button"
+                mat-flat-button
+                color="primary"
               >
                 {{ t('Done') }}
               </button>
@@ -241,12 +209,7 @@
     <mat-divider></mat-divider>
 
     <div class="mx-5 mt-3 flex items-center gap-2 text-sm">
-      <button
-        class="rounded-sm border border-gray-300 bg-white px-3 py-1 text-xs text-gray-900"
-        [title]="t('Export the current grid view to CSV')"
-        (click)="exportSummaryCsv()"
-        type="button"
-      >
+      <button [title]="t('Export the current grid view to CSV')" (click)="exportSummaryCsv()" type="button" mat-stroked-button>
         {{ t('Export CSV') }}
       </button>
       <span class="ml-2 text-secondary">{{ getRowDisplayLabel() }}</span>
@@ -270,14 +233,14 @@
 
       @if (contextMenuVisible) {
         <div
-          class="fixed z-50 min-w-44 rounded-sm border border-gray-300 bg-white py-1 text-sm text-gray-900 shadow-lg"
+          class="fixed z-50 min-w-44 rounded-md border bg-card py-1 text-sm shadow-lg"
           [style.left.px]="contextMenuX"
           [style.top.px]="contextMenuY"
           (click)="$event.stopPropagation()"
         >
           @if (contextMenuMode === 'field') {
             <button
-              class="block w-full bg-white px-3 py-1 text-left text-gray-900 hover:bg-gray-100"
+              class="block w-full px-3 py-1 text-left hover:bg-hover"
               [title]="t('Show only this field and hide all others')"
               (click)="showOnlyContextColumn()"
               type="button"
@@ -285,7 +248,7 @@
               {{ t('Show only this field') }}
             </button>
             <button
-              class="block w-full bg-white px-3 py-1 text-left text-gray-900 hover:bg-gray-100"
+              class="block w-full px-3 py-1 text-left hover:bg-hover"
               [title]="t('Hide this field from the summary')"
               (click)="hideContextColumn()"
               type="button"
@@ -293,7 +256,7 @@
               {{ t('Hide this field') }}
             </button>
             <button
-              class="block w-full bg-white px-3 py-1 text-left text-gray-900 hover:bg-gray-100"
+              class="block w-full px-3 py-1 text-left hover:bg-hover"
               [title]="t('Show all fields again')"
               (click)="unhideAllContextColumns()"
               type="button"
@@ -303,7 +266,7 @@
           }
           @if (contextMenuMode === 'stat') {
             <button
-              class="block w-full bg-white px-3 py-1 text-left text-gray-900 hover:bg-gray-100"
+              class="block w-full px-3 py-1 text-left hover:bg-hover"
               [title]="t('Hide this statistic column')"
               (click)="hideContextStatistic()"
               type="button"
@@ -314,11 +277,7 @@
         </div>
       }
 
-      <div class="ml-4 text-sm text-gray-500 italic">
-        <span class="mr-4"
-          ><span class="material-icons ml-1 text-md text-gray-500" aria-hidden="true">emergency</span>{{ t('Extra Data Column') }}</span
-        >
-      </div>
+      <seed-column-type-legend class="ml-4" [derived]="false"></seed-column-type-legend>
     } @else {
       <seed-not-found [message]="t('No Inventory Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     }

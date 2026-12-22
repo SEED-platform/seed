@@ -1,10 +1,8 @@
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import type { IHeaderParams } from 'ag-grid-community'
-import { of } from 'rxjs'
 import type { CurrentUser, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
-import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 import { CellHeaderMenuComponent } from './cell-header-menu.component'
@@ -15,7 +13,6 @@ describe('CellHeaderMenuComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CellHeaderMenuComponent, MatIconTestingModule, getTranslocoTestingModule()],
       providers: [
-        { provide: ConfigService, useValue: { scheme$: of('light') } },
         { provide: OrganizationService, useValue: {} },
       ],
     }).compileComponents()
@@ -73,7 +70,6 @@ describe('CellHeaderMenuComponent derived columns', () => {
     await TestBed.configureTestingModule({
       imports: [CellHeaderMenuComponent, MatIconTestingModule, getTranslocoTestingModule()],
       providers: [
-        { provide: ConfigService, useValue: { scheme$: of('light') } },
         { provide: OrganizationService, useValue: {} },
       ],
     }).compileComponents()

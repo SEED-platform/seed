@@ -15,24 +15,22 @@
 <ng-template #mapContent>
   <div *transloco="let t" [class]="groupId ? 'flex h-full flex-col' : 'h-full-page-tabs flex flex-col'">
     <!-- CONFIG -->
-    <div class="m-4 flex gap-8">
+    <div class="m-4 flex items-end gap-8">
       <!-- CYCLE -->
-      <div>
-        <mat-label class="my-auto mr-4 text-sm text-secondary" id="inventory-map-cycle-label">{{ t('Cycle') }}</mat-label>
+      <mat-form-field class="seed-mat-dense w-60" subscriptSizing="dynamic">
+        <mat-label>{{ t('Cycle') }}</mat-label>
         <mat-select
-          class="h-10 w-60 rounded-sm border border-gray-500 p-3 text-sm"
           [(value)]="cycle"
           [disabled]="inProgress"
           [placeholder]="t('Select Cycle')"
           (selectionChange)="cycle$.next()"
-          aria-labelledby="inventory-map-cycle-label"
           panelClass="fit-content-select"
         >
           @for (cycle of cycles; track cycle.cycle_id) {
             <mat-option [value]="cycle">{{ cycle.name }}</mat-option>
           }
         </mat-select>
-      </div>
+      </mat-form-field>
       <!-- LABELS -->
       <seed-inventory-list-map-labels
         [currentUser]="currentUser"
@@ -53,10 +51,10 @@
     } @else if (data.length === 0) {
       <seed-not-found [message]="t('No Inventory Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     } @else {
-      <div class="flex gap-3 bg-white px-2 dark:bg-gray-800">
+      <div class="flex gap-3 bg-card px-2">
         <!-- Refresh Map -->
         <button
-          class="my-auto flex shrink-0 items-center rounded-sm hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:hover:bg-gray-700 dark:focus-visible:outline-primary-400"
+          class="my-auto flex shrink-0 items-center rounded-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
           [attr.aria-label]="t('Reset map')"
           [matTooltip]="t('Reset map')"
           (click)="refreshMap$.next()"
@@ -67,51 +65,35 @@
 
         @if (type === 'taxlots') {
           <!-- Taxlot Layer Toggle -->
-          <mat-checkbox [checked]="layers?.pointsLayer.visible" (change)="toggleLayer('pointsLayer', $event.checked)" color="primary">
+          <mat-checkbox [checked]="layers?.pointsLayer.visible" (change)="toggleLayer('pointsLayer', $event.checked)">
             <span class="text-sm">{{ t('Tax Lot Points') }}</span>
           </mat-checkbox>
-          <mat-checkbox [checked]="layers?.taxlotBBLayer.visible" (change)="toggleLayer('taxlotBBLayer', $event.checked)" color="primary">
+          <mat-checkbox [checked]="layers?.taxlotBBLayer.visible" (change)="toggleLayer('taxlotBBLayer', $event.checked)">
             <span class="text-sm">{{ t('Tax Lot Ubids') }}</span>
           </mat-checkbox>
-          <mat-checkbox
-            [checked]="layers?.taxlotCentroidLayer.visible"
-            (change)="toggleLayer('taxlotCentroidLayer', $event.checked)"
-            color="primary"
-          >
+          <mat-checkbox [checked]="layers?.taxlotCentroidLayer.visible" (change)="toggleLayer('taxlotCentroidLayer', $event.checked)">
             <span class="text-sm">{{ t('Tax Lot Ubid Centroids') }}</span>
           </mat-checkbox>
         } @else {
           <!-- Property layer Toggle -->
-          <mat-checkbox [checked]="layers?.hexBinLayer.visible" (change)="toggleLayer('hexBinLayer', $event.checked)" color="primary">
+          <mat-checkbox [checked]="layers?.hexBinLayer.visible" (change)="toggleLayer('hexBinLayer', $event.checked)">
             <span class="text-sm">{{ t('Hexagonal Bins') }}</span>
           </mat-checkbox>
-          <mat-checkbox [checked]="layers?.pointsLayer.visible" (change)="toggleLayer('pointsLayer', $event.checked)" color="primary">
+          <mat-checkbox [checked]="layers?.pointsLayer.visible" (change)="toggleLayer('pointsLayer', $event.checked)">
             <span class="text-sm">{{ t('Property Points') }}</span>
           </mat-checkbox>
-          <mat-checkbox
-            [checked]="layers?.propertyBBLayer.visible"
-            (change)="toggleLayer('propertyBBLayer', $event.checked)"
-            color="primary"
-          >
+          <mat-checkbox [checked]="layers?.propertyBBLayer.visible" (change)="toggleLayer('propertyBBLayer', $event.checked)">
             <span class="text-sm">{{ t('Property Ubids') }}</span>
           </mat-checkbox>
-          <mat-checkbox
-            [checked]="layers?.propertyCentroidLayer.visible"
-            (change)="toggleLayer('propertyCentroidLayer', $event.checked)"
-            color="primary"
-          >
+          <mat-checkbox [checked]="layers?.propertyCentroidLayer.visible" (change)="toggleLayer('propertyCentroidLayer', $event.checked)">
             <span class="text-sm">{{ t('Property Ubid Centroids') }}</span>
           </mat-checkbox>
-          <mat-checkbox [checked]="layers?.footprintLayer.visible" (change)="toggleLayer('footprintLayer', $event.checked)" color="primary">
+          <mat-checkbox [checked]="layers?.footprintLayer.visible" (change)="toggleLayer('footprintLayer', $event.checked)">
             <span class="text-sm">{{ t('Footprints') }}</span>
           </mat-checkbox>
         }
 
-        <mat-checkbox
-          [checked]="layers?.censusTractLayer.visible"
-          (change)="toggleLayer('censusTractLayer', $event.checked)"
-          color="primary"
-        >
+        <mat-checkbox [checked]="layers?.censusTractLayer.visible" (change)="toggleLayer('censusTractLayer', $event.checked)">
           <span class="text-sm">{{ t('Census Tracts') }}</span>
         </mat-checkbox>
         <mat-checkbox
@@ -119,7 +101,6 @@
           [checked]="highlightDACs"
           [disabled]="!layers?.censusTractLayer?.visible"
           (change)="toggleHighlightDACs()"
-          color="primary"
         >
           <span class="text-sm">{{ t('Highlight DACs') }}</span>
         </mat-checkbox>
@@ -130,20 +111,22 @@
       <div class="pointer-events-auto" id="popup-element">
         @if (popupInfo) {
           <div
-            class="relative -translate-x-1/2 cursor-pointer rounded-lg bg-white px-3 py-2 text-sm shadow-lg ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-600"
+            class="relative flex -translate-x-1/2 cursor-pointer items-center gap-1 rounded-lg border bg-card py-0.5 pr-0.5 pl-3 text-sm shadow-lg"
             (click)="navigateToDetail(popupInfo.viewId)"
           >
-            <span class="font-medium text-blue-600 hover:underline dark:text-blue-400">{{ popupInfo.displayValue }}</span>
+            <span class="font-medium text-primary hover:underline dark:text-primary-400">{{ popupInfo.displayValue }}</span>
+            <!-- A compact icon button, so the popup stays one line tall -->
             <button
-              class="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-gray-200 text-xs text-gray-600 hover:bg-gray-300 dark:bg-gray-600 dark:text-gray-300 dark:hover:bg-gray-500"
-              [attr.aria-label]="t('Close popup')"
+              class="seed-icon-button-compact shrink-0"
+              [attr.aria-label]="t('Close')"
               (click)="dismissPopup(); $event.stopPropagation()"
+              mat-icon-button
+              type="button"
             >
-              ×
+              <mat-icon class="icon-size-4 text-secondary" svgIcon="heroicons-outline:x-mark"></mat-icon>
             </button>
-            <div
-              class="absolute bottom-0 left-1/2 h-2 w-2 -translate-x-1/2 translate-y-1/2 rotate-45 bg-white ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-600"
-            ></div>
+            <!-- The arrow: the bottom and right borders of a rotated square, drawn over the popup's bottom border -->
+            <div class="absolute bottom-0 left-1/2 size-2 -translate-x-1/2 translate-y-1/2 rotate-45 border-r border-b bg-card"></div>
           </div>
         }
       </div>
@@ -151,9 +134,7 @@
 
     <!-- EUI GRADIENT -->
     @if (!inProgress) {
-      <div
-        class="absolute right-0 bottom-0 rounded-tl-lg border border-transparent bg-gray-100 p-1 pb-0 text-xs text-secondary opacity-100 dark:bg-gray-900 dark:text-secondary"
-      >
+      <div class="absolute right-0 bottom-0 rounded-tl-lg bg-card p-1 pb-0 text-xs text-secondary">
         <div class="flex">
           <span class="mr-2">{{ t('Total Site EUI (kBtu/ft²)') }}</span>
           <span>20 -</span>

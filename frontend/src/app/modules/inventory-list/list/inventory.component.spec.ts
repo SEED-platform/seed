@@ -481,6 +481,34 @@ describe('InventoryComponent saved settings', () => {
     expect(component.userSettings.profile.list.properties).toBe(1000)
   })
 
+  describe('with a profile from the actions, e.g., Only Show Populated Columns', () => {
+    it('selects it and loads its columns once', () => {
+      loads[0].load()
+      component.onRefreshInventory(1000)
+      expect(component.profileId).toBe(1000)
+
+      for (const { respond } of saves) respond()
+      expect(loads.slice(1).map(({ data }) => data.profile_id)).toEqual([1000])
+    })
+
+    it('keeps it when another change comes before its details load', () => {
+      loads[0].load()
+      const getColumnListProfile = vi.spyOn(TestBed.inject(InventoryService), 'getColumnListProfile').mockReturnValue(NEVER)
+      component.onRefreshInventory(1000)
+      component.onPageChange(2)
+
+      expect(getColumnListProfile.mock.calls).toEqual([[1000], [1000]])
+    })
+
+    it('loads it after a first load that was still loading', () => {
+      component.onRefreshInventory(1000)
+      loads[0].load()
+      for (const { respond } of saves) respond()
+
+      expect(loads.at(-1).data.profile_id).toBe(1000)
+    })
+  })
+
   it('still loads the next change after a failed save', () => {
     loads[0].load()
     component.onPageChange(2)
@@ -562,7 +590,7 @@ describe('InventoryComponent filter and sort changes', () => {
       page: 3,
       accessLevelNames: ['Root', 'Building'],
       columnDefs: [{ field: 'address_line_1_1' }, { field: 'site_eui_2' }],
-      refreshInventory$: new Subject<number | null>(),
+      refreshInventory$: new Subject<void>(),
       userSettings: { filters: { properties: structuredClone(filters) }, sorts: { properties: ['-site_eui_2'] } },
       requestedFilterSorts: { filters: structuredClone(filters), sorts: ['-site_eui_2'] },
     })

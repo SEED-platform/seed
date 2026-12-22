@@ -4,149 +4,136 @@
     breadcrumbs: [{ label: 'Groups', link: layout.groupsLink }, { label: layout.group?.name, translate: false }, 'Dashboard'],
     titleIcon: 'fa-solid:chart-line',
   }"
+  padded
 >
-</seed-page>
-
-<div class="flex flex-col gap-4 bg-card p-2.5" *transloco="let t">
-  <!-- Cycle Selector -->
-  <div class="flex items-center gap-4">
-    <mat-label class="text-sm text-secondary" id="group-dashboard-cycle-label">{{ t('Cycle') }}</mat-label>
-    <mat-select
-      class="h-10 w-60 rounded-sm border border-gray-500 p-3 text-sm"
-      [value]="cycleId"
-      (selectionChange)="changeCycle($event.value)"
-      aria-labelledby="group-dashboard-cycle-label"
-    >
-      @for (cycle of cycles; track cycle.cycle_id) {
-        <mat-option [value]="cycle.cycle_id">{{ cycle.name }}</mat-option>
-      }
-    </mat-select>
-  </div>
-
-  @if (loading) {
-    <div class="text-sm text-secondary">{{ t('Loading...') }}</div>
-  } @else if (dashboard) {
-    <!-- Summary Metrics -->
-    <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-      <div class="rounded-lg border p-4">
-        <div class="text-xs font-medium text-secondary uppercase">{{ t('Gross Floor Area') }}</div>
-        <div class="mt-1 text-2xl font-bold">{{ dashboard['Gross Floor Area'] ?? 0 | number }}</div>
-      </div>
-      <div class="rounded-lg border p-4">
-        <div class="text-xs font-medium text-secondary uppercase">{{ t('Site EUI') }}</div>
-        <div class="mt-1 text-2xl font-bold">{{ dashboard['Site EUI'] ?? 0 | number }}</div>
-      </div>
-      <div class="rounded-lg border p-4">
-        <div class="text-xs font-medium text-secondary uppercase">{{ t('Views Count') }}</div>
-        <div class="mt-1 text-2xl font-bold">{{ dashboard['Views Count'] | number }}</div>
-      </div>
-      <div class="rounded-lg border p-4">
-        <div class="text-xs font-medium text-secondary uppercase">{{ t('Missing Site EUI') }}</div>
-        <div class="mt-1 text-2xl font-bold" [class.text-warn]="dashboard['Views Missing Site EUI']">
-          {{ dashboard['Views Missing Site EUI'] | number }}
-        </div>
-      </div>
-      <div class="rounded-lg border p-4">
-        <div class="text-xs font-medium text-secondary uppercase">{{ t('Missing Gross Floor Area') }}</div>
-        <div class="mt-1 text-2xl font-bold" [class.text-warn]="dashboard['Views Missing Gross Floor Area']">
-          {{ dashboard['Views Missing Gross Floor Area'] | number }}
-        </div>
-      </div>
-    </div>
-
-    <!-- Import / Export Totals -->
-    @if (meterTypes.length) {
-      <mat-divider></mat-divider>
-
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <!-- Importing -->
-        <div>
-          <div class="mb-2 text-sm font-semibold">{{ t('Importing Totals') }}</div>
-          @if (dashboard.importing_total | keyvalue; as imports) {
-            @for (entry of imports; track entry.key) {
-              <div class="flex justify-between border-b py-1 text-sm">
-                <span>{{ t(entry.key) }}</span>
-                <span class="font-medium">{{ entry.value | number }}</span>
-              </div>
-            }
-          } @else {
-            <div class="text-sm text-secondary">{{ t('No importing data') }}</div>
-          }
-        </div>
-
-        <!-- Exporting -->
-        <div>
-          <div class="mb-2 text-sm font-semibold">{{ t('Exporting Totals') }}</div>
-          @if (dashboard.exporting_total | keyvalue; as exports) {
-            @for (entry of exports; track entry.key) {
-              <div class="flex justify-between border-b py-1 text-sm">
-                <span>{{ t(entry.key) }}</span>
-                <span class="font-medium">{{ entry.value | number }}</span>
-              </div>
-            }
-          } @else {
-            <div class="text-sm text-secondary">{{ t('No exporting data') }}</div>
-          }
-        </div>
-      </div>
-
-      <!-- Sankey Section -->
-      <mat-divider></mat-divider>
-
-      <div class="flex flex-col gap-2">
-        <div class="flex items-center gap-4">
-          <mat-label class="text-sm text-secondary" id="group-dashboard-energy-type-label">{{ t('Energy Type') }}</mat-label>
-          <mat-select
-            class="h-10 w-60 rounded-sm border border-gray-500 p-3 text-sm"
-            [value]="meterType"
-            (selectionChange)="changeMeterType($event.value)"
-            aria-labelledby="group-dashboard-energy-type-label"
-          >
-            @for (type of meterTypes; track type) {
-              <mat-option [value]="type">{{ t(type) }}</mat-option>
-            }
-          </mat-select>
-        </div>
-
-        @if (sankeyData.length) {
-          <!-- Sankey Diagram -->
-          <div class="rounded-lg border p-4">
-            <div class="mb-2 text-sm font-semibold">{{ t('Energy Flow') }}</div>
-            <div class="h-[480px]">
-              <canvas #sankeyCanvas [attr.aria-label]="t('Energy Flow')" role="img"></canvas>
-            </div>
-          </div>
-
-          <!-- Troubleshooting Table -->
-          <mat-expansion-panel class="mat-elevation-z0 rounded-lg border">
-            <mat-expansion-panel-header>
-              <mat-panel-title class="text-sm font-semibold">{{ t('Troubleshooting Data') }}</mat-panel-title>
-            </mat-expansion-panel-header>
-            <table class="w-full text-sm">
-              <thead>
-                <tr class="border-b">
-                  <th class="px-3 py-2 text-left font-semibold">{{ t('From') }}</th>
-                  <th class="px-3 py-2 text-left font-semibold">{{ t('To') }}</th>
-                  <th class="px-3 py-2 text-right font-semibold">{{ t('Flow') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (entry of sankeyData; track $index) {
-                  <tr class="border-b last:border-0">
-                    <td class="px-3 py-1.5">{{ entry.from }}</td>
-                    <td class="px-3 py-1.5">{{ entry.to }}</td>
-                    <td class="px-3 py-1.5 text-right">{{ entry.flow | number: '1.2-2' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </mat-expansion-panel>
-        } @else {
-          <div class="text-sm text-secondary">{{ t('No energy flow data for this type and cycle') }}</div>
+  <ng-container *transloco="let t">
+    <!-- Cycle Selector -->
+    <mat-form-field class="seed-mat-dense w-60" subscriptSizing="dynamic">
+      <mat-label>{{ t('Cycle') }}</mat-label>
+      <mat-select [value]="cycleId" (selectionChange)="changeCycle($event.value)">
+        @for (cycle of cycles; track cycle.cycle_id) {
+          <mat-option [value]="cycle.cycle_id">{{ cycle.name }}</mat-option>
         }
+      </mat-select>
+    </mat-form-field>
+
+    @if (loading) {
+      <div class="text-secondary" role="status">{{ t('Loading...') }}</div>
+    } @else if (dashboard) {
+      <!-- Summary Metrics -->
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <seed-card>
+          <div class="font-medium text-secondary">{{ t('Gross Floor Area') }}</div>
+          <div class="mt-2 text-3xl font-bold wrap-break-word">{{ dashboard['Gross Floor Area'] ?? 0 | number }}</div>
+        </seed-card>
+        <seed-card>
+          <div class="font-medium text-secondary">{{ t('Site EUI') }}</div>
+          <div class="mt-2 text-3xl font-bold wrap-break-word">{{ dashboard['Site EUI'] ?? 0 | number }}</div>
+        </seed-card>
+        <seed-card>
+          <div class="font-medium text-secondary">{{ t('Views Count') }}</div>
+          <div class="mt-2 text-3xl font-bold wrap-break-word">{{ dashboard['Views Count'] | number }}</div>
+        </seed-card>
+        <seed-card>
+          <div class="font-medium text-secondary">{{ t('Missing Site EUI') }}</div>
+          <div class="mt-2 text-3xl font-bold wrap-break-word" [class.text-warn]="dashboard['Views Missing Site EUI']">
+            {{ dashboard['Views Missing Site EUI'] | number }}
+          </div>
+        </seed-card>
+        <seed-card>
+          <div class="font-medium text-secondary">{{ t('Missing Gross Floor Area') }}</div>
+          <div class="mt-2 text-3xl font-bold wrap-break-word" [class.text-warn]="dashboard['Views Missing Gross Floor Area']">
+            {{ dashboard['Views Missing Gross Floor Area'] | number }}
+          </div>
+        </seed-card>
       </div>
+
+      <!-- Import / Export Totals -->
+      @if (meterTypes.length) {
+        <div class="grid gap-6 md:grid-cols-2">
+          <!-- Importing -->
+          <seed-card [title]="t('Importing Totals')">
+            @if (dashboard.importing_total | keyvalue; as imports) {
+              @for (entry of imports; track entry.key) {
+                <div class="flex justify-between gap-4 border-b py-2 last:border-0">
+                  <span>{{ t(entry.key) }}</span>
+                  <span class="font-medium">{{ entry.value | number }}</span>
+                </div>
+              }
+            } @else {
+              <div class="text-secondary">{{ t('No importing data') }}</div>
+            }
+          </seed-card>
+
+          <!-- Exporting -->
+          <seed-card [title]="t('Exporting Totals')">
+            @if (dashboard.exporting_total | keyvalue; as exports) {
+              @for (entry of exports; track entry.key) {
+                <div class="flex justify-between gap-4 border-b py-2 last:border-0">
+                  <span>{{ t(entry.key) }}</span>
+                  <span class="font-medium">{{ entry.value | number }}</span>
+                </div>
+              }
+            } @else {
+              <div class="text-secondary">{{ t('No exporting data') }}</div>
+            }
+          </seed-card>
+        </div>
+
+        <!-- Sankey Section -->
+        <seed-card [title]="t('Energy Flow')">
+          <div class="flex flex-col gap-6">
+            <mat-form-field class="seed-mat-dense w-60" subscriptSizing="dynamic">
+              <mat-label>{{ t('Energy Type') }}</mat-label>
+              <mat-select [value]="meterType" (selectionChange)="changeMeterType($event.value)">
+                @for (type of meterTypes; track type) {
+                  <mat-option [value]="type">{{ t(type) }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            @if (sankeyData.length) {
+              <!-- Sankey Diagram -->
+              <div class="relative h-120">
+                <canvas #sankeyCanvas [attr.aria-label]="t('Energy Flow')" role="img"></canvas>
+              </div>
+
+              <!-- Troubleshooting Table -->
+              <mat-expansion-panel class="seed-expansion-flat">
+                <mat-expansion-panel-header>
+                  <mat-panel-title class="font-medium">{{ t('Troubleshooting Data') }}</mat-panel-title>
+                </mat-expansion-panel-header>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-sm">
+                    <thead>
+                      <tr class="border-b">
+                        <th class="px-3 py-2 text-left font-semibold">{{ t('From') }}</th>
+                        <th class="px-3 py-2 text-left font-semibold">{{ t('To') }}</th>
+                        <th class="px-3 py-2 text-right font-semibold">{{ t('Flow') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (entry of sankeyData; track $index) {
+                        <tr class="border-b last:border-0">
+                          <td class="px-3 py-1.5">{{ entry.from }}</td>
+                          <td class="px-3 py-1.5">{{ entry.to }}</td>
+                          <td class="px-3 py-1.5 text-right">{{ entry.flow | number: '1.2-2' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </mat-expansion-panel>
+            } @else {
+              <div class="text-secondary">{{ t('No energy flow data for this type and cycle') }}</div>
+            }
+          </div>
+        </seed-card>
+      }
+    } @else {
+      <seed-card role="status">
+        <p class="text-secondary">{{ t('No dashboard data available. Add properties to this group to see metrics.') }}</p>
+      </seed-card>
     }
-  } @else {
-    <div class="text-sm text-secondary">{{ t('No dashboard data available. Add properties to this group to see metrics.') }}</div>
-  }
-</div>
+  </ng-container>
+</seed-page>
