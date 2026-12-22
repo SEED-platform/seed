@@ -39,6 +39,7 @@ export class SharingComponent implements OnDestroy, OnInit {
   // Every column defined for the org (Property + Tax Lot), used as the catalog for `addField()` —
   // see `availableFieldsToAdd`. Populated in `_setFields`.
   private _allColumns: SharableField[] = []
+  private _savedThreshold: number | null = null
 
   readonly baseUrl = window.location.origin
 
@@ -130,6 +131,14 @@ export class SharingComponent implements OnDestroy, OnInit {
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
+  // Turning the endpoints off hides the threshold, so an invalid one goes back to its saved value rather than block the save
+  setFeedEnabled(enabled: boolean): void {
+    this.feedEnabled = enabled
+    if (!enabled && this.thresholdForm.invalid) {
+      this.thresholdForm.reset({ query_threshold: this._savedThreshold })
+    }
+  }
+
   onSelectAllChange(checked: boolean): void {
     const visibleIds = new Set(this.filteredFields.map((field) => field.id))
     for (const field of this.fields) {
@@ -217,6 +226,7 @@ export class SharingComponent implements OnDestroy, OnInit {
     }).pipe(
       tap(({ usedColumns, propertyColumns, taxLotColumns, sharedFields, queryThreshold }) => {
         this._setFields(usedColumns, [...propertyColumns, ...taxLotColumns], sharedFields)
+        this._savedThreshold = queryThreshold
         this.thresholdForm.get('query_threshold').setValue(queryThreshold)
       }),
     )

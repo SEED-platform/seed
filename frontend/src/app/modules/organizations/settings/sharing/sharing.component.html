@@ -29,7 +29,7 @@
           </seed-alert>
         } @else {
           <seed-card>
-            <mat-slide-toggle [checked]="feedEnabled" (change)="feedEnabled = $event.checked">
+            <mat-slide-toggle [checked]="feedEnabled" (change)="setFeedEnabled($event.checked)">
               {{ t('Enable Public Endpoints') }}
             </mat-slide-toggle>
             <div class="prose mt-2 ml-10 max-w-none">
