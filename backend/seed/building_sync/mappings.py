@@ -789,6 +789,13 @@ BASE_MAPPING_V2 = {
                 "formatter": to_float,
             },
             "measure_material_cost": {"xpath": "./auc:MeasureMaterialCost", "type": "value", "value": "text", "formatter": to_float},
+            "measure_capital_replacement_cost": {
+                "xpath": "./auc:CapitalReplacementCost",
+                "type": "value",
+                "value": "text",
+                "formatter": to_float,
+            },
+            "measure_residual_value": {"xpath": "./auc:ResidualValue", "type": "value", "value": "text", "formatter": to_float},
             "annual_cost_savings": {
                 "xpath": "./auc:MeasureSavingsAnalysis/auc:AnnualSavingsCost",
                 "type": "value",

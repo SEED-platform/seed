@@ -159,6 +159,40 @@ class TestBuildingFiles(TestCase):
         self.assertEqual(messages["errors"], [])
         self.assertEqual(PropertyMeasure.objects.get(property_state=property_state).annual_cost_savings, 1000.0)
 
+    def test_buildingsync_measure_costs(self):
+        filename = path.join(BASE_DIR, "seed", "building_sync", "tests", "data", "ex_1_v2.7.0.xml")
+        with open(filename, "rb") as f:
+            content = f.read().replace(
+                b"<auc:LongDescription>Install heat pump SHW system</auc:LongDescription>",
+                b"<auc:LongDescription>Install heat pump SHW system</auc:LongDescription>"
+                b"<auc:MVCost>10</auc:MVCost>"
+                b"<auc:MeasureTotalFirstCost>5000</auc:MeasureTotalFirstCost>"
+                b"<auc:MeasureInstallationCost>2000</auc:MeasureInstallationCost>"
+                b"<auc:MeasureMaterialCost>3000</auc:MeasureMaterialCost>"
+                b"<auc:CapitalReplacementCost>4000.5</auc:CapitalReplacementCost>"
+                b"<auc:ResidualValue>500</auc:ResidualValue>",
+            )
+
+        bf = BuildingFile.objects.create(
+            file=SimpleUploadedFile("ex_1_v2.7.0.xml", content),
+            filename="ex_1_v2.7.0.xml",
+            file_type=BuildingFile.BUILDINGSYNC,
+        )
+
+        status, property_state, _property_view, messages = bf.process(
+            self.org.id, self.org.cycles.first(), access_level_instance=self.org.root
+        )
+        self.assertTrue(status)
+        self.assertEqual(messages["errors"], [])
+
+        measure = PropertyMeasure.objects.get(property_state=property_state)
+        self.assertEqual(measure.cost_mv, 10.0)
+        self.assertEqual(measure.cost_total_first, 5000.0)
+        self.assertEqual(measure.cost_installation, 2000.0)
+        self.assertEqual(measure.cost_material, 3000.0)
+        self.assertEqual(measure.cost_capital_replacement, 4000.5)
+        self.assertEqual(measure.cost_residual_value, 500.0)
+
     def test_buildingsync_measure_and_scenario_energy_savings(self):
         filename = path.join(BASE_DIR, "seed", "building_sync", "tests", "data", "ex_1_v2.7.0.xml")
         with open(filename, "rb") as f:
