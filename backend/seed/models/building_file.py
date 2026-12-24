@@ -151,7 +151,7 @@ class BuildingFile(models.Model):
         return electricity, natural_gas
 
     @staticmethod
-    def _latest_measure_schema_version(organization_id):
+    def _latest_measure_schema_version(organization_id, max_version):
         versions = set(Measure.objects.filter(organization_id=organization_id).values_list("schema_version", flat=True))
         valid_versions = []
         for version in versions:
@@ -159,6 +159,7 @@ class BuildingFile(models.Model):
                 valid_versions.append(semantic_version.Version(version))
             except ValueError:
                 continue
+        valid_versions = [v for v in valid_versions if v <= max_version]
         return str(max(valid_versions)) if valid_versions else None
 
     def process(self, organization_id, cycle, property_view=None, promote_property_state=True, access_level_instance=None):
@@ -226,9 +227,11 @@ class BuildingFile(models.Model):
             # if there is an error parsing the version, just use 1.0.0
             version_string = "1.0.0"
 
-        # Orgs only have measures for some schema versions (e.g., 1.0.0 and the latest), so if the
-        # file's exact version isn't found, fall back to the latest version the org has.
-        fallback_version = self._latest_measure_schema_version(organization_id)
+        # Orgs only have measures for some schema versions (e.g., 1.0.0 and the newest ones), so if the
+        # file's exact version isn't found, fall back to the latest version the org has. Files older than
+        # 2.8.0 stop at 2.7.0, so that adding newer versions doesn't change how they import.
+        max_fallback_version = max(semantic_version.Version(version_string), semantic_version.Version("2.7.0"))
+        fallback_version = self._latest_measure_schema_version(organization_id, max_fallback_version)
         org_country = Organization.objects.get(pk=organization_id).get_thermal_conversion_assumption_display()
 
         for m in data.get("measures", []):

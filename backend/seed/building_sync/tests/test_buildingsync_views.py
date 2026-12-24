@@ -142,6 +142,22 @@ class InventoryViewTests(DeleteModelsTestCase):
         self.assertEqual(pms[0].measure.category, "service_hot_water_systems")
         self.assertEqual(pms[0].measure.name, "install_heat_pump_shw_system")
 
+    def test_upload_and_export_2_8_0(self):
+        filename = path.join(path.dirname(__file__), "data", "ex_1_v2.8.0.xml")
+
+        url = reverse("api:v3:building_files-list") + f"?organization_id={self.org.id}&cycle_id={self.cycle.id}"
+        with open(filename, "rb") as f:
+            response = self.client.post(url, {"file": f, "file_type": "BuildingSync"})
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertEqual(result["status"], "success", result)
+
+        # the export loads the 2.8.0 schema and keeps the file's version
+        url = reverse("api:v3:properties-building-sync", args=[result["data"]["property_view"]["id"]])
+        response = self.client.get(url, {"organization_id": self.org.pk, "profile_id": self.default_bsync_profile.id})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('version="2.8.0"', response.content.decode("utf-8"))
+
     def test_upload_batch_building_sync(self):
         # import a zip file of BuildingSync xmls
         # import_record =

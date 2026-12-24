@@ -3,11 +3,15 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+from importlib import import_module
+
+from django.apps import apps
 from django.test import TestCase
 
 from seed.landing.models import SEEDUser as User
 from seed.models.measures import Measure, _snake_case
 from seed.models.property_measures import PropertyMeasure
+from seed.test_helpers.fake import FakePropertyStateFactory, FakePropertyViewFactory
 from seed.utils.organizations import create_organization
 
 
@@ -21,13 +25,50 @@ class TestMeasures(TestCase):
         # Populate measure calls for every schema version run automatically when an org is created
         # BuildingSync v1.0.0 has 222 enums
         # BuildingSync v2.6.0 has 329 enums
-        # BuildingSync v2.7.0 has 551 enums
-        # total is 551
-        self.assertEqual(Measure.objects.count(), 551)
+        # BuildingSync v2.7.0 has 329 enums
+        # BuildingSync v2.8.0 has 333 enums
+        # total is 884
+        self.assertEqual(Measure.objects.count(), 884)
 
         # if we run it again, it shouldn't add anything new
         Measure.populate_measures(self.org.id)
-        self.assertEqual(Measure.objects.count(), 551)
+        self.assertEqual(Measure.objects.count(), 884)
+
+    def test_migration_adds_2_8_0_measures_to_existing_organizations(self):
+        # an organization from before 2.8.0, with a measure applied to a property
+        Measure.objects.filter(schema_version="2.8.0").delete()
+        cycle = self.org.cycles.first()
+        state = FakePropertyStateFactory(organization=self.org).get_property_state()
+        FakePropertyViewFactory(organization=self.org, user=self.user).get_property_view(cycle=cycle, state=state)
+        PropertyMeasure.objects.create(
+            property_state=state,
+            measure=Measure.objects.get(category="other_hvac", name="add_or_repair_economizer", schema_version="2.7.0"),
+            cost_total_first=1234,
+        )
+        measures = list(Measure.objects.order_by("id").values())
+        property_measures = list(PropertyMeasure.objects.order_by("id").values())
+
+        migration = import_module("seed.migrations.0261_update_bsync_measures_v2_8_0")
+        migration.forwards(apps, None)
+
+        self.assertEqual(list(Measure.objects.exclude(schema_version="2.8.0").order_by("id").values()), measures)
+        self.assertEqual(list(PropertyMeasure.objects.order_by("id").values()), property_measures)
+        added = Measure.objects.filter(organization=self.org, schema_version="2.8.0")
+        self.assertEqual(added.count(), 333)
+        self.assertEqual(
+            added.filter(
+                name__in=[
+                    "increase_cooling_setpoints",
+                    "decrease_heating_setpoints",
+                    "increase_window_insulation",
+                    "optimize_hydronic_heating",
+                ]
+            ).count(),
+            4,
+        )
+
+        migration.forwards(apps, None)
+        self.assertEqual(Measure.objects.count(), len(measures) + 333)
 
     def test_snake_case(self):
         self.assertEqual(_snake_case("AbCdEf"), "ab_cd_ef")

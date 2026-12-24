@@ -110,8 +110,57 @@ class TestBuildingFiles(TestCase):
         self.assertEqual(event.building_file_id, bf.id)
         self.assertEqual(len(event.scenarios.all()), 1)
 
+    def _process_new_measure_names(self, version):
+        """Import the fixture using the four measure names added in 2.8.0, declared as the given version"""
+        filename = path.join(BASE_DIR, "seed", "building_sync", "tests", "data", "ex_1_v2.8.0.xml")
+        with open(filename, "rb") as f:
+            content = f.read().replace(b"2.8.0", version.encode())
+
+        bf = BuildingFile.objects.create(
+            file=SimpleUploadedFile(f"ex_1_v{version}.xml", content),
+            filename=f"ex_1_v{version}.xml",
+            file_type=BuildingFile.BUILDINGSYNC,
+        )
+        status, property_state, _property_view, messages = bf.process(
+            self.org.id, self.org.cycles.first(), access_level_instance=self.org.root
+        )
+        self.assertTrue(status, messages)
+        self.assertEqual(messages["errors"], [])
+        return PropertyMeasure.objects.filter(property_state=property_state), messages["warnings"]
+
+    def test_buildingsync_2_8_0_saves_new_measures_with_costs(self):
+        property_measures, warnings = self._process_new_measure_names("2.8.0")
+
+        self.assertEqual(warnings, [])
+        self.assertEqual(
+            list(
+                property_measures.order_by("description").values_list(
+                    "measure__category",
+                    "measure__name",
+                    "measure__schema_version",
+                    "cost_total_first",
+                    "cost_installation",
+                    "cost_material",
+                )
+            ),
+            [
+                ("building_automation_systems", "increase_cooling_setpoints", "2.8.0", 1000, 300, 700),
+                ("building_automation_systems", "decrease_heating_setpoints", "2.8.0", 1010, 301, 709),
+                ("building_envelope_modifications", "increase_window_insulation", "2.8.0", 1020, 302, 718),
+                ("chilled_water_hot_water_and_steam_distribution_systems", "optimize_hydronic_heating", "2.8.0", 1030, 303, 727),
+            ],
+        )
+
+    def test_buildingsync_older_files_do_not_use_newer_measures(self):
+        for version in ["2.6.0", "2.7.0"]:
+            with self.subTest(version=version):
+                property_measures, warnings = self._process_new_measure_names(version)
+
+                self.assertEqual(property_measures.count(), 0)
+                self.assertEqual(len([w for w in warnings if w.startswith("Measure category and name is not valid")]), 4)
+
     def test_buildingsync_measures_fall_back_to_latest_schema_version(self):
-        # Orgs only get 1.0.0 and 2.7.0 measures, so a 2.6.0 file should fall back to the latest available version
+        # A 2.6.0 file falls back to 2.7.0: the org has no 2.6.0 measures, and 2.8.0 must not change older imports
         filename = path.join(BASE_DIR, "seed", "building_sync", "tests", "data", "ex_1_v2.7.0.xml")
         with open(filename, "rb") as f:
             content = f.read().replace(b"v2.7.0", b"v2.6.0").replace(b'version="2.7.0"', b'version="2.6.0"')
