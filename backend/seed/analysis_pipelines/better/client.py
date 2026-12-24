@@ -345,7 +345,7 @@ class BETTERClient:
             response = requests.request("GET", url, headers=headers, timeout=60)
             if response.status_code == 404:
                 return None, [f"BETTER analysis could not be fetched: Status Code: 404 {response.json()['detail']}"]
-            if response.status_code != 200:
+            if response.status_code not in {200, 202}:  # 202 while the analysis is running
                 return None, [f"BETTER analysis could not be fetched: Status Code: {response.status_code}"]
             response_json = response.json()
         except requests.RequestException as e:
@@ -375,7 +375,7 @@ class BETTERClient:
         try:
             results, errors = polling.poll(
                 lambda: self.get_building_analysis(building_id, better_analysis_id),
-                check_success=lambda res: res[1] or res[0]["generation_result"] in {"COMPLETE", "FAILED"},
+                check_success=lambda res: res[1] or res[0].get("generation_result") in {"COMPLETE", "FAILED"},
                 timeout=300,
                 step=5,
             )

@@ -1353,6 +1353,18 @@ class TestBETTERStartAnalysis(TestCase):
             with view.analysisoutputfile_set.get().file.open("rb") as f:
                 self.assertEqual(self.REPORT, f.read())
 
+    @responses.activate
+    def test_waits_while_better_answers_202(self):
+        for number in (1, 2):
+            self._add_building(number)
+            self._add("GET", f"buildings/{number}/analytics/{10 + number}/", {"generation_result": "IN_PROGRESS"}, status=202)
+            self._add("GET", f"buildings/{number}/analytics/{10 + number}/", {}, status=202)
+            self._add_results(number)
+
+        self._run()
+
+        self.assertEqual([1, 2], [view.parsed_results["building"] for view in self.views])
+
     def _check_other_building_is_stored(self, **failure):
         self._add_building(1)
         self._add("GET", "buildings/1/analytics/11/", **failure)
