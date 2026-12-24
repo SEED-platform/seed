@@ -3,7 +3,6 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
-import locale
 import logging
 import pathlib
 from collections import namedtuple
@@ -107,7 +106,7 @@ def _check_warnings(warnings, context):
     if not warnings:
         return
 
-    for warning in warnings:
+    for warning in filter(None, warnings):
         AnalysisMessage.log_and_create(
             logger=logger, type_=AnalysisMessage.WARNING, analysis_id=context.analysis.id, user_message=warning, debug_message="Warning"
         )
@@ -124,6 +123,10 @@ def _run_better_portfolio_analysis(better_portfolio_id, better_portfolio_buildin
     :param progress_data: ProgressData
     :returns: list[dict], each dict has keys 'building_id' and 'id' where 'id' is the portfolio_analysis ID.
     """
+    if not better_portfolio_building_analyses:
+        message = "None of the properties could be created in BETTER"
+        _check_errors([message], message, context, fail_on_error=True, custom_message=message)
+
     better_analysis_id, errors, warnings = context.client.create_portfolio_analysis(
         better_portfolio_id,
         analysis_config,
@@ -142,13 +145,12 @@ def _run_better_portfolio_analysis(better_portfolio_id, better_portfolio_buildin
 
     # Store better_analysis_id and better_portfolio_building_analysis_id in the appropriate better_portfolio_building_analysis
     results_dict, errors = context.client.get_portfolio_analysis(better_portfolio_id, better_analysis_id)
-    portfolio_building_analyses = results_dict.get("portfolio_building_analytics", [])
-    for bpba in better_portfolio_building_analyses:
-        pba = next((pba for pba in portfolio_building_analyses if pba["building_id"] == bpba.better_building_id), None)
-        bpba.better_analysis_id = better_analysis_id
-        bpba.better_portfolio_building_analysis_id = pba["id"]
-
     _check_errors(errors, "Failed to get BETTER portfolio analysis as JSON", context, fail_on_error=True)
+
+    portfolio_building_analyses = {pba["building_id"]: pba["id"] for pba in results_dict.get("portfolio_building_analytics", [])}
+    for bpba in better_portfolio_building_analyses:
+        bpba.better_analysis_id = better_analysis_id
+        bpba.better_portfolio_building_analysis_id = portfolio_building_analyses.get(bpba.better_building_id)
 
     return better_portfolio_building_analyses
 
@@ -166,7 +168,7 @@ def _store_better_portfolio_analysis_results(better_portfolio_building_analyses,
     results_dir, errors = context.client.get_portfolio_analysis_standalone_html(better_analysis_id)
     _check_errors(errors, "Failed to get BETTER portfolio analysis standalone HTML", context, fail_on_error=True)
     for result_file_path in pathlib.Path(results_dir.name).iterdir():
-        with open(result_file_path, encoding=locale.getpreferredencoding(False)) as f:
+        with open(result_file_path, "rb") as f:
             if result_file_path.suffix != ".html":
                 raise AnalysisPipelineError(f"Received unhandled file type from BETTER: {result_file_path.name}")
 
@@ -194,6 +196,11 @@ def _store_better_portfolio_building_analysis_results(better_portfolio_building_
     """
     for better_portfolio_building_analysis in better_portfolio_building_analyses:
         analysis_property_view_id = better_portfolio_building_analysis.analysis_property_view_id
+        if better_portfolio_building_analysis.better_portfolio_building_analysis_id is None:
+            message = "BETTER's portfolio analysis did not include this property"
+            _check_errors([message], message, context, analysis_property_view_id=analysis_property_view_id, custom_message=message)
+            continue
+
         results_dict, errors = context.client.get_portfolio_building_analysis(
             better_portfolio_building_analysis.better_portfolio_id,
             better_portfolio_building_analysis.better_analysis_id,
@@ -205,7 +212,7 @@ def _store_better_portfolio_building_analysis_results(better_portfolio_building_
                 "Failed to get BETTER portfolio building analysis results",
                 context,
                 analysis_property_view_id=analysis_property_view_id,
-                fail_on_error=True,
+                fail_on_error=False,
             )
             # continue to next portfolio building analysis
             continue
@@ -259,6 +266,9 @@ def _store_better_building_analysis_results(better_building_analyses, context):
         better_building_id = building_analysis.better_building_id
         better_analysis_id = building_analysis.better_analysis_id
         analysis_property_view_id = building_analysis.analysis_property_view_id
+        if better_analysis_id is None:
+            # the analysis failed, which was already reported
+            continue
 
         #
         # Store the standalone HTML
@@ -272,11 +282,10 @@ def _store_better_building_analysis_results(better_building_analyses, context):
                 analysis_property_view_id=analysis_property_view_id,
                 fail_on_error=False,
             )
-            # continue to next building analysis
-            continue
 
-        for result_file_path in pathlib.Path(results_dir.name).iterdir():
-            with open(result_file_path, encoding=locale.getpreferredencoding(False)) as f:
+        # without a report, the results below can still be stored
+        for result_file_path in pathlib.Path(results_dir.name).iterdir() if results_dir else []:
+            with open(result_file_path, "rb") as f:
                 if result_file_path.suffix == ".html":
                     content_type = AnalysisOutputFile.HTML
                     file_ = BaseFile(f)

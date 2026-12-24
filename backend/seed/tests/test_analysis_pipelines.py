@@ -5,15 +5,19 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import json
 import logging
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
+from itertools import pairwise
 from os import path
 from unittest.mock import patch
 from zipfile import ZipFile
 from zoneinfo import ZoneInfo
 
+import polling
 import pytest
+import requests
 import responses
+from django.core.files.base import ContentFile
 from django.db.models import Q
 from django.test import TestCase, override_settings
 from django.utils.timezone import make_aware
@@ -24,7 +28,14 @@ from responses import matchers
 
 from config.settings.common import BASE_DIR, TIME_ZONE
 from seed.analysis_pipelines.better.buildingsync import _build_better_input
-from seed.analysis_pipelines.better.pipeline import BETTERPipeline, _process_results
+from seed.analysis_pipelines.better.client import BETTERClient
+from seed.analysis_pipelines.better.pipeline import (
+    BETTERPipeline,
+    _prepare_all_properties,
+    _process_results,
+    _start_analysis,
+    get_meter_readings,
+)
 from seed.analysis_pipelines.bsyncr import PREMISES_ID_NAME, BsyncrPipeline, _build_bsyncr_input, _parse_analysis_property_view_id
 from seed.analysis_pipelines.eeej import _get_data_for_census_tract_fetch, _get_eeej_indicators, _get_location
 from seed.analysis_pipelines.eui import (
@@ -1009,6 +1020,201 @@ class TestBETTERPipeline(TestCase):
         self.assertTrue("BETTER analysis requires the property's name." in errors)
         self.assertTrue("BETTER analysis requires the property's city." in errors)
 
+    def _prepare_all_properties_messages(self, **configuration):
+        analysis = self.analysis_property_view.analysis
+        analysis.configuration.update(configuration)
+        analysis.status = Analysis.CREATING
+        analysis.save()
+        BETTERPipeline(analysis.id)._new_progress_data(analysis).save()
+
+        _prepare_all_properties({None: self.analysis_property_view.id}, analysis.id)
+
+        # the property is still analyzed on its electricity meter
+        self.assertEqual(1, analysis.input_files.count())
+        return AnalysisMessage.objects.filter(analysis_property_view=self.analysis_property_view)
+
+    def test_prepare_all_properties_creates_message_for_each_dropped_meter(self):
+        # Setup: gas falls to 11 readings, electricity keeps 12
+        self.meter_nat.meter_readings.order_by("start_time").first().delete()
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertEqual(AnalysisMessage.INFO, messages[0].type)
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 11 monthly readings", messages[0].user_message)
+
+    def test_prepare_all_properties_names_meter_without_readings(self):
+        self.meter_nat.meter_readings.all().delete()
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 0 monthly readings", messages[0].user_message)
+
+    def _set_gas_readings(self, months, reading):
+        self.meter_nat.meter_readings.filter(start_time__month__in=months).update(reading=reading)
+
+    def test_get_meter_readings_sends_zero_months_as_minimum(self):
+        """A heating-only gas meter is kept, with its zero months sent as 0.001 and its low month unchanged"""
+        self._set_gas_readings([6, 7], 0)
+        self._set_gas_readings([8], 0.5)
+
+        selected, dropped, _ = get_meter_readings(self.analysis_property_view.property_id, {})
+
+        self.assertEqual([], dropped)
+        gas = next(m for m in selected if m["meter_type"] == Meter.NATURAL_GAS)
+        self.assertEqual(12, len(gas["readings"]))
+        self.assertEqual([6, 7], [r.start_time.month for r in gas["readings"] if r.reading == 0.001])
+        self.assertEqual(0.5, gas["readings"][7].reading)
+
+        doc, errors = _build_better_input(self.analysis_property_view, selected)
+        self.assertEqual([], errors)
+        values = etree.parse(BytesIO(doc)).xpath("//auc:IntervalReading/text()", namespaces=NAMESPACES)
+        self.assertEqual(24, len(values))
+        self.assertEqual(2, values.count("0.001"))
+
+    def test_get_meter_readings_does_not_count_null_readings(self):
+        self._set_gas_readings([7], None)
+
+        selected, dropped, _ = get_meter_readings(self.analysis_property_view.property_id, {})
+
+        self.assertEqual([Meter.ELECTRICITY_GRID], [m["meter_type"] for m in selected])
+        self.assertEqual([self.meter_nat], [meter for meter, _ in dropped])
+        self.assertIn("has 11 monthly readings", dropped[0][1])
+
+    def _replace_gas_readings(self, boundaries, reading):
+        """Replaces the gas readings with consecutive ones between the boundaries"""
+        self.meter_nat.meter_readings.all().delete()
+        MeterReading.objects.bulk_create(
+            MeterReading(meter=self.meter_nat, start_time=start, end_time=end, reading=reading, source_unit="kBtu", conversion_factor=1.00)
+            for start, end in pairwise(boundaries)
+        )
+
+    def _get_gas_readings(self, **config):
+        selected, _, _ = get_meter_readings(self.analysis_property_view.property_id, config)
+        return next((m["readings"] for m in selected if m["meter_type"] == Meter.NATURAL_GAS), None)
+
+    def test_get_meter_readings_keeps_monthly_bills_as_they_are(self):
+        """BETTER splits bills into calendar months itself"""
+        starts = [datetime(2020, month, 15, tzinfo=UTC) for month in range(1, 13)]
+        self._replace_gas_readings([*starts, datetime(2021, 1, 15, tzinfo=UTC)], 100)
+
+        readings = self._get_gas_readings()
+
+        self.assertEqual(starts, [r.start_time for r in readings])
+        self.assertEqual({100}, {r.reading for r in readings})
+
+    def test_get_meter_readings_converts_daily_readings_to_months(self):
+        # 2020 and the first 10 days of 2021, which are too few to estimate January 2021
+        days = [datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=n) for n in range(366 + 11)]
+        self._replace_gas_readings(days, 10)
+
+        readings = self._get_gas_readings()
+
+        self.assertEqual([datetime(2020, month, 1) for month in range(1, 13)], [r.start_time for r in readings])
+        self.assertAlmostEqual(310, readings[0].reading)
+        self.assertAlmostEqual(290, readings[1].reading)
+
+    def test_get_meter_readings_drops_a_few_daily_readings(self):
+        self._replace_gas_readings([datetime(2020, 1, day, tzinfo=UTC) for day in range(1, 21)], 10)
+
+        self.assertIsNone(self._get_gas_readings())
+
+    def test_get_meter_readings_converts_quarterly_bills_to_months(self):
+        quarters = [datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7, 10)]
+        self._replace_gas_readings([*quarters, datetime(2021, 1, 1, tzinfo=UTC)], 900)
+
+        readings = self._get_gas_readings()
+
+        self.assertEqual(12, len(readings))
+        self.assertAlmostEqual(3600, sum(r.reading for r in readings))
+
+    def test_prepare_all_properties_creates_message_for_estimated_months(self):
+        quarters = [datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7, 10)]
+        self._replace_gas_readings([*quarters, datetime(2021, 1, 1, tzinfo=UTC)], 900)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertEqual(AnalysisMessage.INFO, messages[0].type)
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has bills", messages[0].user_message)
+        self.assertIn("may be less reliable", messages[0].user_message)
+
+    def test_prepare_all_properties_creates_no_message_for_daily_readings(self):
+        self._replace_gas_readings([datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=n) for n in range(366 + 1)], 10)
+
+        self.assertEqual(0, self._prepare_all_properties_messages().count())
+
+    def test_prepare_all_properties_only_reports_dropped_long_bills_as_dropped(self):
+        self._replace_gas_readings([datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7)], 900)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn("Meter not included in analysis", messages[0].user_message)
+
+    def test_get_meter_readings_converts_only_the_selected_cycle(self):
+        days = [datetime(2020, 1, 1, tzinfo=UTC) + timedelta(days=n) for n in range(366 + 365 + 1)]
+        self._replace_gas_readings(days, 10)
+        tz_obj = ZoneInfo(TIME_ZONE)
+        cycle = FakeCycleFactory(organization=self.org, user=self.user).get_cycle(
+            start=make_aware(datetime(2020, 1, 1), timezone=tz_obj),
+            end=make_aware(datetime(2020, 12, 31), timezone=tz_obj),
+        )
+
+        readings = self._get_gas_readings(select_meters="select_cycle", cycle_id=cycle.id)
+
+        self.assertEqual([datetime(2020, month, 1) for month in range(1, 13)], [r.start_time for r in readings])
+
+    def test_prepare_all_properties_drops_meter_without_usage(self):
+        self._set_gas_readings(range(1, 13), 0)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn("has no usage in the selected period", messages[0].user_message)
+
+    def test_prepare_all_properties_drops_meter_with_negative_readings(self):
+        self._set_gas_readings([6, 7], -5)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertEqual(AnalysisMessage.INFO, messages[0].type)
+        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 2 negative readings", messages[0].user_message)
+
+    def test_get_meter_readings_ignores_negative_readings_outside_the_selected_period(self):
+        self._set_gas_readings([1], 100)
+        MeterReading.objects.create(
+            meter=self.meter_nat,
+            start_time=datetime(2018, 1, 1, tzinfo=UTC),
+            end_time=datetime(2018, 2, 1, tzinfo=UTC),
+            reading=-5,
+            source_unit="kBtu",
+            conversion_factor=1.00,
+        )
+
+        readings = self._get_gas_readings(select_meters="date_range", meter={"start_date": "2019-12-31", "end_date": "2020-12-31"})
+
+        self.assertEqual(12, len(readings))
+
+    def test_process_results_keeps_earlier_results_when_the_analysis_has_none(self):
+        analysis = self.analysis_property_view.analysis
+        analysis.user = self.user
+        analysis.status = Analysis.READY
+        analysis.save()
+        state = FakePropertyStateFactory(organization=self.org).get_property_state()
+        state.extra_data["better_cost_savings_combined"] = 100
+        state.save()
+        PropertyView.objects.create(property=self.analysis_property_view.property, cycle=self.analysis_property_view.cycle, state=state)
+
+        BETTERPipeline(analysis.id).set_analysis_status_to_running()
+        _process_results(analysis.id)
+
+        state.refresh_from_db()
+        self.assertEqual(100, state.extra_data["better_cost_savings_combined"])
+        self.assertFalse(AnalysisMessage.objects.filter(analysis=analysis).exists())
+
     def _process_better_results(self):
         analysis = self.analysis_property_view.analysis
         analysis.user = self.user
@@ -1066,6 +1272,207 @@ class TestBETTERPipeline(TestCase):
         self.assertEqual(blank_typed_column.data_type, "number")
         # a data type chosen by the user is kept
         self.assertEqual(user_typed_column.data_type, "string")
+
+
+@override_settings(SEED_BETTER_ENABLED=True)
+class TestBETTERStartAnalysis(TestCase):
+    """Runs the task which talks to BETTER for two properties, against a mocked BETTER API"""
+
+    API = BETTERClient.API_URL
+    REPORT = "<html>R² café</html>".encode()
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="test_user@demo.com", password="test_pass", email="test_user@demo.com")
+        self.org, _, _ = create_organization(self.user)
+        self.org.better_analysis_api_key = encrypt_secret("better-key")
+        self.org.save()
+        self.analysis = FakeAnalysisFactory(organization=self.org, user=self.user).get_analysis(
+            name="Test", service=Analysis.BETTER, configuration={"savings_target": "NOMINAL"}
+        )
+        view_factory = FakeAnalysisPropertyViewFactory(organization=self.org, user=self.user, analysis=self.analysis)
+        self.views = [view_factory.get_analysis_property_view() for _ in range(2)]
+        for view in self.views:
+            input_file = AnalysisInputFile(content_type=AnalysisInputFile.BUILDINGSYNC, analysis=self.analysis)
+            input_file.file.save(f"{view.id}.xml", ContentFile(b"<xml/>"))
+            input_file.save()
+        self.analysis.status = Analysis.READY
+        self.analysis.save()
+        BETTERPipeline(self.analysis.id)._new_progress_data(self.analysis).save()
+        self.analysis.status = Analysis.QUEUED
+        self.analysis.save()
+
+        self.addCleanup(patch.stopall)
+        patch("time.sleep").start()
+        patch(
+            "seed.analysis_pipelines.better.helpers._parse_analysis_property_view_id",
+            side_effect=[view.id for view in self.views],
+        ).start()
+
+    def _add(self, method, url, body=None, status=200, **kwargs):
+        if isinstance(body, dict):
+            responses.add(method, f"{self.API}/{url}", json=body, status=status, **kwargs)
+        else:
+            responses.add(method, f"{self.API}/{url}", body=body, status=status, **kwargs)
+
+    def _add_building(self, number, url="buildings/"):
+        """Building 1 has analysis 11, building 2 has analysis 12"""
+        self._add("POST", url, {"id": number}, status=201)
+        self._add("POST", f"buildings/{number}/analytics/", {"id": 10 + number, "generation_result": "IN_PROGRESS"}, status=201)
+
+    def _add_results(self, number):
+        self._add("GET", f"buildings/{number}/analytics/{10 + number}/", {"generation_result": "COMPLETE", "building": number})
+        self._add(
+            "GET",
+            f"standalone_html/building_analytics/{10 + number}/",
+            self.REPORT,
+            content_type="text/html",
+            match=[matchers.query_param_matcher({"units": "IP"})],
+        )
+
+    def _run(self):
+        _start_analysis.run(self.analysis.id)
+        self.analysis.refresh_from_db()
+        for view in self.views:
+            view.refresh_from_db()
+
+    def _messages(self, view=None):
+        return list(
+            AnalysisMessage.objects.filter(analysis=self.analysis, analysis_property_view=view).values_list("user_message", flat=True)
+        )
+
+    @responses.activate
+    def test_stores_results_and_reports(self):
+        for number in (1, 2):
+            self._add_building(number)
+            self._add_results(number)
+
+        self._run()
+
+        self.assertEqual([1, 2], [view.parsed_results["building"] for view in self.views])
+        for view in self.views:
+            with view.analysisoutputfile_set.get().file.open("rb") as f:
+                self.assertEqual(self.REPORT, f.read())
+
+    @responses.activate
+    def test_waits_while_better_answers_202(self):
+        for number in (1, 2):
+            self._add_building(number)
+            self._add("GET", f"buildings/{number}/analytics/{10 + number}/", {"generation_result": "IN_PROGRESS"}, status=202)
+            self._add("GET", f"buildings/{number}/analytics/{10 + number}/", {}, status=202)
+            self._add_results(number)
+
+        self._run()
+
+        self.assertEqual([1, 2], [view.parsed_results["building"] for view in self.views])
+
+    def _check_other_building_is_stored(self, **failure):
+        self._add_building(1)
+        self._add("GET", "buildings/1/analytics/11/", **failure)
+        self._add_building(2)
+        self._add_results(2)
+
+        self._run()
+
+        self.assertEqual(Analysis.RUNNING, self.analysis.status)
+        self.assertEqual({}, self.views[0].parsed_results)
+        self.assertEqual(0, self.views[0].analysisoutputfile_set.count())
+        self.assertEqual(1, len(self._messages(self.views[0])))
+        self.assertEqual(2, self.views[1].parsed_results["building"])
+
+    @responses.activate
+    def test_throttled_building_does_not_affect_the_other(self):
+        self._check_other_building_is_stored(body={"detail": "Request was throttled."}, status=429)
+
+    @responses.activate
+    def test_lost_connection_does_not_affect_the_other_building(self):
+        self._check_other_building_is_stored(body=requests.ConnectionError("lost"))
+
+    @responses.activate
+    def test_read_timeout_does_not_affect_the_other_building(self):
+        self._check_other_building_is_stored(body=requests.ReadTimeout("slow"))
+
+    @responses.activate
+    def test_failed_generation_is_reported(self):
+        self._check_other_building_is_stored(body={"generation_result": "FAILED", "generation_message": "no model"})
+        self.assertIn("no model", self._messages(self.views[0])[0])
+
+    @responses.activate
+    def test_results_are_stored_when_the_report_is_unavailable(self):
+        for number in (1, 2):
+            self._add_building(number)
+        self._add_results(2)
+        self._add("GET", "buildings/1/analytics/11/", {"generation_result": "COMPLETE", "building": 1})
+        self._add("GET", "standalone_html/building_analytics/11/", "Server Error", status=500)
+
+        self._run()
+
+        self.assertEqual(1, self.views[0].parsed_results["building"])
+        self.assertEqual(0, self.views[0].analysisoutputfile_set.count())
+        self.assertEqual(1, len(self._messages(self.views[0])))
+
+    def _add_portfolio(self, building_analyses, warning=""):
+        self.analysis.configuration["portfolio_analysis"] = True
+        self.analysis.save()
+        self._add("POST", "portfolios/", {"id": 5}, status=201)
+        for number in (1, 2):
+            self._add("POST", "portfolios/5/buildings/", {"id": number}, status=201)
+        self._add("POST", "portfolios/5/analytics/", {"id": 6, "warning_message": warning}, status=201)
+        self._add("GET", "portfolios/5/analytics/6/generate/", {})
+        self._add("GET", "portfolios/5/analytics/6/", {"generation_result": "COMPLETE", "portfolio_building_analytics": building_analyses})
+        self._add("GET", "standalone_html/portfolio_analytics/6/", self.REPORT, content_type="text/html")
+
+    @responses.activate
+    def test_portfolio_keeps_the_results_it_can_get(self):
+        """Neither a building missing from the results nor an empty warning stops the analysis"""
+        self._add_portfolio([{"id": 22, "building_id": 2}])
+        self._add("GET", "portfolios/5/analytics/6/portfolio_building_analytics/22", {"building": 2})
+
+        self._run()
+
+        self.assertEqual(Analysis.RUNNING, self.analysis.status)
+        self.assertEqual([], self._messages())
+        self.assertEqual(["BETTER's portfolio analysis did not include this property"], self._messages(self.views[0]))
+        self.assertEqual(2, self.views[1].parsed_results["building"])
+
+    @responses.activate
+    def test_portfolio_keeps_other_results_when_one_cannot_be_fetched(self):
+        self._add_portfolio([{"id": 21, "building_id": 1}, {"id": 22, "building_id": 2}])
+        self._add("GET", "portfolios/5/analytics/6/portfolio_building_analytics/21", "Bad Gateway", status=502)
+        self._add("GET", "portfolios/5/analytics/6/portfolio_building_analytics/22", {"building": 2})
+
+        self._run()
+
+        self.assertEqual(Analysis.RUNNING, self.analysis.status)
+        self.assertEqual(1, len(self._messages(self.views[0])))
+        self.assertEqual(2, self.views[1].parsed_results["building"])
+
+    @responses.activate
+    def test_portfolio_fails_with_a_clear_message_when_no_building_is_created(self):
+        self.analysis.configuration["portfolio_analysis"] = True
+        self.analysis.save()
+        self._add("POST", "portfolios/", {"id": 5}, status=201)
+        self._add("POST", "portfolios/5/buildings/", {"detail": "no weather data"}, status=400)
+
+        self._run()
+
+        self.assertEqual(Analysis.FAILED, self.analysis.status)
+        self.assertIn("None of the properties could be created in BETTER", self._messages())
+
+    @responses.activate
+    def test_portfolio_reports_the_error_when_its_results_cannot_be_fetched(self):
+        self._add_portfolio([])
+        with patch.object(BETTERClient, "run_portfolio_analysis", return_value=[]):
+            responses.replace("GET", f"{self.API}/portfolios/5/analytics/6/", body="Bad Gateway", status=502)
+            self._run()
+
+        self.assertEqual(Analysis.FAILED, self.analysis.status)
+        self.assertTrue(AnalysisMessage.objects.filter(analysis=self.analysis, debug_message__contains="502").exists())
+
+    @responses.activate
+    def test_building_analysis_timeout_is_returned_as_an_error(self):
+        self._add_building(1)
+        with patch("seed.analysis_pipelines.better.client.polling.poll", side_effect=polling.TimeoutException(None)):
+            self.assertEqual((None, ["BETTER analysis timed out"]), BETTERClient("x").create_and_run_building_analysis(1, {}))
 
 
 class TestEuiPipeline(TestCase):

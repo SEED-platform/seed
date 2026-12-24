@@ -96,7 +96,6 @@ angular.module('SEED.controller.inventory_detail_analyses_modal', []).controller
             benchmark_data_type: null,
             min_model_r_squared: null,
             portfolio_analysis: false,
-            preprocess_meters: false,
             select_meters: 'select_cycle',
             cycle_id: current_cycle.id,
             enable_pvwatts: false,
