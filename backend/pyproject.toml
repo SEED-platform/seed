@@ -41,9 +41,9 @@ dependencies = [
     "sentry-sdk~=3.1.0",
     # Security / 2FA
     "cryptography~=51.0.1",
-    "django-axes==9.1.0",
+    "django-axes==9.1.1",
     "django-two-factor-auth[phonenumbers]==1.18.1",
-    "qrcode[pil]==8.3",
+    "qrcode[pil]==8.3.1",
     "pyotp==2.12.5",
     # Data formats / parsing / IO
     "markdown>=3.11.4",
@@ -56,7 +56,7 @@ dependencies = [
     # Tabular / Excel
     "pandas==3.1.2",
     "openpyxl==3.1.5",
-    "xlsxwriter==3.3.6",
+    "xlsxwriter==3.3.7",
     "xlrd==2.0.2", # .xls via pandas
     # Matching / address parsing
     "jellyfish==1.3.0",
@@ -72,8 +72,8 @@ dependencies = [
     "seed-salesforce==0.2.0",
     "simple-salesforce==1.12.12",
     # AWS / SES
-    "boto3~=1.45.2",
-    "django-ses==4.11.0",
+    "boto3~=1.45.6",
+    "django-ses==4.11.1",
     # Server
     "hypercorn==0.18.0",
     # Misc
