@@ -3,12 +3,12 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
-    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform == 'emscripten'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'emscripten'",
-    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version < '3.14' and sys_platform == 'win32'",
@@ -3249,14 +3249,14 @@ dev = [
     { name = "pytest-django", specifier = ">=4.12.0" },
     { name = "responses", specifier = "==0.26.3" },
     { name = "sphinx", specifier = "==9.1.1" },
-    { name = "sphinx-rtd-theme", specifier = "==3.1.0" },
-    { name = "sphinxcontrib-spelling", specifier = "==8.0.2" },
-    { name = "tox-uv-bare", specifier = "~=1.39.2" },
+    { name = "sphinx-rtd-theme", specifier = "==3.1.1" },
+    { name = "sphinxcontrib-spelling", specifier = "==8.1.0" },
+    { name = "tox-uv-bare", specifier = "~=1.40.1" },
     { name = "types-markdown", specifier = ">=3.10.2.20260408" },
-    { name = "types-python-dateutil", specifier = ">=2.9.0.20261122" },
+    { name = "types-python-dateutil", specifier = ">=2.9.0.20261218" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20260408" },
     { name = "types-requests", specifier = ">=2.33.0.20260906" },
-    { name = "vcrpy", specifier = ">=9.4.2" },
+    { name = "vcrpy", specifier = ">=10.0.0" },
 ]
 
 [[package]]
@@ -3437,16 +3437,16 @@ wheels = [
 
 [[package]]
 name = "sphinx-rtd-theme"
-version = "3.1.0"
+version = "3.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docutils" },
     { name = "sphinx" },
     { name = "sphinxcontrib-jquery" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/84/68/a1bfbf38c0f7bccc9b10bbf76b94606f64acb1552ae394f0b8285bfaea25/sphinx_rtd_theme-3.1.0.tar.gz", hash = "sha256:b44276f2c276e909239a4f6c955aa667aaafeb78597923b1c60babc76db78e4c", size = 7620915, upload-time = "2026-01-12T16:03:31.17Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/61/a26cca0071a03c114b2337fb84436a6b0369b71e4f3db06770fc9af94382/sphinx_rtd_theme-3.1.1.tar.gz", hash = "sha256:a075b2114163d74050edb00c8b693d8ef29090ec0c3766ae729283520c4eb777", size = 2783731, upload-time = "2026-12-17T17:52:43.62Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/87/c7/b5c8015d823bfda1a346adb2c634a2101d50bb75d421eb6dcb31acd25ebc/sphinx_rtd_theme-3.1.0-py2.py3-none-any.whl", hash = "sha256:1785824ae8e6632060490f67cf3a72d404a85d2d9fc26bce3619944de5682b89", size = 7655617, upload-time = "2026-01-12T16:03:28.101Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/28/a482e27d81a195f65ca9dcdaeb6ad3fd0ac2b181bd44951cc30bde6691ce/sphinx_rtd_theme-3.1.1-py2.py3-none-any.whl", hash = "sha256:32a12af425b82d688459d0bec5ce5822fff7e72550afa06c53d131edfa173cbf", size = 2822873, upload-time = "2026-12-17T17:52:42.292Z" },
 ]
 
 [[package]]
@@ -3517,16 +3517,16 @@ wheels = [
 
 [[package]]
 name = "sphinxcontrib-spelling"
-version = "8.0.2"
+version = "8.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyenchant" },
     { name = "requests" },
     { name = "sphinx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4b/cd/fa8039cedce6295644ff5f03367742d21e7922da426e8c666b7f5a213682/sphinxcontrib_spelling-8.0.2.tar.gz", hash = "sha256:afbc7b8e93721ab88f12bdd39d848b92017b3763b9ed6226b4b0e54b06664fea", size = 30955, upload-time = "2025-11-28T15:31:50.235Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/48/5e/b8f8d3424057d2086c8ff43e6103e93b16d6887dcb2c74cabeeae8a27971/sphinxcontrib_spelling-8.1.0.tar.gz", hash = "sha256:2d27c0d4c63de00b97e7df2299a0b9798fcde1ddf9df7705ae8f5ba3785a123d", size = 33180, upload-time = "2026-12-19T15:52:18.479Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6e/c5/bcd32aa919c9e1652cca5bed6478202656a320c407793b547f8c16c179e3/sphinxcontrib_spelling-8.0.2-py3-none-any.whl", hash = "sha256:db8b3b2945683d49e87a8a5133d2b8ed4206cb593038b986ca8686a485f9980d", size = 14587, upload-time = "2025-11-28T15:31:48.957Z" },
+    { url = "https://files.pythonhosted.org/packages/50/67/2f6e0db71ec3a9ec2ae37646356ae41273a9ca1d5f4f7b489cd4721b42b9/sphinxcontrib_spelling-8.1.0-py3-none-any.whl", hash = "sha256:202639ba6def5febe1af8f21c7749bc7868cb7f0f15ecf9f32c14a05ba463c1c", size = 15132, upload-time = "2026-12-19T15:52:17.408Z" },
 ]
 
 [[package]]
@@ -3595,15 +3595,15 @@ wheels = [
 
 [[package]]
 name = "tox-uv-bare"
-version = "1.39.3"
+version = "1.40.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
     { name = "tox" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d8/45/5f1f1daf91f20b2a070e0f8475cdc454e81088b4b02fc25ac7a85cf1e240/tox_uv_bare-1.39.3.tar.gz", hash = "sha256:4c9558ce65e818f7c0c4245ef57c18ec8877d746d012f6fd1972c93fd9954d14", size = 48398, upload-time = "2026-12-15T00:26:59.844Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/70/93/0ca34dd98d0cbb72e70574dc78b52129321096e98af8bdd0c33096eb58b6/tox_uv_bare-1.40.1.tar.gz", hash = "sha256:48310bb3f9cf33570a4c88b8c492c006ffd9740a428ab916677e2c7c92d16e6e", size = 49945, upload-time = "2026-12-18T23:37:21.999Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9c/97/84006948a483035ef3d365171c31a966ef388bbf19ef9542170af5078c8f/tox_uv_bare-1.39.3-py3-none-any.whl", hash = "sha256:9dc8a6a23f3c6f1fbb3238a90c4205f103ac491e671122a6bd56c6b10b5db7cd", size = 87109, upload-time = "2026-12-15T00:26:58.793Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/d1/f0ab2e9095b7758980c32b1c7be3bd0f2560d6cfb5a025c4382aaf5450ed/tox_uv_bare-1.40.1-py3-none-any.whl", hash = "sha256:15cab89ed6f42260a338979bb9d4f939d8e1caf08c211bc63e86b7d3f1051975", size = 87460, upload-time = "2026-12-18T23:37:20.734Z" },
 ]
 
 [[package]]
@@ -3645,11 +3645,11 @@ wheels = [
 
 [[package]]
 name = "types-python-dateutil"
-version = "2.9.0.20261217"
+version = "2.9.0.20261218"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/b6/32/0d264701bf2809e69987dd5af1f40dd3edf327cec134e00fd3ca3be18db9/types_python_dateutil-2.9.0.20261217.tar.gz", hash = "sha256:43618d75843c6ef0fc49ff4456bcedec448f1ff8057bbf014faa5a39f965e5dd", size = 18152, upload-time = "2026-12-17T07:52:43.342Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d6/a8/198cc98b1de96bad5e157ae8fb7a0f39961683a84a742c51cabba37495c3/types_python_dateutil-2.9.0.20261218.tar.gz", hash = "sha256:3fb5733ef1a632cbd01c478d7e73c545acc5e4734a877525c7c7f6178e28c6e9", size = 18164, upload-time = "2026-12-18T07:27:16.965Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3c/75/4184d025ab6be38c5b3f691ea812ba0e507c2f5461210895ab5e0a2e997a/types_python_dateutil-2.9.0.20261217-py3-none-any.whl", hash = "sha256:248f55f1e513cef8290e89899335a951ec08a135c634843b84807bb64c486c95", size = 18567, upload-time = "2026-12-17T07:52:42.625Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/8f/7b1807b78255ec433788bb13eb48fe6b8faa5174162f9d9091eb3ff02f71/types_python_dateutil-2.9.0.20261218-py3-none-any.whl", hash = "sha256:0f2e3c95d47b7dec3071c0426ab80db2a4f9ddda1e4ce84169a01782bff497ec", size = 18566, upload-time = "2026-12-18T07:27:16.221Z" },
 ]
 
 [[package]]
@@ -3748,15 +3748,15 @@ wheels = [
 
 [[package]]
 name = "vcrpy"
-version = "9.4.2"
+version = "10.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyyaml" },
     { name = "wrapt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1a/41/8dc8359ffee99a6e762bf4d55081944c354bfadff62c72b05d59c69c3e04/vcrpy-9.4.2.tar.gz", hash = "sha256:2ffc051adf50d9a83326c8d365c29929cd6788cef647326b55502b59276d443a", size = 123096, upload-time = "2026-11-02T20:24:46.692Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4c/79/5a43858af03e70201b2f5ce0598ef566ba94c1c3c1fa421104089ca1839c/vcrpy-10.0.0.tar.gz", hash = "sha256:6a83f2fd75f12fb87758d19cea1e8af91cc59b18b84052f6ae1858db97d06b77", size = 141971, upload-time = "2026-12-20T17:32:40.926Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/96/f52f4a4c664fc3f9680fc6590bbdaf032833a3e1cefaed33d2b3c8b8be0a/vcrpy-9.4.2-py3-none-any.whl", hash = "sha256:ae6644e018e0663d4afd7cb232e029b4557ffccac2473b9ad4717f135b010b75", size = 57930, upload-time = "2026-11-02T20:24:45.152Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/6a/bf99cf3e28c6195ecf711f99542d4cc60a070ad21bffca23f50c3da95c46/vcrpy-10.0.0-py3-none-any.whl", hash = "sha256:95a7e2fb062f53e6159b2fbacc3e55968489d69f75a41917a8f4fc2befd5cca2", size = 62777, upload-time = "2026-12-20T17:32:39.572Z" },
 ]
 
 [[package]]
