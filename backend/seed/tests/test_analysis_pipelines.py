@@ -1327,9 +1327,9 @@ class TestEeejPipeline(TestCase):
         self.assertEqual(results[property_view.id]["latitude"], latitude)
         self.assertEqual(results[property_view.id]["longitude"], longitude)
 
+    @responses.activate
     def test_get_eeej_indicators(self):
         # create one disadvantaged and one not
-        # make sure addresses are real so we can get a real census tract fetched from the service
         self.test_property_dac = FakePropertyFactory(organization=self.org).get_property()
         self.property_state_dac = FakePropertyStateFactory(organization=self.org).get_property_state(
             address_line_1="6715 W Colfax Ave", city="Lakewood", state="CO", postal_code="80214"
@@ -1346,14 +1346,27 @@ class TestEeejPipeline(TestCase):
             prprty=self.test_property_not_dac, cycle=self.cycle, state=self.property_state_not_dac
         )
 
+        for address, tract in (
+            ("6715 W Colfax Ave, Lakewood, CO, 80214", "08059011402"),
+            ("605 Whittier Drive, Beverly Hills, CA, 90210", "06037700700"),
+        ):
+            responses.get(
+                "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress",
+                json={
+                    "result": {
+                        "addressMatches": [
+                            {"coordinates": {"x": -105.07, "y": 39.74}, "geographies": {"Census Tracts": [{"GEOID": tract}]}}
+                        ]
+                    }
+                },
+                match=[matchers.query_param_matcher({"address": address}, strict_match=False)],
+            )
+
         apv_ids = [self.property_view_dac.id, self.property_view_not_dac.id]
         apvs = [self.property_view_dac, self.property_view_not_dac]
         loc_data_by_property_view, _errors_by_property_view_id = _get_data_for_census_tract_fetch(apv_ids, self.org, True)
-        # the Census geocoder is a third-party service that occasionally times out, so retry any property without results
-        results = {}
-        for _ in range(3):
-            missing_apvs = [apv for apv in apvs if apv.id not in results]
-            results |= _get_eeej_indicators(missing_apvs, loc_data_by_property_view)[0]
+        results, errors_by_apv_id = _get_eeej_indicators(apvs, loc_data_by_property_view)
+        self.assertEqual(errors_by_apv_id, {})
         self.assertEqual(len(results), 2)
         # DAC
         self.assertEqual(results[self.property_view_dac.id]["census_tract"], "08059011402")
