@@ -11,6 +11,7 @@ from django.test import TestCase
 
 from seed.landing.models import SEEDUser as User
 from seed.lib.superperms.orgs.models import Organization
+from seed.management.commands.create_and_load_sample_data import update_property_views, update_taxlot_views
 from seed.models import Cycle, PropertyAuditLog, PropertyView, TaxLotAuditLog, TaxLotView
 from seed.models.auditlog import AUDIT_IMPORT, AUDIT_USER_EDIT
 
@@ -111,3 +112,30 @@ class TestCreateAndLoadSampleData(TestCase):
                         content_type="application/json",
                     )
                     self.assertEqual(response.status_code, 200, response.content)
+
+    def test_audit_history_continues_from_an_edited_record(self):
+        org = self._run("2022", audit_depth=0)
+        user = User.objects.create_superuser(username="sample@example.com", email="sample@example.com")
+        org.add_member(user, org.root.id)
+        self.client.force_login(user)
+
+        for view_model, log_model, update_views, endpoint in (
+            (PropertyView, PropertyAuditLog, update_property_views, "properties"),
+            (TaxLotView, TaxLotAuditLog, update_taxlot_views, "taxlots"),
+        ):
+            with self.subTest(endpoint):
+                view = view_model.objects.filter(cycle__organization=org).latest("pk")
+                response = self.client.put(
+                    f"/api/v3/{endpoint}/{view.pk}/?organization_id={org.pk}",
+                    data=json.dumps({"state": {"address_line_1": "1 Edited St"}}),
+                    content_type="application/json",
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+
+                # what the command does when it is run again and finds this record
+                view.refresh_from_db()
+                edit_log = log_model.objects.get(state=view.state)
+                update_views([view], 1)
+                self.assertEqual(log_model.objects.get(state=view.state).parent1, edit_log)
+                history, _ = view.state.history()
+                self.assertEqual(len(history), 1)

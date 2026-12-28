@@ -441,7 +441,8 @@ def _add_audit_record(view, audit_log_model, org_id):
     """
     new_state = view.state
     old_state_id = new_state.pk
-    parent = audit_log_model.objects.filter(view=view, state_id=old_state_id).order_by("-created", "-pk").first()
+    # look up by state only, since the edit endpoints create audit logs without a view
+    parent = audit_log_model.objects.filter(state_id=old_state_id).order_by("-created", "-pk").first()
     new_state.pk = None  # set pk to None to get a new copy on save
     new_state.save()
     audit_log_model.objects.create(
