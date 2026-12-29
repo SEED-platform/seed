@@ -20,8 +20,9 @@ import type { Observable, Subscription } from 'rxjs'
 import type { AgentEvent, AgentMessage, AgentRole, AgentTurn } from '@seed/api'
 import { agentFileBase, applyAgentEvent, newAgentTurn } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
-import { AgentChartComponent, AgentDistributionComponent, AgentPlotExportService } from '../agent-chart'
+import { AgentChartComponent, AgentDistributionComponent, AgentMeterChartComponent, AgentPlotExportService } from '../agent-chart'
 import { AgentMessageComponent } from '../agent-message'
+import { AgentChatPrintService } from './agent-chat-print.service'
 
 export type AgentChatMessage = AgentTurn & {
   id: number;
@@ -71,6 +72,7 @@ const STICK_TO_BOTTOM_PX = 48
   imports: [
     AgentChartComponent,
     AgentDistributionComponent,
+    AgentMeterChartComponent,
     AgentMessageComponent,
     MaterialImports,
     NgTemplateOutlet,
@@ -80,6 +82,7 @@ const STICK_TO_BOTTOM_PX = 48
 })
 export class AgentChatComponent implements OnInit, OnDestroy {
   private _exportService = inject(AgentPlotExportService)
+  private _printService = inject(AgentChatPrintService)
   private _injector = inject(Injector)
   private _nextId = 1
   // Which request's events are shown, so those of one that was stopped or reset never are, even if its stream goes on
@@ -104,6 +107,7 @@ export class AgentChatComponent implements OnInit, OnDestroy {
   messages = signal<AgentChatMessage[]>([])
   streaming = signal(false)
   downloadingPlots = signal(false)
+  printing = signal(false)
 
   private readonly _draft = toSignal(this.question.valueChanges, { initialValue: this.question.value })
   private readonly _scroller = viewChild<ElementRef<HTMLElement>>('scroller')
@@ -203,6 +207,15 @@ export class AgentChatComponent implements OnInit, OnDestroy {
       zipBase: agentFileBase([this.subject(), this.questionOf(index), 'plots']),
     })
     this.downloadingPlots.set(false)
+  }
+
+  // The whole conversation, with its plots, for the browser to print or save as a PDF
+  async print() {
+    if (!this.messages().length || this.streaming() || this.printing()) return
+
+    this.printing.set(true)
+    await this._printService.print({ messages: this.messages(), subject: this.subject() })
+    this.printing.set(false)
   }
 
   onScroll() {

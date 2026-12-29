@@ -115,6 +115,15 @@
             >
               [{{ inline.n }}]
             </button>
+          } @else if (sources().length) {
+            <!-- A number that is none of the sources: the model made it up, so what it cites is not backed by anything -->
+            <span
+              class="cursor-help font-medium text-red-600 underline decoration-dashed dark:text-red-400"
+              [matTooltip]="t('Not a source: the agent was given no source {{n}}', { n: inline.n })"
+              tabindex="0"
+            >
+              [{{ inline.n }}]<span class="sr-only"> ({{ t('Not a source: the agent was given no source {{n}}', { n: inline.n }) }})</span>
+            </span>
           } @else {
             <span>[{{ inline.n }}]</span>
           }

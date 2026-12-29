@@ -82,7 +82,8 @@ describe('AgentComponent documents', () => {
     agentService = mockAgentService({ enabled: true, features: { ...features, property_questions: true, efficiency_advice: false } })
     component = create()
     expect(component.canAsk()).toBe(true)
-    expect(component.chatActions()).toEqual([])
+    // The meter data is asked about with a question, so it goes with them
+    expect(component.chatActions().map((action) => action.label)).toEqual(['Plot the meter data', 'Create a change-point model'])
   }))
 
   it('lists them again until none are pending', fakeAsync(() => {
@@ -219,6 +220,20 @@ describe('AgentComponent conversation', () => {
 
     chips[1].click()
     expect(agentService.adviseProperty.mock.lastCall[0]).toEqual({ orgId: 1, viewId: 7, detail: true })
+  }))
+
+  it('offers the meter plot and change-point model, asked in English whatever the language of the page', fakeAsync(() => {
+    open()
+
+    const chips = [...element().querySelectorAll<HTMLButtonElement>('[aria-labelledby="agent-chat-examples-label"] button')]
+    expect(chips.slice(2, 4).map((chip) => chip.textContent.trim())).toEqual(['Plot the meter data', 'Create a change-point model'])
+
+    chips[3].click()
+    expect(agentService.askProperty.mock.lastCall[0]).toMatchObject({
+      orgId: 1,
+      viewId: 7,
+      question: 'Create a change-point model of the meter data',
+    })
   }))
 
   it("names the files saved from answers after the property's name", fakeAsync(() => {

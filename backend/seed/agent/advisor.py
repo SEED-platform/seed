@@ -9,13 +9,23 @@ numbered sources only.
 
 import time
 from collections.abc import Generator, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 
+from seed.agent import property_suggestions
+from seed.agent.evidence import building_evidence
 from seed.agent.llm import AgentLLM, AgentLLMError, LanguageModel
 from seed.agent.measures import Measure, candidate_measures
 from seed.agent.metering import UsageMeter
-from seed.agent.property_agent import gather_sources, property_record_text, source_events, sources_block
+from seed.agent.property_agent import (
+    citation_warning,
+    gather_sources,
+    property_insight,
+    property_record_text,
+    source_events,
+    source_range,
+    sources_block,
+)
 from seed.agent.redact import redact
 from seed.agent.retrieval import Passage
 from seed.models import Element, PropertyView
@@ -80,6 +90,12 @@ measures and how savings are estimated, not this building. The others are excerp
 or from its BuildingSync or HPXML files, as lines of "Parent > Element: value". A document named "Feasibility Report: ..." \
 studied measures for this building: prefer its findings (costs, savings, paybacks) over general estimates, cite them, and say \
 where you differ from it.
+A source named "Meter readings in SEED" is this building's own metered energy use. Use it to judge what drives its consumption and \
+tie your picks to it: a winter peak in a heating fuel points to heating and the envelope, a summer peak in electricity to cooling, \
+and high use in the mildest months to baseload (lighting, plug loads, schedules, ventilation). Quote its figures and cite it.
+A source named "BETTER analysis: ..." is an LBNL BETTER change-point analysis of this building's own meter data. Its recommended \
+measures and potential savings are specific to this building: rank the candidate measures that match them higher, give its savings \
+figures with the citation, and say when its model of a fuel was not valid.
 Recommend and rank the most promising measures for THIS building. Begin with a one-line summary, then give the top 3 to 5 \
 measures. For EACH measure:
 - Name it exactly as listed in the candidate measures, with its category and Uniformat code.
@@ -144,11 +160,17 @@ recorded as completed or in progress.
 
 
 SUMMARY_REQUEST = (
-    "\n\nRecommend and rank the measures for this building. Put the source number after every fact you take from a source, like [2]."
+    "\n\nRecommend and rank the measures for this building. Put the source number after every fact you take from a source, like [1]."
 )
 DETAIL_REQUEST = (
     "\n\nRecommend and rank the measures for this building as the technical instructions describe: every facet for each measure, with "
-    "the source number after each fact, like [2]; then the calculation attempt; and finish with the **Action plan**."
+    "the source number after each fact, like [1]; then the calculation attempt; and finish with the **Action plan**."
+)
+# Told to the model when the reference library gave nothing, since the instructions speak of reference manuals it would otherwise invent
+NO_REFERENCE_SOURCES = (
+    "No reference manual (TRM) or measure guidance was found for these measures: there are no reference sources. Do not mention, quote "
+    "or cite a TRM or any reference manual, and do not give a savings figure, factor, formula, measure life or cost that the sources "
+    'above do not state: write "Not in the retrieved sources" for it.'
 )
 
 
@@ -284,7 +306,10 @@ def build_messages(
         f"\n\nCandidate measures (ESTCP TKBL, BuildingSync EEMs):\n{measures_block(profile, measures)}"
         f"\n\nMissing building data: {', '.join(profile.missing) or 'none'}"
     )
-    user = data + (DETAIL_REQUEST if detail else SUMMARY_REQUEST)
+    sources = f"\n\n{source_range(len(passages) + 1)}: cite no other number."
+    if not any(passage.kind == "reference" for passage in passages):
+        sources += " " + NO_REFERENCE_SOURCES
+    user = data + sources + (DETAIL_REQUEST if detail else SUMMARY_REQUEST)
     template = ADVISOR_DETAIL_SYSTEM if detail else ADVISOR_SYSTEM
     system = template.format(today=datetime.now().astimezone().strftime("%A %Y-%m-%d"))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -348,18 +373,51 @@ def advisor_event(property_view: PropertyView, profile: Profile, measures: list[
     }
 
 
+# The question each request stands for, as the property detail page labels it
+SUMMARY_LABEL = "Recommend energy efficiency measures"
+DETAIL_LABEL = "Recommend energy efficiency measures (detailed engineering)"
+
+
 class Advisor:
     def __init__(self, llm: LanguageModel | None = None, meter: UsageMeter | None = None):
         self.llm = llm
         self.meter = meter
 
-    def advise(self, property_view: PropertyView, *, detail: bool = False) -> Generator[dict]:
-        """Yield status, advisor, sources, token, and done events (or an error event) for the property view"""
+    def advise(self, property_view: PropertyView, *, detail: bool = False, suggest: bool = False) -> Generator[dict]:
+        """
+        Yield status, advisor, sources, token, and done events (or an error event) for the property view. With `suggest`, a
+        suggestions event of questions to ask next follows the done event, which costs another model call.
+        """
         started = time.monotonic()
+        report: list[str] = []
+        done = False
         try:
-            yield from self._advise(property_view, detail, started)
+            for event in self._advise(property_view, detail, started):
+                if event["type"] == "token":
+                    report.append(event["text"])
+                done = event["type"] == "done"
+                yield event
         except AgentLLMError as exc:
             yield {"type": "error", "message": str(exc)}
+            return
+        if suggest and done:
+            yield from self._suggest(property_view, "".join(report), detail=detail)
+
+    def _suggest(self, property_view: PropertyView, report: str, *, detail: bool) -> Iterator[dict]:
+        """A suggestions event of questions to ask next, about the measures recommended or the building, if the model has any"""
+        try:
+            llm = self.llm or AgentLLM(meter=self.meter)
+        except AgentLLMError:
+            return
+        questions = property_suggestions.follow_ups(
+            llm,
+            question=DETAIL_LABEL if detail else SUMMARY_LABEL,
+            answer=report,
+            asked=[],
+            insight=replace(property_insight(property_view), measures=True),
+        )
+        if questions:
+            yield {"type": "suggestions", "questions": questions}
 
     def _advise(self, property_view: PropertyView, detail: bool, started: float) -> Iterator[dict]:
         llm = self.llm or AgentLLM(meter=self.meter)
@@ -377,6 +435,10 @@ class Advisor:
         question, queries = search_text(profile, measures)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}
         passages, notes = gather_sources(property_view, llm, question, queries)
+        evidence = building_evidence(property_view)
+        if evidence:
+            yield {"type": "status", "text": "Using " + " and ".join(passage.title for passage in evidence)}
+        passages = [*evidence, *passages]
         if not any(passage.kind == "reference" for passage in passages):
             notes.append(NO_LIBRARY_NOTE)
         for note in notes:
@@ -387,10 +449,16 @@ class Advisor:
         yield {"type": "status", "text": f"Reading {len(passages) + 1} sources with {llm.chat_model()}…"}
         messages = build_messages(profile, measures, record, passages, detail=detail, assumed_note=NO_ELEMENTS_NOTE)
         stream = llm.stream(messages, temperature=0.1, max_tokens=DETAIL_TOKENS if detail else SUMMARY_TOKENS)
+        answer: list[str] = []
         try:
-            yield from ({"type": "token", "text": piece} for piece in stream)
+            for piece in stream:
+                answer.append(piece)
+                yield {"type": "token", "text": piece}
         finally:
             stream.close()
+        warning = citation_warning("".join(answer), len(passages) + 1)
+        if warning:
+            yield {"type": "token", "text": warning}
         for section in (catalog_section(profile, measures), missing_section(profile)):
             if section:
                 yield {"type": "token", "text": "\n\n" + section}

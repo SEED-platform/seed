@@ -73,6 +73,9 @@
         @for (distribution of message.distributions; track $index) {
           <seed-agent-distribution [distribution]="distribution" [subject]="subject()"></seed-agent-distribution>
         }
+        @for (meterChart of message.meterCharts; track $index) {
+          <seed-agent-meter-chart [chart]="meterChart" [subject]="subject()"></seed-agent-meter-chart>
+        }
         @if (message.role === 'assistant') {
           @if (message.error) {
             <div
@@ -142,6 +145,17 @@
           {{ t('Send') }}
         </button>
       }
+      <button
+        [attr.aria-busy]="printing()"
+        [attr.aria-label]="t('Save conversation as PDF')"
+        [disabled]="!messages().length || streaming() || printing()"
+        [matTooltip]="t('Save conversation as PDF')"
+        (click)="print()"
+        mat-icon-button
+        type="button"
+      >
+        <mat-icon svgIcon="fa-solid:file-pdf"></mat-icon>
+      </button>
       <button
         [attr.aria-label]="t('Clear conversation')"
         [disabled]="!messages().length"

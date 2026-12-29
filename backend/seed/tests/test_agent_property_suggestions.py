@@ -6,6 +6,7 @@ Follow-up questions offered after an answer about one property
 """
 
 import json
+from dataclasses import replace
 from datetime import date
 from unittest import mock
 
@@ -81,6 +82,17 @@ class ParseQuestionsTests(SimpleTestCase):
         self.assertNotIn("chart", PropertyInsight((), (("Site EUI", True),), 1, False).kinds)
         self.assertNotIn("chart", PropertyInsight((), (("Property Type", False),), 2, False).kinds)
         self.assertIn("chart", PropertyInsight((), (("Site EUI", True),), 2, False).kinds)
+
+    def test_a_question_about_measures_is_offered_only_after_measures_were_recommended(self):
+        reply = "measures | What would an LED retrofit save in this building?\nrecord | What is the property type?"
+        self.assertEqual(property_suggestions.parse_questions(reply, [], RECORD_ONLY), ["What is the property type?"])
+        self.assertNotIn("- measures:", property_suggestions.system_prompt(RECORD_ONLY))
+        after_advice = replace(RECORD_ONLY, measures=True)
+        self.assertIn("- measures:", property_suggestions.system_prompt(after_advice))
+        self.assertEqual(
+            property_suggestions.parse_questions(reply, [], after_advice),
+            ["What would an LED retrofit save in this building?", "What is the property type?"],
+        )
 
     def test_a_model_that_fails_suggests_nothing(self):
         llm = FakeLLM()

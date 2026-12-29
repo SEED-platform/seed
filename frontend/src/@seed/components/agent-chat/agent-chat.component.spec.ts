@@ -12,6 +12,7 @@ import { newAgentTurn } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentChartComponent, AgentPlotExportService, CHART_LIBRARY } from '../agent-chart'
+import { AgentChatPrintService } from './agent-chat-print.service'
 import type { AgentChatMessage, AgentChatRequest, AgentChatStore } from './agent-chat.component'
 import { AGENT_HISTORY_LIMIT, AgentChatComponent } from './agent-chat.component'
 
@@ -23,6 +24,7 @@ describe('AgentChatComponent', () => {
   let requests: AgentChatRequest[]
   // What saving a plot asks of the export, which needs a canvas that jsdom has not
   let plotExport: { downloadAll: Mock<AgentPlotExportService['downloadAll']> }
+  let printing: { print: Mock<AgentChatPrintService['print']> }
 
   const element = () => fixture.nativeElement as HTMLElement
   const text = () => element().textContent.replace(/\s+/g, ' ')
@@ -46,11 +48,13 @@ describe('AgentChatComponent', () => {
     answers = []
     requests = []
     plotExport = { downloadAll: vi.fn<AgentPlotExportService['downloadAll']>().mockResolvedValue(undefined) }
+    printing = { print: vi.fn<AgentChatPrintService['print']>().mockResolvedValue(undefined) }
     await TestBed.configureTestingModule({
       imports: [AgentChatComponent, MatIconTestingModule, getTranslocoTestingModule()],
       providers: [
         { provide: ConfigService, useValue: { scheme$: of('light') } },
         { provide: AgentPlotExportService, useValue: plotExport },
+        { provide: AgentChatPrintService, useValue: printing },
         // jsdom has no canvas for a chart in an answer to draw on
         { provide: CHART_LIBRARY, useValue: () => new Promise<typeof Chart>(() => undefined) },
       ],
@@ -119,6 +123,35 @@ describe('AgentChatComponent', () => {
     const answer = element().querySelector('seed-agent-message:last-of-type')
     expect(answer.compareDocumentPosition(charts[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(element().querySelectorAll('seed-agent-chart')).toHaveLength(2)
+  })
+
+  describe('saving the conversation', () => {
+    const pdfButton = () => element().querySelector<HTMLButtonElement>('button[aria-label="Save conversation as PDF"]')
+
+    it('prints the whole conversation once there is one and no answer is coming', async () => {
+      fixture.componentRef.setInput('subject', 'Main Street Tower')
+      expect(pdfButton().disabled).toBe(true)
+
+      type('Create a change-point model')
+      component.send()
+      emit({ type: 'token', text: 'A heating model.' })
+      expect(pdfButton().disabled).toBe(true)
+      emit({ type: 'done' })
+      answers.at(-1).complete()
+      fixture.detectChanges()
+
+      pdfButton().click()
+
+      await vi.waitFor(() => {
+        expect(printing.print).toHaveBeenCalledOnce()
+      })
+      const [{ messages, subject }] = printing.print.mock.lastCall
+      expect(messages.map(({ role, text }) => [role, text])).toEqual([
+        ['user', 'Create a change-point model'],
+        ['assistant', 'A heating model.'],
+      ])
+      expect(subject).toBe('Main Street Tower')
+    })
   })
 
   describe('saving plots', () => {

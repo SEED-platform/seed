@@ -331,9 +331,11 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
         request=AutoSchemaHelper.json_body(
-            {"detail": "boolean"},
+            {"detail": "boolean", "suggest": "boolean"},
             description="Properties:\n- detail: true for the technical version, which details everything the reference "
-            "manuals give for each measure and ends with an action plan (default false)",
+            "manuals give for each measure and ends with an action plan (default false)\n"
+            "- suggest: Send a `suggestions` event of questions to ask next after the `done` event (one more model call); "
+            "on unless false",
         ),
         responses={200: STREAM_RESPONSE},
     )
@@ -350,7 +352,8 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         detail = body_of(request).get("detail") is True
         logger.info("SEED Agent advisor: user=%s property_view=%s detail=%s", request.user.pk, property_view.pk, detail)
         meter = self._meter(request, AgentUsage.ADVICE)
-        return self._stream(request, meter, Advisor(meter=meter).advise(property_view, detail=detail))
+        suggest = body_of(request).get("suggest") is not False
+        return self._stream(request, meter, Advisor(meter=meter).advise(property_view, detail=detail, suggest=suggest))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],

@@ -64,8 +64,9 @@ export type AgentMessage = {
 export type AgentSource = {
   // Matches the [n] citation markers in the answer
   n: number;
-  // A document, a BuildingSync or HPXML file, or the property record, or general guidance from the reference library
-  kind: 'document' | 'building_file' | 'property' | 'reference';
+  // A document, a BuildingSync or HPXML file, or the property record, or general guidance from the reference library; or what
+  // SEED holds about the property's energy use: its meter readings, and its latest BETTER analysis
+  kind: 'document' | 'building_file' | 'property' | 'reference' | 'meters' | 'analysis';
   title: string;
   document_id: number | null;
   page: number | null;
@@ -290,6 +291,53 @@ export type AgentDistribution = {
 }
 export type AgentDistributionEvent = { type: 'distribution' } & AgentDistribution
 
+// A month of a property's metered energy: kBtu of each fuel, and the month's mean outdoor temperature when it is known
+export type AgentMeterMonth = {
+  // YYYY-MM, and as it is shown, e.g., Jan 2023
+  month: string;
+  label: string;
+  // The readings cover only part of the month, which the models leave out
+  partial: boolean;
+  temperature: number | null;
+  values: Record<string, number>;
+}
+
+// A change-point model of one fuel's average daily use (kBtu/day) against the outdoor temperature, as the CalTRACK
+// billing model of OpenDSM fits it
+export type AgentChangePointModel = {
+  fuel: string;
+  // The calendar year it was fitted to, when there is one model for each year
+  year?: number;
+  // 1P: constant use; 3PH and 3PC: heating or cooling below or above a change point; 5P: both
+  kind: '1P' | '3PH' | '3PC' | '5P';
+  // The base load: use that does not depend on the weather
+  intercept: number;
+  heating_slope: number | null;
+  heating_change_point: number | null;
+  cooling_slope: number | null;
+  cooling_change_point: number | null;
+  r2: number;
+  cv_rmse: number;
+  months: number;
+  // The CalTRACK data sufficiency rules its months do not meet (it is fitted anyway, as a description)
+  issues?: string[];
+  // The months it was fitted to, and the fitted line through its change points
+  points: { month: string; temperature: number; value: number }[];
+  line: { temperature: number; value: number }[];
+}
+
+// A property's metered energy by month and fuel, with the change-point models of the fuels that have enough months
+export type AgentMeterChart = {
+  unit: string;
+  temperature_unit: string;
+  // Where the temperatures are from, or null when there are none
+  weather: string | null;
+  fuels: string[];
+  months: AgentMeterMonth[];
+  models: AgentChangePointModel[];
+}
+export type AgentMeterChartEvent = { type: 'meter_chart' } & AgentMeterChart
+
 // Questions to ask next, which the agent offers after an answer
 export type AgentSuggestionsEvent = { type: 'suggestions'; questions: string[] }
 
@@ -334,6 +382,7 @@ export type AgentEvent =
   | AgentReportEvent
   | AgentChartEvent
   | AgentDistributionEvent
+  | AgentMeterChartEvent
   | AgentSuggestionsEvent
   | AgentAdvisorEvent
   | AgentDoneEvent
@@ -406,6 +455,8 @@ export type AgentTurn = {
   charts: AgentChart[];
   // Where site EUI sits among similar buildings
   distributions: AgentDistribution[];
+  // A property's metered energy by month, with change-point models
+  meterCharts: AgentMeterChart[];
   // Questions to ask next
   suggestions: string[];
   error: string | null;

@@ -20,7 +20,7 @@ from seed.agent.suggestions import MAX_QUESTION_CHARS, MAX_SUGGESTIONS, MIN_QUES
 MAX_FIELDS_LISTED = 30
 MAX_DOCUMENTS_LISTED = 10
 MAX_ANSWER_CHARS = 1500
-KINDS = ("documents", "record", "chart", "benchmark")
+KINDS = ("documents", "record", "chart", "benchmark", "measures")
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,7 @@ class PropertyInsight:
     fields: tuple[tuple[str, bool], ...]  # (label, whether it is a number) of the filled fields
     cycles: int  # cycles the property is in
     benchmark: bool  # whether it has a site EUI and a property type to place among similar buildings
+    measures: bool = False  # whether the answer recommended efficiency measures, which a question can ask more about
 
     @property
     def kinds(self) -> list[str]:
@@ -41,6 +42,8 @@ class PropertyInsight:
             kinds.append("chart")
         if self.benchmark:
             kinds.append("benchmark")
+        if self.measures:
+            kinds.append("measures")
         return kinds
 
 
@@ -59,6 +62,10 @@ KIND_LINES = {
     "benchmark": (
         'benchmark: where the building sits among similar buildings, which says "similar buildings" or "benchmark", e.g. '
         '"How does this building compare with similar buildings?"'
+    ),
+    "measures": (
+        "measures: one of the measures the answer recommended: what it involves, what it would save in this building, or what "
+        'the reference manuals say about it, e.g. "What would an LED lighting retrofit save in this building?"'
     ),
 }
 

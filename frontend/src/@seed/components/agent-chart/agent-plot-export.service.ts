@@ -12,12 +12,18 @@ import { CHART_LIBRARY } from './chart-library'
 export type AgentPlotFile = {
   filename: string;
   blob: Blob;
+  // What the image shows, e.g., for its alt text
+  title?: string;
 }
 
 export type AgentPlots = {
   charts: AgentChart[];
   distributions: AgentDistribution[];
 }
+
+// What an image is drawn from. Some of the agent's charts are bars or points, not lines, but Chart.js draws each by the type in
+// its configuration; its types cannot take a union of chart types
+export type ImageConfiguration = ChartConfiguration<'line', unknown[]>
 
 // The size of an image in CSS pixels, drawn at twice that, for a file that reads well in a report or a slide
 const IMAGE = { width: 1000, height: 560, scale: 2 }
@@ -60,7 +66,7 @@ export class AgentPlotExportService {
   async chartFile({ chart, subject }: { chart: AgentChart; subject: string }): Promise<AgentPlotFile> {
     const title = this._transloco.translate('{{field}} by cycle', { field: chart.field })
     const blob = await this._image({ config: chartConfiguration({ chart, scheme: 'light' }), title, subtitle: subject })
-    return { filename: `${chartFileBase({ chart, subject })}.png`, blob }
+    return { filename: `${chartFileBase({ chart, subject })}.png`, blob, title }
   }
 
   async distributionFile({ distribution, subject }: { distribution: AgentDistribution; subject: string }): Promise<AgentPlotFile> {
@@ -71,7 +77,14 @@ export class AgentPlotExportService {
       ? translate('{{source}}, {{year}}: {{sample}} buildings', { source: benchmark.source, year: benchmark.year, sample: benchmark.sample })
       : translate('{{source}}: {{sample}} buildings', { source: benchmark.source, sample: benchmark.sample })
     const config = distributionConfiguration({ distribution, scheme: 'light', labels: distributionLabels(translate) })
-    return { filename: `${distributionFileBase({ distribution, subject })}.png`, blob: await this._image({ config, title, subtitle }) }
+    return { filename: `${distributionFileBase({ distribution, subject })}.png`, blob: await this._image({ config, title, subtitle }), title }
+  }
+
+  /**
+   * An image of any of the agent's charts, with a title and a subtitle
+   */
+  async imageFile({ config, title, subtitle, filename }: { config: ImageConfiguration; title: string; subtitle: string; filename: string }): Promise<AgentPlotFile> {
+    return { filename, blob: await this._image({ config, title, subtitle }), title }
   }
 
   async downloadChart({ chart, subject }: { chart: AgentChart; subject: string }) {
@@ -110,7 +123,7 @@ export class AgentPlotExportService {
     title,
     subtitle,
   }: {
-    config: ChartConfiguration<'line', unknown[]>;
+    config: ImageConfiguration;
     title: string;
     subtitle: string;
   }): Promise<Blob> {

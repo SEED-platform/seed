@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http'
 import { neutralizeCsvFormula } from '@seed/utils'
 import type { AgentBreakdownTable, AgentConfig, AgentEvent, AgentFeature, AgentStatus, AgentTurn } from './agent.types'
 
-const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'report', 'chart', 'distribution', 'suggestions', 'advisor', 'done', 'error'])
+const EVENT_TYPES = new Set(['status', 'sources', 'token', 'result', 'report', 'chart', 'distribution', 'meter_chart', 'suggestions', 'advisor', 'done', 'error'])
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -38,6 +38,15 @@ const isAgentEvent = (value: unknown): value is AgentEvent => {
             && (value.histogram.edges as number[]).length === (value.histogram.density as number[]).length + 1))
       )
     }
+    case 'meter_chart':
+      // What the charts read: the months with their values, the fuels, and the models with their points and line
+      return (
+        Array.isArray(value.fuels)
+        && Array.isArray(value.months)
+        && value.months.every((month) => isRecord(month) && typeof month.label === 'string' && isRecord(month.values))
+        && Array.isArray(value.models)
+        && value.models.every((model) => isRecord(model) && Array.isArray(model.points) && Array.isArray(model.line))
+      )
     case 'suggestions':
       return Array.isArray(value.questions) && value.questions.every((question) => typeof question === 'string')
     case 'error':
@@ -89,6 +98,7 @@ export const newAgentTurn = (): AgentTurn => ({
   report: null,
   charts: [],
   distributions: [],
+  meterCharts: [],
   suggestions: [],
   error: null,
   done: false,
@@ -135,6 +145,10 @@ export const applyAgentEvent = (turn: AgentTurn, event: AgentEvent): AgentTurn =
     case 'distribution': {
       const { type: _type, ...distribution } = event
       return { ...turn, distributions: [...turn.distributions, distribution] }
+    }
+    case 'meter_chart': {
+      const { type: _type, ...chart } = event
+      return { ...turn, meterCharts: [...turn.meterCharts, chart] }
     }
     case 'suggestions':
       return { ...turn, suggestions: event.questions }

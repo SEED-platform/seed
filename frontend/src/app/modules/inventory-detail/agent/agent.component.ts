@@ -50,6 +50,11 @@ export class AgentComponent implements OnDestroy, OnInit {
     { label: 'Recommend energy efficiency measures', ask: () => this._advise(false) },
     { label: 'Recommend energy efficiency measures (detailed engineering)', ask: () => this._advise(true) },
   ]
+  // Questions about the meter data, asked in English whatever the language of the page, as that is what the agent reads
+  readonly meterActions: AgentChatAction[] = [
+    { label: 'Plot the meter data', ask: (request) => this.ask({ ...request, question: 'Plot the meter data' }) },
+    { label: 'Create a change-point model', ask: (request) => this.ask({ ...request, question: 'Create a change-point model of the meter data' }) },
+  ]
   // Identifies the property (of the organization) of the conversation, which the page starts again when it changes
   chatKey = signal('')
   documents = signal<AgentDocument[]>([])
@@ -60,7 +65,10 @@ export class AgentComponent implements OnDestroy, OnInit {
   status = toSignal(this._agentService.status$)
   // What the owner left on: questions typed about the property, and the advice actions
   canAsk = computed(() => agentFeatureOn(this.status(), 'property_questions'))
-  chatActions = computed(() => (agentFeatureOn(this.status(), 'efficiency_advice') ? this.actions : []))
+  chatActions = computed(() => [
+    ...(agentFeatureOn(this.status(), 'efficiency_advice') ? this.actions : []),
+    ...(agentFeatureOn(this.status(), 'property_questions') ? this.meterActions : []),
+  ])
   hasIndexedDocuments = computed(() => this.documents().some((document) => document.status === 'indexed'))
   orgId: number
   type: InventoryType

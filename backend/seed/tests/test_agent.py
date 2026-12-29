@@ -26,7 +26,14 @@ from seed.agent.org_agent import (
     parse_plan,
     scoped_views,
 )
-from seed.agent.property_agent import PropertyAgent, clean_history, parse_rewrite, property_record_text
+from seed.agent.property_agent import (
+    PropertyAgent,
+    citation_warning,
+    clean_history,
+    parse_rewrite,
+    property_record_text,
+    unsourced_citations,
+)
 from seed.agent.redact import redact
 from seed.agent.retrieval import fuse, retrieve, runs
 from seed.lib.superperms.orgs.models import ROLE_VIEWER, Organization
@@ -434,6 +441,24 @@ class DocumentTests(TestCase):
         self.assertIn("Cleaver-Brooks", prompt)
         self.assertIn("Question: What boiler is installed?", prompt)
         self.assertEqual(llm.stream_calls[0][1], {"role": "user", "content": "hi"})
+
+    def test_property_agent_flags_citations_of_sources_it_was_not_given(self):
+        llm = FakeLLM(tokens=("Built in 1990 [1]", ", with a 2010 boiler [2][3]."))
+        events = list(PropertyAgent(llm).ask(self.view, "When was it built?", []))
+
+        self.assertIn("Sources (Only source [1] exists):", llm.stream_calls[0][-1]["content"])
+        tokens = [event["text"] for event in events if event["type"] == "token"]
+        self.assertEqual(
+            tokens[-1],
+            "\n\n**Unsupported citations:** this answer cites sources 2 and 3, but the agent was given only source 1. Treat what they "
+            "support as unverified.",
+        )
+        self.assertEqual(events[-1]["type"], "done")
+
+    def test_citation_warnings_name_only_numbers_beyond_the_sources(self):
+        self.assertEqual(unsourced_citations("[1] [2, 4] [4] [0] [9]", 3), [0, 4, 9])
+        self.assertEqual(citation_warning("Fine [1][2, 3].", 3), "")
+        self.assertIn("cites source 4, but the agent was given only sources 1 to 3. Treat what it supports", citation_warning("[4]", 3))
 
     def test_property_agent_masks_secrets_before_the_model_sees_them(self):
         document = self.add_document(self.view, "notes.idf", "The BMS login is admin, password = Sup3rS3cretValue. The boiler is new.")

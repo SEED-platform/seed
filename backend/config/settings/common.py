@@ -496,6 +496,10 @@ SEED_AGENT_INDEX_TIME_LIMIT = int(os.environ.get("SEED_AGENT_INDEX_TIME_LIMIT", 
 # With eager Celery (local development, no worker) reading a large manual would hold up the request that asked for it, so a
 # thread of the web process reads it instead
 SEED_AGENT_THREAD_WHEN_EAGER = yn(os.environ.get("SEED_AGENT_THREAD_WHEN_EAGER", "true"))
+# Whether the agent looks up hourly outdoor temperatures for a change-point model of a property's meter data. OpenDSM's
+# EEweather finds the nearest NOAA station (GHCNh, public domain) to the property's latitude and longitude, rounded to two
+# decimal places, and downloads its observations into its own cache (EEWEATHER_CACHE_URL sets where).
+SEED_AGENT_WEATHER_ENABLED = yn(os.environ.get("SEED_AGENT_WEATHER_ENABLED", "true"))
 SEED_BRANDING_ROOT = os.path.join(BASE_DIR, "branding")
 
 # Audit Template Production Host

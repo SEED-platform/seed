@@ -10,13 +10,15 @@ done event (see `property_suggestions`).
 
 import json
 import os
+import re
 import time
 from collections.abc import Generator, Iterator, Sequence
 from datetime import datetime
 from typing import Any
 
-from seed.agent import benchmarks, charts, peers, property_suggestions
+from seed.agent import benchmarks, charts, meter_model, peers, property_suggestions
 from seed.agent.columns import DEFAULT_COLUMNS, display_unit_label, property_columns, state_value
+from seed.agent.evidence import building_evidence
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
@@ -47,7 +49,8 @@ organization's reference library (a measure catalog such as the TKBL, or a techn
 measures and how savings are estimated, not this building. The others are excerpts from documents uploaded for this \
 building, each with its file name and page (a name starting with "Feasibility Report:" is a study of measures proposed for \
 it, not of what is installed; "Audit Report:" is an audit of it, and "Building energy model:" a model of it), or from its \
-BuildingSync or HPXML files, as lines of "Parent > Element: value".
+BuildingSync or HPXML files, as lines of "Parent > Element: value". "Meter readings in SEED" is its metered energy use by fuel and \
+month, and "BETTER analysis: ..." the results of a BETTER change-point analysis of its meter data, with the measures it recommends.
 - Cite every fact you take from a source with its bracketed number, right after the claim: for example, "The chiller is rated at \
 175 tons [2]." An answer that states facts without source numbers is wrong. Use [1] or [2][3] when several sources agree.
 - If the sources do not contain the answer, say so plainly and say which document or data would help. Do not guess, and \
@@ -59,6 +62,37 @@ do not use outside knowledge for facts about this building.
 comparing several items."""
 
 NO_DOCUMENTS_NOTE = "No documents have been read for this property yet; answering from its record only."
+
+# The [1] or [1, 2] markers that cite an answer's sources, as the chat reads them
+CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
+
+
+def source_range(count: int) -> str:
+    """What the model is told about the numbers of its sources, so that it cites no other"""
+    return "Only source [1] exists" if count == 1 else f"Only sources [1] to [{count}] exist"
+
+
+def unsourced_citations(text: str, count: int) -> list[int]:
+    """The numbers an answer cites that are not among its `count` sources, in order"""
+    cited = {int(number) for match in CITATION.finditer(text) for number in match.group(1).split(",")}
+    return sorted(number for number in cited if not 1 <= number <= count)
+
+
+def citation_warning(text: str, count: int) -> str:
+    """
+    A note to add to an answer that cites sources it was not given, which a model can make up (with what they say): the
+    statements that cite them are not backed by anything. Empty when every citation is of a source.
+    """
+    missing = unsourced_citations(text, count)
+    if not missing:
+        return ""
+    names = " and ".join([", ".join(str(number) for number in missing[:-1]), str(missing[-1])] if len(missing) > 1 else [str(missing[0])])
+    given = "source 1" if count == 1 else f"sources 1 to {count}"
+    cites = "source" if len(missing) == 1 else "sources"
+    return (
+        f"\n\n**Unsupported citations:** this answer cites {cites} {names}, but the agent was given only {given}. Treat what "
+        f"{'it supports' if len(missing) == 1 else 'they support'} as unverified."
+    )
 
 
 def clean_history(history: Sequence[Any] | None) -> list[dict]:
@@ -136,7 +170,7 @@ def sources_block(record: str, passages: Sequence[Passage]) -> str:
         page = f", page {passage.page}" if passage.page else ""
         label = f"Reference: {passage.title}" if passage.kind == "reference" else passage.title
         blocks.append(f"[{number}] {label}{page}\n{redact(passage.text)}")
-    return "Sources:\n\n" + "\n\n".join(blocks)
+    return f"Sources ({source_range(len(blocks))}):\n\n" + "\n\n".join(blocks)
 
 
 def build_messages(question: str, record: str, passages: Sequence[Passage], history: Sequence[dict]) -> list[dict]:
@@ -212,6 +246,8 @@ class PropertyAgent:
         """
         started = time.monotonic()
         question, history = question.strip(), clean_history(history)
+        # Questions the answer itself offers, which come first among those to ask next
+        self._lead_questions: list[str] = []
         answer: list[str] = []
         done = False
         try:
@@ -231,14 +267,20 @@ class PropertyAgent:
         try:
             llm = self.llm or AgentLLM(meter=self.meter)
         except AgentLLMError:
-            return
-        questions = property_suggestions.follow_ups(
-            llm,
-            question=question,
-            answer=answer,
-            asked=[message["content"] for message in history if message["role"] == "user"],
-            insight=property_insight(property_view),
+            llm = None
+        questions = (
+            property_suggestions.follow_ups(
+                llm,
+                question=question,
+                answer=answer,
+                asked=[message["content"] for message in history if message["role"] == "user"],
+                insight=property_insight(property_view),
+            )
+            if llm
+            else []
         )
+        lead = [lead for lead in self._lead_questions if lead not in questions]
+        questions = [*lead, *questions][: property_suggestions.MAX_SUGGESTIONS]
         if questions:
             yield {"type": "suggestions", "questions": questions}
 
@@ -248,6 +290,9 @@ class PropertyAgent:
             return
         llm = self.llm or AgentLLM(meter=self.meter)
         yield {"type": "status", "text": "Understanding the question…"}
+        if meter_model.meter_intent(question):
+            yield from self._meters(property_view, started, by_year=meter_model.yearly_intent(question))
+            return
         if benchmarks.benchmark_intent(question):
             yield from self._benchmark(property_view, started)
             return
@@ -256,6 +301,7 @@ class PropertyAgent:
         standalone, queries = self.plan(llm, question, history)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}
         passages, notes = gather_sources(property_view, llm, standalone, queries)
+        passages = [*building_evidence(property_view), *passages]
         if not any(passage.kind in ("document", "building_file") for passage in passages):
             notes.append(
                 NO_DOCUMENTS_NOTE
@@ -269,10 +315,32 @@ class PropertyAgent:
         yield {"type": "sources", "sources": source_events(record, passages)}
         yield {"type": "status", "text": f"Reading {len(passages) + 1} sources with {llm.chat_model()}…"}
         stream = llm.stream(build_messages(question, record, passages, history))
+        answer: list[str] = []
         try:
-            yield from ({"type": "token", "text": piece} for piece in stream)
+            for piece in stream:
+                answer.append(piece)
+                yield {"type": "token", "text": piece}
         finally:
             stream.close()
+        warning = citation_warning("".join(answer), len(passages) + 1)
+        if warning:
+            yield {"type": "token", "text": warning}
+        yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
+
+    def _meters(self, property_view: PropertyView, started: float, *, by_year: bool) -> Iterator[dict]:
+        """
+        A chart of the property's metered energy by month, with change-point models where there is weather (of all the data, or
+        of each year), and what it shows. A model of all the data offers the yearly ones as the first question to ask next.
+        """
+        yield {"type": "status", "text": "Reading the meter data…"}
+        event, text, notes = meter_model.meter_chart(property_view, by_year=by_year)
+        for note in notes:
+            yield {"type": "status", "text": note}
+        if event:
+            yield event
+            if event["models"] and not by_year:
+                self._lead_questions = [meter_model.YEARLY_QUESTION]
+        yield {"type": "token", "text": text}
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
 
     def _benchmark(self, property_view: PropertyView, started: float) -> Iterator[dict]:

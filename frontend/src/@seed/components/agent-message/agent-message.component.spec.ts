@@ -24,7 +24,12 @@ describe('AgentMessageComponent sources', () => {
     await TestBed.configureTestingModule({
       imports: [
         AgentMessageComponent,
-        getTranslocoTestingModule({ 'Page {{page}}': 'Page {{page}}', 'Show source {{n}}': 'Show source {{n}}', Reference: 'Reference' }),
+        getTranslocoTestingModule({
+          'Page {{page}}': 'Page {{page}}',
+          'Show source {{n}}': 'Show source {{n}}',
+          'Not a source: the agent was given no source {{n}}': 'Not a source: the agent was given no source {{n}}',
+          Reference: 'Reference',
+        }),
       ],
     }).compileComponents()
 
@@ -63,6 +68,27 @@ describe('AgentMessageComponent sources', () => {
     expect(component.isExpanded(3)).toBe(true)
     expect(header(3).getAttribute('aria-expanded')).toBe('true')
     expect(element().textContent).toContain('Savings of a high-efficiency boiler.')
+  })
+
+  it('marks a citation of a source it was not given, which the model made up', () => {
+    fixture.componentRef.setInput('sources', sources.slice(0, 1))
+    fixture.detectChanges()
+
+    const cited = [...element().querySelectorAll('button[aria-label], span[tabindex]')].map((item) => [item.tagName, item.textContent.trim()])
+    expect(cited).toEqual([
+      ['BUTTON', '[1]'],
+      ['SPAN', '[2] (Not a source: the agent was given no source 2)'],
+      ['SPAN', '[3] (Not a source: the agent was given no source 3)'],
+      ['SPAN', '[4] (Not a source: the agent was given no source 4)'],
+    ])
+  })
+
+  it('leaves the numbers of an answer without sources as text', () => {
+    fixture.componentRef.setInput('sources', [])
+    fixture.detectChanges()
+
+    expect(element().querySelectorAll('button[aria-label], span[tabindex]')).toHaveLength(0)
+    expect(element().textContent).toContain('[2]')
   })
 
   it('shows the excerpt as text, not HTML', () => {

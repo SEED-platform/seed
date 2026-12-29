@@ -4,22 +4,37 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
-from seed.agent.advisor import DEFAULT_SYSTEMS, NO_ELEMENTS_NOTE, NO_LIBRARY_NOTE, Advisor, balanced, build_profile
+from seed.agent import evidence
+from seed.agent.advisor import DEFAULT_SYSTEMS, NO_ELEMENTS_NOTE, NO_LIBRARY_NOTE, NO_REFERENCE_SOURCES, Advisor, balanced, build_profile
 from seed.agent.documents import index_document
 from seed.agent.llm import AgentLLMError
 from seed.agent.measures import candidate_measures
 from seed.lib.superperms.orgs.models import ROLE_VIEWER
-from seed.models import Cycle, InventoryDocument, Measure, OrganizationAgent, Uniformat, User
+from seed.models import (
+    Analysis,
+    AnalysisPropertyView,
+    Cycle,
+    InventoryDocument,
+    Measure,
+    Meter,
+    MeterReading,
+    OrganizationAgent,
+    PropertyState,
+    PropertyView,
+    Uniformat,
+    User,
+)
 from seed.models.property_measures import PropertyMeasure
 from seed.test_helpers.fake import FakeElementFactory, FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
-from seed.tests.test_agent import FakeLLM, read_events
+from seed.tests.test_agent import FakeLLM, monthly, read_events
 from seed.tests.test_agent_knowledge import add_source
 from seed.tests.util import AccessLevelBaseTestCase
 from seed.utils.organizations import create_organization
@@ -230,6 +245,32 @@ class AdvisorWorkflowTests(AdvisorTestCase):
         self.assertIn("[2] Reference: NYS TRM", llm.stream_calls[0][1]["content"])
         self.assertNotIn({"type": "status", "text": NO_LIBRARY_NOTE}, events)
 
+    def test_without_a_manual_the_model_is_told_there_is_none_and_made_up_citations_are_flagged(self):
+        llm = FakeLLM(tokens=("TRM [3] states 0.25 therms/ft² ", "[1]."))
+        events, _ = self.advise(llm=llm, detail=True)
+
+        prompt = llm.stream_calls[0][1]["content"]
+        self.assertIn("Sources (Only source [1] exists):", prompt)
+        self.assertIn("Only source [1] exists: cite no other number.", prompt)
+        self.assertIn(NO_REFERENCE_SOURCES, prompt)
+        self.assertNotIn("like [2]", prompt)
+        text = "".join(event["text"] for event in events if event["type"] == "token")
+        warning = "**Unsupported citations:** this answer cites source 3, but the agent was given only source 1."
+        self.assertIn(warning, text)
+        # right after the model's text, before the sections SEED adds
+        self.assertLess(text.index(warning), text.index("## Candidate measures"))
+
+    def test_an_answer_that_cites_only_its_sources_has_no_warning(self):
+        add_source(self.org, "NYS TRM", "Lighting retrofit savings use the hours of use and the lighting power density.")
+        llm = FakeLLM(tokens=("Use the hours of use [2]", " and the floor area [1]."))
+
+        events, _ = self.advise(llm=llm)
+
+        prompt = llm.stream_calls[0][1]["content"]
+        self.assertIn("Only sources [1] to [2] exist: cite no other number.", prompt)
+        self.assertNotIn(NO_REFERENCE_SOURCES, prompt)
+        self.assertNotIn("Unsupported citations", "".join(event["text"] for event in events if event["type"] == "token"))
+
     def test_without_a_manual_the_user_is_told_to_add_one(self):
         events, _ = self.advise()
 
@@ -364,3 +405,178 @@ class AdvisorViewTests(AdvisorTestCase):
         self.client.logout()
 
         self.assertIn(self.post().status_code, (401, 403))
+
+
+class EvidenceTests(AdvisorTestCase):
+    """The property's meter readings and its latest BETTER analysis, as sources the advisor cites"""
+
+    def add_meter(self, view, meter_type, year, amounts):
+        meter = Meter.objects.create(property=view.property, type=meter_type, source=Meter.PORTFOLIO_MANAGER)
+        for start, end, kbtu in monthly(year, amounts):
+            MeterReading.objects.create(
+                meter=meter, start_time=start, end_time=end, reading=kbtu, source_unit="kBtu (thousand Btu)", conversion_factor=1
+            )
+        return meter
+
+    def add_better(self, view, results, *, name="BETTER 2023", status=Analysis.COMPLETED, finished=None):
+        analysis = Analysis.objects.create(
+            name=name,
+            service=Analysis.BETTER,
+            status=status,
+            organization=self.org,
+            access_level_instance=self.org.root,
+            end_time=finished or timezone.now(),
+        )
+        state = FakePropertyStateFactory(organization=self.org).get_property_state()
+        AnalysisPropertyView.objects.create(
+            analysis=analysis, property=view.property, cycle=self.cycle, property_state=state, parsed_results=results
+        )
+        return analysis
+
+    BETTER_RESULTS = {
+        "assessment": {
+            "ee_measures": ["REDUCE_LIGHTING_LOAD", "DECREASE_HEATING_SETPOINTS", "OTHER_AREAS"],
+            "assessment_results": {
+                "assessment_energy_use": {
+                    "energy_savings_combined": 120000.0,
+                    "energy_savings_e": 80000.0,
+                    "energy_savings_f": 40000.0,
+                    "cost_savings_combined": 9500.0,
+                    "cost_savings_e": 8000.0,
+                    "cost_savings_f": 1500.0,
+                    "ghg_reductions_combined": 42000.0,
+                    "valid_model_e": True,
+                    "valid_model_f": False,
+                }
+            },
+        },
+        "inverse_model": {"ELECTRICITY": {"r2": 0.91}, "FOSSIL_FUEL": {"r2": 0.42}},
+    }
+
+    def test_meter_readings_are_summed_by_fuel_and_month(self):
+        electric = {month: 1000 + (500 if month in (6, 7, 8) else 0) for month in range(1, 13)}
+        gas = {month: 3000 if month in (1, 2, 12) else 200 for month in range(1, 13)}
+        self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, 2023, electric)
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, 2023, gas)
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, 2022, {1: 5000})
+        PropertyState.objects.filter(pk=self.root_view.state_id).update(gross_floor_area=10000)
+
+        passage = evidence.meter_passage(PropertyView.objects.get(pk=self.root_view.pk))
+
+        assert passage is not None
+        self.assertEqual((passage.title, passage.kind), ("Meter readings in SEED", "meters"))
+        text = passage.text
+        self.assertIn("12 months of readings, Jan 2023 to Dec 2023", text)
+        self.assertIn("Electric - Grid: 13,500 kBtu (56%); Natural Gas: 10,800 kBtu (44%); all fuels: 24,300 kBtu.", text)
+        self.assertIn("Metered site EUI over these 12 months: 2.4 kBtu/ft²/year", text)
+        self.assertIn("Winter (Dec to Feb) months, kBtu: Electric - Grid 3,000, Natural Gas 9,000.", text)
+        self.assertIn("Summer (Jun to Aug) months, kBtu: Electric - Grid 4,500, Natural Gas 600.", text)
+        self.assertIn("Jul 2023 | 1,500 | 200 | 1,700", text)
+        self.assertIn("Earlier calendar years, all fuels: 2022: 5,000 kBtu over 1 months.", text)
+
+    def test_a_property_without_meters_has_no_meter_source(self):
+        self.assertIsNone(evidence.meter_passage(self.root_view))
+
+    def test_the_latest_completed_better_analysis_is_summarized(self):
+        self.add_better(
+            self.root_view,
+            {"assessment": {"ee_measures": ["ADD_FIX_ECONOMIZERS"]}},
+            name="Old",
+            finished=timezone.now() - timedelta(days=30),
+        )
+        self.add_better(self.root_view, self.BETTER_RESULTS, name="Latest")
+        self.add_better(self.root_view, {"assessment": {"ee_measures": ["ADD_FIX_ECONOMIZERS"]}}, name="Failed", status=Analysis.FAILED)
+
+        passage = evidence.better_passage(self.root_view)
+
+        assert passage is not None
+        self.assertEqual((passage.title, passage.kind), ("BETTER analysis: Latest", "analysis"))
+        text = passage.text
+        self.assertIn("Measures BETTER recommends: Reduce lighting load; Decrease heating setpoints.", text)
+        self.assertIn("Potential energy savings: 120,000.00 kWh.", text)
+        self.assertIn("Potential electricity cost savings: 8,000.00 USD.", text)
+        self.assertIn("Potential GHG emissions reduction: 42.00 MtCO2e.", text)
+        # the fuel model is not valid, so its savings are left out, as SEED leaves them out of the record
+        self.assertNotIn("Potential fuel savings", text)
+        self.assertIn("Change-point model of electricity use: valid (R² 0.91).", text)
+        self.assertIn("Change-point model of fossil fuel use: not valid, so its savings are left out (R² 0.42).", text)
+        self.assertNotIn("Economizers", text)
+
+    def test_measures_in_the_older_form_of_better_results_are_read_too(self):
+        self.add_better(self.root_view, {"assessment": {"ee_measures": {"REDUCE_PLUG_LOADS": True, "ADD_FIX_ECONOMIZERS": False}}})
+        passage = evidence.better_passage(self.root_view)
+        assert passage is not None
+        self.assertIn("Measures BETTER recommends: Reduce plug loads.", passage.text)
+
+    def test_another_propertys_analysis_is_not_used(self):
+        self.add_better(self.child_view, self.BETTER_RESULTS)
+        self.assertIsNone(evidence.better_passage(self.root_view))
+
+    def test_the_advisor_cites_the_meters_and_better_before_the_documents(self):
+        self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, 2023, dict.fromkeys(range(1, 13), 1000))
+        self.add_better(self.root_view, self.BETTER_RESULTS)
+        llm = FakeLLM(tokens=("Reduce lighting load: BETTER finds 120,000 kWh [3] ", "[2]."))
+
+        events = list(Advisor(llm).advise(self.root_view))
+
+        sources = next(event for event in events if event["type"] == "sources")["sources"]
+        self.assertEqual([(source["n"], source["kind"]) for source in sources][:3], [(1, "property"), (2, "meters"), (3, "analysis")])
+        self.assertIn({"type": "status", "text": "Using Meter readings in SEED and BETTER analysis: BETTER 2023"}, events)
+        prompt = llm.stream_calls[0][1]["content"]
+        self.assertIn("[2] Meter readings in SEED", prompt)
+        self.assertIn("[3] BETTER analysis: BETTER 2023", prompt)
+        self.assertIn("BETTER analysis", llm.stream_calls[0][0]["content"])
+        self.assertNotIn("Unsupported citations", "".join(event["text"] for event in events if event["type"] == "token"))
+
+
+@override_settings(SEED_AGENT_ENABLED=True)
+class AdvisorFollowUpTests(AdvisorTestCase):
+    REPLY = (
+        "measures | What would replacing the chiller save in this building?\n"
+        "record | What is the gross floor area?\n"
+        "documents | What does the audit say about the chiller?"
+    )
+
+    def test_questions_about_the_measures_follow_the_report(self):
+        self.add_systems(self.root_view)
+        llm = FakeLLM(chat_replies=[self.REPLY], tokens=("1. **Replace chiller** ", "[1]."))
+
+        events = list(Advisor(llm).advise(self.root_view, suggest=True))
+
+        kinds = [event["type"] for event in events]
+        self.assertEqual(kinds[-2:], ["done", "suggestions"])
+        # no documents were read, so a question about one is not offered
+        self.assertEqual(
+            events[-1]["questions"],
+            ["What would replacing the chiller save in this building?", "What is the gross floor area?"],
+        )
+        system, prompt = llm.chat_calls[-1]
+        self.assertIn("measures: one of the measures the answer recommended", system["content"])
+        self.assertIn("Question asked: Recommend energy efficiency measures\n", prompt["content"])
+        self.assertIn("Replace chiller", prompt["content"])
+
+    def test_the_detailed_report_is_named_as_such(self):
+        self.add_systems(self.root_view)
+        llm = FakeLLM(chat_replies=[self.REPLY])
+
+        list(Advisor(llm).advise(self.root_view, detail=True, suggest=True))
+
+        self.assertIn("Question asked: Recommend energy efficiency measures (detailed engineering)", llm.chat_calls[-1][1]["content"])
+
+    def test_without_suggest_there_is_no_extra_call(self):
+        self.add_systems(self.root_view)
+        llm = FakeLLM(chat_replies=[self.REPLY])
+
+        events = list(Advisor(llm).advise(self.root_view))
+
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertEqual(llm.chat_calls, [])
+
+    def test_the_endpoint_suggests_unless_told_not_to(self):
+        self.add_systems(self.root_view)
+        url = reverse("api:v4:agent-advise-property", kwargs={"property_view_id": self.root_view.id}) + f"?organization_id={self.org.id}"
+        for body, expected in (({}, True), ({"suggest": False}, False)):
+            llm = FakeLLM(chat_replies=[self.REPLY])
+            with mock.patch("seed.agent.advisor.AgentLLM", return_value=llm):
+                events = read_events(self.client.post(url, data=json.dumps(body), content_type="application/json"))
+            self.assertEqual(events[-1]["type"] == "suggestions", expected, body)
