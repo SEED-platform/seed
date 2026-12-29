@@ -1,5 +1,5 @@
 import type { AfterViewInit, OnDestroy, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild, ViewEncapsulation } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import type { MatDrawer } from '@angular/material/sidenav'
 import { RouterOutlet } from '@angular/router'
 import { Subject, takeUntil } from 'rxjs'
@@ -12,8 +12,6 @@ import { MaterialImports } from '@seed/materials'
 @Component({
   selector: 'seed-organizations',
   templateUrl: './settings.component.html',
-  styleUrls: ['./settings.component.scss'],
-  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [MaterialImports, RouterOutlet, ScrollResetDirective, VerticalNavigationComponent],
 })

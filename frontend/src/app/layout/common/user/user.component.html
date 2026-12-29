@@ -20,10 +20,6 @@
     <mat-icon class="text-secondary" svgIcon="fa-solid:circle-user"></mat-icon>
     <span>{{ 'Profile' | transloco }}</span>
   </button>
-  <button (click)="goToSettings()" mat-menu-item>
-    <mat-icon class="text-secondary" svgIcon="fa-solid:gear"></mat-icon>
-    <span>{{ 'Settings' | transloco }}</span>
-  </button>
   @if (user.is_superuser) {
     <button (click)="goToAdmin()" mat-menu-item>
       <mat-icon class="text-secondary" svgIcon="fa-solid:user-gear"></mat-icon>

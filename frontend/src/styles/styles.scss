@@ -202,6 +202,11 @@ seed-page.portfolio-summary-compact-buttons {
 }
 
 .inventory-grid {
+  // The pinned columns' border already divides the last pinned column from the next, so hide its line (not its handle)
+  .ag-header-cell-last-left-pinned .ag-header-cell-resize::after {
+    display: none;
+  }
+
   .ag-header-cell {
     .cell-menu {
       overflow: visible !important;

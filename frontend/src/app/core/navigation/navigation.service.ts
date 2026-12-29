@@ -136,7 +136,7 @@ export class NavigationService {
     },
     {
       id: 'organizations',
-      title: 'Organizations',
+      title: 'Organization',
       type: 'collapsible',
       icon: 'fa-solid:users',
       children: [

@@ -98,14 +98,14 @@ seed-vertical-navigation {
     }
   }
 
-  // Inner mode
+  // Inner mode: fills its drawer so the wrapper's divider runs the drawer's full height, and the drawer scrolls longer content
   &.seed-vertical-navigation-inner {
     position: relative;
     width: auto;
     min-width: 0;
     max-width: none;
     height: auto;
-    min-height: 0;
+    min-height: 100%;
     max-height: none;
     box-shadow: none;
 
@@ -113,6 +113,7 @@ seed-vertical-navigation {
       position: relative;
       overflow: visible;
       height: auto;
+      max-height: none;
 
       .seed-vertical-navigation-content {
         overflow: visible !important;
