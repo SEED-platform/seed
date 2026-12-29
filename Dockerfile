@@ -56,12 +56,30 @@ RUN apk add --no-cache \
         readline-dev \
         sqlite-dev \
         xz-dev \
-        zlib-dev
+        zlib-dev && \
+    # Musl has no wheels for some of OpenDSM's dependencies (see docker/build-python-deps.sh). llvmlite needs the
+    # LLVM it was written for, clang and compiler-rt because uv's Python was built with clang, OpenMP for numba
+    # and scikit-learn, CMake and SWIG for nlopt, and FreeType and Qhull for matplotlib on ARM
+    apk add --no-cache \
+        clang \
+        cmake \
+        compiler-rt \
+        curl-dev \
+        freetype-dev \
+        llvm22-dev \
+        llvm22-gtest \
+        llvm22-static \
+        llvm22-test-utils \
+        openmp-dev \
+        qhull-dev \
+        swig \
+        zstd-dev
 
 COPY ./backend/pyproject.toml /seed/pyproject.toml
 COPY ./backend/uv.lock /seed/uv.lock
+COPY ./docker/build-python-deps.sh /usr/local/bin/build-python-deps
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --managed-python --no-dev --no-install-project && \
+    sh /usr/local/bin/build-python-deps --no-dev && \
     uv pip install supervisor==4.3.0
 
 # The Angular app builds into ../backend/collected_static/ng-app (see frontend/angular.json)
@@ -114,17 +132,21 @@ RUN apk add --no-cache \
         libffi \
         libxml2 \
         libxslt \
+        freetype \
         ncurses-libs \
         'nginx>=1.30.7-r0' \
         'nginx-mod-http-brotli>=1.30.7-r0' \
+        openmp \
         openssl \
         libpq \
         pcre \
+        qhull \
         readline \
         sqlite-libs \
         tzdata \
         xz-libs \
-        zlib && \
+        zlib \
+        zstd-libs && \
     mkdir -p /run/nginx /var/log/supervisord && \
     # Remove the npm CLI bundled with the base node image: this app installs all JS
     # dependencies via pnpm and never invokes npm/npx at build or run time, so dropping it
