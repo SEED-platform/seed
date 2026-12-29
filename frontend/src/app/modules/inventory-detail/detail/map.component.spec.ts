@@ -1,5 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import type Feature from 'ol/Feature'
 import TileLayer from 'ol/layer/Tile'
@@ -7,10 +8,12 @@ import VectorLayer from 'ol/layer/Vector'
 import { fromLonLat } from 'ol/proj'
 import type VectorSource from 'ol/source/Vector'
 import View from 'ol/View'
+import { of } from 'rxjs'
 import type { MockInstance } from 'vitest'
 import { MapService } from '@seed/services/map'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { State } from 'app/modules/inventory/inventory.types'
+import type { MapDialogData } from './map.component'
 import { MapComponent } from './map.component'
 
 const LOCATION = [-104.99, 39.74]
@@ -38,11 +41,18 @@ describe('MapComponent', () => {
   const button = (label: string) => element().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
   const named = (text: string) => [...element().querySelectorAll('button')].find((item) => item.textContent.trim() === text)
   const features = (): Feature[] => {
-    const layer = component.map.getLayers().getArray().find((item): item is VectorLayer<VectorSource> => item instanceof VectorLayer)
+    const layer = component.map
+      .getLayers()
+      .getArray()
+      .find((item): item is VectorLayer<VectorSource> => item instanceof VectorLayer)
     return layer.getSource().getFeatures()
   }
   const kinds = () => features().map((feature) => feature.get('kind') as string)
-  const baseLayers = () => component.map.getLayers().getArray().filter((item): item is TileLayer => item instanceof TileLayer)
+  const baseLayers = () =>
+    component.map
+      .getLayers()
+      .getArray()
+      .filter((item): item is TileLayer => item instanceof TileLayer)
   const open = ({ fields = {}, type = 'properties' }: { fields?: Record<string, unknown>; type?: string } = {}) => {
     fixture = TestBed.createComponent(MapComponent)
     component = fixture.componentInstance
@@ -76,7 +86,13 @@ describe('MapComponent', () => {
   })
 
   it('also draws the outline and the UBID, under the marker, and fits the outline', () => {
-    open({ fields: { property_footprint: `SRID=4326;${POLYGON}`, bounding_box: `SRID=4326;${POLYGON}`, centroid: 'SRID=4326;POINT (-104.99 39.74)' } })
+    open({
+      fields: {
+        property_footprint: `SRID=4326;${POLYGON}`,
+        bounding_box: `SRID=4326;${POLYGON}`,
+        centroid: 'SRID=4326;POINT (-104.99 39.74)',
+      },
+    })
 
     expect(kinds()).toEqual(['footprint', 'boundingBox', 'centroid', 'location'])
     expect(fit).toHaveBeenCalledOnce()
@@ -205,7 +221,66 @@ describe('MapComponent', () => {
       expect(element().querySelector('section').getAttribute('aria-label')).toBe('Location map')
       expect(element().querySelector('[tabindex="0"]')).not.toBeNull()
       expect(element().querySelector('[role=group]').getAttribute('aria-label')).toBe('Base map')
-      for (const label of ['Zoom in', 'Zoom out', 'Reset map']) expect(button(label)).not.toBeNull()
+      for (const label of ['Zoom in', 'Zoom out', 'Reset map', 'Expand map']) expect(button(label)).not.toBeNull()
+    })
+
+    it('faces north again when reset', () => {
+      open()
+      component.map.getView().setRotation(1)
+
+      button('Reset map').click()
+
+      expect(component.map.getView().getRotation()).toBe(0)
+    })
+  })
+
+  describe('expanded', () => {
+    const MOVED = { center: fromLonLat([-71.06, 42.36]), zoom: 12, rotation: 0.5 }
+
+    it('opens the record in a large dialog where the map was, and goes to where it was left when the dialog closes', () => {
+      open()
+      let opened: MapDialogData
+      let startedAt: MapDialogData['view']
+      const afterClosed = vi.fn(() => {
+        opened.view = MOVED
+        return of(undefined)
+      })
+      const openDialog = vi.spyOn(MatDialog.prototype, 'open').mockImplementation((_component, config) => {
+        opened = config.data as MapDialogData
+        startedAt = { ...opened.view }
+        return { afterClosed } as unknown as MatDialogRef<unknown>
+      })
+
+      button('Expand map').click()
+
+      const [component_, config] = openDialog.mock.lastCall
+      expect(component_).toBe(MapComponent)
+      expect(opened.state).toBe(component.state)
+      expect(startedAt).toEqual({ center: fromLonLat(LOCATION), zoom: 17, rotation: 0 })
+      expect(config.height).toBe('90vh')
+      expect(component.map.getView().getCenter()).toEqual(MOVED.center)
+      expect(component.map.getView().getZoom()).toBe(12)
+      expect(component.map.getView().getRotation()).toBe(0.5)
+    })
+
+    it('starts the dialog map where the small one was, and closes with the collapse button', () => {
+      const data: MapDialogData = { state: state(), type: 'properties', view: MOVED }
+      const close = vi.fn()
+      TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: data })
+      TestBed.overrideProvider(MatDialogRef, { useValue: { close } })
+      fixture = TestBed.createComponent(MapComponent)
+      component = fixture.componentInstance
+      fixture.detectChanges()
+
+      expect(component.expanded).toBe(true)
+      expect(kinds()).toEqual(['location'])
+      expect(component.map.getView().getCenter()).toEqual(MOVED.center)
+      expect(component.map.getView().getZoom()).toBe(12)
+      expect(button('Expand map')).toBeNull()
+
+      button('Collapse map').click()
+
+      expect(close).toHaveBeenCalledOnce()
     })
   })
 })

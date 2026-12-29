@@ -304,8 +304,10 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
         request=AutoSchemaHelper.json_body(
-            {"question": "string", **HISTORY_FIELD},
+            {"question": "string", "suggest": "boolean", **HISTORY_FIELD},
             description="Properties:\n- question: What to ask about the property (up to 1000 characters)\n"
+            "- suggest: Send a `suggestions` event of questions to ask next after the `done` event (one more model call); "
+            "on unless false\n"
             "- history: Earlier messages of the conversation, as {role: user or assistant, content}",
         ),
         responses={200: STREAM_RESPONSE},
@@ -323,7 +325,8 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
             return error(f"Ask a question of up to {MAX_QUESTION_CHARS} characters.")
         logger.info("SEED Agent property question: user=%s property_view=%s", request.user.pk, property_view.pk)
         meter = self._meter(request, AgentUsage.PROPERTY_QUESTION)
-        return self._stream(request, meter, PropertyAgent(meter=meter).ask(property_view, question, history))
+        suggest = body_of(request).get("suggest") is not False
+        return self._stream(request, meter, PropertyAgent(meter=meter).ask(property_view, question, history, suggest=suggest))
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],

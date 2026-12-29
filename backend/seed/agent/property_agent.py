@@ -4,22 +4,24 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 Answers questions about one property from its record, documents and BuildingSync files, citing numbered sources, and
 yields status, sources, token, done and error events as it works. A question that asks to plot a value over the cycles is
-answered with chart events instead (see `charts`).
+answered with chart events instead (see `charts`). With `suggest`, a suggestions event of questions to ask next follows the
+done event (see `property_suggestions`).
 """
 
 import json
+import os
 import time
 from collections.abc import Generator, Iterator, Sequence
 from datetime import datetime
 from typing import Any
 
-from seed.agent import benchmarks, charts, peers
+from seed.agent import benchmarks, charts, peers, property_suggestions
 from seed.agent.columns import DEFAULT_COLUMNS, display_unit_label, property_columns, state_value
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LanguageModel
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
 from seed.agent.retrieval import Passage, retrieve, retrieve_reference
-from seed.models import Column, OrganizationAgent, PropertyView
+from seed.models import BuildingFile, Column, InventoryDocument, OrganizationAgent, PropertyView
 
 HISTORY_MESSAGES = 6
 HISTORY_CHARS = 2000
@@ -81,11 +83,11 @@ def parse_rewrite(reply: str, question: str) -> tuple[str, list[str]]:
     return standalone, (queries[:4] or [standalone])
 
 
-def property_record_text(property_view: PropertyView) -> str:
-    """The property's values in SEED, as "Label: value" lines, for the first source of an answer"""
+def record_values(property_view: PropertyView) -> list[tuple[str, str, bool]]:
+    """(label, value with its unit, whether it is a number) of the property's filled values in SEED, the most asked about first"""
     state = property_view.state
     organization = property_view.property.organization
-    lines = [f"Cycle: {property_view.cycle.name}"]
+    values = []
     columns = Column.retrieve_all(organization.id, "property", include_related=False)
     # the values most questions are about first, so the cap on values never leaves them out
     columns.sort(key=lambda column: column["column_name"] not in DEFAULT_COLUMNS)
@@ -98,9 +100,16 @@ def property_record_text(property_view: PropertyView) -> str:
         # A quantity is in the organization's units, which the model can't tell (m² or ft², kWh/m² or kBtu/ft²) without them
         is_number = isinstance(value, int | float) and not isinstance(value, bool)
         unit = display_unit_label(organization, column) if is_number else ""
-        lines.append(f"{column['display_name']}: {str(value)[:RECORD_VALUE_CHARS]}{f' {unit}' if unit else ''}")
-        if len(lines) > RECORD_MAX_VALUES:
+        values.append((column["display_name"], f"{str(value)[:RECORD_VALUE_CHARS]}{f' {unit}' if unit else ''}", is_number))
+        if len(values) >= RECORD_MAX_VALUES:
             break
+    return values
+
+
+def property_record_text(property_view: PropertyView) -> str:
+    """The property's values in SEED, as "Label: value" lines, for the first source of an answer"""
+    lines = [f"Cycle: {property_view.cycle.name}"]
+    lines.extend(f"{label}: {value}" for label, value, _ in record_values(property_view))
     return "\n".join(lines)
 
 
@@ -161,6 +170,23 @@ def source_events(record: str, passages: Sequence[Passage]) -> list[dict]:
     return sources
 
 
+def property_insight(property_view: PropertyView) -> property_suggestions.PropertyInsight:
+    """What the property has the data for: the documents that were read, its filled fields, its cycles, and a place among peers"""
+    documents = InventoryDocument.objects.filter(property=property_view.property, index_error="").exclude(indexed_at=None)
+    files = BuildingFile.objects.filter(property_state=property_view.state, index_error="").exclude(indexed_at=None)
+    names = [*documents.values_list("filename", flat=True), *(os.path.basename(name) for name in files.values_list("filename", flat=True))]
+    organization = property_view.property.organization
+    fields = peers.fields_of(property_columns(organization.id))
+    kind = state_value(property_view.state, fields.kind, organization) if fields.kind else None
+    eui = charts.to_number(state_value(property_view.state, fields.eui, organization)) if fields.eui else None
+    return property_suggestions.PropertyInsight(
+        documents=tuple(dict.fromkeys(name for name in names if name)),
+        fields=tuple((label, number) for label, _, number in record_values(property_view)),
+        cycles=PropertyView.objects.filter(property=property_view.property).count(),
+        benchmark=eui is not None and isinstance(kind, str) and benchmarks.resolve_type(kind) is not None,
+    )
+
+
 class PropertyAgent:
     def __init__(self, llm: LanguageModel | None = None, meter: UsageMeter | None = None):
         self.llm = llm
@@ -177,13 +203,44 @@ class PropertyAgent:
             return question, [question]
         return parse_rewrite(reply, question)
 
-    def ask(self, property_view: PropertyView, question: str, history: Sequence[dict] | None = None) -> Generator[dict]:
-        """Yield status, sources, token, and done events (or an error event) for a question about the property view"""
+    def ask(
+        self, property_view: PropertyView, question: str, history: Sequence[dict] | None = None, *, suggest: bool = False
+    ) -> Generator[dict]:
+        """
+        Yield status, sources, token, and done events (or an error event) for a question about the property view. With
+        `suggest`, a suggestions event of questions to ask next follows the done event, which costs another model call.
+        """
         started = time.monotonic()
+        question, history = question.strip(), clean_history(history)
+        answer: list[str] = []
+        done = False
         try:
-            yield from self._ask(property_view, question.strip(), clean_history(history), started)
+            for event in self._ask(property_view, question, history, started):
+                if event["type"] == "token":
+                    answer.append(event["text"])
+                done = event["type"] == "done"
+                yield event
         except AgentLLMError as exc:
             yield {"type": "error", "message": str(exc)}
+            return
+        if suggest and done:
+            yield from self._suggest(property_view, question, "".join(answer), history)
+
+    def _suggest(self, property_view: PropertyView, question: str, answer: str, history: Sequence[dict]) -> Iterator[dict]:
+        """A suggestions event of questions to ask next about the property, if the model can think of any"""
+        try:
+            llm = self.llm or AgentLLM(meter=self.meter)
+        except AgentLLMError:
+            return
+        questions = property_suggestions.follow_ups(
+            llm,
+            question=question,
+            answer=answer,
+            asked=[message["content"] for message in history if message["role"] == "user"],
+            insight=property_insight(property_view),
+        )
+        if questions:
+            yield {"type": "suggestions", "questions": questions}
 
     def _ask(self, property_view: PropertyView, question: str, history: list[dict], started: float) -> Iterator[dict]:
         if not question:

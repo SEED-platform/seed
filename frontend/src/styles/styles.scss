@@ -273,6 +273,11 @@ seed-page.portfolio-summary-compact-buttons {
   }
 }
 
+// The expanded map of a property or tax lot fills its dialog
+.seed-map-dialog-panel .mat-mdc-dialog-container .mat-mdc-dialog-surface {
+  padding: 0 !important;
+}
+
 .seed-chip .mat-mdc-chip-action-label {
   @apply inline text-xs! text-gray-700! dark:text-secondary!;
 }
