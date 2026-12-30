@@ -443,7 +443,14 @@ class RecordingTests(AccessLevelBaseTestCase):
         self.assertEqual(
             (usage.organization_id, usage.user_id, usage.feature), (self.org.id, self.root_member_user.id, "property_question")
         )
-        # the question was rewritten (one chat call), then answered (one streamed call)
+        # the question was rewritten (one chat call), answered (one streamed call), then followed by the questions to ask
+        # next, which are sent unless the client turns them off (one chat call)
+        self.assertEqual((usage.chat_calls, usage.prompt_tokens, usage.completion_tokens), (3, 40, 14))
+
+    def test_a_property_question_without_suggestions_is_charged_two_calls(self):
+        read_events(self.post("ask-property", {"question": "boiler?", "suggest": False}, property_view_id=self.view.id))
+
+        usage = AgentUsage.objects.get()
         self.assertEqual((usage.chat_calls, usage.prompt_tokens, usage.completion_tokens), (2, 30, 10))
 
     def test_an_inventory_question_is_charged_the_same_way(self):
