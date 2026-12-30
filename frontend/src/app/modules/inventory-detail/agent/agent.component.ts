@@ -2,6 +2,7 @@ import { AsyncPipe } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop'
+import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { Observable, Subscription } from 'rxjs'
@@ -12,6 +13,7 @@ import type { AgentChatAction, AgentChatRequest } from '@seed/components'
 import { AgentChatComponent, AlertComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
+import { DocumentUploadModalComponent } from '../detail/modal/document-upload.component'
 import { AgentDocumentsComponent } from './agent-documents.component'
 
 // Documents are indexed in the background, so a list with pending ones is fetched again until none are, up to a limit
@@ -26,6 +28,7 @@ const MAX_POLLS = 60
 })
 export class AgentComponent implements OnDestroy, OnInit {
   private _agentService = inject(AgentService)
+  private _dialog = inject(MatDialog)
   private _organizationService = inject(OrganizationService)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
@@ -107,6 +110,18 @@ export class AgentComponent implements OnDestroy, OnInit {
 
   toggleDocuments() {
     this.documentsOpen.update((open) => !open)
+  }
+
+  // Uploads a document to the property with the page's own form. When it closes the documents are listed again, and polled
+  // while the new one is indexed
+  upload() {
+    this._dialog
+      .open(DocumentUploadModalComponent, { width: '40rem', data: { orgId: this.orgId, viewId: this.viewId } })
+      .afterClosed()
+      .pipe(take(1), takeUntil(this._unsubscribeAll$))
+      .subscribe(() => {
+        this._reload$.next()
+      })
   }
 
   reindex() {

@@ -29,7 +29,7 @@ const STATUS_CLASSES: Record<AgentDocumentStatus, string> = {
 
 /**
  * The documents the agent can answer from for a property, and whether it has indexed each. Each can be opened in a new
- * tab, if a browser can show it, and downloaded
+ * tab, if a browser can show it, and downloaded. A new one can be uploaded to the property, which the agent then indexes
  */
 @Component({
   selector: 'seed-inventory-detail-agent-documents',
@@ -46,6 +46,8 @@ export class AgentDocumentsComponent {
   loaded = input(false)
   reindexing = input(false)
   reindex = output()
+  // Asks for a document to be uploaded to the property
+  upload = output()
   // The documents being fetched, by `key`
   busy = signal<ReadonlySet<string>>(new Set())
 

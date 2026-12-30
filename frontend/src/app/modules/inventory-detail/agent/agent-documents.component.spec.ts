@@ -95,6 +95,18 @@ describe('AgentDocumentsComponent', () => {
     expect(rows).toEqual([['Open', 'Download'], ['Download'], [], ['Open', 'Download']])
   })
 
+  it('offers an upload even when there are no documents, and asks the page for it', () => {
+    const root = create([])
+    const uploads: unknown[] = []
+    fixture.componentInstance.upload.subscribe(() => uploads.push(true))
+
+    const upload = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((button) => button.textContent?.trim() === 'Upload')
+    expect(upload.disabled).toBe(false)
+    upload.click()
+
+    expect(uploads).toHaveLength(1)
+  })
+
   it('names the file in what a screen reader hears', () => {
     const root = create([document(1, 'audit.pdf')])
 

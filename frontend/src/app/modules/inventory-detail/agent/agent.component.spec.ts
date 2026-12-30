@@ -1,5 +1,6 @@
 import type { ComponentFixture } from '@angular/core/testing'
 import { fakeAsync, TestBed, tick } from '@angular/core/testing'
+import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { By } from '@angular/platform-browser'
 import type { ParamMap } from '@angular/router'
@@ -10,6 +11,7 @@ import type { AgentDocument, AgentEvent } from '@seed/api'
 import { AgentService, OrganizationService, UserService } from '@seed/api'
 import { AgentChatComponent } from '@seed/components'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
+import { DocumentUploadModalComponent } from '../detail/modal/document-upload.component'
 import { AgentComponent } from './agent.component'
 
 const document = (id: number, status: AgentDocument['status']): AgentDocument => ({
@@ -36,6 +38,8 @@ const mockAgentService = (status: Record<string, unknown>) =>
 describe('AgentComponent documents', () => {
   let agentService: MockedObject<AgentService>
   let router: MockedObject<Router>
+  let closed: Subject<void>
+  let dialog: { open: ReturnType<typeof vi.fn> }
 
   const create = (type = 'properties') => {
     const route = { parent: { paramMap: of(convertToParamMap({ id: '7', type })) } }
@@ -46,6 +50,7 @@ describe('AgentComponent documents', () => {
         { provide: OrganizationService, useValue: { getViewDisplayField: () => of('Building A') } },
         { provide: Router, useValue: router },
         { provide: UserService, useValue: { currentOrganizationId$: of(1) } },
+        { provide: MatDialog, useValue: dialog },
       ],
     })
     return TestBed.runInInjectionContext(() => new AgentComponent())
@@ -54,6 +59,8 @@ describe('AgentComponent documents', () => {
   beforeEach(() => {
     agentService = mockAgentService({ enabled: true })
     router = { navigate: vi.fn().mockName('Router.navigate') } as unknown as MockedObject<Router>
+    closed = new Subject<void>()
+    dialog = { open: vi.fn(() => ({ afterClosed: () => closed })) }
   })
 
   it("lists the property's documents", fakeAsync(() => {
@@ -138,6 +145,25 @@ describe('AgentComponent documents', () => {
     expect(component.documents()[0].status).toBe('indexed')
     expect(component.reindexing()).toBe(false)
     component.ngOnDestroy()
+  }))
+
+  it('uploads a document to the property with the detail page form, and then lists the documents again', fakeAsync(() => {
+    agentService.listDocuments.mockReturnValueOnce(of<AgentDocument[]>([])).mockReturnValueOnce(of([document(1, 'pending')]))
+    const component = create()
+    component.ngOnInit()
+    tick(0)
+
+    component.upload()
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(DocumentUploadModalComponent, expect.objectContaining({ data: { orgId: 1, viewId: 7 } }))
+    expect(agentService.listDocuments).toHaveBeenCalledTimes(1)
+
+    closed.next()
+    tick(0)
+
+    expect(agentService.listDocuments).toHaveBeenCalledTimes(2)
+    expect(component.documents().map(({ status }) => status)).toEqual(['pending'])
+    component.ngOnDestroy()
+    tick(60_000)
   }))
 
   it('leaves for the detail page when it is not for a property', fakeAsync(() => {
