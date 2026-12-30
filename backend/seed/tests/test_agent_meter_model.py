@@ -172,6 +172,19 @@ class ChangePointFitTests(SimpleTestCase):
         for question in ("Plot site EUI over the cycles", "What is the gross floor area?", "Which meters does it have?"):
             self.assertFalse(meter_intent(question), question)
 
+    def test_only_a_question_about_models_fits_them(self):
+        for question in (
+            "Plot the meter data and fit a change-point model",
+            "Create a change-point model of the meter data",
+            meter_model.MODEL_QUESTION,
+            meter_model.YEARLY_QUESTION,
+            "Show a model of the meter data for each year",
+            "Is its use weather-sensitive?",
+        ):
+            self.assertTrue(meter_model.model_intent(question), question)
+        for question in ("Plot the meter data", "Show the monthly energy use", "chart gas usage", "Plot the meter data by year"):
+            self.assertFalse(meter_model.model_intent(question), question)
+
 
 class WeatherTests(SimpleTestCase):
     def location(self, frame):
@@ -282,28 +295,59 @@ class MeterChartTests(AdvisorTestCase):
         self.assertIn("**Natural Gas**: heating model (3 parameters)", text)
         self.assertEqual(events[-1]["type"], "done")
 
+    def test_a_plot_of_the_meter_data_has_the_temperatures_and_no_models(self):
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, heating)
+        view = self.locate(self.root_view)
+        llm = FakeLLM(chat_replies=["record | What is the gross floor area?"])
+
+        with (
+            mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=self.temperatures),
+            mock.patch("seed.agent.meter_model.fit_change_point") as fit,
+        ):
+            events = list(PropertyAgent(llm).ask(view, "Plot the meter data", suggest=True))
+
+        fit.assert_not_called()
+        chart = next(event for event in events if event["type"] == "meter_chart")
+        self.assertEqual(chart["models"], [])
+        self.assertEqual(chart["months"][0]["temperature"], 30.0)
+        self.assertEqual(chart["weather"], "NOAA hourly weather observations (GHCNh), station TEST")
+        text = "".join(event["text"] for event in events if event["type"] == "token")
+        self.assertIn("24 months, Jan 2022 to Dec 2023", text)
+        self.assertIn("monthly means of hourly observations from NOAA", text)
+        self.assertNotIn("model", text)
+        self.assertNotIn("Fitting", " ".join(event["text"] for event in events if event["type"] == "status"))
+        # the models are offered first
+        self.assertEqual(events[-1], {"type": "suggestions", "questions": [meter_model.MODEL_QUESTION, "What is the gross floor area?"]})
+
     def test_without_a_location_it_charts_and_says_why_there_is_no_model(self):
         self.add_meter(self.root_view, Meter.NATURAL_GAS, heating)
         PropertyState.objects.filter(pk=self.root_view.state_id).update(latitude=None, longitude=None, long_lat=None)
         view = PropertyView.objects.get(pk=self.root_view.pk)
 
         with mock.patch("seed.agent.meter_model.weather.hourly_temperatures") as lookup:
-            events = list(PropertyAgent(FakeLLM()).ask(view, "Plot the meter data"))
+            events = list(PropertyAgent(FakeLLM()).ask(view, "Create a change-point model"))
 
         lookup.assert_not_called()
         chart = next(event for event in events if event["type"] == "meter_chart")
         self.assertEqual((chart["models"], chart["weather"]), ([], None))
-        self.assertIn("no latitude and longitude", "".join(event["text"] for event in events if event["type"] == "token"))
+        self.assertIn(
+            "no latitude and longitude in SEED, so there are no outdoor temperatures and no change-point model",
+            "".join(event["text"] for event in events if event["type"] == "token"),
+        )
 
     def test_when_the_weather_service_fails_it_still_charts(self):
         self.add_meter(self.root_view, Meter.NATURAL_GAS, heating)
         view = self.locate(self.root_view)
 
         with mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=weather.WeatherError("Service down.")):
-            events = list(PropertyAgent(FakeLLM()).ask(view, "Plot the meter data"))
+            modelled = list(PropertyAgent(FakeLLM()).ask(view, "Create a change-point model"))
+            plotted = list(PropertyAgent(FakeLLM()).ask(view, "Plot the meter data"))
 
-        self.assertTrue(any(event["type"] == "meter_chart" for event in events))
-        self.assertIn("Service down. There is no change-point model.", "".join(e["text"] for e in events if e["type"] == "token"))
+        self.assertTrue(any(event["type"] == "meter_chart" for event in modelled))
+        self.assertIn("Service down. There is no change-point model.", "".join(e["text"] for e in modelled if e["type"] == "token"))
+        plotted_text = "".join(e["text"] for e in plotted if e["type"] == "token")
+        self.assertIn("Service down.", plotted_text)
+        self.assertNotIn("model", plotted_text)
 
     def test_a_property_without_meters_has_nothing_to_plot(self):
         events = list(PropertyAgent(FakeLLM()).ask(self.root_view, "Plot the meter data"))
@@ -320,7 +364,7 @@ class MeterChartTests(AdvisorTestCase):
         view = self.locate(self.root_view)
 
         with mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=self.temperatures):
-            events = list(PropertyAgent(FakeLLM()).ask(view, "Plot the meter data"))
+            events = list(PropertyAgent(FakeLLM()).ask(view, "Create a change-point model"))
 
         self.assertIn("6 whole months with temperatures, and a model needs 12", "".join(e["text"] for e in events if e["type"] == "token"))
 

@@ -108,8 +108,13 @@ FROM ${DOCKERHUB_REGISTRY}/library/node:24-alpine AS runtime
 
 ARG NGINX_LISTEN_OPTS
 
-ENV GDAL_LIBRARY_PATH="/usr/lib/libgdal.so" \
+# The Celery worker runs as uid 1000, which can write neither to the virtual environment nor to a home directory. numba (for
+# OpenDSM's change-point models) compiles into a cache as it is imported, and eeweather keeps the weather it downloads, so
+# both caches go in a folder that every user can write to
+ENV EEWEATHER_CACHE_URL="sqlite:////var/cache/seed/eeweather.db" \
+    GDAL_LIBRARY_PATH="/usr/lib/libgdal.so" \
     GEOS_LIBRARY_PATH="/usr/lib/libgeos_c.so" \
+    NUMBA_CACHE_DIR="/var/cache/seed/numba" \
     PATH="/seed/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
@@ -147,7 +152,8 @@ RUN apk add --no-cache \
         xz-libs \
         zlib \
         zstd-libs && \
-    mkdir -p /run/nginx /var/log/supervisord && \
+    mkdir -p /run/nginx /var/log/supervisord /var/cache/seed && \
+    chmod 1777 /var/cache/seed && \
     # Remove the npm CLI bundled with the base node image: this app installs all JS
     # dependencies via pnpm and never invokes npm/npx at build or run time, so dropping it
     # trims unused attack surface

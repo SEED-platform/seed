@@ -19,7 +19,6 @@ from datetime import date
 import numpy as np
 import pandas as pd
 from django.utils import timezone
-from opendsm.eemeter import BillingBaselineData, BillingModel
 
 from seed.agent import weather
 from seed.agent.evidence import WHOLE_MONTH, monthly_energy
@@ -37,6 +36,7 @@ KINDS = {"1P": 1, "3PH": 3, "3PC": 3, "5P": 5}  # parameters of each form
 MODEL_NAMES = {"1P": "no weather dependence", "3PH": "heating", "3PC": "cooling", "5P": "heating and cooling"}
 YEARLY_QUESTION = "Show the change-point model for each year"
 YEARLY_OFFER = "Would you like to see a change-point model for each year, to see how they are changing?"
+MODEL_QUESTION = "Create a change-point model of the meter data"
 
 _METER_WORDS = re.compile(
     r"\b(?:meters?|metered|utility (?:data|bills?|use)|(?:energy|electricity|electric|gas|fuel) (?:use|usage|consumption)"
@@ -51,6 +51,14 @@ _CHANGE_POINT = re.compile(r"\bchange[- ]?points?\b|\binverse model|\bweather[- 
 def meter_intent(question: str) -> bool:
     """Whether the question asks to plot the meter data or for a change-point model of it"""
     return bool(_CHANGE_POINT.search(question)) or bool(_PLOT_WORDS.search(question) and _METER_WORDS.search(question))
+
+
+def model_intent(question: str) -> bool:
+    """
+    Whether the question asks for change-point models, not only for a plot of the meter data: by name, or as a model of each
+    year
+    """
+    return bool(_CHANGE_POINT.search(question)) or bool(_YEARLY.search(question) and re.search(r"\bmodels?\b", question, re.IGNORECASE))
 
 
 @dataclass(frozen=True)
@@ -114,6 +122,10 @@ def fit_change_point(
     observed = pd.Series([uses.get(month.date(), np.nan) for month in span[:-1]] + [0.0], index=span, dtype=float)
     temperature = hourly[(hourly.index >= span[0]) & (hourly.index < span[-1])]
     try:
+        # Imported when a model is fitted, not with the module: OpenDSM loads numba, which compiles functions into a cache as it
+        # is imported, and every web and worker process that loads the agent's views would otherwise pay for it at start
+        from opendsm.eemeter import BillingBaselineData, BillingModel
+
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             data = BillingBaselineData.from_series(observed, temperature, is_electricity_data=is_electricity)
@@ -198,11 +210,12 @@ def yearly_intent(question: str) -> bool:
     return bool(_YEARLY.search(question))
 
 
-def meter_chart(property_view: PropertyView, *, by_year: bool = False) -> tuple[dict | None, str, list[str]]:
+def meter_chart(property_view: PropertyView, *, fit: bool = True, by_year: bool = False) -> tuple[dict | None, str, list[str]]:
     """
     (the meter_chart event, or None if the property has no energy meter readings; what it shows, as Markdown; status notes).
-    Each fuel's change-point model is fitted to all its whole months with a temperature, or with `by_year` one to each
-    calendar year, to show how the building's response to the weather is changing.
+    The months are plotted by fuel with the outdoor temperature. With `fit`, each fuel's change-point model is fitted to all
+    its whole months with a temperature, or with `by_year` one to each calendar year, to show how the building's response to
+    the weather is changing.
     """
     energy = monthly_energy(property_view.property)
     if energy is None:
@@ -215,17 +228,18 @@ def meter_chart(property_view: PropertyView, *, by_year: bool = False) -> tuple[
     temperatures: dict[date, float] = {}
     weather_note = ""
     location = _location(property_view)
+    no_model = " and no change-point model" if fit else ""
     if location is None:
-        weather_note = "The property has no latitude and longitude in SEED, so there are no outdoor temperatures and no change-point model."
+        weather_note = f"The property has no latitude and longitude in SEED, so there are no outdoor temperatures{no_model}."
     elif not weather.enabled():
-        weather_note = "Looking up the weather is turned off on this server, so there is no change-point model."
+        weather_note = f"Looking up the weather is turned off on this server, so there are no outdoor temperatures{no_model}."
     else:
         notes.append("Looking up hourly outdoor temperatures at the nearest weather station…")
         try:
             found = weather.hourly_temperatures(*location, months[0], months[-1], timezone.get_current_timezone())
             temperatures = weather.monthly_means(found.hourly)
         except weather.WeatherError as exc:
-            weather_note = f"{exc} There is no change-point model."
+            weather_note = f"{exc} There is no change-point model." if fit else str(exc)
 
     models: list[dict] = []
     lines = [
@@ -236,9 +250,12 @@ def meter_chart(property_view: PropertyView, *, by_year: bool = False) -> tuple[
     ]
     partial = [month for month in months if energy.coverage[month] < WHOLE_MONTH]
     if partial:
-        lines.append(f"{len(partial)} of the months have readings for only part of the month; they are marked and left out of the models.")
+        left_out = " and left out of the models" if fit else ""
+        lines.append(f"{len(partial)} of the months have readings for only part of the month; they are marked{left_out}.")
     if found is None:
         lines.append(weather_note)
+    elif not fit:
+        lines.append(f"Outdoor temperatures are monthly means of hourly observations from {found.source}.")
     else:
         notes.append("Fitting change-point models…")
         lines.append(

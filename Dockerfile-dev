@@ -51,14 +51,20 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     python_path="$(uv python find)" && \
     ln -sf "${python_path}" /usr/local/bin/python3 && \
     ln -sf "${python_path}" /usr/local/bin/python && \
-    mkdir -p /run/nginx /var/log/supervisord
+    mkdir -p /run/nginx /var/log/supervisord /var/cache/seed && \
+    chmod 1777 /var/cache/seed
 
 ## Note on some of the commands above:
 ##   - coreutils is required due to an issue with our wait-for-it.sh script:
 ##     https://github.com/vishnubob/wait-for-it/issues/71
 
-ENV GDAL_LIBRARY_PATH="/usr/lib/libgdal.so" \
+# The Celery worker runs as uid 1000, which can write neither to the virtual environment nor to a home directory. numba (for
+# OpenDSM's change-point models) compiles into a cache as it is imported, and eeweather keeps the weather it downloads, so
+# both caches go in a folder that every user can write to
+ENV EEWEATHER_CACHE_URL="sqlite:////var/cache/seed/eeweather.db" \
+    GDAL_LIBRARY_PATH="/usr/lib/libgdal.so" \
     GEOS_LIBRARY_PATH="/usr/lib/libgeos_c.so" \
+    NUMBA_CACHE_DIR="/var/cache/seed/numba" \
     PNPM_STORE_DIR="/pnpm/store" \
     npm_config_python="/usr/local/bin/python3" \
     UV_LINK_MODE=copy \

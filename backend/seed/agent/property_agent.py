@@ -291,7 +291,8 @@ class PropertyAgent:
         llm = self.llm or AgentLLM(meter=self.meter)
         yield {"type": "status", "text": "Understanding the question…"}
         if meter_model.meter_intent(question):
-            yield from self._meters(property_view, started, by_year=meter_model.yearly_intent(question))
+            fit = meter_model.model_intent(question)
+            yield from self._meters(property_view, started, fit=fit, by_year=fit and meter_model.yearly_intent(question))
             return
         if benchmarks.benchmark_intent(question):
             yield from self._benchmark(property_view, started)
@@ -327,18 +328,21 @@ class PropertyAgent:
             yield {"type": "token", "text": warning}
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
 
-    def _meters(self, property_view: PropertyView, started: float, *, by_year: bool) -> Iterator[dict]:
+    def _meters(self, property_view: PropertyView, started: float, *, fit: bool, by_year: bool) -> Iterator[dict]:
         """
-        A chart of the property's metered energy by month, with change-point models where there is weather (of all the data, or
-        of each year), and what it shows. A model of all the data offers the yearly ones as the first question to ask next.
+        A chart of the property's metered energy by month and fuel with the outdoor temperature, and what it shows. With `fit`,
+        it has change-point models where there is weather (of all the data, or of each year). A plot without models offers
+        them as the first question to ask next, and a model of all the data offers the yearly ones.
         """
         yield {"type": "status", "text": "Reading the meter data…"}
-        event, text, notes = meter_model.meter_chart(property_view, by_year=by_year)
+        event, text, notes = meter_model.meter_chart(property_view, fit=fit, by_year=by_year)
         for note in notes:
             yield {"type": "status", "text": note}
         if event:
             yield event
-            if event["models"] and not by_year:
+            if not fit and event["weather"]:
+                self._lead_questions = [meter_model.MODEL_QUESTION]
+            elif event["models"] and not by_year:
                 self._lead_questions = [meter_model.YEARLY_QUESTION]
         yield {"type": "token", "text": text}
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
