@@ -11,7 +11,7 @@ from statistics import median
 from celery import chain, shared_task
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.utils.timezone import is_naive, make_aware
+from django.utils.timezone import is_naive, localtime, make_aware
 
 from seed.analysis_pipelines.better.buildingsync import SEED_TO_BSYNC_RESOURCE_TYPE, _build_better_input
 from seed.analysis_pipelines.better.client import BETTERClient
@@ -161,6 +161,20 @@ class BETTERPipeline(AnalysisPipeline):
 BETTER_MIN_READING = 0.001
 
 
+def _is_monthly(length):
+    return timedelta(days=21) <= length <= timedelta(days=45)
+
+
+def _cut_to_period(reading, period_start, period_end):
+    """Returns the part of the reading inside the period, in local time because months are split by clock time"""
+    start = max(reading.start_time, period_start) if period_start else reading.start_time
+    end = min(reading.end_time, period_end) if period_end else reading.end_time
+    usage = reading.reading
+    if (start, end) != (reading.start_time, reading.end_time):
+        usage *= (end - start) / (reading.end_time - reading.start_time)
+    return SimpleMeterReading(localtime(start), localtime(end), usage)
+
+
 def get_meter_readings(property_id, config):
     """Returns meters and readings which should meet BETTER's requirements
 
@@ -183,7 +197,7 @@ def get_meter_readings(property_id, config):
     )
 
     # check if dates are ok
-
+    value1 = value2 = None
     try:
         if config.get("select_meters") == "date_range":
             value1 = _as_aware_datetime(config["meter"]["start_date"])
@@ -200,8 +214,8 @@ def get_meter_readings(property_id, config):
 
     for meter in meters:
         readings = meter.meter_readings.filter(reading__isnull=False).order_by("start_time")
-        if config.get("select_meters") in {"date_range", "select_cycle"}:
-            readings = readings.filter(start_time__range=[value1, value2])
+        if value1:
+            readings = readings.filter(start_time__lt=value2, end_time__gt=value1)
 
         # BETTER rejects negative readings, see https://better.lbl.gov/docs/faq/
         negative_count = sum(r.reading < 0 for r in readings)
@@ -209,11 +223,16 @@ def get_meter_readings(property_id, config):
             dropped_meters.append((meter, f"has {negative_count} negative readings in the selected period, which BETTER does not accept."))
             continue
 
-        typical_length = median(r.end_time - r.start_time for r in readings) if readings else timedelta(0)
-        # BETTER splits monthly bills into calendar months itself
-        if not timedelta(days=21) <= typical_length <= timedelta(days=45):
+        lengths = [r.end_time - r.start_time for r in readings]
+        # BETTER splits monthly bills into calendar months itself, and an odd bill or two among them is fine
+        needs_conversion = bool(lengths) and (not _is_monthly(median(lengths)) or sum(not _is_monthly(length) for length in lengths) > 2)
+        if needs_conversion:
             # skip months that are mostly uncovered instead of scaling them up to a full month
-            readings = calendarize_and_extrapolate_meter_readings(readings, coverage_threshold=0.5)
+            readings = calendarize_and_extrapolate_meter_readings(
+                [_cut_to_period(r, value1, value2) for r in readings], coverage_threshold=0.5
+            )
+        elif value1:
+            readings = [r for r in readings if r.start_time >= value1]
 
         # months without usage are valid, e.g., summers when gas is used only for space heating
         readings = [SimpleMeterReading(r.start_time, r.end_time, max(r.reading, BETTER_MIN_READING)) for r in readings]
@@ -223,7 +242,7 @@ def get_meter_readings(property_id, config):
             dropped_meters.append((meter, "has no usage in the selected period."))
         else:
             selected_meters_and_readings.append({"meter_type": meter.type, "readings": readings})
-            if typical_length > timedelta(days=45):
+            if needs_conversion and max(lengths) > timedelta(days=45):
                 estimated_meters.append(meter)
     return selected_meters_and_readings, dropped_meters, estimated_meters
 
@@ -257,7 +276,7 @@ def _prepare_all_properties(self, analysis_view_ids_by_property_view_id, analysi
         meter_messages = [f"Meter not included in analysis: {_describe_meter(meter)} {reason}" for meter, reason in dropped_meters]
         for meter in estimated_meters:
             meter_messages.append(
-                f"{_describe_meter(meter)} has bills that typically cover more than 45 days. SEED estimated its monthly usage by "
+                f"{_describe_meter(meter)} has bills that cover more than 45 days. SEED estimated its monthly usage by "
                 "splitting each bill evenly by day, so BETTER's results for this fuel may be less reliable."
             )
         for message in meter_messages:

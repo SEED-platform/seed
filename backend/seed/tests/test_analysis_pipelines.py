@@ -1094,6 +1094,11 @@ class TestBETTERPipeline(TestCase):
         selected, _, _ = get_meter_readings(self.analysis_property_view.property_id, config)
         return next((m["readings"] for m in selected if m["meter_type"] == Meter.NATURAL_GAS), None)
 
+    @staticmethod
+    def _local_dates(*dates):
+        """Midnights in SEED's time zone, for (year, month) or (year, month, day)"""
+        return [datetime(*date, *([1] if len(date) == 2 else []), tzinfo=ZoneInfo(TIME_ZONE)) for date in dates]
+
     def test_get_meter_readings_keeps_monthly_bills_as_they_are(self):
         """BETTER splits bills into calendar months itself"""
         starts = [datetime(2020, month, 15, tzinfo=UTC) for month in range(1, 13)]
@@ -1121,8 +1126,7 @@ class TestBETTERPipeline(TestCase):
         self.assertIsNone(self._get_gas_readings())
 
     def test_get_meter_readings_converts_quarterly_bills_to_months(self):
-        quarters = [datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7, 10)]
-        self._replace_gas_readings([*quarters, datetime(2021, 1, 1, tzinfo=UTC)], 900)
+        self._replace_gas_readings(self._local_dates((2020, 1), (2020, 4), (2020, 7), (2020, 10), (2021, 1)), 900)
 
         readings = self._get_gas_readings()
 
@@ -1130,8 +1134,7 @@ class TestBETTERPipeline(TestCase):
         self.assertAlmostEqual(3600, sum(r.reading for r in readings))
 
     def test_prepare_all_properties_creates_message_for_estimated_months(self):
-        quarters = [datetime(2020, month, 1, tzinfo=UTC) for month in (1, 4, 7, 10)]
-        self._replace_gas_readings([*quarters, datetime(2021, 1, 1, tzinfo=UTC)], 900)
+        self._replace_gas_readings(self._local_dates((2020, 1), (2020, 4), (2020, 7), (2020, 10), (2021, 1)), 900)
 
         messages = self._prepare_all_properties_messages()
 
@@ -1165,6 +1168,57 @@ class TestBETTERPipeline(TestCase):
         readings = self._get_gas_readings(select_meters="select_cycle", cycle_id=cycle.id)
 
         self.assertEqual([datetime(2020, month, 1) for month in range(1, 13)], [r.start_time for r in readings])
+
+    CALENDAR_2020 = {"select_meters": "date_range", "meter": {"start_date": "2020-01-01", "end_date": "2020-12-31"}}
+    MONTHS_2020 = [datetime(2020, month, 1) for month in range(1, 13)]
+
+    def test_get_meter_readings_leaves_out_a_bill_starting_when_the_period_ends(self):
+        self._replace_gas_readings(self._local_dates(*[(2020, month) for month in range(1, 13)], (2021, 1), (2021, 2)), 100)
+
+        readings = self._get_gas_readings(**self.CALENDAR_2020)
+
+        self.assertEqual(12, len(readings))
+        self.assertEqual(self._local_dates((2020, 12))[0], readings[-1].start_time)
+
+    def test_get_meter_readings_cuts_long_bills_to_the_period(self):
+        """Quarterly bills from December 1 cover all of 2020, but none of them starts or ends with it"""
+        bills = [(2019, 12), (2020, 3), (2020, 6), (2020, 9), (2020, 12), (2021, 3)]
+        self._replace_gas_readings(self._local_dates(*bills), 900)
+
+        readings = self._get_gas_readings(**self.CALENDAR_2020)
+
+        self.assertEqual(self.MONTHS_2020, [r.start_time for r in readings])
+        self.assertAlmostEqual(900 * 31 / 91, readings[0].reading, places=3)
+        self.assertAlmostEqual(900 * 31 / 90, readings[-1].reading, places=3)
+
+    def test_get_meter_readings_converts_one_annual_bill(self):
+        self._replace_gas_readings(self._local_dates((2020, 1), (2021, 1)), 3660)
+
+        readings = self._get_gas_readings(**self.CALENDAR_2020)
+
+        self.assertEqual(self.MONTHS_2020, [r.start_time for r in readings])
+
+    def test_get_meter_readings_does_not_count_daily_readings_as_months(self):
+        """7 monthly bills and 5 days are not 12 months, although the typical bill is monthly"""
+        dates = [*[(2020, month) for month in range(1, 9)], *[(2020, 8, day) for day in range(2, 7)]]
+        self._replace_gas_readings(self._local_dates(*dates), 100)
+
+        self.assertIsNone(self._get_gas_readings())
+
+    def test_get_meter_readings_keeps_monthly_bills_with_two_odd_lengths(self):
+        dates = [(2020, 1), (2020, 1, 11), *[(2020, month) for month in range(2, 12)], (2020, 11, 11), (2020, 12, 11)]
+        self._replace_gas_readings(self._local_dates(*dates), 100)
+
+        self.assertEqual({100}, {r.reading for r in self._get_gas_readings()})
+
+    def test_get_meter_readings_splits_months_in_local_time(self):
+        self._replace_gas_readings([self._local_dates((2020, 1))[0] + timedelta(days=n) for n in range(366 + 1)], 10)
+        self.meter_nat.meter_readings.filter(start_time__gte=self._local_dates((2020, 2))[0]).update(reading=100)
+
+        readings = self._get_gas_readings()
+
+        self.assertAlmostEqual(310, readings[0].reading, places=3)
+        self.assertAlmostEqual(2900, readings[1].reading, places=3)
 
     def test_prepare_all_properties_drops_meter_without_usage(self):
         self._set_gas_readings(range(1, 13), 0)
