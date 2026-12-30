@@ -1235,7 +1235,32 @@ class TestBETTERPipeline(TestCase):
 
         self.assertEqual(1, messages.count())
         self.assertEqual(AnalysisMessage.INFO, messages[0].type)
-        self.assertIn(f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has 2 negative readings", messages[0].user_message)
+        self.assertIn(
+            f"Natural Gas meter (ID {self.meter_nat.id}, source ID Source ID) has negative usage in 2 of its monthly readings",
+            messages[0].user_message,
+        )
+
+    def _set_daily_gas_readings(self, negative_days):
+        self._replace_gas_readings([self._local_dates((2020, 1))[0] + timedelta(days=n) for n in range(366 + 1)], 10)
+        june = self._local_dates((2020, 6))[0]
+        self.meter_nat.meter_readings.filter(start_time__gte=june, start_time__lt=june + timedelta(days=negative_days)).update(reading=-5)
+
+    def test_get_meter_readings_keeps_daily_readings_with_a_negative_day(self):
+        """BETTER gets monthly readings, so a day of solar export matters only if its month is negative"""
+        self._set_daily_gas_readings(negative_days=1)
+
+        readings = self._get_gas_readings()
+
+        self.assertEqual(12, len(readings))
+        self.assertAlmostEqual(285, readings[5].reading, places=3)
+
+    def test_prepare_all_properties_drops_daily_readings_with_a_negative_month(self):
+        self._set_daily_gas_readings(negative_days=30)
+
+        messages = self._prepare_all_properties_messages()
+
+        self.assertEqual(1, messages.count())
+        self.assertIn("has negative usage in 1 of its monthly readings", messages[0].user_message)
 
     def test_get_meter_readings_ignores_negative_readings_outside_the_selected_period(self):
         self._set_gas_readings([1], 100)
@@ -1499,6 +1524,19 @@ class TestBETTERStartAnalysis(TestCase):
         self.assertEqual(Analysis.RUNNING, self.analysis.status)
         self.assertEqual(1, len(self._messages(self.views[0])))
         self.assertEqual(2, self.views[1].parsed_results["building"])
+
+    @responses.activate
+    def test_portfolio_results_are_stored_when_the_report_is_unavailable(self):
+        self._add_portfolio([{"id": 21, "building_id": 1}, {"id": 22, "building_id": 2}])
+        responses.replace("GET", f"{self.API}/standalone_html/portfolio_analytics/6/", body="Server Error", status=500)
+        for number in (1, 2):
+            self._add("GET", f"portfolios/5/analytics/6/portfolio_building_analytics/2{number}", {"building": number})
+
+        self._run()
+
+        self.assertEqual(Analysis.RUNNING, self.analysis.status)
+        self.assertEqual([1, 2], [view.parsed_results["building"] for view in self.views])
+        self.assertEqual(1, len(self._messages()))
 
     @responses.activate
     def test_portfolio_fails_with_a_clear_message_when_no_building_is_created(self):

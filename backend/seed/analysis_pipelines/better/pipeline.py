@@ -217,12 +217,6 @@ def get_meter_readings(property_id, config):
         if value1:
             readings = readings.filter(start_time__lt=value2, end_time__gt=value1)
 
-        # BETTER rejects negative readings, see https://better.lbl.gov/docs/faq/
-        negative_count = sum(r.reading < 0 for r in readings)
-        if negative_count:
-            dropped_meters.append((meter, f"has {negative_count} negative readings in the selected period, which BETTER does not accept."))
-            continue
-
         lengths = [r.end_time - r.start_time for r in readings]
         # BETTER splits monthly bills into calendar months itself, and an odd bill or two among them is fine
         needs_conversion = bool(lengths) and (not _is_monthly(median(lengths)) or sum(not _is_monthly(length) for length in lengths) > 2)
@@ -233,6 +227,13 @@ def get_meter_readings(property_id, config):
             )
         elif value1:
             readings = [r for r in readings if r.start_time >= value1]
+
+        # BETTER rejects negative readings, see https://better.lbl.gov/docs/faq/
+        negative_count = sum(r.reading < 0 for r in readings)
+        if negative_count:
+            reason = f"has negative usage in {negative_count} of its monthly readings in the selected period, which BETTER does not accept."
+            dropped_meters.append((meter, reason))
+            continue
 
         # months without usage are valid, e.g., summers when gas is used only for space heating
         readings = [SimpleMeterReading(r.start_time, r.end_time, max(r.reading, BETTER_MIN_READING)) for r in readings]

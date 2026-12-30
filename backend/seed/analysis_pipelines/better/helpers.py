@@ -166,7 +166,11 @@ def _store_better_portfolio_analysis_results(better_portfolio_building_analyses,
     # portfolio_building_analyses within a portfolio have the same analysis_id
     better_analysis_id = better_portfolio_building_analyses[0].better_analysis_id
     results_dir, errors = context.client.get_portfolio_analysis_standalone_html(better_analysis_id)
-    _check_errors(errors, "Failed to get BETTER portfolio analysis standalone HTML", context, fail_on_error=True)
+    if errors:
+        _check_errors(errors, "Failed to get BETTER portfolio analysis standalone HTML", context)
+        # without a report, the buildings' results can still be stored
+        return
+
     for result_file_path in pathlib.Path(results_dir.name).iterdir():
         with open(result_file_path, "rb") as f:
             if result_file_path.suffix != ".html":
