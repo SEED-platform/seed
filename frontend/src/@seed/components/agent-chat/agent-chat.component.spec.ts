@@ -7,7 +7,7 @@ import type { Chart } from 'chart.js'
 import type { Observable } from 'rxjs'
 import { of, Subject } from 'rxjs'
 import type { Mock } from 'vitest'
-import type { AgentEvent } from '@seed/api'
+import type { AgentChangePointModel, AgentEvent } from '@seed/api'
 import { newAgentTurn } from '@seed/api'
 import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -175,6 +175,52 @@ describe('AgentChatComponent', () => {
       expect(plots.distributions).toEqual([])
       expect(subject).toBe('Main Street Tower')
       expect(zipBase).toBe('main-street-tower-plot-site-eui-and-gross-floor-area-over-time-plots')
+    })
+
+    it('counts both plots of meter data with models, and saves them with the answer', async () => {
+      const model: AgentChangePointModel = {
+        fuel: 'Natural Gas',
+        kind: '3PH',
+        intercept: 100,
+        heating_slope: 20,
+        heating_change_point: 60,
+        cooling_slope: null,
+        cooling_change_point: null,
+        r2: 0.95,
+        cv_rmse: 0.08,
+        months: 24,
+        points: [{ month: '2023-01', temperature: 30, value: 700 }],
+        line: [{ temperature: 30, value: 700 }],
+      }
+      const meterChart = (models: AgentChangePointModel[]): AgentEvent => ({
+        type: 'meter_chart',
+        unit: 'kBtu',
+        temperature_unit: '°F',
+        weather: null,
+        fuels: ['Natural Gas'],
+        months: [{ month: '2023-01', label: 'Jan 2023', partial: false, temperature: 30, values: { 'Natural Gas': 21700 } }],
+        models,
+      })
+      type('Create a change-point model')
+      component.send()
+      emit(meterChart([model]), { type: 'token', text: 'A heating model.' }, { type: 'done' })
+
+      allButton().click()
+
+      await vi.waitFor(() => {
+        expect(plotExport.downloadAll).toHaveBeenCalledOnce()
+      })
+      const [{ plots }] = plotExport.downloadAll.mock.lastCall
+      expect(plots.images.map(({ title }) => title)).toEqual([
+        'Metered energy by month',
+        'Change-point models: average daily use against outdoor temperature',
+      ])
+
+      // The months alone are one plot, which has its own download
+      type('Plot the meter data')
+      component.send()
+      emit(meterChart([]), { type: 'token', text: 'Gas use by month.' }, { type: 'done' })
+      expect(component.plotCount(component.messages().at(-1))).toBe(1)
     })
 
     it('leaves a single plot to its own download', () => {

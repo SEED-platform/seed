@@ -1,6 +1,6 @@
 import { DecimalPipe, PercentPipe } from '@angular/common'
 import type { ElementRef, OnDestroy } from '@angular/core'
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, viewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, viewChild } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Chart } from 'chart.js'
@@ -10,14 +10,15 @@ import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { csvDownloadRows } from '@seed/utils'
 import type { AgentChartScheme } from './agent-chart.utils'
-import type { AgentMeterChartLabels } from './agent-meter-chart.utils'
-import { changePoints, meterChartLabels, meterRows, modelConfiguration, modelName, monthlyConfiguration } from './agent-meter-chart.utils'
+import type { AgentMeterChartLabels, AgentMeterPlot } from './agent-meter-chart.utils'
+import { changePoints, meterChartLabels, meterImages, meterRows, modelConfiguration, modelName, monthlyConfiguration } from './agent-meter-chart.utils'
+import { AgentPlotExportService } from './agent-plot-export.service'
 import { CHART_LIBRARY } from './chart-library'
 
 /**
  * A property's metered energy by month, as bars stacked by fuel with the month's mean outdoor temperature, and, when there
- * are models, each fuel's average daily use against the temperature with its change-point model. The months can be saved as
- * a CSV file.
+ * are models, each fuel's average daily use against the temperature with its change-point model. Each plot can be saved as
+ * an image, and the months as a CSV file.
  */
 @Component({
   selector: 'seed-agent-meter-chart',
@@ -27,6 +28,7 @@ import { CHART_LIBRARY } from './chart-library'
 })
 export class AgentMeterChartComponent implements OnDestroy {
   private _configService = inject(ConfigService)
+  private _exportService = inject(AgentPlotExportService)
   private _loadChart = inject(CHART_LIBRARY)
   private _transloco = inject(TranslocoService)
   private _charts: Chart[] = []
@@ -41,6 +43,8 @@ export class AgentMeterChartComponent implements OnDestroy {
   readonly modelName = modelName
   readonly hasModels = computed(() => this.chart().models.length > 0)
   readonly hasIssues = computed(() => this.chart().models.some((model) => model.issues?.length))
+  // The plot being saved as an image, if any
+  readonly downloading = signal<AgentMeterPlot | null>(null)
 
   private readonly _monthly = viewChild<ElementRef<HTMLCanvasElement>>('monthly')
   private readonly _models = viewChild<ElementRef<HTMLCanvasElement>>('models')
@@ -55,6 +59,14 @@ export class AgentMeterChartComponent implements OnDestroy {
         models: this._models()?.nativeElement,
       })
     })
+  }
+
+  async downloadImage(plot: AgentMeterPlot) {
+    this.downloading.set(plot)
+    const translate = (key: string) => this._transloco.translate(key)
+    const image = meterImages({ chart: this.chart(), subject: this.subject(), translate }).find((found) => found.plot === plot)
+    if (image) await this._exportService.downloadImage(image)
+    this.downloading.set(null)
   }
 
   downloadValues() {

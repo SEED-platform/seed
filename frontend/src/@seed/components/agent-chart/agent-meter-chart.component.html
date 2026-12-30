@@ -69,6 +69,28 @@
     <p class="text-sm text-secondary">{{ t('Outdoor temperatures: {{source}}', { source: chart().weather }) }}</p>
   }
   <div class="flex flex-wrap gap-2">
+    <button
+      [attr.aria-busy]="downloading() === 'monthly'"
+      [disabled]="downloading() !== null"
+      (click)="downloadImage('monthly')"
+      mat-stroked-button
+      type="button"
+    >
+      <mat-icon svgIcon="fa-solid:download"></mat-icon>
+      {{ t('Download monthly plot') }}
+    </button>
+    @if (hasModels()) {
+      <button
+        [attr.aria-busy]="downloading() === 'models'"
+        [disabled]="downloading() !== null"
+        (click)="downloadImage('models')"
+        mat-stroked-button
+        type="button"
+      >
+        <mat-icon svgIcon="fa-solid:download"></mat-icon>
+        {{ t('Download change-point plot') }}
+      </button>
+    }
     <button (click)="downloadValues()" mat-stroked-button type="button">
       <mat-icon svgIcon="fa-solid:file-csv"></mat-icon>
       {{ t('Download as CSV') }}

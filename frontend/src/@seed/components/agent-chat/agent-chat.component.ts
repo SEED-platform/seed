@@ -15,12 +15,13 @@ import {
 } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop'
 import { FormControl, ReactiveFormsModule } from '@angular/forms'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Observable, Subscription } from 'rxjs'
 import type { AgentEvent, AgentMessage, AgentRole, AgentTurn } from '@seed/api'
 import { agentFileBase, applyAgentEvent, newAgentTurn } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { AgentChartComponent, AgentDistributionComponent, AgentMeterChartComponent, AgentPlotExportService } from '../agent-chart'
+import { meterImages } from '../agent-chart/agent-meter-chart.utils'
 import { AgentMessageComponent } from '../agent-message'
 import { AgentChatPrintService } from './agent-chat-print.service'
 
@@ -82,6 +83,7 @@ const STICK_TO_BOTTOM_PX = 48
 })
 export class AgentChatComponent implements OnInit, OnDestroy {
   private _exportService = inject(AgentPlotExportService)
+  private _transloco = inject(TranslocoService)
   private _printService = inject(AgentChatPrintService)
   private _injector = inject(Injector)
   private _nextId = 1
@@ -191,8 +193,10 @@ export class AgentChatComponent implements OnInit, OnDestroy {
     return asked?.role === 'user' ? asked.text : ''
   }
 
+  // How many images the answer's plots make; a meter chart makes two when it has change-point models
   plotCount(message: AgentChatMessage): number {
-    return message.charts.length + message.distributions.length
+    const meterPlots = message.meterCharts.reduce((count, chart) => count + (chart.models.length ? 2 : 1), 0)
+    return message.charts.length + message.distributions.length + meterPlots
   }
 
   // All the plots of an answer, as the images of one zip file
@@ -201,8 +205,13 @@ export class AgentChatComponent implements OnInit, OnDestroy {
     if (!message) return
 
     this.downloadingPlots.set(true)
+    const translate = (key: string) => this._transloco.translate(key)
     await this._exportService.downloadAll({
-      plots: { charts: message.charts, distributions: message.distributions },
+      plots: {
+        charts: message.charts,
+        distributions: message.distributions,
+        images: message.meterCharts.flatMap((chart) => meterImages({ chart, subject: this.subject(), translate })),
+      },
       subject: this.subject(),
       zipBase: agentFileBase([this.subject(), this.questionOf(index), 'plots']),
     })

@@ -1,12 +1,13 @@
 import { DOCUMENT, inject, Injectable } from '@angular/core'
 import { TranslocoService } from '@jsverse/transloco'
 import { firstValueFrom } from 'rxjs'
-import type { AgentMeterChart, AgentSource, AgentTurn } from '@seed/api'
+import type { AgentSource, AgentTurn } from '@seed/api'
 import { agentFileBase, UserService } from '@seed/api'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
-import type { AgentPlotFile, ImageConfiguration } from '../agent-chart'
+import type { AgentPlotFile } from '../agent-chart'
 import { AgentPlotExportService } from '../agent-chart'
-import { meterChartLabels, modelConfiguration, monthlyConfiguration } from '../agent-chart/agent-meter-chart.utils'
+import { savedAt, signedInUser } from '../agent-chart/agent-chart.utils'
+import { meterImages } from '../agent-chart/agent-meter-chart.utils'
 import type { AgentInline } from '../agent-message/agent-message.utils'
 import { parseAgentText } from '../agent-message/agent-message.utils'
 
@@ -110,46 +111,21 @@ export class AgentChatPrintService {
   }
 
   private async _plots({ message, subject }: { message: AgentPrintMessage; subject: string }): Promise<AgentPlotFile[]> {
+    const translate = (key: string) => this._transloco.translate(key)
     const files = await Promise.all([
       ...message.charts.map((chart) => this._plotExport.chartFile({ chart, subject }).then((file) => [file])),
       ...message.distributions.map((distribution) => this._plotExport.distributionFile({ distribution, subject }).then((file) => [file])),
-      ...message.meterCharts.map((chart) => this._meterFiles({ chart, subject })),
+      ...message.meterCharts.map((chart) => Promise.all(meterImages({ chart, subject, translate }).map((image) => this._plotExport.imageFile(image)))),
     ])
     return files.flat()
   }
 
-  // A property's meter data: the months by fuel, and, when there are models, the change-point models
-  private async _meterFiles({ chart, subject }: { chart: AgentMeterChart; subject: string }): Promise<AgentPlotFile[]> {
-    const translate = (key: string) => this._transloco.translate(key)
-    const labels = meterChartLabels(translate)
-    const images = [
-      {
-        config: monthlyConfiguration({ chart, scheme: 'light', labels }) as unknown as ImageConfiguration,
-        title: translate('Metered energy by month'),
-        filename: `${agentFileBase([subject, 'meter data by month'])}.png`,
-      },
-    ]
-    if (chart.models.length) {
-      images.push({
-        config: modelConfiguration({ chart, scheme: 'light', labels }) as unknown as ImageConfiguration,
-        title: translate('Change-point models: average daily use against outdoor temperature'),
-        filename: `${agentFileBase([subject, 'change-point models'])}.png`,
-      })
-    }
-    return Promise.all(images.map((image) => this._plotExport.imageFile({ ...image, subtitle: subject })))
-  }
-
   // The lines of the footer: who printed it, the page it was printed from, and when
   private async _footer(): Promise<string[]> {
-    const user = await firstValueFrom(this._userService.currentUser$)
-    const name = [user.first_name, user.last_name].filter(Boolean).join(' ')
-    const who = name ? `${name} (${user.email})` : user.email || user.username
-    const when = new Date().toLocaleString(this._transloco.getActiveLang().replace('_', '-'), {
-      dateStyle: 'long',
-      timeStyle: 'long',
-    })
+    const user = signedInUser(await firstValueFrom(this._userService.currentUser$))
+    const date = savedAt(this._transloco.getActiveLang())
     return [
-      this._transloco.translate('Printed by {{user}} on {{date}}', { user: who, date: when }),
+      this._transloco.translate('Printed by {{user}} on {{date}}', { user, date }),
       this._document.location.href,
     ]
   }

@@ -8,6 +8,7 @@ import { ConfigService } from '@seed/services'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import { AgentMeterChartComponent } from './agent-meter-chart.component'
 import { meterRows, modelConfiguration, modelName, monthlyConfiguration } from './agent-meter-chart.utils'
+import { AgentPlotExportService } from './agent-plot-export.service'
 import { CHART_LIBRARY } from './chart-library'
 
 // jsdom has no canvas, so what the component asks of the chart library is what is checked
@@ -110,14 +111,20 @@ describe('agent meter charts', () => {
 
 describe('AgentMeterChartComponent', () => {
   let fixture: ComponentFixture<AgentMeterChartComponent>
+  let plotExport: { downloadImage: ReturnType<typeof vi.fn> }
+
+  const buttons = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+  const button = (text: string) => buttons().find((item) => item.textContent.trim() === text)
 
   beforeEach(async () => {
     drawn.length = 0
+    plotExport = { downloadImage: vi.fn().mockResolvedValue(undefined) }
     await TestBed.configureTestingModule({
       imports: [AgentMeterChartComponent, getTranslocoTestingModule()],
       providers: [
         { provide: ConfigService, useValue: { scheme$: new BehaviorSubject<'dark' | 'light'>('light') } },
         { provide: CHART_LIBRARY, useValue: () => Promise.resolve(FakeChart as unknown as typeof Chart) },
+        { provide: AgentPlotExportService, useValue: plotExport },
       ],
     }).compileComponents()
     fixture = TestBed.createComponent(AgentMeterChartComponent)
@@ -158,5 +165,36 @@ describe('AgentMeterChartComponent', () => {
     })
 
     expect((fixture.nativeElement as HTMLElement).querySelector('table')).toBeNull()
+    expect(buttons().map((item) => item.textContent.trim())).toEqual(['Download monthly plot', 'Download as CSV'])
+  })
+
+  it('saves each plot as an image, one at a time', async () => {
+    fixture.componentRef.setInput('chart', meterChart)
+    fixture.componentRef.setInput('subject', 'Main Street Tower')
+    fixture.detectChanges()
+    expect(buttons().map((item) => item.textContent.trim())).toEqual([
+      'Download monthly plot',
+      'Download change-point plot',
+      'Download as CSV',
+    ])
+
+    let finish: () => void = () => undefined
+    plotExport.downloadImage.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+    button('Download change-point plot').click()
+    fixture.detectChanges()
+    expect(plotExport.downloadImage).toHaveBeenCalledWith(
+      expect.objectContaining({ plot: 'models', subtitle: 'Main Street Tower', filename: 'main-street-tower-change-point-models.png' }),
+    )
+    // Neither plot can be asked for again until the image is saved
+    expect(button('Download monthly plot').disabled).toBe(true)
+    expect(button('Download change-point plot').getAttribute('aria-busy')).toBe('true')
+
+    finish()
+    await vi.waitFor(() => {
+      fixture.detectChanges()
+      expect(button('Download monthly plot').disabled).toBe(false)
+    })
+    button('Download monthly plot').click()
+    expect(plotExport.downloadImage).toHaveBeenLastCalledWith(expect.objectContaining({ plot: 'monthly' }))
   })
 })

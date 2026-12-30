@@ -1,7 +1,8 @@
 import type { ChartConfiguration } from 'chart.js'
 import type { AgentChangePointModel, AgentMeterChart } from '@seed/api'
+import { agentFileBase } from '@seed/api'
 import { neutralizeCsvFormula } from '@seed/utils'
-import type { AgentChartScheme } from './agent-chart.utils'
+import type { AgentChartScheme, ImageConfiguration } from './agent-chart.utils'
 import { CHART_COLORS } from './agent-chart.utils'
 
 // A color for each fuel, told apart by lightness as well as hue, in the light and the dark scheme
@@ -203,4 +204,51 @@ export const meterRows = ({ chart, labels }: { chart: AgentMeterChart; labels: A
 // The change point(s) of a model, for its row in the table
 export const changePoints = (model: AgentChangePointModel): number[] => {
   return [model.heating_change_point, model.cooling_change_point].filter((point): point is number => point !== null)
+}
+
+// The plots of a property's meter data: the months by fuel, and the change-point models when there are any
+export type AgentMeterPlot = 'monthly' | 'models'
+
+export type AgentMeterImage = {
+  plot: AgentMeterPlot;
+  config: ImageConfiguration;
+  title: string;
+  subtitle: string;
+  filename: string;
+}
+
+/**
+ * What each plot of a meter chart is drawn from as an image, in the light colors, with its title and the name of its file.
+ * The monthly plot is bars and a line, and the models are points and lines; Chart.js draws each by the types in its
+ * configuration, which its types cannot say of one image
+ */
+export const meterImages = ({
+  chart,
+  subject,
+  translate,
+}: {
+  chart: AgentMeterChart;
+  subject: string;
+  translate: (key: string) => string;
+}): AgentMeterImage[] => {
+  const labels = meterChartLabels(translate)
+  const images: AgentMeterImage[] = [
+    {
+      plot: 'monthly',
+      config: monthlyConfiguration({ chart, scheme: 'light', labels }) as unknown as ImageConfiguration,
+      title: translate('Metered energy by month'),
+      subtitle: subject,
+      filename: `${agentFileBase([subject, 'meter data by month'])}.png`,
+    },
+  ]
+  if (chart.models.length) {
+    images.push({
+      plot: 'models',
+      config: modelConfiguration({ chart, scheme: 'light', labels }) as unknown as ImageConfiguration,
+      title: translate('Change-point models: average daily use against outdoor temperature'),
+      subtitle: subject,
+      filename: `${agentFileBase([subject, 'change-point models'])}.png`,
+    })
+  }
+  return images
 }

@@ -1,9 +1,24 @@
 import type { ChartConfiguration } from 'chart.js'
-import type { AgentChart } from '@seed/api'
+import type { AgentChart, CurrentUser } from '@seed/api'
 import { agentFileBase } from '@seed/api'
 import { neutralizeCsvFormula } from '@seed/utils'
 
 export type AgentChartScheme = 'dark' | 'light'
+
+// Who was signed in to SEED, by name and email, for the footer of what is saved or printed
+export const signedInUser = (user: CurrentUser): string => {
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ')
+  return name ? `${name} (${user.email})` : user.email || user.username
+}
+
+// When something is saved or printed, in the language of the page, with the time zone
+export const savedAt = (lang: string, date = new Date()): string => {
+  return date.toLocaleString(lang.replace('_', '-'), { dateStyle: 'long', timeStyle: 'long' })
+}
+
+// What an image is drawn from. Some of the agent's charts are bars or points, not lines, but Chart.js draws each by the type in
+// its configuration; its types cannot take a union of chart types
+export type ImageConfiguration = ChartConfiguration<'line', unknown[]>
 
 // Chart.js takes colors, not theme classes, so the line and text follow the light or dark scheme as the other charts do
 export const CHART_COLORS: Record<AgentChartScheme, { line: string; text: string; grid: string }> = {
