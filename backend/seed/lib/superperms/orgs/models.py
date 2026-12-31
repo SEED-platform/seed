@@ -348,6 +348,7 @@ class Organization(models.Model):
         # TODO: add additional calls to populate measure here when default version is incremented
         Measure.populate_measures(self.id)  # this populates bsync v1.0.0 (default) measures
         Measure.populate_measures(self.id, schema_version="2.7.0")  # this populates bsync v2.7.0 measures
+        Measure.populate_measures(self.id, schema_version="2.8.0")  # this populates bsync v2.8.0 measures
 
     def is_member(self, user):
         """Return True if user object has a relation to this organization."""
