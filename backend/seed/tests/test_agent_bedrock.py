@@ -200,8 +200,11 @@ class BedrockCredentialTests(SimpleTestCase):
     def key_in_use(self, **env):
         bedrock._client.cache_clear()
         self.addCleanup(bedrock._client.cache_clear)
+        # not the AWS settings of whoever runs the tests, such as AWS_PROFILE
+        others = {name: value for name, value in os.environ.items() if not name.startswith("AWS_")}
+        no_files = {"AWS_CONFIG_FILE": os.devnull, "AWS_SHARED_CREDENTIALS_FILE": os.devnull}
         with (
-            mock.patch.dict(os.environ, {**self.KEYS, **env, "AWS_CONFIG_FILE": os.devnull, "AWS_SHARED_CREDENTIALS_FILE": os.devnull}),
+            mock.patch.dict(os.environ, {**others, **self.KEYS, **env, **no_files}, clear=True),
             mock.patch("botocore.credentials.AssumeRoleWithWebIdentityProvider.load", return_value=None),
             mock.patch("botocore.credentials.ContainerProvider.load", return_value=None),
             mock.patch("botocore.credentials.InstanceMetadataProvider.load", return_value=None),
