@@ -389,13 +389,16 @@ class BrokenReplyTests(SimpleTestCase):
     def test_a_stream_that_becomes_unreadable_after_some_text(self):
         start = b'data: {"choices": [{"delta": {"content": "Hel"}}]}\n\n'
         end = b'data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}\n\ndata: [DONE]\n\n'
-        for broken in (b'{"choices": [{"delta": {"content": ["secret"]}}]}', b'{"choices": [{"delta": {"content": 0}}]}', b'{"choices": [{"secret'):
+        for broken in (
+            b'{"choices": [{"delta": {"content": ["secret"]}}]}',
+            b'{"choices": [{"delta": {"content": 0}}]}',
+            b'{"choices": [{"secret',
+        ):
             pieces = []
             llm = self.llm(self.ok(start + b"data: " + broken + b"\n\n" + end))
             with self.subTest(broken=broken):
                 with pytest.raises(AgentLLMError, match=UNREADABLE_REPLY):
-                    for piece in llm.stream(self.MESSAGES):
-                        pieces.append(piece)  # noqa: PERF402
+                    pieces.extend(llm.stream(self.MESSAGES))
                 self.assertEqual(pieces, ["Hel"])
 
     def test_an_error_whose_explanation_breaks_off(self):
