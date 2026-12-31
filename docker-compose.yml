@@ -79,6 +79,8 @@ services:
       - SEED_AGENT_THROTTLE_RATE
       - SEED_AGENT_MAX_STREAMS_PER_ORG
       - SEED_AGENT_MAX_UPLOAD_MB
+      # false stops the lookup of outdoor temperatures at NOAA for charts of a property's meter data
+      - SEED_AGENT_WEATHER_ENABLED
       - SEED_AGENT_MAX_PDF_PAGES
       - SEED_AGENT_INDEX_TIME_LIMIT
       - SEED_AGENT_DEFAULT_KNOWLEDGE_DIR

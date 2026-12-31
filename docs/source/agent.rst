@@ -93,6 +93,9 @@ superusers; only the server's administrator can change them.
    * - ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``
      - (empty)
      - Extra reference files that owners can add as defaults.
+   * - ``SEED_AGENT_WEATHER_ENABLED``
+     - ``true``
+     - Looks up outdoor temperatures at NOAA for charts and models of a property's meter data.
 
 **Where data goes.** Prompts and embeddings carry text from SEED, including any personal data in
 uploaded documents. SEED sends them only to a model server on the same computer, a private host in
@@ -100,6 +103,12 @@ uploaded documents. SEED sends them only to a model server on the same computer,
 settings and does not follow redirects. The URL is the administrator's, so its address is checked
 when a request starts, not pinned for it. Before allowing a remote host, make sure its terms fit the
 data.
+
+One lookup goes elsewhere: when a question asks to plot or model a property's meter data, SEED downloads hourly outdoor
+temperatures from NOAA (``www.ncei.noaa.gov``). It finds the nearest weather station itself, from the property's latitude and
+longitude, and sends NOAA only the station's id and the dates, which show roughly where the property is and when it has
+readings. Set ``SEED_AGENT_WEATHER_ENABLED=false`` to turn this off; the readings are then charted without temperatures, and no
+model is fitted.
 
 Owners and superusers
 ---------------------
