@@ -74,3 +74,22 @@ class TestBenchmarkDataViews(AccessLevelBaseTestCase):
         body = response.json()
         assert body["status"] == "error"
         assert "Invalid dataset" in body["message"]
+
+    def test_site_eui_benchmark_data_has_the_types_without_weekly_hours(self):
+        # Portfolio Manager does not ask every type for weekly operating hours, so the rows for all hours must not be filtered by them
+        for dataset, field, names in (
+            ("category", "building_type", ("Education", "Lodging/residential", "Healthcare")),
+            ("subcategory", "building_subtype", ("K-12 School", "Hotel", "Multifamily Housing", "Hospital (General Medical & Surgical)")),
+        ):
+            url = reverse_lazy("api:v3:benchmark_data-site-eui") + f"?organization_id={self.org.id}&dataset={dataset}&output_format=json"
+            rows = {
+                row[field]: row
+                for row in self.client.get(url, content_type="application/json").json()["data"]
+                if all(row[key] == "All" for key in ("climate_zone", "year_built", "weekly_hours", "gfa"))
+            }
+
+            for name in names:
+                with self.subTest(dataset=dataset, name=name):
+                    assert rows[name]["median"] is not None
+                    # each has thousands of buildings; the counts are ranges, such as 2,500-9,999
+                    assert int(rows[name]["row_count"].split("-")[0].replace(",", "")) >= 1000
