@@ -833,6 +833,12 @@ class OrgAgentTests(AccessLevelBaseTestCase):
                 self.assertEqual(set(data.values), {self.views[name].property_id for name in ("Alpha Tower", "Delta Center")})
                 self.assertEqual(data.partial, 2)
 
+    def test_electricity_that_is_relabeled_is_one_fuel(self):
+        self.add_readings("Alpha Tower", monthly(2023, dict.fromkeys(range(1, 8), 100)), Meter.ELECTRICITY_UNKNOWN)
+        self.add_readings("Alpha Tower", monthly(2023, dict.fromkeys(range(8, 13), 100)), Meter.ELECTRICITY_GRID)
+
+        self.assertEqual(self.summer_energy("Alpha Tower"), pytest.approx(300))
+
     def test_a_meter_replaced_by_another_of_its_fuel_leaves_no_gap(self):
         self.add_readings("Alpha Tower", monthly(2023, dict.fromkeys(range(1, 8), 100)))
         self.add_readings("Alpha Tower", monthly(2023, dict.fromkeys(range(8, 13), 100)))
@@ -929,7 +935,7 @@ class OrgAgentTests(AccessLevelBaseTestCase):
 
         self.assertEqual(
             by_type["error"][0]["message"],
-            "No building has meter readings for every month of June-August in any year, so I can't use summer energy use.",
+            "No building has meter readings for every month of June-August, for every fuel, in any year, so I can't use summer energy use.",
         )
         self.assertNotIn("result", by_type)
 

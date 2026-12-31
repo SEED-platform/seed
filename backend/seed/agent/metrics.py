@@ -16,7 +16,7 @@ from dateutil.relativedelta import relativedelta
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from seed.models import Cycle, MeterReading
+from seed.models import Cycle, Meter, MeterReading
 
 # How much of a month a meter's readings must cover for the month to count as having data
 MIN_MONTH_COVERAGE = 0.5
@@ -166,8 +166,10 @@ def measure(metric: Metric, properties: Collection[int] | QuerySet, period: Peri
     rows = readings.monthly_usage(timezone.get_current_timezone(), period.start, period.end, months=metric.months)
     type_of: dict[int, int] = {}
     for meter_id, property_id, meter_type in readings.metered_between(period.start, period.end):
-        type_of[meter_id] = meter_type
-        covered[property_id].setdefault(meter_type, [0.0] * len(slots))  # expected, even without readings in the metric's months
+        # Electricity that is relabeled, e.g., from unknown to grid, is one fuel
+        fuel = Meter.ELECTRICITY_GRID if meter_type in Meter.GRID_ELECTRICITY_TYPES else meter_type
+        type_of[meter_id] = fuel
+        covered[property_id].setdefault(fuel, [0.0] * len(slots))  # expected, even without readings in the metric's months
     for meter_id, property_id, month, total, seconds in rows:
         index = index_of.get(month)
         if index is None:  # a month outside the slots, e.g., before the first whole one

@@ -578,7 +578,7 @@ class OrgAgent:
         data = metric_data(metric, properties, cycle)
         if data is None:
             raise PlanError(
-                f"No building has meter readings for every month of {metric.span} in any year, so I can't use {metric.short.lower()}."
+                f"No building has meter readings for every month of {metric.span}, for every fuel, in any year, so I can't use {metric.short.lower()}."
             )
         resolved.metric_data[metric.name] = data
         notes = [ENERGY_NOTE]
@@ -592,7 +592,7 @@ class OrgAgent:
             )
         if data.period.other_year:
             notes.append(
-                f"No building has meter readings for every month of {metric.span} in {cycle.name}, so I used {data.period.label}, "
+                f"No building has meter readings for every month of {metric.span}, for every fuel, in {cycle.name}, so I used {data.period.label}, "
                 "the closest year that has them."
             )
         if data.partial:

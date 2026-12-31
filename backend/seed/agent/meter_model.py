@@ -374,8 +374,8 @@ def _yearly(
     (first_year, first), (last_year, last) = fitted[0], fitted[-1]
     if len(fitted) > 1 and first.kind != last.kind:
         text += (
-            f"\n\nThe baseloads of {first_year} and {last_year} are not compared, as their models are of different kinds: that of a model "
-            "without weather dependence is all of the fuel's use."
+            f"\n\nThe baseloads of {first_year} and {last_year} are not compared, as their models are of different kinds "
+            f"({MODEL_NAMES[first.kind]}, and {MODEL_NAMES[last.kind]})."
         )
     elif len(fitted) > 1 and any(model.kind != "1P" and model.r2 < WEAK_FIT_R2 for model in (first, last)):
         text += f"\n\nThe baseloads of {first_year} and {last_year} are not compared, as the weather explains little of the use in a model."

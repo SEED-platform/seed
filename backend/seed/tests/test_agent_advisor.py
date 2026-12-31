@@ -488,6 +488,54 @@ class EvidenceTests(AdvisorTestCase):
         self.assertIn("Jun 2023 | 1,000 | 2,000 | 3,000", passage.text)
         self.assertIn("Jul 2023 (incomplete readings) | 1,000 | - | 1,000", passage.text)
 
+    def meter_text(self):
+        PropertyState.objects.filter(pk=self.root_view.state_id).update(gross_floor_area=10000)
+        passage = evidence.meter_passage(PropertyView.objects.get(pk=self.root_view.pk))
+        assert passage is not None
+        return passage.text
+
+    def test_a_fuel_whose_readings_stopped_the_year_before_is_not_forgotten(self):
+        for year in (2022, 2023):
+            self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, year, dict.fromkeys(range(1, 13), 1000))
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, 2022, dict.fromkeys(range(1, 13), 3000))
+
+        text = self.meter_text()
+
+        self.assertNotIn("site EUI over these", text)
+        self.assertIn("Natural Gas had readings in the year before but has none in these 12 months", text)
+
+    def test_an_earlier_year_that_lacks_a_fuel_is_said_to_be_too_low(self):
+        for year in (2022, 2023):
+            self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, year, dict.fromkeys(range(1, 13), 1000))
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, 2022, {1: 3000})
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, 2023, dict.fromkeys(range(1, 13), 3000))
+
+        text = self.meter_text()
+
+        self.assertIn("2022: 15,000 kBtu over 12 months (too low: some months lack readings of Natural Gas).", text)
+        self.assertIn("site EUI over these 12 months: 4.8", text)
+
+    def test_the_year_ends_before_the_months_whose_bills_have_not_all_come(self):
+        for year in (2022, 2023):
+            self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, year, dict.fromkeys(range(1, 13), 1000))
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, 2022, dict.fromkeys(range(1, 13), 3000))
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, 2023, dict.fromkeys(range(1, 12), 3000))
+
+        text = self.meter_text()
+
+        self.assertIn("12 months of readings, Dec 2022 to Nov 2023", text)
+        self.assertIn("site EUI over these 12 months: 4.8", text)
+        self.assertIn("Readings after Nov 2023 are left out", text)
+
+    def test_electricity_that_is_relabeled_is_one_fuel(self):
+        self.add_meter(self.root_view, Meter.ELECTRICITY_UNKNOWN, 2023, dict.fromkeys(range(1, 7), 1000))
+        self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, 2023, dict.fromkeys(range(7, 13), 1000))
+
+        text = self.meter_text()
+
+        self.assertIn("site EUI over these 12 months: 1.2", text)
+        self.assertNotIn("incomplete", text)
+
     def test_a_site_eui_is_of_twelve_months_in_a_row(self):
         self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, 2021, dict.fromkeys(range(1, 7), 1000))
         self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, 2023, dict.fromkeys(range(7, 13), 1000))

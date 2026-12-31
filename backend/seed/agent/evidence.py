@@ -29,6 +29,8 @@ EARLIER_YEARS = 3
 WHOLE_MONTH = 0.9
 WINTER = (12, 1, 2)
 SUMMER = (6, 7, 8)
+LATE_MONTHS = 3  # how many of the latest months may be left out for readings that have not all come in yet
+GRID_ELECTRICITY = {str(Meter.ENERGY_TYPE_BY_METER_TYPE[meter_type]) for meter_type in Meter.GRID_ELECTRICITY_TYPES}
 
 # What BETTER's results say, where, and in which unit (as the BETTER pipeline stores them, see analysis_pipelines.better)
 BETTER_FIGURES: tuple[tuple[str, str, str, float], ...] = (
@@ -60,7 +62,12 @@ class MonthlyEnergy:
 
     def is_whole(self, month: date, fuels: Iterable[str]) -> bool:
         """Whether each of the fuels has readings for (nearly) all of the month"""
-        return all(self.fuel_coverage[month].get(fuel, 0.0) >= WHOLE_MONTH for fuel in fuels)
+        coverage = self.fuel_coverage[month]
+        return all(
+            # Electricity that is relabeled, e.g., from unknown to grid, is one fuel
+            max(coverage.get(name, 0.0) for name in (GRID_ELECTRICITY if fuel in GRID_ELECTRICITY else (fuel,))) >= WHOLE_MONTH
+            for fuel in fuels
+        )
 
 
 def monthly_energy(prprty: Property) -> MonthlyEnergy | None:
@@ -107,10 +114,18 @@ def meter_passage(property_view: PropertyView) -> Passage | None:
     usage = energy.usage
 
     months = sorted(usage)
-    # The calendar year up to the latest month with readings, so months from before a gap are not taken for part of it
-    first = months[-1] - relativedelta(months=RECENT_MONTHS - 1)
-    recent = [month for month in months if month >= first]
+    # A year of calendar months, so months from before a gap are not taken for part of it, up to the latest with readings; or
+    # to one shortly before that has them for every fuel, as the latest bills of each fuel do not come in together
+    known = {fuel for month in months if month > months[-1] - relativedelta(months=RECENT_MONTHS) for fuel in usage[month]}
+    late = [month for month in months if month >= months[-1] - relativedelta(months=LATE_MONTHS)]
+    last = next((month for month in reversed(late) if energy.is_whole(month, known)), months[-1])
+    recent = [month for month in months if last - relativedelta(months=RECENT_MONTHS) < month <= last]
     fuels = sorted({fuel for month in recent for fuel in usage[month]})
+    before = [month for month in months if last - relativedelta(months=2 * RECENT_MONTHS) < month < recent[0]]
+    # Whether a fuel is no longer used or its readings are missing is not known
+    stopped = sorted(
+        fuel for fuel in {fuel for month in before for fuel in usage[month]} if not any(energy.is_whole(month, [fuel]) for month in recent)
+    )
     totals = {fuel: sum(usage[month].get(fuel, 0.0) for month in recent) for fuel in fuels}
     total = sum(totals.values())
     partial = [month for month in recent if not energy.is_whole(month, fuels)]
@@ -137,10 +152,18 @@ def meter_passage(property_view: PropertyView) -> Passage | None:
         if whole < len(recent):
             lines.append(
                 f"{fuel} has complete readings for only {whole} of these {len(recent)} months, so its totals and those of all fuels leave "
-                "out what it used in the others: they are too low, and no year of use or site EUI can be given."
+                "out what it used in the others: they are too low, and give no site EUI for these months."
             )
+    for fuel in stopped:
+        if fuel not in fuels:
+            lines.append(
+                f"{fuel} had readings in the year before but has none in these {len(recent)} months: it is either no longer used, or its "
+                "readings are missing and the totals are too low, so no site EUI is given."
+            )
+    if last < months[-1]:
+        lines.append(f"Readings after {_month_name(last)} are left out, as they are not complete for every fuel.")
     area = _square_feet(property_view.state.gross_floor_area)
-    if area and len(recent) == RECENT_MONTHS and not partial:
+    if area and len(recent) == RECENT_MONTHS and not partial and not stopped:
         lines.append(f"Metered site EUI over these 12 months: {total / area:,.1f} kBtu/ft²/year (gross floor area {_number(area)} ft²).")
     for name, season_months in (("Winter (Dec to Feb)", WINTER), ("Summer (Jun to Aug)", SUMMER)):
         season = [month for month in recent if month.month in season_months]
@@ -153,12 +176,17 @@ def meter_passage(property_view: PropertyView) -> Passage | None:
         values = " | ".join(used(fuel, [month]) for fuel in fuels)
         lines.append(f"{_month_name(month)}{flag} | {values} | {_number(sum(usage[month].values()))}")
 
-    earlier = sorted({month.year for month in months[: -len(recent)]}, reverse=True)[:EARLIER_YEARS]
+    earlier = sorted({month.year for month in months if month < recent[0]}, reverse=True)[:EARLIER_YEARS]
     if earlier:
         years = []
         for year in earlier:
             in_year = [month for month in months if month.year == year]
-            years.append(f"{year}: {_number(sum(sum(usage[month].values()) for month in in_year))} kBtu over {len(in_year)} months")
+            in_use = sorted({fuel for month in in_year for fuel in usage[month]})
+            short = [fuel for fuel in in_use if not all(energy.is_whole(month, [fuel]) for month in in_year)]
+            years.append(
+                f"{year}: {_number(sum(sum(usage[month].values()) for month in in_year))} kBtu over {len(in_year)} months"
+                + (f" (too low: some months lack readings of {', '.join(short)})" if short else "")
+            )
         lines.append("Earlier calendar years, all fuels: " + "; ".join(years) + ".")
     return Passage(owner_id=prprty.pk, title=METERS_TITLE, page=None, text="\n".join(lines), kind="meters")
 

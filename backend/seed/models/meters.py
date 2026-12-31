@@ -114,6 +114,8 @@ class Meter(models.Model):
         (AVERAGE_TEMPERATURE, "Average Temperature"),
     )
     ENERGY_TYPE_BY_METER_TYPE = dict(ENERGY_TYPES)
+    # The same supply, which one source calls grid electricity and another only electricity
+    GRID_ELECTRICITY_TYPES = (ELECTRICITY, ELECTRICITY_GRID, ELECTRICITY_UNKNOWN)
     WATER_TYPES = (POTABLE_INDOOR, POTABLE_OUTDOOR, POTABLE_MIXED)
     # Not energy: water, cost, weather, and custom meters (whose unit is unknown)
     NON_ENERGY_TYPES = (*WATER_TYPES, COST, HEATING_DEGREE_DAYS, COOLING_DEGREE_DAYS, AVERAGE_TEMPERATURE, CUSTOM_METER)
