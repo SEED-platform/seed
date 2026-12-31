@@ -116,6 +116,9 @@ export type AgentResult = {
   filter_model: Record<string, Record<string, unknown>>;
   sort?: AgentSort[] | null;
   interpretation: AgentInterpretation[];
+  // What the answer assumed, and the part of the question that it did not apply (empty when it applied all of it)
+  assumptions?: string[];
+  could_not_express?: string;
   // Without any, or for a question without a search, none
   evidence?: AgentEvidence[];
 }
@@ -135,6 +138,8 @@ type AgentReportBase = {
   interpretation: AgentInterpretation[];
   // What the report assumed, or could not do
   assumptions: string[];
+  // The part of the question that it did not apply (empty when it applied all of it)
+  could_not_express?: string;
 }
 
 export type AgentBreakdownRow = {

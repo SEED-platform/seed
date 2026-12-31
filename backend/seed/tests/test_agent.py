@@ -17,6 +17,7 @@ from seed.agent.documents import STATUS_FAILED, STATUS_INDEXED, STATUS_UNSUPPORT
 from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LLMConfig, hashed_embeddings, host_policy
 from seed.agent.metrics import METRICS, cycle_window, metric_data, month_span, months_metric
 from seed.agent.org_agent import (
+    MAX_CONDITIONS,
     Field,
     OrgAgent,
     PlanError,
@@ -219,6 +220,14 @@ class PlanValidationTests(SimpleTestCase):
         self.assertEqual((plan.conditions[3].value, plan.conditions[3].value_to), (10.0, 90.0))
         self.assertEqual((plan.sort[0].id, plan.sort[1]), ("site_eui_1", "asc"))
         self.assertEqual(plan.unsupported, "the weather")
+
+    def test_too_many_conditions_are_refused_rather_than_dropped(self):
+        condition = {"field": "site_eui_1", "op": ">", "value": 1}
+        self.assertEqual(len(self.plan(*[condition] * MAX_CONDITIONS).conditions), MAX_CONDITIONS)
+        with pytest.raises(PlanError) as caught:
+            self.plan(*[condition] * (MAX_CONDITIONS + 1))
+        self.assertIn("more than 8 conditions", str(caught.value))
+        self.assertFalse(caught.value.retry)
 
     def test_rejects_what_is_not_a_listed_field_or_operator(self):
         for condition in (
@@ -629,6 +638,14 @@ class OrgAgentTests(AccessLevelBaseTestCase):
         self.assertEqual((condition["type"], condition["filter"]), ("greaterThanOrEqual", 140.0))
         self.assertEqual(result["interpretation"][0]["kind"], "percentile")
         self.assertIn("top 25%", result["interpretation"][0]["text"])
+
+    def test_what_was_assumed_or_not_applied_comes_with_the_result(self):
+        plan = {"conditions": [{"field": self.eui_id, "op": "top_percent", "value": 10}], "unsupported": "the East region"}
+        _, by_type = self.ask(plan)
+        result = by_type["result"][0]
+        self.assertEqual(result["could_not_express"], "the East region")
+        self.assertEqual(len(result["assumptions"]), 1)
+        self.assertIn("“large” was read as the top 10%", result["assumptions"][0])
 
     def test_text_and_several_conditions(self):
         _, by_type = self.ask(
