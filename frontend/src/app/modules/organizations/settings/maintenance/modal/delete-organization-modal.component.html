@@ -1,27 +1,31 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [title]="t('Delete Organization')" titleIcon="fa-solid:trash-can"></seed-modal-header>
+  <seed-modal-header [title]="t('Delete Organization')" iconColor="warn" titleIcon="fa-solid:trash-can"></seed-modal-header>
 
   @if (deleting()) {
-    <div class="outline-none" #progressStatus role="status" tabindex="-1">
-      <seed-progress-bar [progress]="progress()" [title]="t('Deleting in progress...')" [total]="100"></seed-progress-bar>
-    </div>
+    <mat-dialog-content>
+      <div class="outline-none" #progressStatus role="status" tabindex="-1">
+        <seed-progress-bar [progress]="progress()" [title]="t('Deleting in progress...')" [total]="100"></seed-progress-bar>
+      </div>
+    </mat-dialog-content>
   } @else {
-    <form [formGroup]="form" (ngSubmit)="onSubmit()">
-      <div class="mx-4 flex flex-col gap-4">
-        <div>
+    <mat-dialog-content>
+      <form class="flex flex-col gap-4" id="delete-organization-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+        <p class="text-secondary">
           {{ t('Are you absolutely sure you want to delete the organization') }} <strong>{{ organization.name }}</strong>?
-        </div>
-        <div class="text-warn-600 dark:text-warn-400">{{ t('DELETE_ORG_WARNING') }}</div>
-        <mat-form-field>
+        </p>
+        <seed-alert type="warning" appearance="soft">{{ t('DELETE_ORG_WARNING') }}</seed-alert>
+        <mat-form-field class="w-full" subscriptSizing="dynamic">
           <mat-label>{{ t('Type the organization name to confirm') }}</mat-label>
           <input #nameInput formControlName="name" matInput autocomplete="off" />
         </mat-form-field>
-      </div>
+      </form>
+    </mat-dialog-content>
 
-      <mat-dialog-actions align="end">
-        <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
-        <button [disabled]="form.invalid" mat-raised-button color="warn" type="submit">{{ t('Yes, Delete Organization') }}</button>
-      </mat-dialog-actions>
-    </form>
+    <mat-dialog-actions>
+      <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+      <button [disabled]="form.invalid" form="delete-organization-form" mat-flat-button color="warn" type="submit">
+        {{ t('Yes, Delete Organization') }}
+      </button>
+    </mat-dialog-actions>
   }
 </ng-container>

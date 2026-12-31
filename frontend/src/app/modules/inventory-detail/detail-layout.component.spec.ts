@@ -1,35 +1,45 @@
 import { TestBed } from '@angular/core/testing'
+import type { ParamMap } from '@angular/router'
 import { ActivatedRoute, convertToParamMap } from '@angular/router'
-import { BehaviorSubject, of } from 'rxjs'
+import type { Observable } from 'rxjs'
+import { BehaviorSubject, of, Subject } from 'rxjs'
 import { AgentService, InventoryService, UbidService, UserService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
 import { DrawerService } from '@seed/components'
-import { DetailLayoutComponent, detailNavigationItems } from './detail-layout.component'
+import { DetailLayoutComponent } from './detail-layout.component'
 
-const links = (menu: NavigationItem[]) => menu[0].children.map(({ link }) => link)
-const titles = (menu: NavigationItem[]) => menu[0].children.map(({ title }) => title)
+const links = (menu: NavigationItem[]) => menu[0].children.filter(({ type }) => type !== 'divider').map(({ link }) => link)
+const titles = (menu: NavigationItem[]) => menu[0].children.filter(({ type }) => type !== 'divider').map(({ title }) => title)
+
+const createLayout = ({ paramMap$, status$ }: { paramMap$: Observable<ParamMap>; status$: Observable<unknown> }) => {
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: ActivatedRoute, useValue: { paramMap: paramMap$ } },
+      { provide: AgentService, useValue: { status$ } },
+      { provide: UserService, useValue: { currentOrganizationId$: of(1) } },
+      { provide: InventoryService, useValue: { getView: () => of(null) } },
+      { provide: UbidService, useValue: { list: () => undefined } },
+      { provide: DrawerService, useValue: {} },
+    ],
+  })
+  const layout = TestBed.runInInjectionContext(() => new DetailLayoutComponent())
+  layout.ngOnInit()
+  return layout
+}
 
 describe('DetailLayoutComponent navigation', () => {
-  const menu = ({ type, agentEnabled }: { type: 'properties' | 'taxlots'; agentEnabled: boolean }) => {
-    // Without Angular, which building the menu doesn't use
-    const layout = Object.assign(Object.create(DetailLayoutComponent.prototype) as DetailLayoutComponent, {
-      type,
-      agentEnabled,
-      displayName: 'Property',
-      items: detailNavigationItems({ type, viewId: 7 }),
-    })
-    return layout.buildNavigationMenu()
-  }
+  const layoutFor = (type: 'properties' | 'taxlots', status$: Observable<unknown>) =>
+    createLayout({ paramMap$: of(convertToParamMap({ id: '7', type })), status$ })
 
-  it('links to the agent after the notes of a property when the agent is on', () => {
-    expect(titles(menu({ type: 'properties', agentEnabled: true }))).toEqual([
+  it("links to the agent, in alphabetical order with a property's other pages, when the agent is on", () => {
+    expect(titles(layoutFor('properties', of({ enabled: true })).detailNavigationMenu)).toEqual([
       'Detail',
+      'Agent-Assisted Analysis',
       'Analyses',
       'Column Detail Profiles',
       'Cross Cycles',
       'Meters',
       'Notes',
-      'Agent-Assisted Analysis',
       'Sensors',
       'Timeline',
       'UBIDs',
@@ -37,11 +47,21 @@ describe('DetailLayoutComponent navigation', () => {
   })
 
   it('does not link to the agent when it is off', () => {
-    expect(titles(menu({ type: 'properties', agentEnabled: false }))).not.toContain('Agent-Assisted Analysis')
+    expect(titles(layoutFor('properties', of({ enabled: false })).detailNavigationMenu)).not.toContain('Agent-Assisted Analysis')
+  })
+
+  it("adds the link when the agent's status arrives after the record", () => {
+    const status$ = new Subject<unknown>()
+    const layout = layoutFor('properties', status$)
+    expect(titles(layout.detailNavigationMenu)).not.toContain('Agent-Assisted Analysis')
+
+    status$.next({ enabled: true })
+
+    expect(titles(layout.detailNavigationMenu)).toContain('Agent-Assisted Analysis')
   })
 
   it('does not link to the agent for tax lots', () => {
-    expect(titles(menu({ type: 'taxlots', agentEnabled: true }))).toEqual([
+    expect(titles(layoutFor('taxlots', of({ enabled: true })).detailNavigationMenu)).toEqual([
       'Detail',
       'Column Detail Profiles',
       'Cross Cycles',
@@ -52,23 +72,12 @@ describe('DetailLayoutComponent navigation', () => {
 })
 
 describe('DetailLayoutComponent links follow the record', () => {
-  let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>
+  let paramMap$: BehaviorSubject<ParamMap>
   let layout: DetailLayoutComponent
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ id: '7', type: 'properties' }))
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: paramMap$.value }, paramMap: paramMap$ } },
-        { provide: AgentService, useValue: { status$: of({ enabled: true }) } },
-        { provide: UserService, useValue: { currentOrganizationId$: of(1) } },
-        { provide: InventoryService, useValue: { getView: () => of(null) } },
-        { provide: UbidService, useValue: { list: () => undefined } },
-        { provide: DrawerService, useValue: {} },
-      ],
-    })
-    layout = TestBed.runInInjectionContext(() => new DetailLayoutComponent())
-    layout.ngOnInit()
+    layout = createLayout({ paramMap$, status$: of({ enabled: true }) })
   })
 
   it('targets the record of the route', () => {

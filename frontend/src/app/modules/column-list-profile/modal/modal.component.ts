@@ -5,6 +5,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { EMPTY, finalize, switchMap, tap } from 'rxjs'
 import type { Column } from '@seed/api'
 import { InventoryService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -14,7 +15,7 @@ import type { InventoryDisplayType, InventoryType, Profile, ProfileLocation, Pro
   selector: 'seed-column-list-profile-modal',
   templateUrl: './modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class ModalComponent {
   private _dialogRef = inject(MatDialogRef<ModalComponent>)
@@ -50,6 +51,12 @@ export class ModalComponent {
 
   get populateMode() {
     return this.data.mode === 'populate' && this.data.profile
+  }
+
+  get title() {
+    if (this.populateMode) return 'Only Show Populated Data?'
+    if (this.createMode) return 'Create Column List Profile?'
+    return this.data.mode === 'delete' ? 'Delete Column List Profile?' : 'Rename Column List Profile?'
   }
 
   close(message = null) {

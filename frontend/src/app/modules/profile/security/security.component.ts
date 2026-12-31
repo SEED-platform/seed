@@ -7,7 +7,7 @@ import { Subject, take, takeUntil } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
 import { UserService } from '@seed/api'
 import type { Alert } from '@seed/components'
-import { AlertComponent } from '@seed/components'
+import { AlertComponent, CardComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { SEEDConfig } from '@seed/services'
@@ -18,7 +18,7 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-profile-security',
   templateUrl: './security.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
+  imports: [AlertComponent, CardComponent, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
 })
 export class ProfileSecurityComponent implements OnInit, OnDestroy {
   private _configService = inject(ConfigService)

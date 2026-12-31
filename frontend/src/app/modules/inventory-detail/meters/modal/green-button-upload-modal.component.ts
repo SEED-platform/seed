@@ -10,7 +10,7 @@ import type { ColDef } from 'ag-grid-community'
 import { Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { ProgressResponse } from '@seed/api'
 import { MeterService } from '@seed/api'
-import { ProgressBarComponent } from '@seed/components'
+import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import type { MeterImport, ProgressBarObj, ValidatedTypeUnit } from '@seed/services/uploader'
@@ -21,7 +21,16 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-detail-green-button-upload-modal',
   templateUrl: './green-button-upload-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, FormsModule, MaterialImports, ProgressBarComponent, ReactiveFormsModule, TranslocoDirective],
+  imports: [
+    AgGridAngular,
+    CommonModule,
+    FormsModule,
+    MaterialImports,
+    ModalHeaderComponent,
+    ProgressBarComponent,
+    ReactiveFormsModule,
+    TranslocoDirective,
+  ],
 })
 export class GreenButtonUploadModalComponent implements OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper

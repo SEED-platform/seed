@@ -3,6 +3,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dial
 import { EMPTY, of } from 'rxjs'
 import type { ProgressResponse } from '@seed/api'
 import { DataQualityService } from '@seed/api'
+import { MODAL_WIDTH } from '@seed/components'
 import { UploaderService } from '@seed/services/uploader/uploader.service'
 import type { CheckProgressLoopParams } from '@seed/services/uploader/uploader.types'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -53,7 +54,7 @@ describe('DQCStartModalComponent', () => {
 
     expect(startCheck).toHaveBeenCalledWith(1, [], [], 42)
     expect(openDialog).toHaveBeenCalledWith(DQCResultsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { orgId: 1, dqcId: 81203 },
     })
     fixture.destroy()

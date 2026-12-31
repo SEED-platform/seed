@@ -6,9 +6,10 @@ import { TranslocoService } from '@jsverse/transloco'
 import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, Subject, takeUntil, tap } from 'rxjs'
 import { type Column, ColumnService, type Organization, OrganizationService } from '@seed/api'
+import { MODAL_WIDTH } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { ConfigService } from '@seed/services'
-import { escapeHtml, naturalSort } from '@seed/utils'
+import { agGridHeight, escapeHtml, naturalSort } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory'
 import { ConfirmModalComponent } from './modal/confirm-modal.component'
 
@@ -112,10 +113,10 @@ export class MatchingCriteriaComponent implements OnDestroy {
   }
 
   get gridHeightCurrent() {
-    return Math.min(this.rowDataCurrent.length * 42 + 50, 500)
+    return agGridHeight(this.rowDataCurrent.length, 500)
   }
   get gridHeightPending() {
-    return Math.min(this.rowDataPending.length * 42 + 50, 500)
+    return agGridHeight(this.rowDataPending.length, 500)
   }
 
   onCurrentReady(params: GridReadyEvent) {
@@ -180,7 +181,7 @@ export class MatchingCriteriaComponent implements OnDestroy {
     if (allChanges.length === 0) return
 
     const dialogRef = this._dialog.open(ConfirmModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { cycle: null, orgId: this.organization.id, columns: allChanges },
     })
 

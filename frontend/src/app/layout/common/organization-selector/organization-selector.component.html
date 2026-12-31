@@ -7,12 +7,12 @@
 >
   <mat-icon class="" svgIcon="fa-solid:city"></mat-icon>
   @if (currentUser.org_id) {
-    <span class="ml-2">{{ currentUser.org_name }}</span>
+    <span>{{ currentUser.org_name }}</span>
     <span class="mx-1 font-extralight">|</span>
     <span>{{ currentUser.ali_name }}</span>
   } @else {
     <!-- Only for superusers, since the main layout makes everyone else create an organization first -->
-    <span class="ml-2">{{ t('Join Organization') }}</span>
+    <span>{{ t('Join Organization') }}</span>
   }
 </button>
 

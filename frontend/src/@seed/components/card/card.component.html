@@ -11,8 +11,31 @@
   </div>
 } @else {
   <!-- Normal card -->
+  <!-- Header, hidden by the stylesheet when there is neither a title nor actions -->
+  <div class="card-header">
+    @if (title()) {
+      <div class="card-heading">
+        <h3 class="card-title">
+          @if (titleIcon()) {
+            <mat-icon class="card-title-icon" [svgIcon]="titleIcon()" aria-hidden="true"></mat-icon>
+          }
+          <span class="truncate">{{ title() }}</span>
+          @if (count() > 0) {
+            <span class="shrink-0 font-normal text-secondary">({{ count() }})</span>
+          }
+        </h3>
+        @if (subtitle()) {
+          <div class="card-subtitle">{{ subtitle() }}</div>
+        }
+      </div>
+    }
+    <ng-content select="[seedCardActions]"></ng-content>
+  </div>
+
   <!-- Content -->
-  <ng-content></ng-content>
+  <div class="card-body">
+    <ng-content></ng-content>
+  </div>
 
   <!-- Expansion -->
   @if (expanded()) {
@@ -20,4 +43,7 @@
       <ng-content select="[cardExpansion]"></ng-content>
     </div>
   }
+
+  <!-- Footer -->
+  <ng-content select="[seedCardFooter]"></ng-content>
 }

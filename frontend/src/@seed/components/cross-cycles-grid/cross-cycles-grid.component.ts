@@ -39,13 +39,11 @@ const parseDate = (value: string): Date => {
   return date.getMonth() === +m - 1 ? date : new Date(NaN)
 }
 
-// Gives each instance its own label ids, so aria-labelledby stays unique if the component renders more than once
-let nextInstanceId = 0
-
 @Component({
   selector: 'seed-cross-cycles-grid',
   templateUrl: './cross-cycles-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
+  host: { class: 'flex min-h-0 flex-auto flex-col' },
   imports: [AgGridAngular, CommonModule, FilterChipsComponent, MaterialImports, NotFoundComponent, TranslocoDirective],
 })
 export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
@@ -93,9 +91,6 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
   rowData: Record<string, unknown>[] = []
   selectedCycleIds: number[] = []
   selectedProfileId?: number
-  private readonly _instanceId = nextInstanceId++
-  readonly cycleLabelId = `cross-cycles-cycle-label-${this._instanceId}`
-  readonly profileLabelId = `cross-cycles-profile-label-${this._instanceId}`
 
   gridOptions: GridOptions<Record<string, unknown>> = {
     // Stable IDs let the grid update rows in place when a group expands, instead of rebuilding every row (which reset

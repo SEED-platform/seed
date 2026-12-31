@@ -5,6 +5,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { tap } from 'rxjs'
 import type { GroupProperty } from '@seed/api'
 import { GroupsService } from '@seed/api'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
 export type AddPropertiesDialogData = {
@@ -18,7 +19,7 @@ export type AddPropertiesDialogData = {
   selector: 'seed-add-properties-dialog',
   templateUrl: './add-properties-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [AlertComponent, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class AddPropertiesDialogComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<AddPropertiesDialogComponent>)

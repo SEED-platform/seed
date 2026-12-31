@@ -8,16 +8,17 @@ import type { Observable } from 'rxjs'
 import { of, Subject, takeUntil, tap } from 'rxjs'
 import type { Column, Organization } from '@seed/api'
 import { ColumnService, PairingService } from '@seed/api'
+import { CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { GenericRelatedInventory, InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 
 @Component({
   selector: 'seed-inventory-detail-paired-grid',
   templateUrl: './paired-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class PairedGridComponent implements OnChanges, OnDestroy {
   @Input() org: Organization
@@ -108,7 +109,7 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
   }
 
   get gridHeight() {
-    return Math.min(this.rowData.length * 42 + 50, 500)
+    return agGridHeight(this.rowData.length, 500)
   }
 
   onGridReady(agGrid: GridReadyEvent) {

@@ -3,7 +3,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
-import { BehaviorSubject, of } from 'rxjs'
+import { BehaviorSubject, EMPTY, of } from 'rxjs'
 import type { ConfigResponse, Organization } from '@seed/api'
 import { AuditTemplateService, ConfigService, InventoryService, OrganizationService } from '@seed/api'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -148,5 +148,44 @@ describe('ActionsComponent access levels menu', () => {
     const items = await open({ levels: ['Root'], type: 'taxlots' })
     expect(items).toContain('Select All')
     expect(items).not.toContain('Access Levels')
+  })
+})
+
+describe('ActionsComponent delete', () => {
+  const keys = ['{{count}} Property', '{{count}} Properties', '{{count}} Tax Lot', '{{count}} Tax Lots']
+  const open = vi.fn(() => ({ afterClosed: () => EMPTY }))
+
+  beforeEach(() => {
+    open.mockClear()
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule(Object.fromEntries(keys.map((key) => [key, key])))],
+      providers: [
+        { provide: AuditTemplateService, useValue: {} },
+        { provide: ConfigService, useValue: {} },
+        { provide: DOCUMENT, useValue: document },
+        { provide: InventoryService, useValue: {} },
+        { provide: MatDialog, useValue: { open } },
+        { provide: OrganizationService, useValue: {} },
+        { provide: SnackBarService, useValue: {} },
+      ],
+    })
+  })
+
+  const deleteModel = (type: 'properties' | 'taxlots', viewIds: number[]) => {
+    const component = TestBed.runInInjectionContext(() => new ActionsComponent())
+    component.type = type
+    component.selectedViewIds = viewIds
+    component.deleteStates()
+    return (open.mock.lastCall as unknown[])[1] as { data: { model: string } }
+  }
+
+  it('names one or more properties without "States"', () => {
+    expect(deleteModel('properties', [1]).data.model).toBe('1 Property')
+    expect(deleteModel('properties', [1, 2, 3]).data.model).toBe('3 Properties')
+  })
+
+  it('names one or more tax lots', () => {
+    expect(deleteModel('taxlots', [1]).data.model).toBe('1 Tax Lot')
+    expect(deleteModel('taxlots', [1, 2]).data.model).toBe('2 Tax Lots')
   })
 })

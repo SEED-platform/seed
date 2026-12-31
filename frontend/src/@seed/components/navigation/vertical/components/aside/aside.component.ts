@@ -111,8 +111,12 @@ export class VerticalNavigationAsideItemComponent implements OnChanges, OnInit, 
         continue
       }
 
-      // Check if the child has a link and is active
-      if (child.link && untracked(isActive(child.link, this._router, child.exactMatch ? exactMatchOptions : subsetMatchOptions))) {
+      // Check if the child matches the URL the way its item highlights: by its regexMatch, or else by its link
+      if (child.regexMatch) {
+        if (child.regexMatch.test(currentUrl)) {
+          return true
+        }
+      } else if (child.link && untracked(isActive(child.link, this._router, child.exactMatch ? exactMatchOptions : subsetMatchOptions))) {
         return true
       }
     }

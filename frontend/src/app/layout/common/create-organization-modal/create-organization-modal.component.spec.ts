@@ -74,9 +74,9 @@ describe('CreateOrganizationModalComponent', () => {
   })
 
   it('has the title that names the dialog', () => {
-    const title = (fixture.nativeElement as HTMLElement).querySelector('#create-organization-title')
+    const title = (fixture.nativeElement as HTMLElement).querySelector('[mat-dialog-title]')
 
-    expect(title?.textContent).toBe('Create an Organization to continue')
+    expect(title?.textContent).toBe('Welcome to SEED!')
   })
 
   it('requires a name', () => {

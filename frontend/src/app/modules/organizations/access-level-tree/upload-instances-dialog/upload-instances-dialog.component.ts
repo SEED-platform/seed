@@ -8,7 +8,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, last, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import { OrganizationService, ProgressService } from '@seed/api'
 import type { UploadAccessLevelInstancesResponse } from '@seed/api/organization/organization.types'
-import { AlertComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { UploadInstancesData } from '../access-level-tree.types'
 
@@ -18,7 +18,7 @@ import type { UploadInstancesData } from '../access-level-tree.types'
   encapsulation: ViewEncapsulation.None,
   styleUrl: './upload-instances-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class UploadInstancesDialogComponent implements OnDestroy {
   private _data = inject(MAT_DIALOG_DATA) as UploadInstancesData
@@ -35,6 +35,16 @@ export class UploadInstancesDialogComponent implements OnDestroy {
   progress: { message: string; value: number }[] = []
   totalAccessLevelInstances: number
   errors: string[]
+
+  // Bound to the header's close button (the dialog is opened with disableClose): it matches the footer button
+  dismiss = () => {
+    if (this.inProgress) return
+    if (this.completed) {
+      this.close()
+    } else {
+      this._dialogRef.close('canceled')
+    }
+  }
 
   upload(): void {
     if (this.inProgress || !this.file) {

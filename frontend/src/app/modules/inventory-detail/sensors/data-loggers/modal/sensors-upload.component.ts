@@ -9,7 +9,7 @@ import type { ColDef } from 'ag-grid-community'
 import { Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { ProgressResponse, Sensor } from '@seed/api'
 import { SensorService } from '@seed/api'
-import { ProgressBarComponent } from '@seed/components'
+import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import type { ProgressBarObj } from '@seed/services/uploader'
@@ -20,7 +20,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-detail-sensors-upload',
   templateUrl: './sensors-upload.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, ProgressBarComponent, TranslocoDirective],
+  imports: [AgGridAngular, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class SensorsUploadModalComponent implements OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper

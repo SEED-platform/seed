@@ -21,7 +21,8 @@ describe('FilterGroupSelectorComponent', () => {
     component.filterGroups = [{ id: 1, name: 'Saved', and_labels: [5] } as FilterGroup]
     component.onFilterGroupChange(1)
     component.toggleLabel(6, 'exclude')
-    expect([component.selectedFilterGroup.id, component.modified, component.hasLabelSelections]).toEqual([1, true, true])
+    expect([component.selectedFilterGroup.id, component.modified]).toEqual([1, true])
+    expect(component.labelSelections).toEqual({ andLabels: [5], orLabels: [], excludeLabels: [6] })
 
     const emitted = vi.fn()
     component.filterGroupApplied.subscribe(emitted)
@@ -29,7 +30,8 @@ describe('FilterGroupSelectorComponent', () => {
     component.reset()
 
     expect([component.selectedFilterGroupId, component.selectedFilterGroup]).toEqual([null, null])
-    expect([component.modified, component.hasLabelSelections]).toEqual([false, false])
+    expect(component.modified).toBe(false)
+    expect(component.labelSelections).toEqual({ andLabels: [], orLabels: [], excludeLabels: [] })
     expect(emitted).not.toHaveBeenCalled()
   })
 })

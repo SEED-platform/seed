@@ -11,7 +11,7 @@ import type { Observable } from 'rxjs'
 import { catchError, combineLatest, distinctUntilChanged, filter, forkJoin, map, of, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { AnalysesMessage, Analysis, AnalysisOutputFile, Cycle, View } from '@seed/api'
 import { AnalysisService, CycleService, MediaService, OrganizationService, UserService } from '@seed/api'
-import { NotFoundComponent, PageComponent } from '@seed/components'
+import { CardComponent, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import type { InventoryType } from 'app/modules/inventory'
@@ -28,7 +28,7 @@ type DisplayedOutputFile = { id: number; kind: 'html'; html: SafeHtml } | { id: 
   selector: 'seed-analysis-view',
   templateUrl: './analysis-view.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent, RouterModule, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, NotFoundComponent, PageComponent, RouterModule, TranslocoDirective],
 })
 export class AnalysisViewComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)

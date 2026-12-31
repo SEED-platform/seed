@@ -13,7 +13,7 @@ import { OrganizationService } from '@seed/api/organization'
 import type { PropertyColumnStats, PropertyColumnSummary, PropertyColumnSummaryResponse } from '@seed/api/property'
 import { PropertyService } from '@seed/api/property'
 import { type CurrentUser, UserService } from '@seed/api/user'
-import { NotFoundComponent, PageComponent } from '@seed/components'
+import { columnNameWithIcon, ColumnTypeLegendComponent, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { escapeHtml } from '@seed/utils'
@@ -80,7 +80,7 @@ const STAT_COLUMN_CONFIGS: StatColumnConfig[] = [
     `,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
+  imports: [AgGridAngular, ColumnTypeLegendComponent, CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class SummaryComponent implements OnDestroy, OnInit {
   private _columnService = inject(ColumnService)
@@ -279,20 +279,9 @@ export class SummaryComponent implements OnDestroy, OnInit {
     if (!is_extra_data && this.selectedCycleIds.length <= 1) return escapeHtml(value)
 
     const container = document.createElement('div')
-
-    const valueText = document.createTextNode(value)
-    container.append(valueText)
-
-    if (is_extra_data) {
-      container.append(document.createTextNode(' '))
-
-      const marker = document.createElement('span')
-      marker.className = 'material-icons ml-1 mb-2 text-secondary text-xs'
-      marker.textContent = 'emergency'
-      marker.setAttribute('role', 'img')
-      marker.setAttribute('aria-label', this._transloco.translate('Extra Data Column'))
-      container.append(marker)
-    }
+    container.append(
+      is_extra_data ? columnNameWithIcon(value, 'extraData', this._transloco.translate('Extra Data Column')) : document.createTextNode(value),
+    )
 
     if (this.selectedCycleIds.length > 1) {
       const cycleLabel = document.createElement('div')

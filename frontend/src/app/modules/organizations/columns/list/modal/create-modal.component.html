@@ -1,7 +1,11 @@
-<div *transloco="let t">
-  <h2 mat-dialog-title>{{ t('Create Column') }}</h2>
+<ng-container *transloco="let t">
+  <seed-modal-header [title]="t('Create Column')" titleIcon="fa-solid:circle-plus"></seed-modal-header>
 
-  <mat-dialog-content>
+  <mat-dialog-content class="flex flex-col gap-4">
+    @if (inProgress) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+
     <mat-form-field class="w-full">
       <mat-label>{{ t('Column Name') }}</mat-label>
       <input [(ngModel)]="columnName" [disabled]="inProgress" matInput autocomplete="off" />
@@ -11,8 +15,10 @@
     </mat-form-field>
   </mat-dialog-content>
 
-  <mat-dialog-actions align="end">
-    <button [disabled]="inProgress" (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
-    <button [disabled]="!isValid || inProgress" (click)="create()" mat-flat-button color="primary">{{ t('Create Column') }}</button>
+  <mat-dialog-actions>
+    <button [disabled]="inProgress" (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="!isValid || inProgress" (click)="create()" mat-flat-button color="primary" type="button">
+      {{ t('Create Column') }}
+    </button>
   </mat-dialog-actions>
-</div>
+</ng-container>
