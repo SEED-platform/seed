@@ -43,10 +43,13 @@ def clean_terms(value) -> list[str]:
 
 
 def any_term(fields: Iterable[str], terms: Sequence[str]) -> Q:
+    """Text with any of the terms as whole words, or their plurals ("installed" is not a mention of LED)"""
     query = Q()
     for term in terms:
+        words = rf"(^|[^[:alnum:]]){re.escape(term)}(s|es)?([^[:alnum:]]|$)"
         for name in fields:
-            query |= Q(**{f"{name}__icontains": term})
+            # `icontains` finds the candidates by the trigram indexes, which the regular expression can't use
+            query |= Q(**{f"{name}__icontains": term, f"{name}__iregex": words})
     return query
 
 
@@ -60,8 +63,9 @@ def any_phrase(terms: Sequence[str]) -> Q:
 
 def snippet(text: str, terms: Sequence[str]) -> str:
     """The words around the first mention, on one line, with credentials masked"""
-    lowered = text.lower()
-    position = min((index for index in (lowered.find(term.lower()) for term in terms) if index >= 0), default=0)
+    # Where a word begins, as the "led" of "installed" is not what was found
+    mentions = (re.search(rf"(?<![^\W_]){re.escape(term)}", text, re.IGNORECASE) for term in terms)
+    position = min((mention.start() for mention in mentions if mention), default=0)
     start, end = max(0, position - SNIPPET_CHARS), position + SNIPPET_CHARS
     excerpt = re.sub(r"\s+", " ", text[start:end]).strip()
     return redact(("…" if start else "") + excerpt + ("…" if end < len(text) else ""))
