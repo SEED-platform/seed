@@ -2,6 +2,7 @@ import { AsyncPipe } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
 import { Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import { InventoryService, OrganizationService } from '@seed/api'
@@ -13,7 +14,7 @@ import type { InventoryDisplayType, InventoryType } from 'app/modules/inventory/
   selector: 'seed-inventory-detail-cross-cycles',
   templateUrl: './cross-cycles.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AsyncPipe, CrossCyclesGridComponent, PageComponent],
+  imports: [AsyncPipe, CrossCyclesGridComponent, PageComponent, TranslocoDirective],
 })
 export class CrossCyclesComponent implements OnDestroy, OnInit {
   private _inventoryService = inject(InventoryService)

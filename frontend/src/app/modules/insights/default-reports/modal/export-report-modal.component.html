@@ -1,7 +1,7 @@
 <ng-container *transloco="let t">
   <seed-modal-header [close]="close.bind(this)" [title]="t('Export Report Data')" titleIcon="fa-solid:file-export"></seed-modal-header>
 
-  <div class="p-6">
+  <mat-dialog-content>
     <mat-form-field class="w-full">
       <mat-label>{{ t('Export Name') }}</mat-label>
       <input
@@ -12,17 +12,16 @@
       />
       <mat-hint>{{ t('.xlsx will be appended automatically') }}</mat-hint>
     </mat-form-field>
-  </div>
+  </mat-dialog-content>
 
-  <mat-divider></mat-divider>
-  <div class="flex justify-end gap-2 p-4">
-    <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
-    <button [disabled]="nameControl.invalid || exporting" (click)="exportData()" mat-raised-button color="primary">
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="nameControl.invalid || exporting" (click)="exportData()" mat-flat-button color="primary" type="button">
       @if (exporting) {
         {{ t('Exporting...') }}
       } @else {
         {{ t('Export') }}
       }
     </button>
-  </div>
+  </mat-dialog-actions>
 </ng-container>

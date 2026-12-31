@@ -1,0 +1,84 @@
+<ng-container *transloco="let t">
+  <!-- An outlined icon until labels are selected, then a filled primary one -->
+  <button
+    class="flex h-8 items-center gap-1 rounded-sm px-2 text-sm hover:bg-hover"
+    #toggleButton
+    [attr.aria-expanded]="opened()"
+    (click)="opened() ? close() : opened.set(true)"
+    type="button"
+  >
+    <mat-icon
+      class="icon-size-5"
+      [class]="hasSelections() ? 'text-primary! dark:text-primary-400!' : ''"
+      [fontIcon]="hasSelections() ? 'label' : 'label_outline'"
+    />
+    <span class="whitespace-nowrap">{{ t('Filter by labels') }}</span>
+  </button>
+
+  <ng-template
+    [cdkConnectedOverlayOpen]="opened()"
+    [cdkConnectedOverlayOrigin]="toggleButton"
+    [cdkConnectedOverlayPositions]="positions"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayViewportMargin]="8"
+    (detach)="close(true)"
+    (overlayOutsideClick)="onOutsideClick($event)"
+    cdkConnectedOverlay
+  >
+    <div class="my-1 w-96 max-w-[calc(100vw-1rem)] rounded-md border bg-card px-3 pt-1.5 pb-3 shadow-lg">
+      <div class="mb-2 flex items-center justify-between">
+        <span class="text-sm font-semibold">{{ t('Label Filters') }}</span>
+        <button class="seed-icon-button-compact" [attr.aria-label]="t('Close')" (click)="close(true)" mat-icon-button type="button">
+          <mat-icon class="icon-size-4" fontIcon="close" />
+        </button>
+      </div>
+      <mat-form-field class="seed-mat-dense seed-mat-compact mb-2 w-full" subscriptSizing="dynamic">
+        <input
+          #searchInput
+          [attr.aria-label]="t('Search labels…')"
+          [placeholder]="t('Search labels…')"
+          [value]="search()"
+          (input)="search.set(searchInput.value)"
+          autocomplete="off"
+          matInput
+          type="text"
+        />
+      </mat-form-field>
+      <!-- The headings and the list keep the same scrollbar gutter, so the checkboxes line up under their headings -->
+      <div class="grid [scrollbar-gutter:stable] grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem] gap-2 overflow-y-hidden text-xs">
+        <div></div>
+        @for (column of operators; track column.operator) {
+          <div class="text-center font-semibold">{{ t(column.heading) }}</div>
+        }
+      </div>
+      <div class="max-h-48 [scrollbar-gutter:stable] overflow-y-auto" #labelList (mouseenter)="findTruncatedLabels(labelList)">
+        @for (label of filteredLabels(); track label.id) {
+          <div class="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem] items-center gap-2 border-t py-1">
+            <div class="flex min-w-0 items-center gap-1 text-xs">
+              <span class="inline-block size-2.5 shrink-0 rounded-full" [style.background-color]="labelColor(label.color)"></span>
+              <span
+                class="truncate"
+                [attr.data-label-id]="label.id"
+                [matTooltip]="label.name"
+                [matTooltipDisabled]="!truncatedLabelIds().has(label.id)"
+                >{{ label.name }}</span
+              >
+            </div>
+            @for (column of operators; track column.operator) {
+              <label class="flex cursor-pointer items-center justify-center text-xs">
+                <input
+                  [attr.aria-label]="t(column.ariaLabel, { label: label.name })"
+                  [checked]="isSelected(label.id, column.operator)"
+                  (change)="toggle(label.id, column.operator)"
+                  type="checkbox"
+                />
+              </label>
+            }
+          </div>
+        } @empty {
+          <div class="border-t py-2 text-center text-xs text-secondary">{{ t('No labels found') }}</div>
+        }
+      </div>
+    </div>
+  </ng-template>
+</ng-container>

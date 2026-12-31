@@ -46,23 +46,7 @@ export class LabelService {
    * Get inventory labels for a list of views
    */
   getInventoryLabels(orgId: number, viewIds: number[], cycleId: number, inventoryType: InventoryType): Observable<Label[]> {
-    return inventoryType === 'taxlots' ? this.getTaxLotLabels(orgId, viewIds, cycleId) : this.getPropertyLabels(orgId, viewIds, cycleId)
-  }
-
-  getPropertyLabels(orgId: number, viewIds: number[], cycleId: number): Observable<Label[]> {
-    const url = '/api/v3/properties/labels/'
-    const data = { selected: viewIds }
-    const params = { organization_id: orgId, cycle_id: cycleId }
-    return this._httpClient.post<Label[]>(url, data, { params }).pipe(
-      catchError((error: HttpErrorResponse) => {
-        const message = this._transloco.translate('Error fetching labels: {{message}}', { message: error.message })
-        return this._errorService.handleError(error, message)
-      }),
-    )
-  }
-
-  getTaxLotLabels(orgId: number, viewIds: number[], cycleId: number): Observable<Label[]> {
-    const url = '/api/v3/properties/labels/'
+    const url = `/api/v3/${inventoryType}/labels/`
     const data = { selected: viewIds }
     const params = { organization_id: orgId, cycle_id: cycleId }
     return this._httpClient.post<Label[]>(url, data, { params }).pipe(

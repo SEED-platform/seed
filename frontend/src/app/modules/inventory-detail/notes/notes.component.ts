@@ -10,10 +10,10 @@ import type { Observable } from 'rxjs'
 import { combineLatest, filter, Subject, switchMap, tap } from 'rxjs'
 import type { Note } from '@seed/api'
 import { ColumnService, NoteService, OrganizationService, UserService } from '@seed/api'
-import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryStateType, InventoryType } from 'app/modules/inventory/inventory.types'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -44,7 +44,7 @@ export class NotesComponent implements OnDestroy, OnInit {
   notes: Note[]
   orgId: number
   pageTitle: string
-  rowData: Record<string, unknown>[] = []
+  rowData: (Record<string, unknown> & { content: string[] })[] = []
   tableName: InventoryStateType
   type: InventoryType
   viewDisplayField$: Observable<string>
@@ -189,16 +189,14 @@ export class NotesComponent implements OnDestroy, OnInit {
   }
 
   updateGridHeight() {
-    const div = document.querySelector('#content')
-    if (!div) return 0
-
-    const divHeight = div.getBoundingClientRect().height ?? 1
-    this.gridHeight = Math.min(this.rowData.length * 42 + 50, divHeight)
+    // A note that logs several changes has a taller row
+    const rowsHeight = this.rowData.reduce((total, data) => total + this.getRowHeight({ data }), 0)
+    this.gridHeight = agGridHeight(0) + rowsHeight
   }
 
   createNote = () => {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, type: this.type, note: null },
     })
 
@@ -217,7 +215,7 @@ export class NotesComponent implements OnDestroy, OnInit {
     const note = this.notes.find((n) => n.id === id)
 
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, type: this.type, note },
     })
   }
@@ -227,7 +225,7 @@ export class NotesComponent implements OnDestroy, OnInit {
     const noteDate = this._transloco.translate('from {{date}}', { date: this.formatDate(note.created) })
 
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Note'), instance: noteDate },
     })
 

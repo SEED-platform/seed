@@ -5,7 +5,7 @@ import { ActivatedRoute, RouterOutlet } from '@angular/router'
 import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { InventoryGroup } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
-import type { NavigationItem } from '@seed/components'
+import type { Breadcrumb, NavigationItem } from '@seed/components'
 import { DrawerService, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
@@ -32,7 +32,14 @@ export class GroupDetailLayoutComponent implements AfterViewInit, OnDestroy, OnI
 
   navigationMenu: NavigationItem[] = []
 
-  // Used by the child pages' breadcrumbs
+  // The child pages' breadcrumbs: where the page is, without repeating its title
+  get breadcrumbs(): Breadcrumb[] {
+    return [
+      { label: 'Groups', link: this.groupsLink },
+      { label: this.group?.name, translate: false },
+    ]
+  }
+
   get groupsLink(): string {
     return `/${this.type}/groups`
   }

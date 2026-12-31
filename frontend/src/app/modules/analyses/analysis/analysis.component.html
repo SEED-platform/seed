@@ -9,15 +9,13 @@
         { label: analysis?.name, translate: false },
       ],
     }"
+    padded
   >
-    <div class="h-full-page m-5" id="content">
-      <div class="my-5 flex gap-4">
-        <div class="bold min-w-40 text-lg whitespace-nowrap">{{ t('{{service}} Analysis', { service: analysis?.service }) }}</div>
-        <div class="max-w-160 text-secondary">{{ analysisDescription }}</div>
-      </div>
-      <mat-divider></mat-divider>
-
-      <div class="my-5">
+    <seed-card [title]="t('{{service}} Analysis', { service: analysis?.service })">
+      <div class="flex flex-col gap-6">
+        @if (analysisDescription) {
+          <p class="max-w-160 text-secondary">{{ analysisDescription }}</p>
+        }
         @if (analysis) {
           <ag-grid-angular
             [columnDefs]="columnDefs.analysis"
@@ -27,32 +25,27 @@
           ></ag-grid-angular>
         }
       </div>
-      <mat-divider></mat-divider>
+    </seed-card>
 
-      <div class="my-5 flex gap-4">
-        <div class="bold w-40 text-lg whitespace-nowrap">{{ t('Configuration') }}</div>
-        <ul class="list-disc pl-5 text-secondary">
-          @for (item of analysis?.configuration | keyvalue; track $index) {
-            @if (item.key === 'meter') {
-              <div [innerHTML]="meterConfig(item)"></div>
-            } @else {
-              <li>{{ item.key }}: {{ item.value | json }}</li>
-            }
+    <seed-card [title]="t('Configuration')">
+      <ul class="list-disc pl-5 text-secondary">
+        @for (item of analysis?.configuration | keyvalue; track $index) {
+          @if (item.key === 'meter') {
+            <div [innerHTML]="meterConfig(item)"></div>
+          } @else {
+            <li>{{ item.key }}: {{ item.value | json }}</li>
           }
-        </ul>
-      </div>
+        }
+      </ul>
+    </seed-card>
 
-      <mat-divider></mat-divider>
-      <div class="my-5 flex gap-4">
-        <div class="bold w-40 text-lg whitespace-nowrap">{{ t('Latest Message') }}</div>
-        <div class="max-w-160 text-secondary">
-          {{ latestMessage }}
-        </div>
-      </div>
-      <mat-divider></mat-divider>
+    <seed-card [title]="t('Latest Message')">
+      <p class="max-w-160 text-secondary">{{ latestMessage }}</p>
+    </seed-card>
 
-      <div class="my-5">
-        @if (gridViews.length) {
+    @if (gridViews.length) {
+      <seed-card [title]="t('Properties')" flush>
+        <div class="px-6 pb-6">
           <ag-grid-angular
             [columnDefs]="columnDefs.views"
             [rowData]="gridViews"
@@ -61,8 +54,8 @@
             [getRowHeight]="getRowHeight"
             (gridReady)="onGridReady($event)"
           ></ag-grid-angular>
-        }
-      </div>
-    </div>
+        </div>
+      </seed-card>
+    }
   </seed-page>
 </ng-container>

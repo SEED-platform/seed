@@ -9,7 +9,7 @@ import type { Observable } from 'rxjs'
 import { combineLatest, filter, map, of, startWith, Subject, switchMap, take, takeUntil } from 'rxjs'
 import type { AccessLevelsByDepth, Column, Cycle, MatchingCriteriaColumnsResponse } from '@seed/api'
 import { ColumnService, CycleService, InventoryService, OrganizationService, UserService } from '@seed/api'
-import { AlertComponent, PageComponent } from '@seed/components'
+import { AlertComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type {
@@ -270,7 +270,7 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
 
     this._dialog
       .open(CreateConfirmModalComponent, {
-        width: '40rem',
+        width: MODAL_WIDTH.md,
         data: {
           title: this._transloco.translate('Create new {{type}}', { type: typeLabel }),
           body: this._transloco.translate('Create {{ali}} {{type}} in Cycle {{cycle}}?', {

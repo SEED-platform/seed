@@ -8,6 +8,7 @@ import type { ColDef } from 'ag-grid-community'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { DataQualityResults } from '@seed/api'
 import { DataQualityService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 
@@ -15,7 +16,7 @@ import { ConfigService } from '@seed/services'
   selector: 'seed-data-quality-results',
   templateUrl: './results-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CommonModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class DQCResultsModalComponent implements OnDestroy, OnInit {
   private readonly _unsubscribeAll$ = new Subject<void>()

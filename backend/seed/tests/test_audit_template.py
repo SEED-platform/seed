@@ -617,6 +617,36 @@ class ExportToAuditTemplate(TestCase):
         self.assertEqual("error", messages[0])
         self.assertEqual(exp_error, messages[1])
 
+    def test_display_name_matches_the_app(self):
+        """Messages name a property by its display field, a column or an extra data field, or else by its ID"""
+        at = AuditTemplate(self.org.id)
+        self.state3.pm_property_id = "PM-3"
+        self.state3.extra_data = {"Nickname": "Three"}
+        self.state3.save()
+        assert at.display_name(self.state3) == "PM-3"
+
+        self.org.property_display_field = "Nickname"
+        self.org.save()
+        at = AuditTemplate(self.org.id)
+        assert at.display_name(self.state3) == "Three"
+
+        self.state3.extra_data = {}
+        self.state3.save()
+        assert at.display_name(self.state3) == f"Property {self.view3.property_id}"
+
+    def test_export_buildingsync_at_file_returns_the_validation_message(self):
+        url = reverse("api:v3:audit_template-export-buildingsync-at-file")
+        response = self.client.get(url, {"organization_id": self.org.id, "view_id": self.view3.id})
+        assert response.status_code == 400
+        assert response.json() == {
+            "success": False,
+            "message": f"Validation Error. Property {self.view3.property_id} must have property_name",
+        }
+
+        response = self.client.get(url, {"organization_id": self.org.id, "view_id": self.view1.id})
+        assert response.status_code == 200
+        assert response.content.startswith(b"<auc:BuildingSync")
+
     def test_build_xml_converts_state_name_to_code(self):
         """BuildingSync's auc:State only allows 2-letter codes"""
         self.state1.state = "Colorado"
@@ -814,13 +844,13 @@ class ExportToAuditTemplate(TestCase):
         # existing property
         response, messages = at.export_to_audit_template(self.state4, token)
         self.assertIsNone(response)
-        exp = ["info", f"{self.state4.pm_property_id}: Existing Audit Template Property"]
+        exp = ["info", f"Property {self.view4.property_id}: Existing Audit Template Property"]
         self.assertEqual(exp, messages)
 
         # invalid property
         response, messages = at.export_to_audit_template(self.state3, token)
         self.assertIsNone(response)
-        exp = ["error", f"Validation Error. {self.state3.pm_property_id} must have property_name"]
+        exp = ["error", f"Validation Error. Property {self.view3.property_id} must have property_name"]
         self.assertEqual(exp, messages)
 
         # valid property
@@ -889,13 +919,13 @@ class ExportToAuditTemplate(TestCase):
         self.assertEqual("2222", self.state2.audit_template_building_id)
 
         details = error["details"]
-        exp = f"Validation Error. {self.state3.pm_property_id} must have property_name"
+        exp = f"Validation Error. Property {self.view3.property_id} must have property_name"
         self.assertEqual(self.view3.id, details[0]["view_id"])
         self.assertEqual(exp, details[0]["message"])
         self.assertIsNone(self.state3.audit_template_building_id)
 
         details = info["details"]
-        exp = f"{self.state4.pm_property_id}: Existing Audit Template Property"
+        exp = f"Property {self.view4.property_id}: Existing Audit Template Property"
         self.assertEqual(self.view4.id, details[0]["view_id"])
         self.assertEqual(exp, details[0]["message"])
         self.assertEqual("4444", self.state4.audit_template_building_id)
@@ -939,7 +969,7 @@ class ExportToAuditTemplate(TestCase):
             results, _ = AuditTemplate(self.org.id).batch_export_to_audit_template([self.view1.id])
 
         expected_message = "Expected 200 response from Audit Template upload but got 422 Unprocessable Entity"
-        expected_details = [{"view_id": self.view1.id, "message": f"{self.state1.pm_property_id}: {expected_message}"}]
+        expected_details = [{"view_id": self.view1.id, "message": f"Property {self.view1.property_id}: {expected_message}"}]
         self.assertEqual(results["message"], {"error": {"count": 1, "details": expected_details}})
         self.assertNotIn(AT_TOKEN, json.dumps(results))
         self.assertNotIn(AT_TOKEN, json.dumps(ProgressData.from_key(results["progress_key"]).result()))

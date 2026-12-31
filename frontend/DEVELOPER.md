@@ -46,7 +46,7 @@ Following these guidelines helps keep the codebase clean, maintainable, and scal
 
 4. **Maintainability & Scalability**
    - Write code that is easy to reason about and test.
-   - Avoid global SCSS rules that can lead to unexpected cascading effects.
+   - Style shared elements in the shared theme and component files, so a change applies site-wide. Keep page-specific rules out of them.
 
 5. **Minimal External Dependencies**
    - Do not use `lodash` or other large libraries that increase bundle size unnecessarily.
@@ -125,14 +125,15 @@ Following these guidelines helps keep the codebase clean, maintainable, and scal
 
 1. **Tailwind & Mobile-First**
    - Use Tailwind's utility-first classes and mobile-first approach for styling.
-   - Avoid extensive global SCSS that can override or conflict with Tailwind utility classes.
+   - Prefer the shared components and classes to page-level utilities that restyle them.
 
 2. **Themes**
    - Consider both **light** and **dark** modes in your components and styling.
    - Use Tailwind's design tokens or custom variables for theme management.
 
-3. **Scoped Styles**
-   - Scope styles to components as much as possible.
+3. **Shared vs. Scoped Styles**
+   - The same kind of element looks the same on every page, so change its look in the shared definition. See "UI consistency" in [AGENTS.md](AGENTS.md) for where each one lives.
+   - Scope a component's own layout to that component.
    - Inline styles are allowed if they're truly minimal and improve readability.
 
 ---

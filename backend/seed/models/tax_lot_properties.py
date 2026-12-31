@@ -224,6 +224,14 @@ class TaxLotProperty(models.Model):
                 .annotate(Count("property_id"))
             )
 
+        # gather group names
+        obj_group_names = defaultdict(list)
+        group_mappings = apps.get_model("seed", "InventoryGroupMapping").objects.filter(
+            **{f"{this_lower}__in": [getattr(obj, lookups["obj_id"]) for obj in object_list]}
+        )
+        for obj_id, group_name in group_mappings.order_by("group__name").values_list(lookups["obj_id"], "group__name").distinct():
+            obj_group_names[obj_id].append(group_name)
+
         # gather note counts
         Note = apps.get_model("seed", "Note")
         obj_note_counts = {
@@ -311,10 +319,11 @@ class TaxLotProperty(models.Model):
             if this_cls == "Property":
                 obj_dict.update(ali_path_by_id[obj.property.access_level_instance_id])
                 obj_dict["meters_exist_indicator"] = obj_meter_counts.get(obj.property_id, 0) > 0
-                obj_dict["groups_indicator"] = obj.property.group_mappings.count() > 0
             else:
                 obj_dict.update(ali_path_by_id[obj.taxlot.access_level_instance_id])
-                obj_dict["groups_indicator"] = obj.taxlot.group_mappings.count() > 0
+
+            obj_dict["group_names"] = obj_group_names.get(obj_dict["id"], [])
+            obj_dict["groups_indicator"] = bool(obj_dict["group_names"])
 
             # bring in GIS data
             obj_dict[lookups["bounding_box"]] = bounding_box_wkt(obj.state)

@@ -1,45 +1,47 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t('Export Data')" titleIcon="fa-solid:download"> </seed-modal-header>
+  <seed-modal-header [title]="t('Export Data')" titleIcon="fa-solid:download"></seed-modal-header>
 
-  <div class="m-5">
-    <mat-stepper class="no-header" #stepper>
-      <!-- STEP 1: FORM -->
-      <mat-step>
-        <form class="compact-form flex flex-col gap-2" [formGroup]="form">
-          <mat-form-field class="mt-1 w-full">
-            <mat-label>{{ t('Name') }}</mat-label>
-            <input matInput formControlName="name" />
-          </mat-form-field>
+  <mat-dialog-content>
+    @if (exporting) {
+      <seed-progress-bar
+        [progress]="progressBarObj.progress"
+        [title]="progressBarObj.statusMessage"
+        [total]="progressBarObj.total"
+      ></seed-progress-bar>
+    } @else {
+      <form class="flex flex-col gap-4" id="inventory-export-form" [formGroup]="form" (ngSubmit)="export()">
+        <mat-form-field class="w-full" subscriptSizing="dynamic">
+          <mat-label>{{ t('Name') }}</mat-label>
+          <input matInput formControlName="name" />
+        </mat-form-field>
 
-          <mat-button-toggle-group class="border-button-toggle-group mt-2 flex w-full" formControlName="export_type">
-            <mat-button-toggle class="flex-1" value="csv">CSV</mat-button-toggle>
-            <mat-button-toggle class="flex-1" value="xlsx">BuildingSync (Excel)</mat-button-toggle>
-            <mat-button-toggle class="flex-1" value="geojson">GeoJSON</mat-button-toggle>
-          </mat-button-toggle-group>
+        <mat-button-toggle-group class="self-start" formControlName="export_type">
+          <mat-button-toggle value="csv">CSV</mat-button-toggle>
+          <mat-button-toggle value="xlsx">BuildingSync (Excel)</mat-button-toggle>
+          <mat-button-toggle value="geojson">GeoJSON</mat-button-toggle>
+        </mat-button-toggle-group>
 
+        <div class="flex flex-col">
           <mat-checkbox formControlName="include_notes">{{ t('Include Notes') }}</mat-checkbox>
           @if (form.value.export_type === 'geojson') {
             <mat-checkbox formControlName="include_meter_readings"
               >{{ t('Include Meter Readings') }} <span class="text-secondary"> {{ t('(Only recommended for small exports)') }}</span>
             </mat-checkbox>
           } @else {
+            <!-- Keeps the dialog from changing height when the GeoJSON option toggles -->
             <div class="h-10"></div>
           }
-        </form>
-
-        <div class="mt-4 flex justify-end gap-2">
-          <button [disabled]="form.invalid" (click)="export()" mat-raised-button color="primary">{{ t('Export') }}</button>
         </div>
-      </mat-step>
+      </form>
+    }
+  </mat-dialog-content>
 
-      <!-- STEP 2: PROGRESS -->
-      <mat-step>
-        <seed-progress-bar
-          [progress]="progressBarObj.progress"
-          [title]="progressBarObj.statusMessage"
-          [total]="progressBarObj.total"
-        ></seed-progress-bar>
-      </mat-step>
-    </mat-stepper>
-  </div>
+  @if (!exporting) {
+    <mat-dialog-actions>
+      <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+      <button [disabled]="form.invalid" form="inventory-export-form" mat-flat-button color="primary" type="submit">
+        {{ t('Export') }}
+      </button>
+    </mat-dialog-actions>
+  }
 </ng-container>

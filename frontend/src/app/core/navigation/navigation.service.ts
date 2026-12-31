@@ -20,7 +20,8 @@ export class NavigationService {
       title: 'Properties',
       icon: 'fa-solid:building',
       type: 'basic',
-      exactMatch: true,
+      // The list and a property's detail pages (/properties/{id}/...), but not sibling pages such as /properties/map
+      regexMatch: /^\/properties(\/\d+(\/[^?#]*)?)?([?#]|$)/,
     },
     {
       id: 'properties/create',
@@ -52,7 +53,8 @@ export class NavigationService {
       title: 'Groups',
       icon: 'fa-solid:sitemap',
       type: 'basic',
-      exactMatch: true,
+      // The list and a group's detail pages (/properties/groups/{id}/...)
+      regexMatch: /^\/properties\/groups(\/\d+(\/[^?#]*)?)?([?#]|$)/,
     },
     {
       id: 'properties/map',
@@ -78,7 +80,8 @@ export class NavigationService {
       title: 'Tax Lots',
       icon: 'fa-solid:building',
       type: 'basic',
-      exactMatch: true,
+      // The list and a tax lot's detail pages (/taxlots/{id}/...), but not sibling pages such as /taxlots/map
+      regexMatch: /^\/taxlots(\/\d+(\/[^?#]*)?)?([?#]|$)/,
     },
     {
       id: 'taxlots/create',
@@ -137,13 +140,6 @@ export class NavigationService {
       icon: 'fa-solid:users',
       children: [
         {
-          id: 'organizations/settings',
-          link: '/organizations/settings',
-          title: 'Settings',
-          icon: 'fa-solid:gears',
-          type: 'basic',
-        },
-        {
           id: 'organizations/access-level-tree',
           link: '/organizations/access-level-tree',
           title: 'Access Level Tree',
@@ -200,6 +196,13 @@ export class NavigationService {
           link: '/organizations/members',
           title: 'Members',
           icon: 'fa-solid:users',
+          type: 'basic',
+        },
+        {
+          id: 'organizations/settings',
+          link: '/organizations/settings',
+          title: 'Settings',
+          icon: 'fa-solid:gears',
           type: 'basic',
         },
       ],

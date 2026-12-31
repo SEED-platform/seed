@@ -2,14 +2,14 @@ import { CommonModule } from '@angular/common'
 import type { OnChanges, OnInit, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
-import { Router } from '@angular/router'
+import { Router, RouterLink } from '@angular/router'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridReadyEvent } from 'ag-grid-community'
 import { filter, take, tap } from 'rxjs'
 import type { AccessLevelInstance, Cycle, Label, Organization } from '@seed/api'
 import { AuditTemplateService, CycleService, ConfigService as DeploymentConfigService, InventoryService } from '@seed/api'
-import { LabelComponent } from '@seed/components'
+import { CardComponent, LabelComponent, MODAL_WIDTH, SelectActionComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService, ConfirmationService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -30,12 +30,12 @@ export type DetailAction = {
   icon?: string;
 }
 
-// The sections of the Actions menu, grouped and ordered like the inventory list's: Labels first, then actions that
-// belong to no group, then the groups alphabetically
+// The sections of the Actions menu, grouped and ordered like the inventory list's: General, then the other groups
+// alphabetically
 export type DetailActionSection = {
   id: string;
-  // A translation key. Sections without a heading are listed with their icons, without a group
-  heading?: string;
+  // A translation key
+  heading: string;
   items: DetailAction[];
 }
 
@@ -43,7 +43,16 @@ export type DetailActionSection = {
   selector: 'seed-inventory-detail-header',
   templateUrl: './header.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, LabelComponent, MaterialImports, TranslocoDirective],
+  imports: [
+    AgGridAngular,
+    CardComponent,
+    CommonModule,
+    LabelComponent,
+    MaterialImports,
+    RouterLink,
+    SelectActionComponent,
+    TranslocoDirective,
+  ],
 })
 export class HeaderComponent implements OnInit, OnChanges {
   @Input() currentProfile: Profile
@@ -97,19 +106,15 @@ export class HeaderComponent implements OnInit, OnChanges {
   }
 
   /**
-   * Builds the Actions menu like the inventory list's: Labels first, the actions that belong to no group, then the groups
-   * alphabetically. Groups that only apply to properties are left out for tax lots, as the list does.
+   * Builds the Actions menu like the inventory list's: General, then the other groups alphabetically. Groups that only
+   * apply to properties are left out for tax lots, as the list does.
    */
   buildActions(): void {
     const isProperties = this.type === 'properties'
     const sections: DetailActionSection[] = [
       {
-        id: 'labels',
-        heading: 'Labels',
-        items: [{ name: 'Add / Remove', action: () => { this.openLabelsModal() }, disabled: false }],
-      },
-      {
         id: 'general',
+        heading: 'General',
         items: [
           { name: 'Only Show Populated Columns', action: () => { this.openShowPopulatedColumnsModal() }, disabled: false, icon: 'fa-solid:filter' },
         ],
@@ -158,6 +163,11 @@ export class HeaderComponent implements OnInit, OnChanges {
         id: 'groups',
         heading: 'Groups',
         items: [{ name: 'Add / Remove', action: () => { this.openGroupsModal() }, disabled: false }],
+      },
+      {
+        id: 'labels',
+        heading: 'Labels',
+        items: [{ name: 'Add / Remove', action: () => { this.openLabelsModal() }, disabled: false }],
       },
       {
         id: 'merge',
@@ -212,13 +222,9 @@ export class HeaderComponent implements OnInit, OnChanges {
     this.gridApi.sizeColumnsToFit()
   }
 
-  tempAction() {
-    console.log('temp action')
-  }
-
   openLabelsModal(): void {
     const dialogRef = this._dialog.open(LabelsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: {
         orgId: this.org.id,
         type: this.type,
@@ -232,7 +238,7 @@ export class HeaderComponent implements OnInit, OnChanges {
 
   openGroupsModal(): void {
     const dialogRef = this._dialog.open(GroupsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { orgId: this.org.id, type: this.type, viewIds: [this.selectedView.id] },
     })
     this.afterClosed(dialogRef)
@@ -240,7 +246,7 @@ export class HeaderComponent implements OnInit, OnChanges {
 
   openUbidModal(): void {
     const dialogRef = this._dialog.open(UbidModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.org.id, type: this.type, viewIds: [this.selectedView.id] },
     })
     this.afterClosed(dialogRef)
@@ -265,7 +271,7 @@ export class HeaderComponent implements OnInit, OnChanges {
 
   openAuditTemplateExportModal(): void {
     this._dialog.open(AuditTemplateExportModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.org.id, viewIds: [this.selectedView.id] },
     })
   }
@@ -273,7 +279,7 @@ export class HeaderComponent implements OnInit, OnChanges {
   openAuditTemplateImportModal(): void {
     this._cycleService.cycles$.pipe(take(1)).subscribe((cycles: Cycle[]) => {
       this._dialog.open(AuditTemplateImportModalComponent, {
-        width: '40rem',
+        width: MODAL_WIDTH.md,
         data: { orgId: this.org.id, viewIds: [this.selectedView.id], org: this.org, cycles },
       })
     })
@@ -281,21 +287,21 @@ export class HeaderComponent implements OnInit, OnChanges {
 
   openExportBuildingSyncModal(): void {
     this._dialog.open(ExportBuildingSyncModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.org.id, viewId: this.selectedView.id },
     })
   }
 
   openExportBuildingSyncXlsxModal(): void {
     this._dialog.open(ExportBuildingSyncXlsxModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.org.id, viewId: this.selectedView.id, profileId: this.currentProfile?.id ?? null },
     })
   }
 
   openUpdateWithBuildingSyncModal(): void {
     const dialogRef = this._dialog.open(UpdateWithBuildingSyncModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.org.id, viewId: this.selectedView.id, cycleId: this.view.cycle.id },
     })
     this.afterClosed(dialogRef)
@@ -375,7 +381,7 @@ export class HeaderComponent implements OnInit, OnChanges {
   openUpdateWithEspmModal(): void {
     const pmPropertyId = ((this.view?.state as Record<string, unknown>)?.pm_property_id as string) ?? ''
     const dialogRef = this._dialog.open(UpdateWithEspmModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.org.id, viewId: this.selectedView.id, cycleId: this.view.cycle.id, pmPropertyId },
     })
     this.afterClosed(dialogRef)
@@ -417,7 +423,7 @@ export class HeaderComponent implements OnInit, OnChanges {
 
   openShowPopulatedColumnsModal() {
     const dialogRef = this._dialog.open(ModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         columns: [],
         cycleId: this.view.cycle.id,
@@ -445,7 +451,7 @@ export class HeaderComponent implements OnInit, OnChanges {
 
   openRunAnalysisModal() {
     const dialogRef = this._dialog.open(AnalysisRunModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         orgId: this.org.id,
         viewIds: [this.selectedView.id],

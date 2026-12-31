@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay'
 import { TestBed } from '@angular/core/testing'
 import { provideRouter } from '@angular/router'
 import { of, Subject } from 'rxjs'
@@ -53,5 +54,13 @@ describe('LayoutComponent', () => {
 
     loadUser(1, 'light')
     expect(bodyScheme()).toEqual(['dark'])
+  })
+
+  it('sets the scheme and theme on the body only, which overlays inherit', () => {
+    loadUser(1, 'dark')
+
+    expect(document.body.classList).toContain('theme-default')
+    const overlayClasses = Array.from(TestBed.inject(OverlayContainer).getContainerElement().classList)
+    expect(overlayClasses.filter((className) => ['light', 'dark'].includes(className) || className.startsWith('theme-'))).toEqual([])
   })
 })

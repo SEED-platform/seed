@@ -7,12 +7,12 @@
     actionIcon: 'fa-solid:plus',
     actionText: 'Create Cycle',
   }"
-  [title]="t('Cycles')"
+  padded
 >
   <!-- Cycles Table -->
   <seed-page-table-container>
     <div class="table-scroll">
-      <table class="mat-elevation-z8 w-full bg-transparent" [dataSource]="cyclesDataSource" [trackBy]="trackByFn" mat-table matSort>
+      <table class="w-full bg-transparent" [dataSource]="cyclesDataSource" [trackBy]="trackByFn" mat-table matSort>
         <ng-container matColumnDef="id">
           <th *matHeaderCellDef mat-header-cell>{{ t('ID') }}</th>
           <td *matCellDef="let cycle" mat-cell>{{ cycle.id }}</td>

@@ -7,10 +7,10 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, FirstDataRenderedEvent, GridApi, GridReadyEvent, RowClassParams, RowStyle } from 'ag-grid-community'
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
-import { finalize, map, Subject, tap } from 'rxjs'
+import { finalize, Subject, tap } from 'rxjs'
 import type { Column, CurrentUser, OrganizationUserSettings } from '@seed/api'
 import { InventoryService } from '@seed/api'
-import { FootprintTooltipComponent } from '@seed/components'
+import { CardComponent, columnNameWithIcon, ColumnTypeLegendComponent, FootprintTooltipComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { DIFFERENCE_CELL_STYLE, escapeHtml, naturalSort, valuesDiffer } from '@seed/utils'
@@ -43,7 +43,7 @@ const footprintTooltip: Pick<ColDef<{ field: string; footprint: boolean }, strin
   selector: 'seed-inventory-detail-history',
   templateUrl: './history-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, ColumnTypeLegendComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class HistoryGridComponent implements OnChanges, OnDestroy {
   @Input() columns: Column[]
@@ -68,7 +68,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
   extraDataColumnNames: Set<string>
   gridApi: GridApi
   gridColumns: (Column | ProfileColumn)[]
-  gridTheme$ = this._configService.gridTheme$.pipe(map((t) => t.withParams({ oddRowBackgroundColor: 'rgba(0,0,0,0.04)' })))
+  gridTheme$ = this._configService.gridTheme$
   loading = false
   orgUserId: number
   rowData: Record<string, unknown>[]
@@ -157,17 +157,15 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
   }
 
   fieldRenderer = (params: CellRendererParams) => {
-    const value = escapeHtml(params.value)
     const { derived_column, is_extra_data, changed } = params.data
     const changedText = changed
       ? ` <span class="sr-only">(${escapeHtml(this._transloco.translate('Values differ between records'))})</span>`
       : ''
-    if (!derived_column && !is_extra_data) return `${value}${changedText}`
+    if (!derived_column && !is_extra_data) return `${escapeHtml(params.value)}${changedText}`
 
-    // add icon to extra data and derived columns
-    const iconName = derived_column ? 'link' : is_extra_data ? 'emergency' : null
-    const textSize = derived_column ? 'text-sm' : 'text-xs'
-    return `${value} <span class="material-icons ml-1 mb-2 text-secondary ${textSize}" aria-hidden="true">${iconName}</span>${changedText}`
+    const type = derived_column ? 'derived' : 'extraData'
+    const name = columnNameWithIcon(params.value, type, this._transloco.translate(derived_column ? 'Derived Column' : 'Extra Data Column'))
+    return `${name.outerHTML}${changedText}`
   }
 
   /*
@@ -210,8 +208,7 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
     const dialogRef = this._dialog.open(EditStateModalComponent, {
       autoFocus: false,
       disableClose: true,
-      width: '50rem',
-      maxHeight: '75vh',
+      width: MODAL_WIDTH.lg,
       data: {
         columns: this.sortedGridColumns(),
         orgId: this.orgId,
@@ -219,7 +216,6 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
         matchingColumns: this.matchingColumns,
         extraDataColumnNames: this.extraDataColumnNames,
       },
-      panelClass: 'seed-dialog-panel',
     })
 
     dialogRef

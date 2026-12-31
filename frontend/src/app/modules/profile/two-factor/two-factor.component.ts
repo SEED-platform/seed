@@ -7,7 +7,7 @@ import type { Observable } from 'rxjs'
 import { Subject, take, takeUntil } from 'rxjs'
 import type { CurrentUser, Organization, TwoFactorMethod, TwoFactorMethods } from '@seed/api'
 import { OrganizationService, TwoFactorService, UserService } from '@seed/api'
-import { AlertComponent } from '@seed/components'
+import { AlertComponent, CardComponent, MODAL_WIDTH } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -17,7 +17,7 @@ import { QrCodeModalComponent } from './modal/qr-code-modal.component'
   selector: 'seed-profile-two-factor',
   templateUrl: './two-factor.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, MaterialImports, ReactiveFormsModule, SharedImports],
+  imports: [AlertComponent, CardComponent, MaterialImports, ReactiveFormsModule, SharedImports],
 })
 export class ProfileTwoFactorComponent implements OnInit, OnDestroy {
   private _dialog = inject(MatDialog)
@@ -130,7 +130,7 @@ export class ProfileTwoFactorComponent implements OnInit, OnDestroy {
 
   private _openQrCodeModal(qrCode: string): void {
     const dialogRef = this._dialog.open(QrCodeModalComponent, {
-      width: '32rem',
+      width: MODAL_WIDTH.md,
       disableClose: true,
       data: {
         orgId: this.user.org_id,

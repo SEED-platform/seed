@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
 import { TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import { catchError, combineLatest, filter, map, of, ReplaySubject, switchMap, tap, throwError, withLatestFrom } from 'rxjs'
+import { catchError, EMPTY, filter, forkJoin, map, of, ReplaySubject, switchMap, tap, throwError, withLatestFrom } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
@@ -58,6 +58,7 @@ export class OrganizationService {
   private _accessLevelTree = new ReplaySubject<AccessLevelTree>(1)
   private _accessLevelInstancesByDepth = new ReplaySubject<AccessLevelsByDepth>(1)
   private _inventoryService = inject(InventoryService)
+  private _currentOrganizationId: number
 
   organizations$ = this._organizations.asObservable()
   currentOrganization$ = this._currentOrganization.asObservable()
@@ -69,13 +70,11 @@ export class OrganizationService {
     // Fetch current org data whenever user org id changes
     this._userService.currentOrganizationId$
       .pipe(
-        switchMap((organizationId) => {
-          return combineLatest([
-            this.getById(organizationId),
-            this.getOrganizationUsers(organizationId),
-            this.getAccessLevelTree(organizationId),
-          ])
+        tap((organizationId) => {
+          this._currentOrganizationId = organizationId
         }),
+        // The error is already shown, and would otherwise end the stream, so later switches would load nothing
+        switchMap((organizationId) => this._reload(organizationId).pipe(catchError(() => EMPTY))),
       )
       .subscribe()
   }
@@ -96,7 +95,7 @@ export class OrganizationService {
     const url = `/api/v3/organizations/${organizationId}/`
     return this._httpClient.get<OrganizationResponse>(url).pipe(
       map((or) => {
-        this._currentOrganization.next(or.organization)
+        if (this._isCurrent(organizationId)) this._currentOrganization.next(or.organization)
         return or.organization
       }),
       catchError((error: HttpErrorResponse) => {
@@ -137,7 +136,7 @@ export class OrganizationService {
     return this._httpClient.get<OrganizationUsersResponse>(url).pipe(
       map((response) => response.users.sort((a, b) => naturalSort(a.last_name, b.last_name))),
       tap((users) => {
-        this._organizationUsers.next(users)
+        if (this._isCurrent(organizationId)) this._organizationUsers.next(users)
       }),
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error fetching organization users'))
@@ -163,8 +162,7 @@ export class OrganizationService {
         accessLevelTree: this._sortAccessLevelInstances(access_level_tree),
       })),
       tap((accessLevelTree) => {
-        this._accessLevelTree.next(accessLevelTree)
-        this._accessLevelInstancesByDepth.next(this._calculateAccessLevelInstancesByDepth(accessLevelTree.accessLevelTree))
+        this._setAccessLevelTree(organizationId, accessLevelTree)
       }),
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error fetching organization access level tree'))
@@ -176,13 +174,10 @@ export class OrganizationService {
     const url = `/api/v3/organizations/${organizationId}/access_levels/access_level_names/`
     const data: UpdateAccessLevelsRequest = { access_level_names: accessLevelNames }
     return this._httpClient.post<UpdateAccessLevelsResponse>(url, data).pipe(
-      tap(() => {
-        // Update accessLevelTree
-        this.getAccessLevelTree(organizationId).subscribe()
-      }),
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error renaming access level instance'))
       }),
+      switchMap(() => this._reload(organizationId)),
     )
   }
 
@@ -198,8 +193,7 @@ export class OrganizationService {
         accessLevelTree: this._sortAccessLevelInstances(access_level_tree),
       })),
       tap((accessLevelTree) => {
-        this._accessLevelTree.next(accessLevelTree)
-        this._accessLevelInstancesByDepth.next(this._calculateAccessLevelInstancesByDepth(accessLevelTree.accessLevelTree))
+        this._setAccessLevelTree(organizationId, accessLevelTree)
       }),
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error renaming access level instance'))
@@ -211,13 +205,10 @@ export class OrganizationService {
     const url = `/api/v3/organizations/${organizationId}/access_levels/${accessLevelInstanceId}/edit_instance/`
     const data: EditAccessLevelInstanceRequest = { name }
     return this._httpClient.put<EditAccessLevelInstanceResponse>(url, data).pipe(
-      tap(() => {
-        // Update accessLevelTree
-        this.getAccessLevelTree(organizationId).subscribe()
-      }),
       catchError((error: HttpErrorResponse) => {
         return this._errorService.handleError(error, this._transloco.translate('Error renaming access level instance'))
       }),
+      switchMap(() => this._reload(organizationId)),
     )
   }
 
@@ -245,18 +236,13 @@ export class OrganizationService {
   deleteAccessLevelInstance(organizationId: number, accessLevelInstanceId: number) {
     const url = `/api/v3/organizations/${organizationId}/access_levels/${accessLevelInstanceId}/delete_instance/`
     return this._httpClient.delete(url).pipe(
-      tap(() => {
-        this.getAccessLevelTree(organizationId).subscribe()
-      }),
       catchError((error: HttpErrorResponse) => {
         // The backend returns 204 with a JSON body, which violates HTTP spec and crashes
-        // the dev proxy parser. The delete still succeeds on the backend, so refresh the tree.
-        if (error.status === 0 || error.status === 204) {
-          this.getAccessLevelTree(organizationId).subscribe()
-          return of(null)
-        }
+        // the dev proxy parser. The delete still succeeds on the backend, so reload as usual.
+        if (error.status === 0 || error.status === 204) return of(null)
         return this._errorService.handleError(error, this._transloco.translate('Failed to delete Access Level Instance'))
       }),
+      switchMap(() => this._reload(organizationId)),
     )
   }
 
@@ -420,6 +406,26 @@ export class OrganizationService {
         return this._errorService.handleError(error, this._transloco.translate('Error adding user to organization'))
       }),
     )
+  }
+
+  // Whether the shared streams (which only hold the current organization's data) should get this organization's
+  private _isCurrent(organizationId: number): boolean {
+    return organizationId === this._currentOrganizationId
+  }
+
+  private _setAccessLevelTree(organizationId: number, tree: AccessLevelTree) {
+    if (!this._isCurrent(organizationId)) return
+    this._accessLevelTree.next(tree)
+    this._accessLevelInstancesByDepth.next(this._calculateAccessLevelInstancesByDepth(tree.accessLevelTree))
+  }
+
+  /*
+   * Loads the organization, its users, and its access level tree, which all show access levels. Other services reload what
+   * they keep (e.g., goals) with the organization. Changes to access levels wait for it, so that no page opens with the
+   * previous ones.
+   */
+  private _reload(organizationId: number) {
+    return forkJoin([this.getById(organizationId), this.getOrganizationUsers(organizationId), this.getAccessLevelTree(organizationId)])
   }
 
   private _sortAccessLevelInstances(tree: AccessLevelInstance[]): AccessLevelInstance[] {

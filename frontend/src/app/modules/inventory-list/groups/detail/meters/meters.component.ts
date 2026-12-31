@@ -10,10 +10,10 @@ import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
 import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { GroupMeter, MeterInterval } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { CardComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import { GroupDetailLayoutComponent } from '../group-detail-layout.component'
 import type { CreateMeterDialogData } from './dialogs/create-meter-dialog.component'
 import { CreateMeterDialogComponent } from './dialogs/create-meter-dialog.component'
@@ -32,7 +32,7 @@ ModuleRegistry.registerModules([AllCommunityModule])
   selector: 'seed-group-meters',
   templateUrl: './meters.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AsyncPipe, MaterialImports, PageComponent, TranslocoDirective],
+  imports: [AgGridAngular, AsyncPipe, CardComponent, MaterialImports, PageComponent, TranslocoDirective],
 })
 export class GroupMetersComponent implements OnDestroy, OnInit {
   private _configService = inject(ConfigService)
@@ -73,7 +73,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       flex: 1,
       cellRenderer: (params: { value: string; data: GroupMeter }) => {
         if (!params.value || !params.data?.view_id) return escapeHtml(params.value)
-        return `<a data-action="navigate-property" class="text-primary-600 hover:underline cursor-pointer">${escapeHtml(params.value)}</a>`
+        return `<a data-action="navigate-property" class="text-primary-600 hover:underline cursor-pointer dark:text-primary-400">${escapeHtml(params.value)}</a>`
       },
     },
     { headerName: this._transloco.translate('System'), field: 'system_name', width: 130 },
@@ -83,7 +83,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       width: 140,
       cellRenderer: (params: { value: string; data: GroupMeter }) => {
         if (!params.value || !params.data?.service_group) return escapeHtml(params.value)
-        return `<a data-action="navigate-connection" class="text-primary-600 hover:underline cursor-pointer">${escapeHtml(params.value)}</a>`
+        return `<a data-action="navigate-connection" class="text-primary-600 hover:underline cursor-pointer dark:text-primary-400">${escapeHtml(params.value)}</a>`
       },
     },
     { headerName: this._transloco.translate('Virtual'), field: 'is_virtual', width: 90 },
@@ -100,16 +100,16 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
         const uploadTitle = escapeHtml(this._transloco.translate('Upload Meter Readings'))
         return `<div class="flex items-center gap-1 h-full">
           <button type="button" data-action="view-readings" class="cursor-pointer border-none bg-transparent p-1" title="${viewTitle}" aria-label="${viewTitle}">
-            <span class="material-icons text-primary-600" style="font-size:18px" aria-hidden="true">bar_chart</span>
+            <span class="material-icons text-primary-600 dark:text-primary-400" style="font-size:18px" aria-hidden="true">bar_chart</span>
           </button>
           <button type="button" data-action="edit" class="cursor-pointer border-none bg-transparent p-1" title="${editTitle}" aria-label="${editTitle}">
-            <span class="material-icons text-cyan-600" style="font-size:18px" aria-hidden="true">edit</span>
+            <span class="material-icons text-cyan-600 dark:text-cyan-400" style="font-size:18px" aria-hidden="true">edit</span>
           </button>
           <button type="button" data-action="delete" class="cursor-pointer border-none bg-transparent p-1" title="${deleteTitle}" aria-label="${deleteTitle}">
-            <span class="material-icons text-red-700" style="font-size:18px" aria-hidden="true">delete</span>
+            <span class="material-icons text-red-700 dark:text-red-400" style="font-size:18px" aria-hidden="true">delete</span>
           </button>
           <button type="button" data-action="add-readings" class="cursor-pointer border-none bg-transparent p-1" title="${uploadTitle}" aria-label="${uploadTitle}">
-            <span class="material-icons text-primary-700" style="font-size:18px" aria-hidden="true">add</span>
+            <span class="material-icons text-primary-700 dark:text-primary-400" style="font-size:18px" aria-hidden="true">add</span>
           </button>
         </div>`
       },
@@ -128,6 +128,27 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       checkboxes: true,
       headerCheckbox: true,
     },
+  }
+
+  // The page header's action, so an arrow function
+  createMeter = () => {
+    const data: CreateMeterDialogData = { orgId: this.orgId, groupId: this.groupId }
+    this._dialog
+      .open(CreateMeterDialogComponent, { data, width: MODAL_WIDTH.md })
+      .afterClosed()
+      .pipe(
+        filter(Boolean),
+        switchMap(() => this._refreshMeters()),
+      )
+      .subscribe()
+  }
+
+  get meterGridHeight(): number {
+    return agGridHeight(this.meters.length, 400)
+  }
+
+  get readingGridHeight(): number {
+    return agGridHeight(this.readings.length, 400)
   }
 
   onMeterGridReady(event: GridReadyEvent) {
@@ -238,22 +259,10 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
     }
   }
 
-  createMeter() {
-    const data: CreateMeterDialogData = { orgId: this.orgId, groupId: this.groupId }
-    this._dialog
-      .open(CreateMeterDialogComponent, { data, width: '500px' })
-      .afterClosed()
-      .pipe(
-        filter(Boolean),
-        switchMap(() => this._refreshMeters()),
-      )
-      .subscribe()
-  }
-
   editMeter(meter: GroupMeter) {
     const data: EditMeterDialogData = { orgId: this.orgId, groupId: this.groupId, meter }
     this._dialog
-      .open(EditMeterDialogComponent, { data, width: '500px' })
+      .open(EditMeterDialogComponent, { data, width: MODAL_WIDTH.md })
       .afterClosed()
       .pipe(
         filter(Boolean),
@@ -265,7 +274,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
   deleteMeter(meter: GroupMeter) {
     const data: DeleteMeterDialogData = { orgId: this.orgId, groupId: this.groupId, meter }
     this._dialog
-      .open(DeleteMeterDialogComponent, { data, width: '400px' })
+      .open(DeleteMeterDialogComponent, { data, width: MODAL_WIDTH.sm })
       .afterClosed()
       .pipe(
         filter(Boolean),
@@ -277,7 +286,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
   addReadings(meter: GroupMeter) {
     const data: UploadReadingsDialogData = { orgId: this.orgId, groupId: this.groupId, meter }
     this._dialog
-      .open(UploadReadingsDialogComponent, { data, width: '500px' })
+      .open(UploadReadingsDialogComponent, { data, width: MODAL_WIDTH.md })
       .afterClosed()
       .pipe(
         filter(Boolean),
@@ -288,7 +297,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
 
   viewMeterReadings(meter: GroupMeter) {
     const data: MeterReadingsDialogData = { orgId: this.orgId, meter }
-    this._dialog.open(MeterReadingsDialogComponent, { data, width: '700px' })
+    this._dialog.open(MeterReadingsDialogComponent, { data, width: MODAL_WIDTH.lg })
   }
 
   ngOnDestroy() {

@@ -52,6 +52,7 @@ def export_data(args):
     # What about created/updated?
     excluded_fields = [
         *level_names,
+        "group_names",
         "groups_indicator",
         "id",
         "labels",

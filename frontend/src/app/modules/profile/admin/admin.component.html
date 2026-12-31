@@ -1,19 +1,15 @@
-<div class="flex-auto p-6 sm:p-10" *transloco="let t">
-  <div class="max-w-5xl">
-    <h2 class="mb-6 flex items-center text-2xl">
-      <mat-icon class="mr-2 text-primary-900 dark:text-primary-300" svgIcon="fa-solid:user-gear"></mat-icon>{{ t('Admin') }}
+<div class="flex-auto page-gutter" *transloco="let t">
+  <div class="flex max-w-5xl flex-col gap-8">
+    <h2 class="flex items-center gap-3 text-3xl leading-none font-bold tracking-tight">
+      <mat-icon class="icon-size-6 text-primary-900 dark:text-primary-300" aria-hidden="true" svgIcon="fa-solid:user-gear"></mat-icon>
+      {{ t('Admin') }}
     </h2>
 
-    <!-- Section 1: Organization Management -->
-    <mat-expansion-panel class="mb-4 bg-card" expanded>
-      <mat-expansion-panel-header>
-        <mat-panel-title>{{ t('Organizations') }}</mat-panel-title>
-      </mat-expansion-panel-header>
-
-      <p class="mb-2 text-sm text-secondary">{{ t('Inventory counts are scoped to your access level.') }}</p>
-      <div class="overflow-x-auto">
+    <div class="flex flex-col gap-6">
+      <!-- Section 1: Organization Management -->
+      <seed-card [subtitle]="t('Inventory counts are scoped to your access level.')" [title]="t('Organizations')" flush>
         <!-- 12px cell padding (vs 16px) so all ten columns fit the card; the caret and Parent ID columns are tighter still -->
-        <div class="table-scroll">
+        <div class="mx-6 table-scroll">
           <table
             class="w-full [&_.mat-column-expand]:px-0 [&_.mat-column-parent_id]:px-2 [&_td]:px-3 [&_th]:px-3"
             [dataSource]="orgDataSource"
@@ -27,8 +23,6 @@
               <td *matCellDef="let org" mat-cell>
                 @if (org.cycleCounts.length) {
                   <button
-                    class="h-8! min-h-8! w-8! p-2!"
-                    [style.--mat-icon-button-state-layer-size]="'32px'"
                     [attr.aria-expanded]="expandedOrgIds.has(org.id)"
                     [attr.aria-label]="
                       expandedOrgIds.has(org.id)
@@ -113,7 +107,7 @@
                     [class.opacity-50]="deleting"
                     [disabled]="deleting"
                     (click)="deleteOrganization(org)"
-                    mat-raised-button
+                    mat-flat-button
                     disabledInteractive
                     color="warn"
                   >
@@ -159,126 +153,227 @@
             </thead>
             <tbody>
               <tr *matRowDef="let row; columns: orgColumns; when: isOrgRow" mat-row></tr>
-              <tr
-                class="h-9! bg-gray-50 text-sm text-secondary dark:bg-white/5"
-                *matRowDef="let row; columns: cycleColumns; when: isCycleRow"
-                mat-row
-              ></tr>
+              <tr class="h-9! bg-default text-sm text-secondary" *matRowDef="let row; columns: cycleColumns; when: isCycleRow" mat-row></tr>
             </tbody>
           </table>
         </div>
-      </div>
 
-      <ng-template #total let-value>
-        @if (value === null) {
-          <span aria-hidden="true">-</span>
-          <span class="sr-only">{{ t('Not available') }}</span>
-        } @else {
-          <span class="tabular-nums">{{ value | number }}</span>
-        }
-      </ng-template>
-    </mat-expansion-panel>
-
-    <!-- Section 2: Create Organization -->
-    <mat-expansion-panel class="mb-4 bg-card">
-      <mat-expansion-panel-header>
-        <mat-panel-title>{{ t('Create Organization') }}</mat-panel-title>
-      </mat-expansion-panel-header>
-
-      <form
-        class="flex flex-col gap-4"
-        #createOrgDirective="ngForm"
-        [formGroup]="createOrgForm"
-        (ngSubmit)="onCreateOrg(createOrgDirective)"
-      >
-        <mat-form-field class="flex-auto">
-          <mat-label>{{ t('Organization Name') }}</mat-label>
-          <input matInput formControlName="organizationName" />
-          @if (createOrgForm.controls.organizationName.hasError('required')) {
-            <mat-error>{{ t('Organization Name required') }}</mat-error>
+        <ng-template #total let-value>
+          @if (value === null) {
+            <span aria-hidden="true">-</span>
+            <span class="sr-only">{{ t('Not available') }}</span>
+          } @else {
+            <span class="tabular-nums">{{ value | number }}</span>
           }
-        </mat-form-field>
-        <mat-form-field class="flex-auto">
-          <mat-label>{{ t('Owner') }}</mat-label>
-          <mat-select (openedChange)="$event || resetSearch(userSearch)" formControlName="userId">
-            <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
-              <input class="h-8 w-full bg-transparent outline-hidden" [formControl]="userSearch" [placeholder]="t('Search users…')" />
+        </ng-template>
+      </seed-card>
+
+      <div class="grid gap-6 lg:grid-cols-2">
+        <!-- Section 2: Create Organization -->
+        <form class="flex flex-col" #createOrgDirective="ngForm" [formGroup]="createOrgForm" (ngSubmit)="onCreateOrg(createOrgDirective)">
+          <seed-card class="flex-auto" [title]="t('Create Organization')">
+            <div class="flex flex-col gap-6">
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>{{ t('Organization Name') }}</mat-label>
+                <input matInput formControlName="organizationName" />
+                @if (createOrgForm.controls.organizationName.hasError('required')) {
+                  <mat-error>{{ t('Organization Name required') }}</mat-error>
+                }
+              </mat-form-field>
+              <mat-form-field subscriptSizing="dynamic">
+                <mat-label>{{ t('Owner') }}</mat-label>
+                <mat-select (openedChange)="$event || resetSearch(userSearch)" formControlName="userId">
+                  <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                    <input class="h-8 w-full bg-transparent outline-hidden" [formControl]="userSearch" [placeholder]="t('Search users…')" />
+                  </div>
+                  @for (user of filteredUsers; track user.user_id) {
+                    <mat-option [value]="user.user_id">{{ user.email }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
             </div>
-            @for (user of filteredUsers; track user.user_id) {
-              <mat-option [value]="user.user_id">{{ user.email }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <div class="flex justify-end">
-          <button [disabled]="createOrgForm.invalid" mat-raised-button color="primary">{{ t('Create Organization') }}</button>
-        </div>
-      </form>
-    </mat-expansion-panel>
+            <div seedCardFooter>
+              <button [disabled]="createOrgForm.invalid" mat-flat-button color="primary" type="submit">
+                {{ t('Create Organization') }}
+              </button>
+            </div>
+          </seed-card>
+        </form>
 
-    <!-- Section 3: Create User -->
-    <mat-expansion-panel class="mb-4 bg-card">
-      <mat-expansion-panel-header>
-        <mat-panel-title>{{ t('Create User') }}</mat-panel-title>
-      </mat-expansion-panel-header>
-
-      <form
-        class="flex flex-col gap-4"
-        #createUserDirective="ngForm"
-        [formGroup]="createUserForm"
-        (ngSubmit)="onCreateUser(createUserDirective)"
-      >
-        <div class="flex flex-col gap-x-4 sm:flex-row">
-          <mat-form-field class="flex-auto">
-            <mat-label>{{ t('First Name') }}</mat-label>
-            <input matInput formControlName="firstName" maxlength="30" />
-            @if (createUserForm.controls.firstName.hasError('required')) {
-              <mat-error>{{ t('First Name required') }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field class="flex-auto">
-            <mat-label>{{ t('Last Name') }}</mat-label>
-            <input matInput formControlName="lastName" maxlength="30" />
-            @if (createUserForm.controls.lastName.hasError('required')) {
-              <mat-error>{{ t('Last Name required') }}</mat-error>
-            }
-          </mat-form-field>
-        </div>
-        <mat-form-field class="flex-auto">
-          <mat-label>{{ t('Email') }}</mat-label>
-          <input matInput formControlName="email" type="email" />
-          @if (createUserForm.controls.email.hasError('required') || createUserForm.controls.email.hasError('email')) {
-            <mat-error>{{ t('Valid email required') }}</mat-error>
-          }
-        </mat-form-field>
-        <mat-radio-group
-          class="flex flex-col gap-2 sm:flex-row sm:gap-6"
-          [attr.aria-label]="t('Organization for the new user')"
-          (change)="onCreateUserOrgModeChange()"
-          formControlName="orgMode"
+        <!-- Section 3: Create User -->
+        <form
+          class="flex flex-col"
+          #createUserDirective="ngForm"
+          [formGroup]="createUserForm"
+          (ngSubmit)="onCreateUser(createUserDirective)"
         >
-          <mat-radio-button value="existing">{{ t('Existing organization') }}</mat-radio-button>
-          <mat-radio-button value="new">{{ t('New organization') }}</mat-radio-button>
-        </mat-radio-group>
-        @if (createUserForm.controls.orgMode.value === 'new') {
-          <mat-form-field class="flex-auto">
-            <mat-label>{{ t('New Organization Name') }}</mat-label>
-            <input matInput formControlName="newOrgName" />
-            <mat-hint>{{ t('The new user will be the owner of this organization.') }}</mat-hint>
-            @if (createUserForm.controls.newOrgName.hasError('required')) {
-              <mat-error>{{ t('Organization Name required') }}</mat-error>
-            }
-            @if (createUserForm.controls.newOrgName.hasError('orgExists')) {
-              <mat-error>{{ t('An organization with this name already exists') }}</mat-error>
-            }
-          </mat-form-field>
-        } @else {
-          <div class="flex flex-col gap-x-4 sm:flex-row">
-            <mat-form-field class="flex-auto">
+          <seed-card class="flex-auto" [title]="t('Create User')">
+            <div class="flex flex-col gap-6">
+              <div class="flex flex-col gap-6 sm:flex-row sm:gap-4">
+                <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                  <mat-label>{{ t('First Name') }}</mat-label>
+                  <input matInput formControlName="firstName" maxlength="30" />
+                  @if (createUserForm.controls.firstName.hasError('required')) {
+                    <mat-error>{{ t('First Name required') }}</mat-error>
+                  }
+                </mat-form-field>
+                <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                  <mat-label>{{ t('Last Name') }}</mat-label>
+                  <input matInput formControlName="lastName" maxlength="30" />
+                  @if (createUserForm.controls.lastName.hasError('required')) {
+                    <mat-error>{{ t('Last Name required') }}</mat-error>
+                  }
+                </mat-form-field>
+              </div>
+              <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                <mat-label>{{ t('Email') }}</mat-label>
+                <input matInput formControlName="email" type="email" />
+                @if (createUserForm.controls.email.hasError('required') || createUserForm.controls.email.hasError('email')) {
+                  <mat-error>{{ t('Valid email required') }}</mat-error>
+                }
+              </mat-form-field>
+              <mat-radio-group
+                class="flex flex-col gap-2 sm:flex-row sm:gap-6"
+                [attr.aria-label]="t('Organization for the new user')"
+                (change)="onCreateUserOrgModeChange()"
+                formControlName="orgMode"
+              >
+                <mat-radio-button value="existing">{{ t('Existing organization') }}</mat-radio-button>
+                <mat-radio-button value="new">{{ t('New organization') }}</mat-radio-button>
+              </mat-radio-group>
+              @if (createUserForm.controls.orgMode.value === 'new') {
+                <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                  <mat-label>{{ t('New Organization Name') }}</mat-label>
+                  <input matInput formControlName="newOrgName" />
+                  <mat-hint>{{ t('The new user will be the owner of this organization.') }}</mat-hint>
+                  @if (createUserForm.controls.newOrgName.hasError('required')) {
+                    <mat-error>{{ t('Organization Name required') }}</mat-error>
+                  }
+                  @if (createUserForm.controls.newOrgName.hasError('orgExists')) {
+                    <mat-error>{{ t('An organization with this name already exists') }}</mat-error>
+                  }
+                </mat-form-field>
+              } @else {
+                <div class="flex flex-col gap-6 sm:flex-row sm:gap-4">
+                  <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                    <mat-label>{{ t('Organization') }}</mat-label>
+                    <mat-select
+                      (openedChange)="$event || resetSearch(orgSearch)"
+                      (selectionChange)="onCreateUserOrgChange()"
+                      formControlName="organizationId"
+                    >
+                      <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                        <input
+                          class="h-8 w-full bg-transparent outline-hidden"
+                          [formControl]="orgSearch"
+                          [placeholder]="t('Search organizations…')"
+                        />
+                      </div>
+                      @for (org of sortedOrganizations; track org.id) {
+                        <mat-option [value]="org.id">{{ org.name }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                    <mat-label>{{ t('Role') }}</mat-label>
+                    <mat-select formControlName="role">
+                      @for (role of roles; track role.value) {
+                        <mat-option [value]="role.value">{{ t(role.label) }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+                <div class="flex flex-col gap-6 sm:flex-row sm:gap-4">
+                  <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                    <mat-label>{{ t('Access Level') }}</mat-label>
+                    <mat-select (selectionChange)="onCreateUserAccessLevelChange()" formControlName="accessLevel">
+                      @for (name of createUserAccessLevelNames; track name) {
+                        <mat-option [value]="name">{{ name }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                    <mat-label>{{ t('Access Level Instance') }}</mat-label>
+                    <mat-select (openedChange)="$event || resetSearch(aliSearch)" formControlName="accessLevelInstanceId">
+                      <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                        <input
+                          class="h-8 w-full bg-transparent outline-hidden"
+                          [formControl]="aliSearch"
+                          [placeholder]="t('Search instances…')"
+                        />
+                      </div>
+                      @for (ali of filteredAccessLevelInstances; track ali.id) {
+                        <mat-option [value]="ali.id">{{ ali.name }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                </div>
+              }
+            </div>
+            <div seedCardFooter>
+              <button
+                [disabled]="createUserForm.invalid || (createUserForm.controls.orgMode.value === 'new' && !organizationsLoaded)"
+                mat-flat-button
+                color="primary"
+                type="submit"
+              >
+                {{ t('Create User') }}
+              </button>
+            </div>
+          </seed-card>
+        </form>
+
+        <!-- Section 4: Add User to Organization -->
+        <form
+          class="flex flex-col"
+          #addUserOrgDirective="ngForm"
+          [formGroup]="addUserOrgForm"
+          (ngSubmit)="onAddUserToOrg(addUserOrgDirective)"
+        >
+          <seed-card class="flex-auto" [title]="t('Add User to Organization')">
+            <div class="flex flex-col gap-6 sm:flex-row sm:gap-4">
+              <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                <mat-label>{{ t('Organization') }}</mat-label>
+                <mat-select (openedChange)="$event || resetSearch(orgSearch)" formControlName="organizationId">
+                  <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                    <input
+                      class="h-8 w-full bg-transparent outline-hidden"
+                      [formControl]="orgSearch"
+                      [placeholder]="t('Search organizations…')"
+                    />
+                  </div>
+                  @for (org of sortedOrganizations; track org.id) {
+                    <mat-option [value]="org.id">{{ org.name }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field class="flex-auto" subscriptSizing="dynamic">
+                <mat-label>{{ t('User') }}</mat-label>
+                <mat-select (openedChange)="$event || resetSearch(userSearch)" formControlName="userId">
+                  <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                    <input class="h-8 w-full bg-transparent outline-hidden" [formControl]="userSearch" [placeholder]="t('Search users…')" />
+                  </div>
+                  @for (user of filteredUsers; track user.user_id) {
+                    <mat-option [value]="user.user_id">{{ user.email }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+            <div seedCardFooter>
+              <button [disabled]="addUserOrgForm.invalid" mat-flat-button color="primary" type="submit">{{ t('Add User') }}</button>
+            </div>
+          </seed-card>
+        </form>
+
+        <!-- Section 5: Remove User from Organization -->
+        <seed-card [title]="t('Remove User from Organization')">
+          <div class="flex flex-col gap-6">
+            <mat-form-field subscriptSizing="dynamic">
               <mat-label>{{ t('Organization') }}</mat-label>
               <mat-select
+                [(value)]="selectedRemoveOrgId"
                 (openedChange)="$event || resetSearch(orgSearch)"
-                (selectionChange)="onCreateUserOrgChange()"
-                formControlName="organizationId"
+                (selectionChange)="onRemoveOrgChange()"
               >
                 <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
                   <input
@@ -292,145 +387,28 @@
                 }
               </mat-select>
             </mat-form-field>
-            <mat-form-field class="flex-auto">
-              <mat-label>{{ t('Role') }}</mat-label>
-              <mat-select formControlName="role">
-                @for (role of roles; track role.value) {
-                  <mat-option [value]="role.value">{{ t(role.label) }}</mat-option>
+
+            @if (removeOrgUsers.length > 0) {
+              <div class="rounded-lg border">
+                @for (user of removeOrgUsers; track user.user_id) {
+                  <div class="flex items-center justify-between gap-4 border-b p-3 last:border-b-0">
+                    <div>
+                      <span class="font-medium">{{ user.first_name }} {{ user.last_name }}</span>
+                      <span class="ml-2 text-sm text-secondary">{{ user.email }}</span>
+                      <span class="ml-2 text-xs text-hint">({{ t(user.role) }})</span>
+                    </div>
+                    <button (click)="removeUserFromOrg(user)" mat-stroked-button color="warn">{{ t('Remove') }}</button>
+                  </div>
                 }
-              </mat-select>
-            </mat-form-field>
-          </div>
-          <div class="flex flex-col gap-x-4 sm:flex-row">
-            <mat-form-field class="flex-auto">
-              <mat-label>{{ t('Access Level') }}</mat-label>
-              <mat-select (selectionChange)="onCreateUserAccessLevelChange()" formControlName="accessLevel">
-                @for (name of createUserAccessLevelNames; track name) {
-                  <mat-option [value]="name">{{ name }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-            <mat-form-field class="flex-auto">
-              <mat-label>{{ t('Access Level Instance') }}</mat-label>
-              <mat-select (openedChange)="$event || resetSearch(aliSearch)" formControlName="accessLevelInstanceId">
-                <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
-                  <input
-                    class="h-8 w-full bg-transparent outline-hidden"
-                    [formControl]="aliSearch"
-                    [placeholder]="t('Search instances…')"
-                  />
-                </div>
-                @for (ali of filteredAccessLevelInstances; track ali.id) {
-                  <mat-option [value]="ali.id">{{ ali.name }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-          </div>
-        }
-        <div class="flex justify-end">
-          <button
-            [disabled]="createUserForm.invalid || (createUserForm.controls.orgMode.value === 'new' && !organizationsLoaded)"
-            mat-raised-button
-            color="primary"
-          >
-            {{ t('Create User') }}
-          </button>
-        </div>
-      </form>
-    </mat-expansion-panel>
-
-    <!-- Section 4: Add User to Organization -->
-    <mat-expansion-panel class="mb-4 bg-card">
-      <mat-expansion-panel-header>
-        <mat-panel-title>{{ t('Add User to Organization') }}</mat-panel-title>
-      </mat-expansion-panel-header>
-
-      <form
-        class="flex flex-col gap-4"
-        #addUserOrgDirective="ngForm"
-        [formGroup]="addUserOrgForm"
-        (ngSubmit)="onAddUserToOrg(addUserOrgDirective)"
-      >
-        <div class="flex flex-col gap-x-4 sm:flex-row">
-          <mat-form-field class="flex-auto">
-            <mat-label>{{ t('Organization') }}</mat-label>
-            <mat-select (openedChange)="$event || resetSearch(orgSearch)" formControlName="organizationId">
-              <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
-                <input
-                  class="h-8 w-full bg-transparent outline-hidden"
-                  [formControl]="orgSearch"
-                  [placeholder]="t('Search organizations…')"
-                />
-              </div>
-              @for (org of sortedOrganizations; track org.id) {
-                <mat-option [value]="org.id">{{ org.name }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field class="flex-auto">
-            <mat-label>{{ t('User') }}</mat-label>
-            <mat-select (openedChange)="$event || resetSearch(userSearch)" formControlName="userId">
-              <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
-                <input class="h-8 w-full bg-transparent outline-hidden" [formControl]="userSearch" [placeholder]="t('Search users…')" />
-              </div>
-              @for (user of filteredUsers; track user.user_id) {
-                <mat-option [value]="user.user_id">{{ user.email }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        </div>
-        <div class="flex justify-end">
-          <button [disabled]="addUserOrgForm.invalid" mat-raised-button color="primary">{{ t('Add User') }}</button>
-        </div>
-      </form>
-    </mat-expansion-panel>
-
-    <!-- Section 5: Remove User from Organization -->
-    <mat-expansion-panel class="mb-4 bg-card">
-      <mat-expansion-panel-header>
-        <mat-panel-title>{{ t('Remove User from Organization') }}</mat-panel-title>
-      </mat-expansion-panel-header>
-
-      <div class="flex flex-col gap-4">
-        <mat-form-field class="flex-auto">
-          <mat-label>{{ t('Organization') }}</mat-label>
-          <mat-select
-            [(value)]="selectedRemoveOrgId"
-            (openedChange)="$event || resetSearch(orgSearch)"
-            (selectionChange)="onRemoveOrgChange()"
-          >
-            <div class="px-3 py-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
-              <input
-                class="h-8 w-full bg-transparent outline-hidden"
-                [formControl]="orgSearch"
-                [placeholder]="t('Search organizations…')"
-              />
-            </div>
-            @for (org of sortedOrganizations; track org.id) {
-              <mat-option [value]="org.id">{{ org.name }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-
-        @if (removeOrgUsers.length > 0) {
-          <div class="rounded-sm border border-gray-200 dark:border-gray-700">
-            @for (user of removeOrgUsers; track user.user_id) {
-              <div class="flex items-center justify-between border-b border-gray-200 p-3 last:border-b-0 dark:border-gray-700">
-                <div>
-                  <span class="font-medium">{{ user.first_name }} {{ user.last_name }}</span>
-                  <span class="ml-2 text-sm text-gray-500 dark:text-gray-400">{{ user.email }}</span>
-                  <span class="ml-2 text-xs text-gray-400 dark:text-gray-500">({{ t(user.role) }})</span>
-                </div>
-                <button (click)="removeUserFromOrg(user)" mat-stroked-button color="warn">{{ t('Remove') }}</button>
               </div>
             }
-          </div>
-        }
 
-        @if (selectedRemoveOrgId && removeOrgUsers.length === 0) {
-          <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('No users found in this organization') }}</p>
-        }
+            @if (selectedRemoveOrgId && removeOrgUsers.length === 0) {
+              <p class="text-sm text-secondary">{{ t('No users found in this organization') }}</p>
+            }
+          </div>
+        </seed-card>
       </div>
-    </mat-expansion-panel>
+    </div>
   </div>
 </div>

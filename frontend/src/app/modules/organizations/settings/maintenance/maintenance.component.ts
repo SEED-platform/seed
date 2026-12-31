@@ -5,7 +5,7 @@ import { Router } from '@angular/router'
 import { combineLatest, filter, map, switchMap } from 'rxjs'
 import type { Organization } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
-import { AlertComponent, PageComponent, TableContainerComponent } from '@seed/components'
+import { AlertComponent, CardComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { DeleteOrganizationModalComponent } from './modal/delete-organization-modal.component'
@@ -14,7 +14,7 @@ import { DeleteOrganizationModalComponent } from './modal/delete-organization-mo
   selector: 'seed-organizations-settings-maintenance',
   templateUrl: './maintenance.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, AsyncPipe, MaterialImports, PageComponent, SharedImports, TableContainerComponent],
+  imports: [AlertComponent, AsyncPipe, CardComponent, MaterialImports, PageComponent, SharedImports],
 })
 export class MaintenanceComponent {
   private _dialog = inject(MatDialog)
@@ -30,7 +30,7 @@ export class MaintenanceComponent {
   deleteOrganization(organization: Organization) {
     this._dialog
       .open(DeleteOrganizationModalComponent, {
-        width: '40rem',
+        width: MODAL_WIDTH.md,
         disableClose: true,
         // Stay open when going back in the browser, since the deletion continues and the steps below still have to run
         closeOnNavigation: false,

@@ -8,6 +8,7 @@ import type { CellClickedEvent } from 'ag-grid-community'
 import { of } from 'rxjs'
 import type { AnalysesMessage, Analysis, View } from '@seed/api'
 import { AnalysisService, CycleService, MediaService, OrganizationService, UserService } from '@seed/api'
+import { CardComponent } from '@seed/components'
 import { ConfigService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -55,7 +56,7 @@ describe('AnalysisComponent', () => {
       getRunDuration: () => '',
     }
     await configure({ analysisService, userService: { currentOrganizationId$: of(1) } })
-      .overrideComponent(AnalysisComponent, { set: { imports: [CommonModule, TranslocoDirective], schemas: [NO_ERRORS_SCHEMA] } })
+      .overrideComponent(AnalysisComponent, { set: { imports: [CardComponent, CommonModule, TranslocoDirective], schemas: [NO_ERRORS_SCHEMA] } })
       .compileComponents()
     const fixture = TestBed.createComponent(AnalysisComponent)
     fixture.detectChanges()

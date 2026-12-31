@@ -18,7 +18,7 @@ import type {
 import { combineLatest, filter, type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, ColumnMapping, ColumnMappingProfile } from '@seed/api'
 import { ColumnMappingProfileService, MappableColumnService } from '@seed/api'
-import { DeleteModalComponent, TableContainerComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { type ComponentCanDeactivate } from '@seed/guards/pending-changes.guard'
 import { MaterialImports } from '@seed/materials'
@@ -167,7 +167,6 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
   gridOptions: GridOptions<RenderMapping> = {
     columnDefs: this.columnDefs,
     pagination: false,
-    suppressCellFocus: true,
   }
   darkMode: boolean
   gridTheme$ = this._configService.gridTheme$
@@ -177,12 +176,10 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
   isLoaded = false
   selectedProfileForm = new FormGroup({ selectedProfile: new FormControl<number | null>(null) })
 
+  // Leaving (in the app, or reloading or closing the tab) asks for confirmation only while there are unsaved changes
   @HostListener('window:beforeunload')
   canDeactivate(): Observable<boolean> | boolean {
-    // insert logic to check if there are pending changes here;
-    // returning true will navigate without confirmation
-    // returning false will show a confirm dialog before navigating away
-    return false
+    return !this.changesToSave
   }
 
   ngOnInit(): void {
@@ -341,7 +338,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
 
   editMapping(mapping: ColumnMapping, node: IRowNode<RenderMapping>): void {
     const dialogRef = this._dialog.open(EditModalComponent, {
-      width: '80rem',
+      width: MODAL_WIDTH.md,
       data: {
         profile: this.selectedProfile,
         mapping,
@@ -366,8 +363,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
 
   create_profile = () => {
     const dialogRef = this._dialog.open(CreateModalComponent, {
-      width: '80rem',
-      maxHeight: '75vh',
+      width: MODAL_WIDTH.full,
       data: { org_id: this.orgId, columns: [].concat(this.mappablePropertyColumns, this.mappableTaxlotColumns) },
     })
 
@@ -390,7 +386,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
 
   copy_profile() {
     const dialogRef = this._dialog.open(CopyModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         profile_type: this.selectedProfile.profile_type === 'BuildingSync Default' ? 'BuildingSync Custom' : 'Normal',
         selectedProfileName: this.selectedProfile.name,
@@ -421,7 +417,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
       return
     }
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Column Mapping Profile'), instance: this.selectedProfile.name },
     })
 
@@ -444,7 +440,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
     const profileToUpdate = this.selectedProfile
 
     const dialogRef = this._dialog.open(RenameModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { profile: profileToUpdate, org_id: this.orgId },
     })
 
@@ -506,6 +502,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
         this.profiles[i] = updatedProfile
         this.selectedProfileForm.get('selectedProfile').enable()
         this.populateGrid(this.profiles[i])
+        this.changesToSave = false
       })
   }
 

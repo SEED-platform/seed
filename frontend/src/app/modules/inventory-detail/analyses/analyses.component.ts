@@ -7,7 +7,7 @@ import type { Observable } from 'rxjs'
 import { filter, ReplaySubject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Analysis, CurrentUser, Cycle } from '@seed/api'
 import { AnalysisService, CycleService, InventoryService, OrganizationService, UserService } from '@seed/api'
-import { AnalysesGridComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import { AnalysesGridComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { AnalysisRunModalComponent } from 'app/modules/inventory/actions/analysis-run-modal.component'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
@@ -107,7 +107,7 @@ export class AnalysesComponent implements OnInit, OnDestroy {
 
   createAnalysis = () => {
     const dialogRef = this._dialog.open(AnalysisRunModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewIds: [this.viewId] },
     })
 

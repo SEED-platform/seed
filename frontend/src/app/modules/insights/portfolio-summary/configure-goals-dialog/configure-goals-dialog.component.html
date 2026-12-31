@@ -1,4 +1,4 @@
-<div *transloco="let t">
+<ng-container *transloco="let t">
   <seed-modal-header [close]="close.bind(this)" [title]="t('Configure Goals')" titleIcon="fa-solid:gauge-high"></seed-modal-header>
 
   <mat-dialog-content class="flex flex-row gap-6">
@@ -6,35 +6,37 @@
     <div class="flex w-48 shrink-0 flex-col gap-1 border-r pr-4">
       <div class="mb-2 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Goals') }}</div>
       @for (goal of goals; track goal.id) {
-        <div
-          class="flex cursor-pointer items-center justify-between rounded-sm px-2 py-1 text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+        <button
+          class="flex w-full items-center rounded-sm px-2 py-1 text-left text-sm hover:bg-hover"
           [class.bg-primary-50]="currentGoal?.id === goal.id"
           [class.dark:bg-primary-900]="currentGoal?.id === goal.id"
           [class.text-primary-600]="currentGoal?.id === goal.id"
+          [class.dark:text-primary-300]="currentGoal?.id === goal.id"
           [class.font-medium]="currentGoal?.id === goal.id"
+          [attr.aria-current]="currentGoal?.id === goal.id ? 'true' : null"
           (click)="selectGoal(goal.id)"
+          type="button"
         >
           <span class="truncate">{{ goal.name }}</span>
-        </div>
+        </button>
       }
-      <mat-divider class="my-2"></mat-divider>
-      <button class="w-full" (click)="selectGoal(null)" mat-stroked-button>
+      <div class="my-2 border-t"></div>
+      <button class="w-full" (click)="selectGoal(null)" mat-stroked-button type="button">
         <mat-icon class="icon-size-4" svgIcon="fa-solid:plus"></mat-icon>
-        <span class="ml-2">{{ t('New Goal') }}</span>
+        <span>{{ t('New Goal') }}</span>
       </button>
     </div>
 
     <!-- Form panel -->
-    <form class="flex min-w-0 flex-1 flex-col gap-4 pt-1" [formGroup]="goalForm">
+    <form class="flex min-w-0 flex-1 flex-col gap-4" [formGroup]="goalForm">
       <!-- GOAL section -->
-      <div class="mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Goal') }}</div>
-      <mat-divider class="mb-2"></mat-divider>
+      <div class="text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Goal') }}</div>
 
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Name') }}</mat-label>
         <input matInput formControlName="name" />
       </mat-form-field>
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Type') }}</mat-label>
         <mat-select formControlName="type">
           <mat-option value="standard">{{ t('Standard') }}</mat-option>
@@ -44,10 +46,9 @@
       </mat-form-field>
 
       <!-- CYCLE SELECTION section -->
-      <div class="mt-4 mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Cycle Selection') }}</div>
-      <mat-divider class="mb-2"></mat-divider>
+      <div class="mt-4 border-t pt-6 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Cycle Selection') }}</div>
 
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Baseline Cycle') }}</mat-label>
         <mat-select formControlName="baselineCycle">
           @for (cycle of cycles; track cycle.id) {
@@ -58,10 +59,9 @@
       </mat-form-field>
 
       <!-- ACCESS LEVEL INSTANCE section -->
-      <div class="mt-4 mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Access Level Instance') }}</div>
-      <mat-divider class="mb-2"></mat-divider>
+      <div class="mt-4 border-t pt-6 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Access Level Instance') }}</div>
 
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Access Level') }}</mat-label>
         <mat-select (selectionChange)="onAccessLevelChange($event.value)" formControlName="accessLevel">
           @for (level of accessLevelNames; track level) {
@@ -70,7 +70,7 @@
         </mat-select>
         <mat-hint>{{ t('Only properties belonging to this Access Level Instance will be included.') }}</mat-hint>
       </mat-form-field>
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Access Level Instance') }}</mat-label>
         <mat-select formControlName="accessLevelInstanceId">
           @for (ali of accessLevelInstances; track ali.id) {
@@ -80,10 +80,9 @@
       </mat-form-field>
 
       <!-- AREA TARGET COLUMN section -->
-      <div class="mt-4 mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Area Target Column') }}</div>
-      <mat-divider class="mb-2"></mat-divider>
+      <div class="mt-4 border-t pt-6 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Area Target Column') }}</div>
 
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Area Column') }}</mat-label>
         <mat-select formControlName="areaColumn">
           @for (column of areaColumns; track column.id) {
@@ -94,10 +93,9 @@
       </mat-form-field>
 
       <!-- EUI TARGET COLUMNS section -->
-      <div class="mt-4 mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('EUI Target Columns') }}</div>
-      <mat-divider class="mb-2"></mat-divider>
+      <div class="mt-4 border-t pt-6 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('EUI Target Columns') }}</div>
 
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Primary Column') }}</mat-label>
         <mat-select formControlName="euiColumn1">
           @for (column of euiColumns; track column.id) {
@@ -107,7 +105,7 @@
         <mat-hint>{{ t('Not seeing your column? Update the column\'s data type to "EUI" in Column Settings.') }}</mat-hint>
       </mat-form-field>
       @if (goalForm.value.euiColumn1) {
-        <mat-form-field>
+        <mat-form-field class="w-full">
           <mat-label>{{ t('Secondary Column (optional)') }}</mat-label>
           <mat-select formControlName="euiColumn2">
             <mat-option value="">--</mat-option>
@@ -118,7 +116,7 @@
         </mat-form-field>
       }
       @if (goalForm.value.euiColumn2) {
-        <mat-form-field>
+        <mat-form-field class="w-full">
           <mat-label>{{ t('Tertiary Column (optional)') }}</mat-label>
           <mat-select formControlName="euiColumn3">
             <mat-option value="">--</mat-option>
@@ -131,9 +129,8 @@
 
       <!-- TRANSACTIONS COLUMN (only for transaction type) -->
       @if (isTransactionType) {
-        <div class="mt-4 mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Transactions Column') }}</div>
-        <mat-divider class="mb-2"></mat-divider>
-        <mat-form-field>
+        <div class="mt-4 border-t pt-6 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Transactions Column') }}</div>
+        <mat-form-field class="w-full">
           <mat-label>{{ t('Transactions') }}</mat-label>
           <mat-select formControlName="transactionsColumn">
             @for (column of allColumns; track column.id) {
@@ -145,20 +142,18 @@
       }
 
       <!-- PORTFOLIO TARGET section -->
-      <div class="mt-4 mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Portfolio Target') }}</div>
-      <mat-divider class="mb-2"></mat-divider>
+      <div class="mt-4 border-t pt-6 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Portfolio Target') }}</div>
 
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Percentage (%)') }}</mat-label>
         <input matInput type="number" formControlName="targetPercentage" min="0" max="100" />
         <mat-hint>{{ t('Target EUI improvement percentage. Must be between 0 and 100.') }}</mat-hint>
       </mat-form-field>
 
       <!-- COMMITMENT section -->
-      <div class="mt-4 mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Commitment') }}</div>
-      <mat-divider class="mb-2"></mat-divider>
+      <div class="mt-4 border-t pt-6 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Commitment') }}</div>
 
-      <mat-form-field>
+      <mat-form-field class="w-full">
         <mat-label>{{ t('Commitment (Sq Ft)') }}</mat-label>
         <input matInput type="number" formControlName="commitmentSqft" min="0" />
         <mat-hint>{{ t('Committed area in square feet.') }}</mat-hint>
@@ -166,26 +161,23 @@
 
       <!-- SALESFORCE section (conditional) -->
       @if (bb_salesforce_enabled) {
-        <div class="mt-4 mb-1 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Salesforce') }}</div>
-        <mat-divider class="mb-2"></mat-divider>
+        <div class="mt-4 border-t pt-6 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Salesforce') }}</div>
 
         <!-- Connection status -->
-        <div class="mb-3 flex items-center gap-2 text-sm">
-          @if (isLoggedIntoBbSalesforce) {
-            <mat-icon class="icon-size-4 text-green-600 dark:text-green-400" svgIcon="heroicons-solid:check-circle"></mat-icon>
-            <span class="text-green-700 dark:text-green-400">{{ t('Connected to Salesforce') }}</span>
-          } @else {
-            <mat-icon class="icon-size-4 text-amber-600 dark:text-amber-400" svgIcon="heroicons-solid:exclamation-triangle"></mat-icon>
-            <span class="text-amber-700 dark:text-amber-400">
-              {{ t('Not connected to Salesforce.') }}
-              <a class="cursor-pointer underline" (click)="goToSalesforceSettings()">{{ t('Log in via Organization Settings') }}</a>
-              {{ t('to configure partner and goal associations.') }}
-            </span>
-          }
-        </div>
+        @if (isLoggedIntoBbSalesforce) {
+          <seed-alert type="success" appearance="soft">{{ t('Connected to Salesforce') }}</seed-alert>
+        } @else {
+          <seed-alert type="warning" appearance="soft">
+            {{ t('Not connected to Salesforce.') }}
+            <button class="cursor-pointer underline" (click)="goToSalesforceSettings()" type="button">
+              {{ t('Log in via Organization Settings') }}
+            </button>
+            {{ t('to configure partner and goal associations.') }}
+          </seed-alert>
+        }
 
         @if (isLoggedIntoBbSalesforce) {
-          <mat-form-field>
+          <mat-form-field class="w-full">
             <mat-label>{{ t('Salesforce Partner') }}</mat-label>
             <mat-select (selectionChange)="onPartnerChange($event.value)" formControlName="salesforcePartnerID">
               <mat-option value="">--</mat-option>
@@ -194,7 +186,7 @@
               }
             </mat-select>
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field class="w-full">
             <mat-label>{{ t('Salesforce Goal') }}</mat-label>
             <mat-select formControlName="salesforceGoalID">
               @for (sfGoal of salesforceGoals; track sfGoal.id) {
@@ -207,16 +199,16 @@
     </form>
   </mat-dialog-content>
 
-  <mat-dialog-actions align="end">
+  <mat-dialog-actions>
     @if (currentGoal) {
-      <button class="mr-auto" [disabled]="isDeleting" (click)="deleteCurrentGoal()" color="warn" mat-stroked-button>
+      <button class="sm:mr-auto" [disabled]="isDeleting" (click)="deleteCurrentGoal()" color="warn" mat-button type="button">
         <mat-icon class="icon-size-4" svgIcon="fa-solid:trash"></mat-icon>
-        <span class="ml-2">{{ isDeleting ? t('Deleting…') : t('Delete Goal') }}</span>
+        <span>{{ isDeleting ? t('Deleting…') : t('Delete Goal') }}</span>
       </button>
     }
-    <button (click)="close()" mat-button>{{ t('Cancel') }}</button>
-    <button [disabled]="goalForm.invalid || isSaving" (click)="save()" color="primary" mat-flat-button>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="goalForm.invalid || isSaving" (click)="save()" color="primary" mat-flat-button type="button">
       {{ isSaving ? t('Saving…') : t('Save') }}
     </button>
   </mat-dialog-actions>
-</div>
+</ng-container>

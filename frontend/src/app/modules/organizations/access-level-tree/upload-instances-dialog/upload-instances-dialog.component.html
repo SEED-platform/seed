@@ -1,16 +1,16 @@
-<div *transloco="let t">
-  <div class="mt-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-primary-600 dark:text-primary-400" svgIcon="fa-solid:arrow-up-from-bracket"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ t('Upload Access Level Instances') }}</div>
-  </div>
-  <mat-divider class="mb-4"></mat-divider>
+<ng-container *transloco="let t">
+  <seed-modal-header
+    [close]="dismiss"
+    [title]="t('Upload Access Level Instances')"
+    titleIcon="fa-solid:arrow-up-from-bracket"
+  ></seed-modal-header>
 
   <mat-dialog-content class="flex flex-col gap-4">
     @if (!inProgress && !completed) {
-      <div class="text-secondary">
+      <p class="text-secondary">
         {{ t('ACCESS_LEVEL_STRUCTURE_UPLOAD_TEXT') }}
-      </div>
-      <div class="flex w-full items-center rounded-full border border-gray-300 dark:border-gray-600">
+      </p>
+      <div class="flex w-full items-center rounded-full border">
         <input
           class="pointer-events-none invisible absolute h-0 w-0 opacity-0"
           id="instances-file-input"
@@ -20,17 +20,11 @@
           (change)="selectFile(instancesFileInput.files)"
           type="file"
         />
-        <button
-          class="flex items-center gap-x-2"
-          [disabled]="inProgress"
-          (click)="instancesFileInput.click()"
-          mat-flat-button
-          color="primary"
-        >
-          <mat-icon class="icon-size-5 text-white" svgIcon="fa-solid:file-csv"></mat-icon>
+        <button [disabled]="inProgress" (click)="instancesFileInput.click()" mat-flat-button color="primary" type="button">
+          <mat-icon class="icon-size-5" svgIcon="fa-solid:file-csv"></mat-icon>
           <span>{{ t('Choose file') }}</span>
         </button>
-        <div class="max-w-84 cursor-default items-center truncate pr-2 pl-3 text-secondary">
+        <div class="min-w-0 cursor-default truncate pr-2 pl-3 text-secondary">
           {{ file?.name ?? t('No file selected') }}
         </div>
       </div>
@@ -49,11 +43,11 @@
         }
       </div>
     } @else {
-      <seed-alert class="w-full" [dismissible]="false" [type]="errors?.length ? 'warning' : 'success'" appearance="soft">
+      <seed-alert class="w-full" [type]="errors?.length ? 'warning' : 'success'" appearance="soft">
         @if (errors?.length > 0) {
           <div>{{ t('Errors occurred while importing access level instances:') }}</div>
-          <div class="prose max-h-48 overflow-y-auto">
-            <ul class="mt-0 mb-0">
+          <div class="max-h-48 overflow-y-auto">
+            <ul class="my-0 list-disc pl-4">
               @for (error of errors; track $index) {
                 <li>{{ error }}</li>
               }
@@ -66,20 +60,14 @@
     }
   </mat-dialog-content>
 
-  <div class="flex justify-end pb-4" mat-dialog-actions>
+  <mat-dialog-actions>
     @if (!inProgress && !completed) {
-      <button [disabled]="inProgress" mat-stroked-button matDialogClose="canceled">{{ t('Cancel') }}</button>
-      <button [disabled]="!file" (click)="upload()" mat-raised-button color="primary">
+      <button mat-stroked-button matDialogClose="canceled" type="button">{{ t('Cancel') }}</button>
+      <button [disabled]="!file" (click)="upload()" mat-flat-button color="primary" type="button">
         {{ t('Upload') }}
       </button>
     } @else {
-      <button [disabled]="inProgress" (click)="close()" mat-raised-button color="primary">
-        @if (inProgress) {
-          <mat-progress-spinner [diameter]="24" mode="indeterminate"></mat-progress-spinner>
-        } @else {
-          {{ t('Close') }}
-        }
-      </button>
+      <button [disabled]="inProgress" (click)="close()" mat-stroked-button type="button">{{ t('Close') }}</button>
     }
-  </div>
-</div>
+  </mat-dialog-actions>
+</ng-container>

@@ -51,6 +51,8 @@ export class InnerHTMLImageOverlayDirective implements OnInit, OnDestroy, AfterV
   // TODO add alt text
   showOverlay(imageSrc: string): void {
     this._matDialog.open(OverlayImageComponent, {
+      // Sized by the image, up to the default 80vw cap
+      width: 'auto',
       autoFocus: false,
       data: {
         imageSrc,

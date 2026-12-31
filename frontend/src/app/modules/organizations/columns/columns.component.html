@@ -1,6 +1,6 @@
 <div class="absolute inset-0 flex min-w-0 flex-col overflow-hidden">
   <mat-drawer-container class="h-full flex-auto">
-    <mat-drawer class="flex w-60 min-w-60 dark:bg-gray-900" #drawer [autoFocus]="false" mode="side" opened>
+    <mat-drawer class="flex w-60 min-w-60" #drawer [autoFocus]="false" mode="side" opened>
       <seed-vertical-navigation [inner]="true" [navigation]="columnsNavigationMenu" [opened]="true" mode="side" name="columnsNavigation">
         <!-- Navigation header hook -->
         <ng-container verticalNavigationContentHeader>
@@ -10,7 +10,7 @@
         </ng-container>
       </seed-vertical-navigation>
     </mat-drawer>
-    <mat-drawer-content class="h-full">
+    <mat-drawer-content class="flex h-full flex-col">
       <seed-page
         [config]="{
           title: pageTitle,
@@ -26,7 +26,7 @@
         <!-- Properties | Tax Lots sits in the header row instead of a tab strip, to save vertical space -->
         @if (useTabs) {
           <mat-button-toggle-group
-            class="border-button-toggle-group self-center"
+            class="self-center"
             [attr.aria-label]="'Inventory Type' | transloco"
             [value]="currentType()"
             (change)="navigateTo($event.value)"
@@ -38,7 +38,8 @@
           </mat-button-toggle-group>
         }
 
-        <mat-tab-nav-panel class="p-4" #tabPanel>
+        <!-- A flex column, so a page with a table card (e.g., the column list) can keep the card on the page -->
+        <mat-tab-nav-panel class="flex flex-auto flex-col page-gutter has-[.table-scroll]:min-h-0" #tabPanel>
           <router-outlet></router-outlet>
         </mat-tab-nav-panel>
       </seed-page>

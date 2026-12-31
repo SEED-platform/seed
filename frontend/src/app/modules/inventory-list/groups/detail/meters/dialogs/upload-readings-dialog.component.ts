@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, of, switchMap, tap } from 'rxjs'
 import { GroupsService, OrganizationService } from '@seed/api'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 
@@ -22,7 +23,7 @@ export type UploadReadingsDialogData = {
   selector: 'seed-upload-readings-dialog',
   templateUrl: './upload-readings-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, TranslocoDirective],
+  imports: [AlertComponent, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class UploadReadingsDialogComponent implements OnInit {
   private _data = inject(MAT_DIALOG_DATA) as UploadReadingsDialogData
@@ -99,7 +100,8 @@ export class UploadReadingsDialogComponent implements OnInit {
       })
   }
 
-  dismiss() {
+  // Also bound to the header's close button
+  dismiss = () => {
     this._dialogRef.close(this.uploadSucceeded)
   }
 }
