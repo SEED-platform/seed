@@ -23,6 +23,14 @@ export type ProgressResponse = {
   unique_id: number | string;
   total_records?: number;
   completed_records?: number;
+  skipped_type_units?: SkippedTypeUnit[];
+}
+
+// Meter readings that a Portfolio Manager import skipped because SEED has no conversion factor for their type and unit
+export type SkippedTypeUnit = {
+  type: string;
+  unit: string;
+  count: number;
 }
 
 export type FullProgressResponse = {

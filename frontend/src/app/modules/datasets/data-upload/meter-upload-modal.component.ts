@@ -7,8 +7,9 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { catchError, EMPTY, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
+import type { ProgressResponse, SkippedTypeUnit } from '@seed/api'
 import { DatasetService } from '@seed/api'
-import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { UploaderService } from '@seed/services/uploader/uploader.service'
@@ -20,7 +21,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-meter-data-upload-modal',
   templateUrl: './meter-upload-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -51,6 +52,7 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   proposedImports: MeterImport[] = []
   readingHeight = 0
   importedMeters: MeterImport[] = []
+  skippedTypeUnits: SkippedTypeUnit[] = []
   step1ProgressTitle = 'Uploading file...'
   unitHeight = 0
   validatedTypeUnits: ValidatedTypeUnit[] = []
@@ -145,8 +147,9 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
     this.inProgress = true
     const { orgId, cycleId } = this.data
 
-    const successFn = () => {
+    const successFn = ({ skipped_type_units }: ProgressResponse) => {
       this.completed[3] = true
+      this.skippedTypeUnits = skipped_type_units ?? []
       this.importedMeters = this.progressBarObj.message as MeterImport[]
       this.setReadingTitle(this.importedMeters)
       setTimeout(() => {
