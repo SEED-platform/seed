@@ -6,12 +6,12 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import copy
 import logging
 from datetime import date, datetime, time, timedelta
+from statistics import median
 
 from celery import chain, shared_task
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db.models import Count
-from django.utils.timezone import is_naive, make_aware
+from django.utils.timezone import is_naive, localtime, make_aware
 
 from seed.analysis_pipelines.better.buildingsync import SEED_TO_BSYNC_RESOURCE_TYPE, _build_better_input
 from seed.analysis_pipelines.better.client import BETTERClient
@@ -33,7 +33,7 @@ from seed.analysis_pipelines.pipeline import (
     analysis_pipeline_task,
     task_create_analysis_property_views,
 )
-from seed.analysis_pipelines.utils import calendarize_and_extrapolate_meter_readings, get_json_path
+from seed.analysis_pipelines.utils import SimpleMeterReading, calendarize_and_extrapolate_meter_readings, get_json_path
 from seed.models import Analysis, AnalysisInputFile, AnalysisMessage, AnalysisPropertyView, Column, Cycle, Meter
 from seed.utils.encrypt import decrypt_secret
 
@@ -71,7 +71,6 @@ def _validate_better_config(analysis):
         "savings_target",
         "benchmark_data_type",
         "portfolio_analysis",
-        "preprocess_meters",
     ]
 
     return [
@@ -158,25 +157,47 @@ class BETTERPipeline(AnalysisPipeline):
         ).apply_async()
 
 
-def get_meter_readings(property_id, preprocess_meters, config):
+# BETTER treats zeros as missing data and asks for this value instead, see https://better.lbl.gov/docs/faq/
+BETTER_MIN_READING = 0.001
+
+
+def _is_monthly(length):
+    return timedelta(days=21) <= length <= timedelta(days=45)
+
+
+def _cut_to_period(reading, period_start, period_end):
+    """Returns the part of the reading inside the period, in local time because months are split by clock time"""
+    start = max(reading.start_time, period_start) if period_start else reading.start_time
+    end = min(reading.end_time, period_end) if period_end else reading.end_time
+    usage = reading.reading
+    if (start, end) != (reading.start_time, reading.end_time):
+        usage *= (end - start) / (reading.end_time - reading.start_time)
+    return SimpleMeterReading(localtime(start), localtime(end), usage)
+
+
+def get_meter_readings(property_id, config):
     """Returns meters and readings which should meet BETTER's requirements
 
+    BETTER only accepts monthly readings, so the readings of other meters (e.g., hourly
+    or quarterly) are converted to calendar months.
+
     :param property_id: int
-    :param preprocess_meters: bool, if true aggregate and interpolate readings
-        into monthly readings. If false, don't do any preprocessing of the property's
-        meters and readings.
     :param config: dict
-    :return: List[dict], list of dictionaries of the form:
-        { 'meter_type': <Meter.type>, 'readings': List[SimpleMeterReading | MeterReading] }
+    :return: tuple(List[dict], List[tuple], List[Meter]): the selected meters, as dictionaries of the form
+        { 'meter_type': <Meter.type>, 'readings': List[SimpleMeterReading] },
+        the dropped meters, as (Meter, count of monthly readings) tuples,
+        and the selected meters whose monthly readings are estimated from longer bills
     """
     selected_meters_and_readings = []
+    dropped_meters = []
+    estimated_meters = []
     meters = Meter.objects.filter(
         property_id=property_id,
         type__in=list(SEED_TO_BSYNC_RESOURCE_TYPE.keys()),
     )
 
     # check if dates are ok
-
+    value1 = value2 = None
     try:
         if config.get("select_meters") == "date_range":
             value1 = _as_aware_datetime(config["meter"]["start_date"])
@@ -191,50 +212,36 @@ def get_meter_readings(property_id, preprocess_meters, config):
     except Exception as e:
         raise AnalysisPipelineError(f"Analysis configuration error: invalid dates selected for meter readings: {e}") from e
 
-    if preprocess_meters:
-        for meter in meters:
-            if config.get("select_meters") == "date_range":
-                try:
-                    meter_readings = meter.meter_readings.filter(start_time__range=[value1, value2])
-                except Exception as e:
-                    logger.error(f"!!! Error retrieving meter readings: {e}")
-                    # continue but analysis will fail
-                    continue
-            else:
-                meter_readings = meter.meter_readings
-            if meter_readings.count() == 0:
-                continue
-            monthly_readings = calendarize_and_extrapolate_meter_readings(meter_readings.all())
-            # filtering on readings >= 1.0 b/c BETTER flails when readings are less than 1 currently
-            monthly_readings = [reading for reading in monthly_readings if reading.reading >= 1.0]
-            if len(monthly_readings) >= 12:
-                selected_meters_and_readings.append({"meter_type": meter.type, "readings": monthly_readings})
-    else:
-        meters = meters.annotate(readings_count=Count("meter_readings")).filter(
-            readings_count__gte=12,
-        )
-        for meter in meters:
-            # filtering on readings >= 1.0 b/c BETTER flails when readings are less than 1 currently
-            readings = []
+    for meter in meters:
+        readings = meter.meter_readings.filter(reading__isnull=False).order_by("start_time")
+        if value1:
+            readings = readings.filter(start_time__lt=value2, end_time__gt=value1)
 
-            if config.get("select_meters") in {"date_range", "select_cycle"}:
-                try:
-                    readings = meter.meter_readings.filter(start_time__range=[value1, value2], reading__gte=1.0).order_by("start_time")
-                except Exception as e:
-                    logger.error(f"!!! Error retrieving meter readings: {e}")
-                    # continue but analysis will fail
-                    continue
-            else:
-                readings = meter.meter_readings.filter(reading__gte=1.0).order_by("start_time")
+        lengths = [r.end_time - r.start_time for r in readings]
+        # BETTER splits monthly bills into calendar months itself, and an odd bill or two among them is fine
+        needs_conversion = bool(lengths) and (not _is_monthly(median(lengths)) or sum(not _is_monthly(length) for length in lengths) > 2)
+        if needs_conversion:
+            # skip months that are mostly uncovered instead of scaling them up to a full month
+            readings = calendarize_and_extrapolate_meter_readings(
+                [_cut_to_period(r, value1, value2) for r in readings], coverage_threshold=0.5
+            )
+        elif value1:
+            readings = [r for r in readings if r.start_time >= value1]
 
-            if readings.count() >= 12:
-                selected_meters_and_readings.append(
-                    {
-                        "meter_type": meter.type,
-                        "readings": readings,
-                    }
-                )
-    return selected_meters_and_readings
+        # months without usage are valid, e.g., summers when gas is used only for space heating
+        readings = [SimpleMeterReading(r.start_time, r.end_time, max(r.reading, BETTER_MIN_READING)) for r in readings]
+        if len(readings) >= 12 and any(r.reading > BETTER_MIN_READING for r in readings):
+            selected_meters_and_readings.append({"meter_type": meter.type, "readings": readings})
+            if needs_conversion and max(lengths) > timedelta(days=45):
+                estimated_meters.append(meter)
+        else:
+            dropped_meters.append((meter, len(readings)))
+    return selected_meters_and_readings, dropped_meters, estimated_meters
+
+
+def _describe_meter(meter):
+    source_id = f", source ID {meter.source_id}" if meter.source_id else ""
+    return f"{meter.get_type_display()} meter (ID {meter.id}{source_id})"
 
 
 @shared_task(bind=True)
@@ -255,9 +262,31 @@ def _prepare_all_properties(self, analysis_view_ids_by_property_view_id, analysi
     analysis_property_views = AnalysisPropertyView.objects.filter(id__in=analysis_view_ids_by_property_view_id.values())
     input_file_paths = []
     for analysis_property_view in analysis_property_views:
-        selected_meters_and_readings = get_meter_readings(
-            analysis_property_view.property_id, analysis.configuration.get("preprocess_meters", False), analysis.configuration
+        selected_meters_and_readings, dropped_meters, estimated_meters = get_meter_readings(
+            analysis_property_view.property_id, analysis.configuration
         )
+        meter_messages = []
+        for meter, count in dropped_meters:
+            reason = (
+                f"has {count} monthly readings in the selected period; BETTER requires at least 12."
+                if count < 12
+                else "has no usage in the selected period."
+            )
+            meter_messages.append(f"Meter not included in analysis: {_describe_meter(meter)} {reason}")
+        for meter in estimated_meters:
+            meter_messages.append(
+                f"{_describe_meter(meter)} has bills that cover more than 45 days. SEED estimated its monthly usage by "
+                "splitting each bill evenly by day, so BETTER's results for this fuel may be less reliable."
+            )
+        for message in meter_messages:
+            AnalysisMessage.log_and_create(
+                logger=logger,
+                type_=AnalysisMessage.INFO,
+                analysis_id=analysis.id,
+                analysis_property_view_id=analysis_property_view.id,
+                user_message=message,
+                debug_message="",
+            )
 
         if len(selected_meters_and_readings) == 0:
             AnalysisMessage.log_and_create(
