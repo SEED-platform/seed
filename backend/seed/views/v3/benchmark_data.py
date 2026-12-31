@@ -19,12 +19,9 @@ from seed.decorators import ajax_request, require_organization_id
 from seed.lib.superperms.orgs.decorators import has_perm
 from seed.utils.api import api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
+from seed.utils.benchmark_data import LATEST_SITE_EUI_YEAR, SITE_EUI_DATASETS_BY_YEAR, SITE_EUI_YEARS
+from seed.utils.benchmark_data import SITE_EUI_DATASETS as _SITE_EUI_DATASETS
 
-_DATA_DIR = Path(__file__).resolve().parent / "data"
-_SITE_EUI_DATASETS = {
-    "category": _DATA_DIR / "energystar_site_eui_by_category.csv",
-    "subcategory": _DATA_DIR / "energystar_site_eui_by_subcategory.csv",
-}
 _FLOAT_FIELDS = {
     "fifth_percentile",
     "twenty_fifth_percentile",
@@ -61,7 +58,7 @@ def _cached_csv_content(file_path_str: str, version: int) -> str:
 
 
 @lru_cache(maxsize=len(_SITE_EUI_DATASETS))
-def _cached_json_content(file_path_str: str, dataset: str, version: int) -> str:
+def _cached_json_content(file_path_str: str, dataset: str, year_reported: int, version: int) -> str:
     del version
     with Path(file_path_str).open(newline="", encoding="utf-8") as csv_file:
         rows = [_coerce_csv_row_types(row) for row in csv.DictReader(csv_file)]
@@ -71,6 +68,8 @@ def _cached_json_content(file_path_str: str, dataset: str, version: int) -> str:
             "status": "success",
             "dataset": dataset,
             "format": "json",
+            "year_reported": year_reported,
+            "available_years": SITE_EUI_YEARS,
             "count": len(rows),
             "data": rows,
         }
@@ -84,6 +83,11 @@ class BenchmarkDataViewSet(viewsets.ViewSet):
             AutoSchemaHelper.query_enum_field(
                 "dataset", "Benchmark dataset. Defaults to category", list(_SITE_EUI_DATASETS), required=False
             ),
+            AutoSchemaHelper.query_integer_field(
+                "year_reported",
+                required=False,
+                description=f"Year the buildings reported. One of {', '.join(map(str, SITE_EUI_YEARS))}. Defaults to the most recent",
+            ),
             AutoSchemaHelper.query_enum_field("output_format", "Response format. Defaults to json", ["json", "csv"], required=False),
         ],
         responses={
@@ -92,6 +96,8 @@ class BenchmarkDataViewSet(viewsets.ViewSet):
                     "status": "string",
                     "dataset": "string",
                     "format": "string",
+                    "year_reported": "integer",
+                    "available_years": ["integer"],
                     "count": "integer",
                     "data": [
                         {
@@ -131,7 +137,7 @@ class BenchmarkDataViewSet(viewsets.ViewSet):
     )
     @action(detail=False, methods=["GET"], url_path="site_eui")
     def site_eui(self, request):
-        """Return site EUI benchmark data, defaulting to dataset=category and output_format=json."""
+        """Return site EUI benchmark data, defaulting to dataset=category, the most recent year_reported and output_format=json."""
         dataset = str(request.query_params.get("dataset", "category")).strip().lower()
         output_format = str(request.query_params.get("output_format", "json")).strip().lower()
 
@@ -141,10 +147,18 @@ class BenchmarkDataViewSet(viewsets.ViewSet):
                 "message": "Invalid dataset. Expected one of: category, subcategory",
             }
 
-        file_path = _SITE_EUI_DATASETS[dataset]
+        year_text = str(request.query_params.get("year_reported", LATEST_SITE_EUI_YEAR)).strip()
+        year_reported = next((year for year in SITE_EUI_YEARS if str(year) == year_text), None)
+        if year_reported is None:
+            return {
+                "status": "error",
+                "message": f"Invalid year_reported. Expected one of: {', '.join(map(str, SITE_EUI_YEARS))}",
+            }
+
+        file_path = SITE_EUI_DATASETS_BY_YEAR[year_reported][dataset]
         if not file_path.exists():
             return HttpResponse(
-                json.dumps({"status": "error", "message": f"Benchmark dataset file not found for '{dataset}'"}),
+                json.dumps({"status": "error", "message": f"Benchmark dataset file not found for '{dataset}' in {year_reported}"}),
                 content_type="application/json",
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
@@ -163,5 +177,5 @@ class BenchmarkDataViewSet(viewsets.ViewSet):
                 "message": "Invalid format. Expected one of: json, csv",
             }
 
-        content = _cached_json_content(str(file_path), dataset, dataset_version)
+        content = _cached_json_content(str(file_path), dataset, year_reported, dataset_version)
         return HttpResponse(content, content_type="application/json", status=status.HTTP_200_OK)
