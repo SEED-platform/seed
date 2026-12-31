@@ -108,7 +108,7 @@
       <mat-step [completed]="completed[3]" [label]="t('Review')" editable="false">
         <div class="flex flex-col gap-4">
           @if (skippedTypeUnits.length) {
-            <seed-alert type="warning">
+            <seed-alert role="alert" type="warning">
               {{ t('Some readings were not imported because SEED does not support their meter type and unit:') }}
               <ul class="list-disc pl-4">
                 @for (skipped of skippedTypeUnits; track $index) {

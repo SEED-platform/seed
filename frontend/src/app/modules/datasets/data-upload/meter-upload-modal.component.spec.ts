@@ -1,6 +1,8 @@
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { provideNoopAnimations } from '@angular/platform-browser/animations'
+import { AgGridAngular } from 'ag-grid-angular'
 import { EMPTY, of } from 'rxjs'
 import type { ProgressResponse } from '@seed/api'
 import { DatasetService } from '@seed/api'
@@ -33,7 +35,13 @@ describe('MeterDataUploadModalComponent', () => {
         { provide: SnackBarService, useValue: { success: vi.fn() } },
         { provide: UploaderService, useValue: uploaderService },
       ],
-    }).compileComponents()
+    })
+      // whenStable() waits on the real grids: about 1 s locally, over 5 s in CI
+      .overrideComponent(MeterDataUploadModalComponent, {
+        remove: { imports: [AgGridAngular] },
+        add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      })
+      .compileComponents()
     const fixture = TestBed.createComponent(MeterDataUploadModalComponent)
     const component = fixture.componentInstance
     fixture.detectChanges()
@@ -45,16 +53,25 @@ describe('MeterDataUploadModalComponent', () => {
     component.step3()
     component.stepper.selectedIndex = 3
     fixture.detectChanges()
-    return (fixture.nativeElement as HTMLElement).querySelector('seed-alert')?.textContent
+    return { alert: (fixture.nativeElement as HTMLElement).querySelector('seed-alert'), title: component.readingGridTitle }
   }
 
   it('lists the readings that were skipped because of their unit', async () => {
-    const alert = await importMeters({ skipped_type_units: [{ type: 'Natural Gas', unit: 'furlongs', count: 12 }] })
+    const { alert } = await importMeters({ skipped_type_units: [{ type: 'Natural Gas', unit: 'furlongs', count: 12 }] })
 
-    expect(alert).toContain('Natural Gas, furlongs: 12')
+    expect(alert?.textContent).toContain('Natural Gas, furlongs: 12')
+    expect(alert?.getAttribute('role')).toBe('alert')
   })
 
   it('shows no warning when nothing was skipped', async () => {
-    expect(await importMeters({ skipped_type_units: [] })).toBeUndefined()
+    const { alert } = await importMeters({ skipped_type_units: [] })
+
+    expect(alert).toBeNull()
+  })
+
+  it('does not claim a meter was imported when every reading was skipped', async () => {
+    const { title } = await importMeters({ skipped_type_units: [{ type: 'Natural Gas', unit: 'furlongs', count: 12 }] })
+
+    expect(title).toBe('No Meters Found')
   })
 })

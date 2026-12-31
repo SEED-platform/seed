@@ -647,6 +647,26 @@ class MeterUtilTests(TestCase):
         )
         self.assertEqual(len(meters_parser.meter_and_reading_objs[0]["readings"]), 1)
 
+    def test_readings_of_a_type_with_factors_but_no_meter_type_are_skipped_and_counted(self):
+        units = ["MBtu/MMBtu (million Btu)", "MBtu/ MMBtu/ Dth (million Btu/ dekatherm)", "kGal (thousand gallons) (US)"]
+        raw_meters = [
+            {
+                "Portfolio Manager ID": self.pm_property_id,
+                "Portfolio Manager Meter ID": "123-PMMeterID",
+                "Start Date": "2016-01-01 00:00:00",
+                "End Date": "2016-02-01 00:00:00",
+                "Meter Type": "Default",
+                "Usage Units": unit,
+                "Usage/Quantity": 100,
+            }
+            for unit in units
+        ]
+
+        meters_parser = MetersParser(self.org.id, raw_meters)
+
+        self.assertCountEqual(meters_parser.skipped_type_units, [{"type": "Default", "unit": unit, "count": 1} for unit in units])
+        self.assertEqual(meters_parser.meter_and_reading_objs, [])
+
     def test_unlinked_properties_are_identified(self):
         raw_meters = [
             {

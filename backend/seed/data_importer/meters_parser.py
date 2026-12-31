@@ -163,7 +163,7 @@ class MetersParser:
 
     @property
     def skipped_type_units(self):
-        """Type and unit combinations without a conversion factor, with the number of readings skipped because of it"""
+        """Type and unit combinations SEED cannot import, with the number of readings skipped because of it"""
         _ = self.meter_and_reading_objs  # provided raw details need to have been parsed first
 
         return [{"type": type_, "unit": unit, "count": count} for (type_, unit), count in self._skipped_type_units.most_common()]
@@ -379,7 +379,7 @@ class MetersParser:
         temperature_conversion_factor = self._fahrenheit_temperature_conversion_factors.get(type_name, {}).get(unit, None)
 
         conversion_factor = thermal_conversion_factor or water_conversion_factor or temperature_conversion_factor
-        if conversion_factor is None:
+        if conversion_factor is None or type_name not in Meter.type_lookup:
             self._skipped_type_units[type_name, unit] += 1
             return False
 

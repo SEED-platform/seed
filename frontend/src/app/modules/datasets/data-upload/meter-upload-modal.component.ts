@@ -186,7 +186,9 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   setReadingTitle(meterImports: MeterImport[]) {
     const meterCount = meterImports.length
     const propertyCount = new Set(meterImports.map((m) => m.pm_property_id)).size
-    if (meterCount > 1 && propertyCount > 1) {
+    if (meterCount === 0) {
+      this.readingGridTitle = this._transloco.translate('No Meters Found')
+    } else if (meterCount > 1 && propertyCount > 1) {
       this.readingGridTitle = this._transloco.translate('{{meterCount}} Meters from {{propertyCount}} Properties', {
         meterCount,
         propertyCount,
