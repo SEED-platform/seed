@@ -1,4 +1,4 @@
-import type { Column, LabelOperator, SerializedColumn, UserRole } from '@seed/api'
+import type { Column, LabelOperator, LabelSelections, SerializedColumn, UserRole } from '@seed/api'
 
 export type OrgCycle = {
   name: string;
@@ -169,7 +169,8 @@ type UserPinSettings = {
   };
 }
 
-type UserLabelSettings = { ids: number[]; operator: LabelOperator }
+/** the Map's label filters; `ids` and `operator` are its earlier format, which some users still have saved */
+export type UserLabelSettings = LabelSelections | { ids: number[]; operator: LabelOperator }
 
 export type InsightDatasetVisibility = 'compliant' | 'non-compliant' | 'unknown' | 'whisker'
 

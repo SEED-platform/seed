@@ -7,7 +7,15 @@ import type { MatSelectChange } from '@angular/material/select'
 import { Router, RouterLink } from '@angular/router'
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { CellClickedEvent, CellValueChangedEvent, ColDef, GridApi, GridReadyEvent, SelectionChangedEvent } from 'ag-grid-community'
+import type {
+  CellClickedEvent,
+  CellValueChangedEvent,
+  ColDef,
+  GridApi,
+  GridReadyEvent,
+  ICellEditorParams,
+  SelectionChangedEvent,
+} from 'ag-grid-community'
 import { Chart } from 'chart.js/auto'
 import annotationPlugin from 'chartjs-plugin-annotation'
 import { combineLatest, filter, finalize, map, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
@@ -33,11 +41,11 @@ import {
   SalesforcePortfolioService,
   UserService,
 } from '@seed/api'
-import { NotFoundComponent, PageComponent } from '@seed/components'
+import { AlertComponent, labelColor, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { csvDownload, escapeHtml } from '@seed/utils'
+import { csvDownload, escapeHtml, openSelectOnEdit } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { DQCStartModalComponent } from 'app/modules/data-quality/start-modal.component'
 import { LabelsModalComponent } from 'app/modules/inventory/actions'
@@ -60,21 +68,26 @@ const QUESTION_OPTIONS = [
   'Other or multiple flags; explain in Additional Notes field',
 ]
 
-const LABEL_COLOR_MAP: Record<string, string> = {
-  red: '#b91c1c',
-  orange: '#fb923c',
-  gray: '#57534e',
-  green: '#15803d',
-  blue: '#1d4ed8',
-  'light blue': '#0891b2',
-  white: '#e5e7eb',
-}
+// The settings of a goal that its chart, summaries, and properties are calculated from
+const FIGURE_SETTINGS = [
+  'access_level_instance',
+  'area_column',
+  'baseline_cycle',
+  'commitment_sqft',
+  'eui_column1',
+  'eui_column2',
+  'eui_column3',
+  'target_percentage',
+  'transactions_column',
+  'type',
+] as const satisfies (keyof Goal)[]
 
 @Component({
   selector: 'seed-portfolio-summary',
   templateUrl: './portfolio-summary.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    AlertComponent,
     TranslocoPipe,
     AgGridAngular,
     AsyncPipe,
@@ -288,7 +301,14 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       )
       .subscribe((goals) => {
         this.goals = goals
-        if (!this.currentGoal && goals.length) {
+        const updatedGoal = goals.find(({ id }) => id === this.currentGoal?.id)
+        if (updatedGoal && FIGURE_SETTINGS.some((key) => updatedGoal[key] !== this.currentGoal[key])) {
+          this._applyGoalSelection(updatedGoal.id)
+        } else if (updatedGoal) {
+          this.currentGoal = { ...updatedGoal, cycle_goals: this.currentGoal.cycle_goals }
+        } else if (!goals.length) {
+          this.currentGoal = null
+        } else {
           const savedId = this._userSettings?.insights?.portfolioSummary?.goalId
           const savedGoal = savedId ? goals.find((g) => g.id === savedId) : null
           this._applyGoalSelection((savedGoal ?? goals[0]).id)
@@ -308,7 +328,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     this._matDialog.open(ConfigureGoalsDialogComponent, {
       autoFocus: false,
       disableClose: true,
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: {
         goals: this.goals,
         isLoggedIntoBbSalesforce: this.isLoggedIntoBbSalesforce,
@@ -521,7 +541,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   openLabelsModal(): void {
     if (!this.selectedPropertyViewIds.length) return
     const dialogRef = this._matDialog.open(LabelsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: {
         orgId: this.organization.id,
         type: 'properties',
@@ -551,7 +571,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   openBulkEditGoalNotesModal(): void {
     if (!this.currentGoal || !this.selectedPropertyViewIds.length) return
     const dialogRef = this._matDialog.open(BulkEditGoalNotesModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { goalId: this.currentGoal.id, viewIds: this.selectedPropertyViewIds },
     })
     dialogRef
@@ -604,7 +624,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
   runDataQualityChecks(): void {
     if (!this.organization || !this.currentGoal) return
     const dialogRef = this._matDialog.open(DQCStartModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.organization.id, type: 'properties', viewIds: [], goalId: this.currentGoal.id },
     })
     dialogRef
@@ -622,7 +642,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     if (!this.currentGoal || !this.currentCycleGoal) return
     this._matDialog.open(SyncSalesforceDialogComponent, {
       autoFocus: false,
-      width: '70rem',
+      width: MODAL_WIDTH.xl,
       data: {
         goal: this.currentGoal,
         currentCycleGoal: this.currentCycleGoal,
@@ -915,7 +935,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     const segments = labels
       .slice(0, 4)
       .map((lbl) => {
-        const bg = LABEL_COLOR_MAP[lbl.color] ?? LABEL_COLOR_MAP.gray
+        const bg = labelColor(lbl.color)
         return `<span style="flex:1;min-width:0;background-color:${bg};" title="${escapeHtml(lbl.name)}"></span>`
       })
       .join('')
@@ -1119,8 +1139,9 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         cellStyle: greyCell,
         headerComponent: PortfolioSummaryHeaderMenuComponent,
         editable: true,
+        singleClickEdit: true,
         cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: QUESTION_OPTIONS },
+        cellEditorParams: (params: ICellEditorParams) => ({ ...openSelectOnEdit(params), values: QUESTION_OPTIONS }),
         // Show the stored (English) question in the user's language, in the cell and in the editor's options
         valueFormatter: (params) => {
           const value = params.value as string | null | undefined
@@ -1179,8 +1200,9 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         filter: false,
         headerComponent: PortfolioSummaryHeaderMenuComponent,
         editable: true,
+        singleClickEdit: true,
         cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: [true, false] },
+        cellEditorParams: (params: ICellEditorParams) => ({ ...openSelectOnEdit(params), values: [true, false] }),
         valueGetter: gnGetter('passed_checks'),
         valueSetter: (params) => {
           const row = params.data as GoalProperty
@@ -1203,8 +1225,9 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         headerStyle: lgHdr,
         headerComponent: PortfolioSummaryHeaderMenuComponent,
         editable: true,
+        singleClickEdit: true,
         cellEditor: 'agSelectCellEditor',
-        cellEditorParams: { values: [true, false] },
+        cellEditorParams: (params: ICellEditorParams) => ({ ...openSelectOnEdit(params), values: [true, false] }),
         valueGetter: gnGetter('new_or_acquired'),
         valueSetter: (params) => {
           const row = params.data as GoalProperty

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, type OnInit, ViewEncapsulation } fr
 import { FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { AgGridAngular } from 'ag-grid-angular'
 import { combineLatest, takeUntil } from 'rxjs'
-import { TableContainerComponent } from '@seed/components'
+import { CardComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { MatchingCriteriaComponent } from './matching-criteria.component'
@@ -13,7 +13,7 @@ import { MatchingCriteriaComponent } from './matching-criteria.component'
   templateUrl: './matching-criteria.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports, TableContainerComponent],
+  imports: [AgGridAngular, CardComponent, CommonModule, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
 })
 export class MatchingCriteriaPropertiesComponent extends MatchingCriteriaComponent implements OnInit {
   ngOnInit(): void {

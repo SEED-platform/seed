@@ -1,4 +1,4 @@
-<seed-page-table-container [flushTop]="true">
+<seed-page-table-container>
   <ng-container *transloco="let t">
     <!-- rendered twice; only the top copy is announced so screen readers don't hear the status twice -->
     <ng-template #saveRow let-announce="announce">
@@ -31,13 +31,10 @@
 
     <ng-container *ngTemplateOutlet="saveRow; context: { announce: true }"></ng-container>
 
-    <div class="" [attr.aria-busy]="saving" [cdkDropListDisabled]="saving" (cdkDropListDropped)="drop($event)" cdkDropList>
+    <div [attr.aria-busy]="saving" [cdkDropListDisabled]="saving" (cdkDropListDropped)="drop($event)" cdkDropList>
       @for (column of columns; track column.id) {
-        <div
-          class="dark:color-white my-2 flex flex-row items-center justify-between space-x-2 rounded-md border border-solid border-slate-600 bg-slate-100 p-2 drop-shadow-md dark:bg-gray-700"
-          cdkDrag
-        >
-          <div class="flex flex-row space-x-4 text-lg">
+        <div class="my-2 flex items-center justify-between gap-2 rounded-md border bg-card p-2 shadow-sm" cdkDrag>
+          <div class="flex gap-4 text-lg">
             <div>{{ $index + 1 }}</div>
             <div>{{ column.display_name }}</div>
           </div>
@@ -59,15 +56,15 @@
       }
     </div>
 
-    <section class="pt-4">
-      <h3 class="text-xl font-bold" id="add-geocoding-column-heading">{{ t('Add a Geocoding Column') }}</h3>
+    <section class="mt-8 border-t pt-8">
+      <h3 class="text-lg leading-6 font-medium tracking-tight" id="add-geocoding-column-heading">{{ t('Add a Geocoding Column') }}</h3>
       <form
-        class="mt-2 flex flex-row items-center gap-4"
+        class="mt-4 flex flex-row items-center gap-4"
         [formGroup]="addForm"
         (ngSubmit)="add()"
         aria-labelledby="add-geocoding-column-heading"
       >
-        <mat-form-field class="w-100" subscriptSizing="dynamic">
+        <mat-form-field class="w-full max-w-100" subscriptSizing="dynamic">
           <mat-select [aria-label]="t('Column to add')" [placeholder]="t('Select a column')" formControlName="addGeocoder">
             @for (c of availableColumns; track c.id) {
               <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
@@ -81,13 +78,13 @@
           mat-flat-button
           color="primary"
         >
-          <mat-icon svgIcon="fa-solid:plus"></mat-icon>
+          <mat-icon class="icon-size-4" svgIcon="fa-solid:plus"></mat-icon>
           {{ t('Add') }}
         </button>
       </form>
     </section>
 
-    <div class="my-4 prose max-w-none">{{ t('When all your changes have been made, make sure to save them.') }}</div>
+    <div class="my-4 text-secondary">{{ t('When all your changes have been made, make sure to save them.') }}</div>
     <ng-container *ngTemplateOutlet="saveRow; context: { announce: false }"></ng-container>
   </ng-container>
 </seed-page-table-container>

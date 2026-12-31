@@ -7,7 +7,7 @@ import { debounceTime, distinctUntilChanged, Subject, takeUntil } from 'rxjs'
 import type { AccessLevelInstance, AccessLevelTree, CurrentUser } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
 import type { DrawerMode } from '@seed/components'
-import { PageComponent } from '@seed/components'
+import { MODAL_WIDTH, PageComponent } from '@seed/components'
 import { ImageOverlayDirective, SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { MediaWatcherService } from '@seed/services'
@@ -136,8 +136,7 @@ export class AccessLevelTreeComponent implements OnInit, OnDestroy {
     this._matDialog.open(EditAccessLevelsDialogComponent, {
       autoFocus: false,
       disableClose: true,
-      panelClass: 'seed-dialog-panel',
-      width: '640px',
+      width: MODAL_WIDTH.md,
       data: {
         accessLevelNames: this.accessLevelNames,
         organizationId: this._organizationId,
@@ -147,14 +146,13 @@ export class AccessLevelTreeComponent implements OnInit, OnDestroy {
 
   createInstance(parentInstance: AccessLevelInstance) {
     const dialog = this._matDialog.open(CreateInstanceDialogComponent, {
-      autoFocus: false,
+      // The default autoFocus starts on the name field (cdkFocusInitial)
       disableClose: true,
       data: {
         accessLevelNames: this.accessLevelNames,
         parentInstance: this._getUnfilteredInstance(parentInstance),
         organizationId: this._organizationId,
       } satisfies CreateInstanceData,
-      panelClass: 'seed-dialog-panel',
     })
 
     dialog.afterClosed().subscribe((created: boolean) => {
@@ -167,7 +165,7 @@ export class AccessLevelTreeComponent implements OnInit, OnDestroy {
 
   renameInstance(instance: AccessLevelInstance): void {
     this._matDialog.open(RenameInstanceDialogComponent, {
-      autoFocus: false,
+      // The default autoFocus starts on the name field (cdkFocusInitial)
       disableClose: true,
       data: {
         accessLevelNames: this.accessLevelNames,
@@ -175,7 +173,6 @@ export class AccessLevelTreeComponent implements OnInit, OnDestroy {
         instance,
         organizationId: this._organizationId,
       } satisfies RenameInstanceData,
-      panelClass: 'seed-dialog-panel',
     })
   }
 
@@ -202,7 +199,6 @@ export class AccessLevelTreeComponent implements OnInit, OnDestroy {
           organizationId: this._organizationId,
           warnings,
         } satisfies DeleteInstanceData,
-        panelClass: 'seed-dialog-panel',
       })
     })
   }
@@ -251,8 +247,7 @@ export class AccessLevelTreeComponent implements OnInit, OnDestroy {
       data: {
         organizationId: this._organizationId,
       } satisfies UploadInstancesData,
-      panelClass: 'seed-dialog-panel',
-      width: '640px',
+      width: MODAL_WIDTH.md,
     })
   }
 

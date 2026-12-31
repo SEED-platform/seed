@@ -7,7 +7,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { NgxWigComponent, NgxWigModule } from 'ngx-wig'
 import { filter, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import { type EmailTemplate, PostOfficeService, UserService } from '@seed/api'
-import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import { CardComponent, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -18,7 +18,16 @@ import { sanitizeEmailHtml } from './sanitize-email-html'
   selector: 'seed-organizations-email-templates',
   templateUrl: './email-templates.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, NgxWigModule, NotFoundComponent, PageComponent, ReactiveFormsModule, TranslocoDirective],
+  imports: [
+    CardComponent,
+    CommonModule,
+    MaterialImports,
+    NgxWigModule,
+    NotFoundComponent,
+    PageComponent,
+    ReactiveFormsModule,
+    TranslocoDirective,
+  ],
 })
 export class EmailTemplatesComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
@@ -106,7 +115,7 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
 
   rename() {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { template: this.selectedTemplate, organization_id: this._orgId },
     })
 
@@ -123,7 +132,7 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
 
   create() {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { organization_id: this._orgId },
     })
 
@@ -140,7 +149,7 @@ export class EmailTemplatesComponent implements OnDestroy, OnInit {
 
   delete() {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Email Template'), instance: this.selectedTemplate.name },
     })
 

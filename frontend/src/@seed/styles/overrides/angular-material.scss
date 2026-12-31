@@ -1,15 +1,163 @@
-// Overlay
-.seed-backdrop-on-mobile {
-  @apply bg-black/60! sm:bg-transparent!;
-}
+@use 'sass:map';
+@use '@angular/material' as mat;
+@use '../user-themes' as userThemes;
 
-.cdk-overlay-container {
-  background-color: transparent !important;
+/*
+ * Material token overrides. themes.scss emits Material's tokens on the body, base tokens on the theme class and colors
+ * on its `.light`/`.dark` class, so these use the same selectors (this file loads later) to take precedence.
+ */
+@each $name, $theme in userThemes.$user-themes {
+  $selector: map.get($theme, selector);
+  $light: '#{$selector} .light, #{$selector}.light';
+  $dark: '#{$selector} .dark, #{$selector}.dark';
+
+  #{$selector} {
+    @include mat.chips-overrides(
+      (
+        label-text-weight: 500,
+      )
+    );
+    @include mat.dialog-overrides(
+      (
+        container-shape: 16px,
+      )
+    );
+    @include mat.expansion-overrides(
+      (
+        container-shape: 8px,
+      )
+    );
+    @include mat.stepper-overrides(
+      (
+        header-label-text-weight: 500,
+        header-selected-state-label-text-weight: 500,
+      )
+    );
+    @include mat.tabs-overrides(
+      (
+        divider-height: 1px,
+      )
+    );
+  }
+
+  /* Icon buttons stay 40px; the theme's density styles set 48px on the button itself */
+  #{$selector} .mat-mdc-icon-button.mat-mdc-button-base {
+    @include mat.icon-button-overrides(
+      (
+        state-layer-size: 40px,
+      )
+    );
+  }
+
+  /* Colors shared by both schemes */
+  #{$light},
+  #{$dark} {
+    @include mat.button-toggle-overrides(
+      (
+        divider-color: var(--seed-border),
+      )
+    );
+    @include mat.expansion-overrides(
+      (
+        header-hover-state-layer-color: transparent,
+        header-focus-state-layer-color: transparent,
+      )
+    );
+    @include mat.menu-overrides(
+      (
+        item-icon-color: var(--seed-mat-icon),
+      )
+    );
+
+    // A drawer (Material's "container" token) is a card that stands out from the page, while the drawer container
+    // (Material's "content" token) shows the page or card it sits on
+    @include mat.sidenav-overrides(
+      (
+        scrim-color: rgb(0 0 0 / 60%),
+        container-background-color: var(--seed-bg-card),
+        content-background-color: transparent,
+      )
+    );
+    @include mat.table-overrides(
+      (
+        background-color: transparent,
+      )
+    );
+    @include mat.tabs-overrides(
+      (
+        divider-color: var(--seed-border),
+      )
+    );
+  }
+
+  /* Outlines and off tracks: slate-300 in light mode, slate-500/600 in dark mode */
+  #{$light} {
+    /* Colored stroked buttons included, because their palette variant sets the outline on the button itself */
+    &,
+    .mat-mdc-outlined-button:is(.mat-primary, .mat-accent, .mat-warn) {
+      @include mat.button-overrides(
+        (
+          outlined-outline-color: var(--color-gray-300),
+        )
+      );
+    }
+
+    @include mat.button-toggle-overrides(
+      (
+        selected-state-background-color: var(--color-gray-200),
+      )
+    );
+    @include mat.form-field-overrides(
+      (
+        outlined-outline-color: var(--color-gray-300),
+        outlined-hover-outline-color: var(--color-gray-300),
+      )
+    );
+    @include mat.slide-toggle-overrides(
+      (
+        unselected-track-color: var(--color-gray-300),
+        unselected-hover-track-color: var(--color-gray-300),
+        unselected-focus-track-color: var(--color-gray-300),
+        unselected-pressed-track-color: var(--color-gray-300),
+      )
+    );
+  }
+
+  #{$dark} {
+    /* Colored stroked buttons included, because their palette variant sets the outline on the button itself */
+    &,
+    .mat-mdc-outlined-button:is(.mat-primary, .mat-accent, .mat-warn) {
+      @include mat.button-overrides(
+        (
+          outlined-outline-color: var(--color-gray-500),
+        )
+      );
+    }
+
+    @include mat.button-toggle-overrides(
+      (
+        selected-state-background-color: rgb(255 255 255 / 5%),
+      )
+    );
+    @include mat.form-field-overrides(
+      (
+        outlined-outline-color: var(--color-gray-500),
+        outlined-hover-outline-color: var(--color-gray-500),
+      )
+    );
+    @include mat.slide-toggle-overrides(
+      (
+        unselected-track-color: var(--color-gray-600),
+        unselected-hover-track-color: var(--color-gray-600),
+        unselected-focus-track-color: var(--color-gray-600),
+        unselected-pressed-track-color: var(--color-gray-600),
+      )
+    );
+  }
 }
 
 // Font smoothing
-*[class*='mat-'],
-*[class*='mat-mdc-'] {
+*[class*='mat-'] {
   -webkit-font-smoothing: auto !important;
   -moz-osx-font-smoothing: auto !important;
 
@@ -19,34 +167,21 @@
   }
 }
 
-// Accordion
+// Expansion panels
+.mat-expansion-panel {
+  /* Important, because Material zeroes the radius of the middle panels in an accordion */
+  border-radius: 8px !important;
+  transition: box-shadow 225ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  @apply shadow-sm!;
+}
+
 .mat-accordion {
   .mat-expansion-panel {
     margin-bottom: 24px;
-    border-radius: 8px !important;
-    transition: box-shadow 225ms cubic-bezier(0.4, 0, 0.2, 1);
-
-    @apply shadow-sm!;
 
     &:last-child {
       margin-bottom: 0;
-    }
-
-    &.mat-expanded,
-    &:hover {
-      @apply shadow-lg!;
-    }
-
-    &:not(.mat-expanded) {
-      .mat-expansion-panel-header {
-        &:not([aria-disabled='true']) {
-          &.cdk-keyboard-focused,
-          &.cdk-program-focused,
-          &:hover {
-            background: transparent !important;
-          }
-        }
-      }
     }
 
     .mat-expansion-panel-header {
@@ -76,6 +211,20 @@
       @apply text-secondary!;
     }
   }
+
+  /* Raise the open or hovered panel, except in flat accordions */
+  &:not(.seed-expansion-flat) .mat-expansion-panel:not(.seed-expansion-flat) {
+    &.mat-expanded,
+    &:hover {
+      @apply shadow-lg!;
+    }
+  }
+}
+
+/* Flat panels for nested or in-card use: a border instead of a shadow, on a panel or on its accordion */
+.mat-expansion-panel.seed-expansion-flat,
+.seed-expansion-flat .mat-expansion-panel {
+  @apply border shadow-none!;
 }
 
 // Buttons
@@ -83,9 +232,7 @@
 .mat-mdc-raised-button,
 .mat-mdc-outlined-button,
 .mat-mdc-unelevated-button,
-.mat-mdc-icon-button,
-.mat-mdc-fab,
-.mat-mdc-mini-fab {
+.mat-mdc-icon-button {
   height: 40px;
   min-height: 40px;
   max-height: 40px;
@@ -130,23 +277,16 @@
   }
 }
 
-/* FAB buttons */
-.mat-mdc-fab {
-  max-height: 56px;
-  border-radius: 16px !important;
+/* Compact icon button: 32px, with a round 32px state layer, for toolbars, popups, and tree rows (!important to beat the
+   40px icon button rules above and the theme's per-scheme state layer size) */
+.mat-mdc-icon-button.seed-icon-button-compact {
+  --mat-icon-button-state-layer-size: 32px !important;
 
-  &:not(.mdc-fab--extended) .mdc-fab__ripple {
-    border-radius: 16px !important;
-  }
-}
-
-/* Mini FAB buttons */
-.mat-mdc-mini-fab {
-  border-radius: 12px !important;
-
-  &:not(.mdc-fab--extended) .mdc-fab__ripple {
-    border-radius: 12px !important;
-  }
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
 }
 
 /* Rounded design */
@@ -157,92 +297,25 @@
   padding: 0 20px !important;
   border-radius: 9999px !important;
 
-  /* Fix the alignment of icons when used within buttons */
+  /* One 8px space between an icon and the label in every button, so templates add no margins of their own. Material's
+     icon margins are reset to keep the padding even; the ripple and focus layers are absolute, so they add no gaps. */
+  gap: 0.5rem;
+
   & > .mat-icon {
     margin-left: 0 !important;
     margin-right: 0 !important;
   }
 }
 
-/* Slightly compact primary filled actions across the app. */
-.mat-mdc-raised-button.mat-primary:not(.seed-mat-button-large),
-.mat-mdc-raised-button[color='primary']:not(.seed-mat-button-large),
-.mat-mdc-unelevated-button.mat-primary:not(.seed-mat-button-large),
-.mat-mdc-unelevated-button[color='primary']:not(.seed-mat-button-large) {
-  height: 36px;
-  min-height: 36px;
-  max-height: 36px;
-  padding: 0 16px !important;
-  font-size: 0.8125rem;
-
-  --mat-button-filled-container-height: 36px;
-  --mat-button-filled-horizontal-padding: 16px;
-  --mat-button-filled-label-text-size: 0.8125rem;
-  --mat-button-protected-container-height: 36px;
-  --mat-button-protected-horizontal-padding: 16px;
-  --mat-button-protected-label-text-size: 0.8125rem;
-}
-
-/* Adjust the focus, ripple and icon colors of colored background buttons */
+/* Icon and ripple colors of colored background buttons */
 .mat-mdc-raised-button,
-.mat-mdc-unelevated-button,
-.mat-mdc-fab,
-.mat-mdc-mini-fab {
-  --mat-mdc-button-persistent-ripple-color: --theme(--color-gray-400) !important;
-  --mat-mdc-button-ripple-color: rgb(0 0 0 / 10%) !important;
-
-  .dark & {
-    --mat-mdc-button-persistent-ripple-color: --theme(--color-black) !important;
-    --mat-mdc-button-ripple-color: rgb(0 0 0 / 10%) !important;
-  }
-
+.mat-mdc-unelevated-button {
   .mat-icon {
     color: currentColor !important;
   }
 
   .mat-ripple-element {
     @apply bg-black/10!;
-  }
-}
-
-/* Color the icons of transparent background buttons */
-.mat-mdc-button,
-.mat-mdc-icon-button,
-.mat-mdc-outlined-button {
-  &:not([disabled='true']) {
-    /* Apply primary color */
-    &.mat-primary {
-      .mat-icon {
-        @apply text-primary!;
-      }
-    }
-
-    /* Apply accent color */
-    &.mat-accent {
-      .mat-icon {
-        @apply text-accent!;
-      }
-    }
-
-    /* Apply warn color */
-    &.mat-warn {
-      .mat-icon {
-        @apply text-warn!;
-      }
-    }
-  }
-}
-
-/* Adjust the border color of outlined buttons */
-.mat-mdc-outlined-button {
-  /* Not disabled */
-  &:not([disabled='true']) {
-    @apply border-gray-300! dark:border-gray-500!;
-  }
-
-  /* Disabled */
-  &[disabled='true'] {
-    @apply border-gray-300/70! dark:border-gray-600!;
   }
 }
 
@@ -257,7 +330,9 @@
 .mat-button-toggle-group {
   border: none !important;
 
-  @apply space-x-1;
+  &:not(.mat-button-toggle-vertical) {
+    @apply space-x-1;
+  }
 
   &.mat-button-toggle-group-appearance-standard {
     .mat-button-toggle + .mat-button-toggle {
@@ -295,60 +370,62 @@
   }
 }
 
-.mdc-checkbox__native-control {
-  opacity: 0 !important;
-}
-
-// Chip
-.mat-mdc-chip {
-  font-weight: 500 !important;
-}
-
 // Dialog
+
+/*
+ * Dialog shell (Fuse's confirmation dialog layout): seed-modal-header, mat-dialog-content, and mat-dialog-actions on an
+ * unpadded surface, with a full-bleed gray footer.
+ */
 .mat-mdc-dialog-container {
-  --mat-dialog-container-color: var(--seed-bg-dialog);
-  --mat-dialog-subhead-color: rgb(var(--seed-text-default-rgb) / 87%);
-  --mat-dialog-supporting-text-color: rgb(var(--seed-text-secondary-rgb));
+  @include mat.dialog-overrides(
+    (
+      headline-padding: 0,
+      content-padding: 0 1.5rem 1.5rem,
+      with-actions-content-padding: 0 1.5rem 1.5rem,
+      actions-padding: 1rem 1.5rem,
+      actions-alignment: center,
+    )
+  );
 
-  .mdc-dialog__surface {
-    border-radius: 16px !important;
-    padding: 24px;
+  @variant sm {
+    @include mat.dialog-overrides(
+      (
+        content-padding: 0 2rem 2rem,
+        with-actions-content-padding: 0 2rem 2rem,
+        actions-alignment: flex-end,
+      )
+    );
   }
-}
 
-// Datepicker
-.mat-datepicker-content {
-  --mat-datepicker-calendar-container-background-color: var(--seed-bg-card);
-  --mat-datepicker-calendar-container-text-color: rgb(var(--seed-text-default-rgb));
-  --mat-datepicker-calendar-body-label-text-color: rgb(var(--seed-text-secondary-rgb));
-  --mat-datepicker-calendar-period-button-text-color: rgb(var(--seed-text-default-rgb));
-  --mat-datepicker-calendar-period-button-icon-color: rgb(var(--seed-mat-icon-rgb));
-  --mat-datepicker-calendar-navigation-button-icon-color: rgb(var(--seed-mat-icon-rgb));
-  --mat-datepicker-calendar-header-text-color: rgb(var(--seed-text-secondary-rgb));
-  --mat-datepicker-calendar-header-divider-color: var(--seed-divider);
-  --mat-datepicker-calendar-date-text-color: rgb(var(--seed-text-default-rgb));
-  --mat-datepicker-calendar-date-disabled-state-text-color: rgb(var(--seed-text-disabled-rgb));
-  --mat-datepicker-calendar-date-today-outline-color: var(--seed-primary);
-  --mat-datepicker-calendar-date-today-disabled-state-outline-color: rgb(var(--seed-text-disabled-rgb));
-  --mat-datepicker-calendar-date-selected-state-background-color: var(--seed-primary);
-  --mat-datepicker-calendar-date-selected-state-text-color: rgb(var(--seed-on-primary-rgb));
-  --mat-datepicker-calendar-date-selected-disabled-state-background-color: rgb(var(--seed-primary-rgb) / 38%);
-  --mat-datepicker-calendar-date-today-selected-state-outline-color: rgb(var(--seed-on-primary-rgb));
-  --mat-datepicker-calendar-date-hover-state-background-color: rgb(var(--seed-text-default-rgb) / 4%);
-  --mat-datepicker-calendar-date-focus-state-background-color: rgb(var(--seed-text-default-rgb) / 12%);
-  --mat-datepicker-calendar-date-preview-state-outline-color: var(--seed-primary);
-  --mat-datepicker-calendar-date-in-range-state-background-color: rgb(var(--seed-primary-rgb) / 20%);
-}
+  .mat-mdc-dialog-title::before {
+    content: none;
+  }
 
-// Drawer
-.mat-drawer-backdrop.mat-drawer-shown {
-  background-color: rgb(0 0 0 / 60%) !important;
-}
+  /* A stepper in the dialog body lines up with the content padding instead of adding its own 24px insets */
+  .mat-mdc-dialog-content {
+    .mat-horizontal-stepper-header:first-child {
+      padding-left: 0;
+    }
 
-// Overlay drawers (the help panels) need a solid surface. Material's default comes from the --mat-sys-surface token,
-// which our theme doesn't define, so without this they're transparent and the page shows through the text.
-.mat-drawer.mat-drawer-over {
-  background-color: var(--seed-bg-card);
+    .mat-horizontal-stepper-header:last-child {
+      padding-right: 0;
+    }
+
+    .mat-horizontal-content-container {
+      padding: 0;
+    }
+  }
+
+  .mat-mdc-dialog-actions {
+    gap: 0.75rem;
+
+    @apply bg-gray-50 dark:bg-black/10;
+
+    /* The gap spaces the buttons */
+    .mat-mdc-button-base + .mat-mdc-button-base {
+      margin-left: 0;
+    }
+  }
 }
 
 // Form fields
@@ -395,31 +472,6 @@
     /* Border color */
     .mat-mdc-text-field-wrapper {
       @apply border-primary! dark:border-primary!;
-    }
-  }
-
-  /* Remove the default arrow for native select */
-  &.mat-mdc-form-field-type-mat-native-select {
-    .mat-mdc-form-field-infix {
-      select {
-        top: auto;
-        margin-top: 0;
-        margin-bottom: 0;
-        padding-top: 0;
-        padding-right: 18px;
-        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9IiM2NDc0OEIiIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZD0iTTcgMTBsNSA1IDUtNUg3eiIvPjwvc3ZnPg==");
-        background-repeat: no-repeat;
-        background-position: right -7px center;
-        background-size: 24px;
-
-        .dark & {
-          background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIGZpbGw9JyM5N2E2YmEnIHZpZXdCb3g9JzAgMCAyNCAyNCc+PHBhdGggZD0nTTcgMTBsNSA1IDUtNUg3eicvPjwvc3ZnPg==");
-        }
-      }
-
-      &::after {
-        display: none;
-      }
     }
   }
 
@@ -532,12 +584,6 @@
               .mat-mdc-select-value {
                 @apply text-primary!;
               }
-
-              .mat-mdc-select-arrow-wrapper {
-                .mat-mdc-select-arrow {
-                  border-top-color: var(--seed-primary) !important;
-                }
-              }
             }
           }
 
@@ -649,63 +695,6 @@
     .mat-mdc-text-field-wrapper {
       border-radius: 24px;
     }
-
-    /* Emphasized affix */
-    &.seed-mat-emphasized-affix {
-      .mat-mdc-text-field-wrapper {
-        .mat-mdc-form-field-flex {
-          .mat-mdc-form-field-icon-prefix,
-          .mat-mdc-form-field-text-prefix {
-            border-radius: 24px 0 0 24px;
-
-            > .mat-icon {
-              margin-right: 12px;
-            }
-
-            > .mat-mdc-icon-button {
-              margin: 0 2px 0 -10px !important;
-            }
-
-            > .mat-mdc-select {
-              margin-right: 8px;
-            }
-
-            > .mat-datepicker-toggle {
-              margin-right: 4px;
-            }
-
-            > *:not(.mat-icon, .mat-mdc-icon-button, .mat-mdc-select, .mat-datepicker-toggle) {
-              margin-right: 12px;
-            }
-          }
-
-          .mat-mdc-form-field-icon-suffix,
-          .mat-mdc-form-field-text-suffix {
-            border-radius: 0 24px 24px 0;
-
-            > .mat-icon {
-              margin-left: 12px !important;
-            }
-
-            > .mat-mdc-icon-button {
-              margin: 0 -10px 0 2px !important;
-            }
-
-            > .mat-mdc-select {
-              margin-left: 12px !important;
-            }
-
-            > .mat-datepicker-toggle {
-              margin-left: 4px !important;
-            }
-
-            > *:not(.mat-icon, .mat-mdc-icon-button, .mat-mdc-select, .mat-datepicker-toggle) {
-              margin-left: 12px !important;
-            }
-          }
-        }
-      }
-    }
   }
 
   /* Dense */
@@ -770,176 +759,30 @@
       .mat-mdc-text-field-wrapper {
         border-radius: 20px;
       }
-
-      /* Emphasized affix */
-      &.seed-mat-emphasized-affix {
-        .mat-mdc-text-field-wrapper {
-          .mat-mdc-form-field-flex {
-            .mat-mdc-form-field-icon-prefix,
-            .mat-mdc-form-field-text-prefix {
-              border-radius: 20px 0 0 20px !important;
-            }
-
-            .mat-mdc-form-field-icon-suffix,
-            .mat-mdc-form-field-text-suffix {
-              border-radius: 0 20px 20px 0 !important;
-            }
-          }
-        }
-      }
     }
   }
 
-  /* Emphasized affix */
-  &.seed-mat-emphasized-affix {
+  /* Compact (with seed-mat-dense): 32px fields with 12px text and labels, for dense toolbars like the inventory list's */
+  &.seed-mat-compact {
+    --mat-select-trigger-text-size: 0.75rem;
+    --mat-form-field-container-text-size: 0.75rem;
+
     .mat-mdc-text-field-wrapper {
+      &:not(.mdc-text-field--no-label) {
+        margin-top: 20px;
+      }
+
       .mat-mdc-form-field-flex {
-        .mat-mdc-form-field-icon-prefix,
-        .mat-mdc-form-field-text-prefix {
-          align-self: stretch !important;
-          margin: 0 16px 0 -16px !important;
-          padding-left: 16px !important;
-          border-radius: 6px 0 0 6px;
-          border-right-width: 1px;
-          border-style: solid;
+        padding: 0 12px;
 
-          > .mat-icon {
-            margin-right: 16px;
-          }
-
-          > .mat-mdc-icon-button {
-            margin: 0 6px 0 -10px !important;
-          }
-
-          > .mat-mdc-select {
-            margin-right: 12px !important;
-          }
-
-          > .mat-datepicker-toggle {
-            margin-right: 8px;
-          }
-
-          > *:not(.mat-icon, .mat-mdc-icon-button, .mat-mdc-select, .mat-datepicker-toggle) {
-            margin-right: 16px;
-          }
+        .mat-mdc-floating-label {
+          top: -20px;
+          font-size: 0.75rem;
         }
 
-        .mat-mdc-form-field-icon-suffix,
-        .mat-mdc-form-field-text-suffix {
-          align-self: stretch !important;
-          margin: 0 -16px 0 16px !important;
-          padding-right: 16px !important;
-          border-radius: 0 6px 6px 0;
-          border-left-width: 1px;
-          border-style: solid;
-
-          > .mat-icon {
-            margin-left: 16px;
-          }
-
-          > .mat-mdc-icon-button {
-            margin: 0 -10px 0 6px !important;
-          }
-
-          > .mat-mdc-select {
-            margin: 0 -4px 0 16px !important;
-          }
-
-          > .mat-datepicker-toggle {
-            margin-left: 8px;
-          }
-
-          > *:not(.mat-icon, .mat-mdc-icon-button, .mat-mdc-select, .mat-datepicker-toggle) {
-            margin-left: 16px;
-          }
-        }
-
-        .mat-mdc-form-field-icon-prefix,
-        .mat-mdc-form-field-text-prefix,
-        .mat-mdc-form-field-icon-suffix,
-        .mat-mdc-form-field-text-suffix {
-          @apply bg-default! border-gray-300! dark:border-gray-500!;
-        }
-      }
-    }
-
-    /* with Textarea */
-    &:has(textarea.mat-mdc-input-element) {
-      .mat-mdc-text-field-wrapper {
-        .mat-mdc-form-field-flex {
-          .mat-mdc-form-field-icon-prefix,
-          .mat-mdc-form-field-text-prefix,
-          .mat-mdc-form-field-icon-suffix,
-          .mat-mdc-form-field-text-suffix {
-            align-items: flex-start;
-          }
-        }
-      }
-    }
-  }
-
-  /* Bolder border width */
-  &.seed-mat-bold {
-    .mat-mdc-text-field-wrapper {
-      border-width: 2px !important;
-    }
-  }
-}
-
-/* "outline" appearance */
-.mat-mdc-form-field.mat-form-field-appearance-outline {
-  /* Invalid */
-  &.mat-form-field-invalid {
-    .mdc-notched-outline__leading,
-    .mdc-notched-outline__notch,
-    .mdc-notched-outline__trailing {
-      border-color: var(--seed-warn) !important;
-    }
-  }
-
-  /* Focused */
-  &.mat-focused:not(.mat-form-field-invalid) {
-    /* Primary */
-    &.mat-primary {
-      .mdc-notched-outline__leading,
-      .mdc-notched-outline__notch,
-      .mdc-notched-outline__trailing {
-        border-color: var(--seed-primary) !important;
-      }
-    }
-
-    /* Accent */
-    &.mat-accent {
-      .mdc-notched-outline__leading,
-      .mdc-notched-outline__notch,
-      .mdc-notched-outline__trailing {
-        border-color: var(--seed-accent) !important;
-      }
-    }
-  }
-
-  &:not(.mat-focused, .mat-form-field-invalid) {
-    .mat-mdc-text-field-wrapper {
-      .mat-mdc-form-field-flex {
-        .mdc-notched-outline {
-          .mdc-notched-outline__leading,
-          .mdc-notched-outline__notch,
-          .mdc-notched-outline__trailing {
-            @apply border-slate-300! dark:border-slate-500!;
-          }
-        }
-      }
-    }
-  }
-
-  /* Remove the extra border on the right side of the notch */
-
-  /* Tailwind's global border setter causes this issue */
-  .mat-mdc-text-field-wrapper {
-    .mat-mdc-form-field-flex {
-      .mdc-notched-outline {
-        .mdc-notched-outline__notch {
-          border-right-style: none !important;
+        .mat-mdc-form-field-infix {
+          min-height: 30px;
+          line-height: 1.25rem;
         }
       }
     }
@@ -983,26 +826,8 @@
 .mat-mdc-menu-panel {
   min-width: 144px !important;
 
-  --mat-menu-container-color: var(--seed-bg-card);
-  --mat-icon-color: rgb(var(--seed-mat-icon-rgb));
-  --mat-menu-item-label-text-color: rgb(var(--seed-text-default-rgb));
-  --mat-menu-item-icon-color: var(--mat-icon-color);
-  --mat-menu-divider-color: var(--seed-divider);
-  --mat-menu-item-hover-state-layer-color: rgb(var(--seed-text-default-rgb) / 8%);
-  --mat-menu-item-focus-state-layer-color: rgb(var(--seed-text-default-rgb) / 12%);
-
   .mat-mdc-menu-content {
     .mat-mdc-menu-item {
-      &:not([disabled]):hover {
-        background-color: rgb(var(--seed-text-default-rgb) / 8%) !important;
-      }
-
-      &:not([disabled]).cdk-program-focused,
-      &:not([disabled]).cdk-keyboard-focused,
-      &:not([disabled]).mat-mdc-menu-item-highlighted {
-        background-color: rgb(var(--seed-text-default-rgb) / 12%) !important;
-      }
-
       .mat-mdc-menu-item-text {
         display: flex;
         align-items: center;
@@ -1015,20 +840,6 @@
       margin: 8px 0;
     }
   }
-}
-
-// Options
-.mat-mdc-option {
-  --mat-option-label-text-color: rgb(var(--seed-text-default-rgb));
-  --mat-option-selected-state-label-text-color: var(--seed-primary);
-  --mat-option-hover-state-layer-color: rgb(var(--seed-text-default-rgb) / 4%);
-  --mat-option-focus-state-layer-color: rgb(var(--seed-text-default-rgb) / 12%);
-  --mat-option-selected-state-layer-color: rgb(var(--seed-text-default-rgb) / 12%);
-}
-
-// Autocomplete
-div.mat-mdc-autocomplete-panel {
-  --mat-autocomplete-background-color: var(--seed-bg-card);
 }
 
 // Paginator
@@ -1061,10 +872,6 @@ div.mat-mdc-autocomplete-panel {
 
         .mat-mdc-text-field-wrapper {
           padding: 0 10px;
-
-          .mat-form-field-flex {
-            min-height: 32px;
-          }
         }
       }
     }
@@ -1083,13 +890,6 @@ div.mat-mdc-autocomplete-panel {
 // Select
 .mat-mdc-select {
   display: inline-flex !important;
-
-  --mat-select-enabled-trigger-text-color: rgb(var(--seed-text-default-rgb));
-  --mat-select-placeholder-text-color: rgb(var(--seed-text-secondary-rgb));
-  --mat-select-enabled-arrow-color: rgb(var(--seed-text-secondary-rgb));
-  --mat-select-focused-arrow-color: var(--seed-primary);
-  --mat-select-disabled-trigger-text-color: rgb(var(--seed-text-disabled-rgb));
-  --mat-select-disabled-arrow-color: rgb(var(--seed-text-disabled-rgb));
 
   .mat-mdc-select-placeholder {
     transition: none !important;
@@ -1120,23 +920,6 @@ div.mat-mdc-autocomplete-panel {
 
     .mat-mdc-select-arrow {
       margin: 0 0 0 8px;
-
-      @apply text-secondary!;
-    }
-  }
-}
-
-div.mat-mdc-select-panel {
-  --mat-select-panel-background-color: var(--seed-bg-card);
-}
-
-// Snack bar
-.mat-mdc-snack-bar-container {
-  .mat-mdc-button.mat-mdc-snack-bar-action:not(:disabled) {
-    color: #fff !important;
-
-    .dark & {
-      color: #000 !important;
     }
   }
 }
@@ -1149,39 +932,8 @@ div.mat-mdc-select-panel {
   }
 }
 
-.mat-step-label,
-.mat-step-label-selected {
-  font-weight: 500 !important;
-}
-
-// Table
-.mat-mdc-table {
-  .mdc-data-table__row:not(.mdc-data-table__row--selected):hover {
-    background: none !important;
-  }
-}
-
 // Tabs
 .mat-mdc-tab-group {
-  /* No header */
-  &.seed-mat-no-header {
-    .mat-mdc-tab-header {
-      height: 0 !important;
-      max-height: 0 !important;
-      border: none !important;
-      visibility: hidden !important;
-      opacity: 0 !important;
-    }
-  }
-
-  &:not(.mat-background-primary, .mat-background-accent) {
-    .mat-mdc-tab-header {
-      .mat-mdc-tab-label-container {
-        box-shadow: inset 0 -1px var(--seed-border);
-      }
-    }
-  }
-
   .mat-mdc-tab-header {
     .mat-mdc-tab-label-container {
       margin: 0 24px;
@@ -1193,91 +945,26 @@ div.mat-mdc-select-panel {
   }
 }
 
+// Fuse's tab insets assume tabs that sit straight on the page. Inside a card, its padding already insets them, so
+// line the tabs and their content up with the card's other content
+seed-card .mat-mdc-tab-group {
+  .mat-mdc-tab-header .mat-mdc-tab-label-container {
+    margin: 0;
+  }
+
+  .mat-mdc-tab-body-content {
+    padding: 24px 0 0;
+  }
+
+  // The tab body grows with its content, so a button's touch target that overhangs the last row mustn't give the body
+  // or its content a scrollbar
+  .mat-mdc-tab-body,
+  .mat-mdc-tab-body-content {
+    overflow: hidden;
+  }
+}
+
 // Textarea
 textarea.mat-mdc-input-element {
   box-sizing: content-box !important;
-}
-
-// Toolbar
-.mat-toolbar {
-  /* Apply primary contrast color */
-  &.mat-primary {
-    .mat-icon {
-      @apply text-on-primary!;
-    }
-
-    .text-secondary {
-      @apply text-on-primary/60!;
-    }
-
-    .text-hint {
-      @apply text-on-primary/38!;
-    }
-
-    .text-disabled {
-      @apply text-on-primary/38!;
-    }
-
-    .divider {
-      @apply text-on-primary/12!;
-    }
-  }
-
-  /* Apply accent contrast color */
-  &.mat-accent {
-    .mat-icon {
-      @apply text-on-accent!;
-    }
-
-    .text-secondary {
-      @apply text-on-accent/60!;
-    }
-
-    .text-hint {
-      @apply text-on-accent/38!;
-    }
-
-    .text-disabled {
-      @apply text-on-accent/38!;
-    }
-
-    .divider {
-      @apply text-on-accent/12!;
-    }
-  }
-
-  /* Apply warn contrast color */
-  &.mat-warn {
-    .mat-icon {
-      @apply text-on-warn!;
-    }
-
-    .text-secondary {
-      @apply text-on-warn/60!;
-    }
-
-    .text-hint {
-      @apply text-on-warn/38!;
-    }
-
-    .text-disabled {
-      @apply text-on-warn/38!;
-    }
-
-    .divider {
-      @apply text-on-warn/12!;
-    }
-  }
-}
-
-// Tooltip
-
-.mat-mdc-tooltip .mdc-tooltip__surface {
-  background-color: var(--seed-text-default) !important;
-  color: white;
-
-  .dark & {
-    background-color: var(--seed-text-secondary) !important;
-    color: var(--seed-bg-default) !important;
-  }
 }

@@ -1,11 +1,10 @@
-<div class="flex-auto" [ngClass]="{ 'pt-4 sm:pt-6': !flushTop }">
-  <div class="mx-auto w-full max-w-(--breakpoint-xl)">
-    <div class="grid w-full min-w-0 grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-4">
-      <div class="flex flex-auto flex-col overflow-hidden rounded-2xl bg-card p-5 shadow-sm sm:col-span-2 md:col-span-4">
-        <div class="mx-6 -my-1.5 overflow-x-auto py-1.5">
-          <ng-content></ng-content>
-        </div>
-      </div>
+<!-- The card fits its content, and a table-scroll table placed directly in it shrinks to keep the card on the page -->
+<div class="mx-auto flex min-h-0 w-full max-w-(--breakpoint-xl) flex-col">
+  <seed-card class="min-h-0 [&>.card-body]:flex [&>.card-body]:min-h-0 [&>.card-body]:flex-col" flush>
+    <div
+      class="min-h-0 overflow-x-auto p-6 has-[>.table-scroll]:flex has-[>.table-scroll]:flex-col [&>.table-scroll]:max-h-none [&>.table-scroll]:min-h-0"
+    >
+      <ng-content></ng-content>
     </div>
-  </div>
+  </seed-card>
 </div>

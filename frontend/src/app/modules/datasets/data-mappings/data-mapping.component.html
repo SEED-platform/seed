@@ -12,8 +12,9 @@
     actionLabel: 'Help',
     actionExpanded: helpOpened,
   }"
+  fill
 >
-  <div class="h-full-page-tabs" id="content" *transloco="let t">
+  <div class="min-h-0 flex-auto" id="content" *transloco="let t">
     <mat-drawer-container class="h-full">
       <mat-drawer class="w-1/2" #drawer [(opened)]="helpOpened" [attr.aria-label]="t('Help')" mode="over" position="end" role="dialog">
         <button class="float-right m-2" [attr.aria-label]="t('Close')" (click)="helpOpened = false" mat-icon-button>

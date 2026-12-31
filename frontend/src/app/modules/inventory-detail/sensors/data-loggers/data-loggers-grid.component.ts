@@ -7,7 +7,7 @@ import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridOptions, GridReadyEvent, Theme } from 'ag-grid-community'
 import { filter, type Observable, switchMap } from 'rxjs'
 import { type DataLogger, SensorService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { CardComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { escapeHtml } from '@seed/utils'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -18,7 +18,7 @@ import { SensorsUploadModalComponent } from './modal/sensors-upload.component'
   selector: 'seed-inventory-detail-sensors-data-loggers-grid',
   templateUrl: './data-loggers-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class DataLoggersGridComponent implements OnChanges {
   @Input() cycleId: number
@@ -122,7 +122,7 @@ export class DataLoggersGridComponent implements OnChanges {
 
   addSensors(dataLogger: DataLogger) {
     this._dialog.open(SensorsUploadModalComponent, {
-      width: '60rem',
+      width: MODAL_WIDTH.xl,
       data: {
         dataLoggerId: dataLogger.id,
         datasetId: this.datasetId,
@@ -135,7 +135,7 @@ export class DataLoggersGridComponent implements OnChanges {
 
   addReadings(dataLogger: DataLogger) {
     this._dialog.open(SensorReadingsUploadModalComponent, {
-      width: '60rem',
+      width: MODAL_WIDTH.xl,
       data: {
         dataLoggerId: dataLogger.id,
         datasetId: this.datasetId,
@@ -149,14 +149,14 @@ export class DataLoggersGridComponent implements OnChanges {
   editDataLogger(dataLogger: DataLogger) {
     const existingDisplayNames = this.dataLoggers.filter((dl) => dl.id !== dataLogger.id).map((dl) => dl.display_name)
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, dataLogger, existingDisplayNames },
     })
   }
 
   deleteDataLogger(dataLogger: DataLogger) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Sensor'), instance: dataLogger.display_name },
     })
 

@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
 import type { GroupMeterConfig, GroupService, GroupSystem } from '@seed/api'
 import { GroupsService } from '@seed/api'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
 export type EditMeterDialogData = {
@@ -26,7 +27,7 @@ export type EditMeterDialogData = {
   selector: 'seed-edit-meter-dialog',
   templateUrl: './edit-meter-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, TranslocoDirective],
+  imports: [AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class EditMeterDialogComponent implements OnInit {
   private _data = inject(MAT_DIALOG_DATA) as EditMeterDialogData
@@ -48,6 +49,11 @@ export class EditMeterDialogComponent implements OnInit {
   loading = true
   submitted = false
   error = ''
+
+  // Bound to the header's close button
+  dismiss = () => {
+    if (!this.submitted) this._dialogRef.close(false)
+  }
 
   // Property meters can't change "use" — it's always "using"
   get isPropertyMeter(): boolean {

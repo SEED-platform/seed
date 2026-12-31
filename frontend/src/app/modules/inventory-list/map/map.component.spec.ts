@@ -15,11 +15,13 @@ import Map from 'ol/Map'
 import VectorSource from 'ol/source/Vector'
 import Style from 'ol/style/Style'
 import View from 'ol/View'
-import { EMPTY } from 'rxjs'
+import { EMPTY, firstValueFrom, of } from 'rxjs'
+import type { CurrentUser, Label } from '@seed/api'
 import { ColumnService, GroupsService, InventoryService, LabelService, OrganizationService, UserService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
 import { MapService } from '@seed/services/map'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
+import type { State } from 'app/modules/inventory/inventory.types'
 import { MapComponent } from './map.component'
 
 describe('MapComponent', () => {
@@ -201,5 +203,114 @@ describe('MapComponent', () => {
     expect(checkbox.disabled).toBe(false)
     expect(checkbox.checked).toBe(true)
     expect(element.classList.contains('opacity-40')).toBe(false)
+  })
+
+  describe('label filters', () => {
+    const labels = [
+      { id: 1, is_applied: [10] },
+      { id: 2, is_applied: [10, 11] },
+      { id: 3, is_applied: [] },
+    ] as Label[]
+    const records = [
+      { id: 10, labels: [1, 2], long_lat: 'POINT (0 0)' },
+      { id: 11, labels: [2], long_lat: 'POINT (1 1)' },
+      { id: 12, labels: [1], long_lat: null },
+    ] as unknown as State[]
+    const shownIds = () => component.geocodedData.map(({ id }) => id)
+
+    beforeEach(() => {
+      component.orgId = 1
+      component.currentUser = { org_user_id: 1, settings: {} } as CurrentUser
+      component.cycle = { cycle_id: 1, name: '2025', num_properties: 3, num_taxlots: 0 }
+      Object.assign(TestBed.inject(LabelService), { getInventoryLabels: () => of(labels) })
+      Object.assign(TestBed.inject(InventoryService), {
+        getRecordCount: () => of(records.length),
+        getAgInventory: () => of({ pagination: { page: 1 }, results: records }),
+      })
+      Object.assign(TestBed.inject(OrganizationService), { updateOrganizationUser: vi.fn().mockReturnValue(of(null)) })
+      vi.spyOn(component, 'zoomCenter').mockImplementation(() => undefined)
+    })
+
+    // As when the page opens, the cycle changes, or the map is reset
+    const load = async () => {
+      await firstValueFrom(component.getLabels())
+      await firstValueFrom(component.initMap())
+    }
+
+    it("should load each of a group's records once, and none for an empty group", async () => {
+      const getAgInventory = vi.fn().mockReturnValue(of({ pagination: { page: 1 }, results: records }))
+      Object.assign(TestBed.inject(InventoryService), { getAgInventory, getRecordCount: () => of(1000) })
+      // Two pages' worth, of which the cycle only has one
+      Object.assign(component, { _groupPropertyIds: Array.from({ length: 300 }, (_, id) => id) })
+      await load()
+      expect(getAgInventory).toHaveBeenCalledTimes(2)
+      expect(component.data).toEqual(records)
+
+      Object.assign(component, { _groupPropertyIds: [] })
+      await firstValueFrom(component.initMap(), { defaultValue: null })
+      expect(getAgInventory).toHaveBeenCalledTimes(2)
+      expect(component.data).toEqual([])
+    })
+
+    it("should filter by the user's saved labels once the map loads", async () => {
+      component.currentUser.settings.labels = { andLabels: [], orLabels: [], excludeLabels: [1] }
+      await load()
+
+      expect(component.labelSelections).toEqual({ andLabels: [], orLabels: [], excludeLabels: [1] })
+      expect(shownIds()).toEqual([11])
+      expect(component.filteredRecords).toBe(1)
+    })
+
+    it('should apply labels saved in the earlier format, without those not in the cycle', async () => {
+      component.currentUser.settings.labels = { ids: [1, 3], operator: 'and' }
+      await load()
+
+      expect(component.labelSelections).toEqual({ andLabels: [1], orLabels: [], excludeLabels: [] })
+      expect(shownIds()).toEqual([10])
+    })
+
+    it('should save and apply changes, and show everything once they are cleared', async () => {
+      await load()
+      expect(shownIds()).toEqual([10, 11])
+
+      const chip = { id: 1, name: 'One', operator: 'and' as const, prefix: 'AND' }
+      component.toggleLabel(chip)
+      expect(shownIds()).toEqual([10])
+      expect(component.currentUser.settings.labels).toEqual({ andLabels: [1], orLabels: [], excludeLabels: [] })
+      expect(TestBed.inject(OrganizationService).updateOrganizationUser).toHaveBeenCalledTimes(1)
+
+      component.toggleLabel(chip)
+      expect(shownIds()).toEqual([10, 11])
+    })
+
+    it('should keep labels chosen while the map loads for once it has', async () => {
+      await firstValueFrom(component.getLabels())
+      component.onLabelSelectionsChange({ andLabels: [1], orLabels: [], excludeLabels: [] })
+      await firstValueFrom(component.initMap())
+
+      expect(shownIds()).toEqual([10])
+    })
+  })
+
+  it('should close the popup with its labeled icon button without opening the record', () => {
+    component.groupId = 1
+    component.data = []
+    component.popupInfo = { displayValue: 'Building 1', viewId: 7 }
+    const navigate = vi.spyOn(component, 'navigateToDetail').mockImplementation(() => undefined)
+    fixture.detectChanges()
+
+    const closeButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('#popup-element button')
+    expect(closeButton).toBeTruthy()
+    if (!closeButton) throw new Error('Expected the popup close button')
+    expect(closeButton.type).toBe('button')
+    expect(closeButton.getAttribute('aria-label')).toBe('Close')
+    expect(closeButton.querySelector('mat-icon')?.getAttribute('svgIcon')).toBe('heroicons-outline:x-mark')
+
+    closeButton.click()
+    fixture.detectChanges()
+
+    expect(component.popupInfo).toBeNull()
+    expect(navigate).not.toHaveBeenCalled()
+    expect((fixture.nativeElement as HTMLElement).querySelector('#popup-element button')).toBeNull()
   })
 })

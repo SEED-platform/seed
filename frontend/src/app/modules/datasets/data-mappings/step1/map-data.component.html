@@ -1,27 +1,23 @@
 <ng-container *transloco="let t">
-  <div class="flex flex-row gap-4">
+  <div class="flex flex-wrap items-center gap-4">
     <!-- CYCLE -->
-
-    <div class="border-bottom my-auto flex gap-4 rounded-lg">
-      <div class="text font-bold text-secondary">{{ t('Cycle:') }}</div>
-      <div class="">{{ cycle?.name }}</div>
+    <div class="flex gap-4">
+      <div class="font-medium text-secondary">{{ t('Cycle:') }}</div>
+      <div>{{ cycle?.name }}</div>
     </div>
-    <div class="vertical-divider"></div>
+    <div class="h-6 border-l" aria-hidden="true"></div>
 
     <!-- PROFILE -->
-    <div class="flex gap-4">
-      <div class="text my-auto font-bold text-secondary" id="map-data-column-profile-label">{{ t('Column Profile:') }}</div>
-      <mat-select
-        class="h-10 w-60 rounded-sm border border-gray-500 p-3 text-sm"
-        [(value)]="profile"
-        [placeholder]="t('No Profile Selected')"
-        aria-labelledby="map-data-column-profile-label"
-      >
-        <mat-option [value]="null"></mat-option>
-        @for (profile of columnMappingProfiles; track profile.id) {
-          <mat-option [value]="profile">{{ profile.name }}</mat-option>
-        }
-      </mat-select>
+    <div class="flex items-center gap-4">
+      <div class="font-medium text-secondary" id="map-data-column-profile-label">{{ t('Column Profile:') }}</div>
+      <mat-form-field class="seed-mat-dense w-60" subscriptSizing="dynamic">
+        <mat-select [(value)]="profile" [placeholder]="t('No Profile Selected')" aria-labelledby="map-data-column-profile-label">
+          <mat-option [value]="null"></mat-option>
+          @for (profile of columnMappingProfiles; track profile.id) {
+            <mat-option [value]="profile">{{ profile.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
       <!-- Profile Controls -->
       <button
         [attr.aria-label]="t('Apply Profile')"
@@ -30,7 +26,7 @@
         (click)="applyProfile()"
         mat-icon-button
       >
-        <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:check"></mat-icon>
+        <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:check"></mat-icon>
       </button>
       <button
         [attr.aria-label]="t('Save Profile')"
@@ -39,10 +35,10 @@
         (click)="saveProfile()"
         mat-icon-button
       >
-        <mat-icon class="scale-75 fill-green-700" svgIcon="fa-solid:floppy-disk"></mat-icon>
+        <mat-icon class="scale-75 fill-green-700 dark:fill-green-500" svgIcon="fa-solid:floppy-disk"></mat-icon>
       </button>
       <button [attr.aria-label]="t('Create Profile')" [matTooltip]="t('Create Profile')" (click)="createProfile()" mat-icon-button>
-        <mat-icon class="scale-75 fill-primary-700" svgIcon="fa-solid:plus"></mat-icon>
+        <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:plus"></mat-icon>
       </button>
     </div>
   </div>
@@ -52,7 +48,6 @@
   <div class="flex gap-2">
     <!-- <button mat-stroked-button>Toggle Omitted</button> -->
     <mat-button-toggle-group
-      class="border-button-toggle-group"
       [(ngModel)]="defaultInventoryType"
       (change)="setAllInventoryType($event.value)"
       name="inventoryType"
@@ -87,7 +82,7 @@
       }
     </div>
 
-    <button class="mb-2" [disabled]="!dataValid" (click)="mapData()" mat-raised-button color="primary">{{ t('Map Data') }}</button>
+    <button class="mb-2" [disabled]="!dataValid" (click)="mapData()" mat-flat-button color="primary">{{ t('Map Data') }}</button>
   </div>
 
   <ag-grid-angular

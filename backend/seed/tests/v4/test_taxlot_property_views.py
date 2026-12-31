@@ -9,8 +9,10 @@ import random
 from datetime import UTC, date, datetime
 from urllib.parse import urlencode
 
+from django.db import connection
 from django.db.models import Value
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timezone import (
@@ -1239,7 +1241,7 @@ class IndicatorSortTests(AccessLevelBaseTestCase):
             organization=self.org, state=self.z.state, view=self.z, name="System Match", record_type=AUDIT_USER_EDIT
         )
 
-    def view_ids(self, inventory_type, sorts, **query):
+    def results(self, inventory_type, sorts=(), **query):
         query_string = {
             "cycle": self.cycle.id,
             "inventory_type": inventory_type,
@@ -1248,9 +1250,12 @@ class IndicatorSortTests(AccessLevelBaseTestCase):
             **query,
         }
         url = reverse("api:v4:tax_lot_properties-filter") + "?" + urlencode(query_string)
-        response = self.client.post(url, data={"sorts": sorts}, content_type="application/json")
+        response = self.client.post(url, data={"sorts": list(sorts)}, content_type="application/json")
         self.assertEqual(response.status_code, 200)
-        results = response.json()["results"]
+        return response.json()["results"]
+
+    def view_ids(self, inventory_type, sorts, **query):
+        results = self.results(inventory_type, sorts, **query)
         if query.get("ids_only"):
             return results
         key = "property_view_id" if inventory_type == "property" else "taxlot_view_id"
@@ -1277,6 +1282,23 @@ class IndicatorSortTests(AccessLevelBaseTestCase):
         self.assertEqual(self.view_ids("taxlot", ["-merged_indicator"]), [z, x, y])
         # Ignored, like an unknown column's
         self.assertEqual(self.view_ids("taxlot", ["-meters_exist_indicator"]), [x, y, z])
+
+    def test_records_have_the_names_of_their_groups_in_order(self):
+        another_group = FakeInventoryGroupFactory(organization=self.org).get_inventory_group(
+            inventory_type=VIEW_LIST_PROPERTY, name="Another group"
+        )
+        InventoryGroupMapping.objects.create(property=self.c.property, group=another_group)
+
+        for inventory_type, names in (
+            ("property", [[], [], ["Another group", "Properties"], [], []]),
+            ("taxlot", [[], ["Tax lots"], []]),
+        ):
+            with self.subTest(inventory_type=inventory_type), CaptureQueriesContext(connection) as queries:
+                results = self.results(inventory_type)
+                self.assertEqual([result["group_names"] for result in results], names)
+                self.assertEqual([result["groups_indicator"] for result in results], [bool(n) for n in names])
+                # For every record at once
+                self.assertEqual(sum(InventoryGroupMapping._meta.db_table in query["sql"] for query in queries), 1)
 
     def test_indicators_sort_with_columns_and_each_other(self):
         a, b, c, d, e = (view.id for view in (self.a, self.b, self.c, self.d, self.e))

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
@@ -7,7 +8,7 @@ import type { Observable } from 'rxjs'
 import { combineLatest, finalize, forkJoin, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, Organization, SharedField, UsedColumn, UserAuth } from '@seed/api'
 import { AnalysisService, ColumnService, OrganizationService, UserService } from '@seed/api'
-import { AlertComponent, PageComponent } from '@seed/components'
+import { AlertComponent, CardComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
@@ -25,7 +26,7 @@ type SharableField = {
   selector: 'seed-organizations-settings-sharing',
   templateUrl: './sharing.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, PageComponent, ReactiveFormsModule, RouterLink, SharedImports],
+  imports: [AlertComponent, CardComponent, FormsModule, MaterialImports, NgTemplateOutlet, PageComponent, ReactiveFormsModule, RouterLink, SharedImports],
 })
 export class SharingComponent implements OnDestroy, OnInit {
   private _analysisService = inject(AnalysisService)
@@ -38,6 +39,7 @@ export class SharingComponent implements OnDestroy, OnInit {
   // Every column defined for the org (Property + Tax Lot), used as the catalog for `addField()` —
   // see `availableFieldsToAdd`. Populated in `_setFields`.
   private _allColumns: SharableField[] = []
+  private _savedThreshold: number | null = null
 
   readonly baseUrl = window.location.origin
 
@@ -52,6 +54,8 @@ export class SharingComponent implements OnDestroy, OnInit {
   loadError = false
   saving = false
   saved = false
+  // The toggle's unsaved state: like the other settings pages, it takes effect when Save Changes is clicked
+  feedEnabled = false
   searchTableName = ''
   searchDisplayName = ''
   addFieldQuery = ''
@@ -105,6 +109,7 @@ export class SharingComponent implements OnDestroy, OnInit {
         this.organization = organization
         this.auth = auth
         if (orgChanged) {
+          this.feedEnabled = organization.public_feed_enabled
           this._loadSharingData(organization.id)
         }
       })
@@ -124,6 +129,14 @@ export class SharingComponent implements OnDestroy, OnInit {
   // the "Test" buttons open explicitly via `window.open` instead.
   openInNewTab(url: string): void {
     window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  // Turning the endpoints off hides the threshold, so an invalid one goes back to its saved value rather than block the save
+  setFeedEnabled(enabled: boolean): void {
+    this.feedEnabled = enabled
+    if (!enabled && this.thresholdForm.invalid) {
+      this.thresholdForm.reset({ query_threshold: this._savedThreshold })
+    }
   }
 
   onSelectAllChange(checked: boolean): void {
@@ -148,11 +161,6 @@ export class SharingComponent implements OnDestroy, OnInit {
     return ''
   }
 
-  toggleFeed(enabled: boolean): void {
-    this.organization.public_feed_enabled = enabled
-    this._organizationService.updateSettings(this.organization).subscribe()
-  }
-
   save(): void {
     if (this.thresholdForm.invalid || this.saving || !this.canManage) {
       return
@@ -160,6 +168,7 @@ export class SharingComponent implements OnDestroy, OnInit {
 
     this.saving = true
     this.saved = false
+    this.organization.public_feed_enabled = this.feedEnabled
     this.organization.query_threshold = this.thresholdForm.get('query_threshold').value
     this.organization.public_fields = this.fields.filter((field) => field.public_checked).map(({ id }) => ({ id }))
 
@@ -217,6 +226,7 @@ export class SharingComponent implements OnDestroy, OnInit {
     }).pipe(
       tap(({ usedColumns, propertyColumns, taxLotColumns, sharedFields, queryThreshold }) => {
         this._setFields(usedColumns, [...propertyColumns, ...taxLotColumns], sharedFields)
+        this._savedThreshold = queryThreshold
         this.thresholdForm.get('query_threshold').setValue(queryThreshold)
       }),
     )

@@ -5,6 +5,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { tap } from 'rxjs'
 import type { GroupSystem, InventoryGroup } from '@seed/api'
 import { GroupsService } from '@seed/api'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 
 export type CreateMeterDialogData = {
@@ -16,7 +17,7 @@ export type CreateMeterDialogData = {
   selector: 'seed-create-meter-dialog',
   templateUrl: './create-meter-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [AlertComponent, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class CreateMeterDialogComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<CreateMeterDialogComponent>)

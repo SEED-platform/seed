@@ -1,14 +1,10 @@
-<seed-page-table-container *transloco="let t" [flushTop]="true">
+<div class="mx-auto flex w-full max-w-(--breakpoint-xl) flex-col gap-6" *transloco="let t">
   <!-- Current -->
-  <div class="mb-4 ml-4 flex items-center text-lg font-medium">
-    <mat-icon svgIcon="fa-solid:layer-group"></mat-icon>
-    <span class="ml-4">{{ t('Current Criteria') }}</span>
-    @if (isLocked) {
-      <span class="ml-2 text-sm text-secondary">{{ t('(Locked — org has access levels and inventory data)') }}</span>
-    }
-  </div>
-
-  <div class="mb-10">
+  <seed-card
+    [title]="t('Current Criteria')"
+    [subtitle]="isLocked ? t('(Locked — org has access levels and inventory data)') : null"
+    titleIcon="fa-solid:layer-group"
+  >
     @if (rowDataCurrent.length) {
       <ag-grid-angular
         [columnDefs]="columnDefsCurrent"
@@ -19,65 +15,58 @@
         (gridReady)="onCurrentReady($event)"
       ></ag-grid-angular>
     }
-  </div>
 
-  <mat-divider></mat-divider>
+    <form class="mt-6 flex w-full flex-col first:mt-0 sm:w-1/2" [formGroup]="addForm" (ngSubmit)="addColumn()">
+      <div class="flex gap-4">
+        <mat-form-field class="w-full" hideRequiredMarker>
+          <mat-label>{{ t('Add Column') }}</mat-label>
+          <mat-select formControlName="columnToAdd">
+            @for (c of availableColumns; track c.id) {
+              <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <button class="my-auto flex" [disabled]="!addForm.get('columnToAdd').value" mat-stroked-button>{{ t('Add') }}</button>
+      </div>
+    </form>
+  </seed-card>
 
   <!-- Pending Changes -->
   @if (rowDataPending.length || pendingRemovals.length) {
-    <div class="mt-2 flex justify-between">
-      <div class="my-4 ml-4 flex items-center text-lg font-medium">
-        <mat-icon svgIcon="fa-solid:pen-to-square"></mat-icon>
-        <span class="ml-4">{{ t('Pending Changes') }}</span>
+    <seed-card [title]="t('Pending Changes')" titleIcon="fa-solid:pen-to-square">
+      <div seedCardActions>
+        <button (click)="save()" mat-flat-button color="primary">{{ t('Save Changes') }}</button>
       </div>
 
-      <button class="my-2" (click)="save()" mat-flat-button color="primary">{{ t('Save Changes') }}</button>
-    </div>
+      @if (rowDataPending.length) {
+        <div class="mb-4 text-sm font-medium text-secondary">{{ t('Adding') }}</div>
+        <div class="mb-4">
+          <ag-grid-angular
+            [columnDefs]="columnDefsPending"
+            [defaultColDef]="defaultColDef"
+            [rowData]="rowDataPending"
+            [style.height.px]="gridHeightPending"
+            [theme]="gridTheme$ | async"
+            (gridReady)="onPendingReady($event)"
+          ></ag-grid-angular>
+        </div>
+      }
 
-    @if (rowDataPending.length) {
-      <div class="mb-4 ml-4 text-sm font-medium text-secondary">{{ t('Adding') }}</div>
-      <div class="mb-4">
-        <ag-grid-angular
-          [columnDefs]="columnDefsPending"
-          [defaultColDef]="defaultColDef"
-          [rowData]="rowDataPending"
-          [style.height.px]="gridHeightPending"
-          [theme]="gridTheme$ | async"
-          (gridReady)="onPendingReady($event)"
-        ></ag-grid-angular>
-      </div>
-    }
-
-    @if (pendingRemovals.length) {
-      <div class="mb-4 ml-4 text-sm font-medium text-secondary">{{ t('Removing') }}</div>
-      <div class="mb-4">
-        @for (col of pendingRemovals; track col.id) {
-          <div class="ml-4 flex items-center gap-2 py-1">
-            <mat-icon class="scale-75 text-red-600 dark:text-red-400">remove_circle</mat-icon>
-            <span>{{ col.display_name }}</span>
-            <button [attr.aria-label]="t('Undo removal')" [matTooltip]="t('Undo removal')" (click)="undoRemoval(col)" mat-icon-button>
-              <mat-icon class="scale-75" aria-hidden="true">undo</mat-icon>
-            </button>
-          </div>
-        }
-      </div>
-    }
-
-    <mat-divider></mat-divider>
-  }
-
-  <form class="mt-4 flex w-1/2 flex-col" [formGroup]="addForm" (ngSubmit)="addColumn()">
-    <div class="flex gap-4">
-      <mat-form-field class="w-full" hideRequiredMarker>
-        <mat-label>{{ t('Add Column') }}</mat-label>
-        <mat-select formControlName="columnToAdd">
-          @for (c of availableColumns; track c.id) {
-            <mat-option [value]="c.id">{{ c.display_name }}</mat-option>
+      @if (pendingRemovals.length) {
+        <div class="mb-4 text-sm font-medium text-secondary">{{ t('Removing') }}</div>
+        <div>
+          @for (col of pendingRemovals; track col.id) {
+            <div class="flex items-center gap-2 py-1">
+              <mat-icon class="scale-75 text-red-600 dark:text-red-400">remove_circle</mat-icon>
+              <span>{{ col.display_name }}</span>
+              <button [attr.aria-label]="t('Undo removal')" [matTooltip]="t('Undo removal')" (click)="undoRemoval(col)" mat-icon-button>
+                <mat-icon class="scale-75" aria-hidden="true">undo</mat-icon>
+              </button>
+            </div>
           }
-        </mat-select>
-      </mat-form-field>
-
-      <button class="my-auto flex" [disabled]="!addForm.get('columnToAdd').value" mat-stroked-button>{{ t('Add') }}</button>
-    </div>
-  </form>
-</seed-page-table-container>
+        </div>
+      }
+    </seed-card>
+  }
+</div>

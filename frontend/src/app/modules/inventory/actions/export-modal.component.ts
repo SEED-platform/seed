@@ -1,8 +1,7 @@
 import type { OnDestroy } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
-import type { MatStepper } from '@angular/material/stepper'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, EMPTY, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { ProgressResponse } from '@seed/api'
@@ -20,7 +19,6 @@ import type { InventoryExportData, InventoryType } from '../inventory.types'
   imports: [FormsModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class ExportModalComponent implements OnDestroy {
-  @ViewChild('stepper') stepper!: MatStepper
   private _cacheService = inject(CacheService)
   private _dialogRef = inject(MatDialogRef<ExportModalComponent>)
   private _inventoryService = inject(InventoryService)
@@ -29,6 +27,7 @@ export class ExportModalComponent implements OnDestroy {
   private _uploaderService = inject(UploaderService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
+  exporting = false
   progressBarObj = this._uploaderService.defaultProgressBarObj
   filename: string
   exportData: InventoryExportData
@@ -85,7 +84,7 @@ export class ExportModalComponent implements OnDestroy {
   }
 
   initExport() {
-    this.stepper.next()
+    this.exporting = true
     this.formatFilename()
     this.formatExportData(this.filename)
   }

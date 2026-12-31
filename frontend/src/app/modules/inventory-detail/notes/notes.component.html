@@ -1,8 +1,8 @@
 <ng-container *transloco="let t">
   <seed-page
     [config]="{
-      title: displayName,
-      subTitle: viewDisplayField$ | async,
+      title: viewDisplayField$ | async,
+      subTitle: t(displayName),
       titleIcon: 'fa-solid:note-sticky',
       breadcrumbs: [{ label: type === 'taxlots' ? 'Tax Lots' : 'Properties', link: '/' + type }, 'Notes'],
       sideNavToggle: true,
@@ -10,10 +10,13 @@
       actionText: 'Create a Note',
       action: createNote,
     }"
+    fill
   >
-    <div class="h-full-page-tabs p-5" id="content">
+    <div class="flex min-h-0 flex-auto flex-col p-5">
       @if (rowData.length) {
+        <!-- As tall as its rows, but no taller than the page -->
         <ag-grid-angular
+          class="min-h-0"
           [rowData]="rowData"
           [columnDefs]="columnDefs"
           [theme]="gridTheme$ | async"

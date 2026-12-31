@@ -5,8 +5,8 @@
     titleIcon="fa-solid:file-export"
   ></seed-modal-header>
 
-  <mat-horizontal-stepper class="no-header" #stepper [linear]="true">
-    <mat-step editable="false">
+  <mat-dialog-content>
+    @if (!inProgress) {
       <div class="flex flex-col gap-3">
         <div>
           <strong>{{
@@ -22,23 +22,23 @@
         <div class="text-sm text-secondary">
           {{ t('Properties with existing Audit Template Building IDs will be skipped.') }}
           {{ t('Other fields can be updated on') }}
-          <a class="text-primary underline" href="https://buildingenergyscore.energy.gov/rp/buildings" target="_blank">Audit Template</a>
+          <a class="text-primary underline dark:text-primary-400" href="https://buildingenergyscore.energy.gov/rp/buildings" target="_blank"
+            >Audit Template</a
+          >
           {{ t('after export.') }}
         </div>
       </div>
-    </mat-step>
-
-    <mat-step>
+    } @else {
       <seed-progress-bar
         [total]="progressBarObj.total"
         [progress]="progressBarObj.progress"
         [title]="t('Exporting to Audit Template')"
       ></seed-progress-bar>
-    </mat-step>
-  </mat-horizontal-stepper>
+    }
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
-    <button (click)="onSubmit()" mat-flat-button color="primary">{{ t('Export') }}</button>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="inProgress" (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Export') }}</button>
+  </mat-dialog-actions>
 </ng-container>

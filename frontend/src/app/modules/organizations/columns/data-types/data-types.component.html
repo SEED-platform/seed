@@ -2,7 +2,7 @@
   <div class="my-4 text-lg" *transloco="let t">{{ t('No extra data columns have been created yet.') }}</div>
 }
 <div *transloco="let t" [hidden]="isLoading">
-  <seed-page-table-container [flushTop]="true">
+  <seed-page-table-container>
     <mat-form-field class="w-full">
       <mat-label>{{ t('Filter') }}</mat-label>
       <input #input [placeholder]="t('Ex. ium')" (keyup)="applyFilter($event)" matInput />

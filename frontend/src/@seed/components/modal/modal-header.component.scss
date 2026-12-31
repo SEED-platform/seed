@@ -1,0 +1,12 @@
+seed-modal-header {
+  display: block;
+}
+
+/*
+ * Full-width divider under the dialog header, drawn edge to edge because the header spans the dialog surface. SEED
+ * keeps it, unlike Fuse, to set the header apart from the content.
+ */
+.seed-modal-header-divider {
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--seed-divider);
+}

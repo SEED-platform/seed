@@ -85,17 +85,17 @@ describe('HeaderComponent', () => {
   })
 
   describe('Actions menu sections', () => {
-    it('groups property actions like the inventory list: Labels first, then the actions without a group, then groups alphabetically', async () => {
+    it('groups property actions like the inventory list: General first, then the other groups alphabetically', async () => {
       await setup()
 
       expect(component.actionSections.map(({ id, heading }) => [id, heading])).toEqual([
-        ['labels', 'Labels'],
-        ['general', undefined],
+        ['general', 'General'],
         ['analyses', 'Analyses'],
         ['audit-template', 'Audit Template'],
         ['building-sync', 'BuildingSync'],
         ['espm', 'ESPM'],
         ['groups', 'Groups'],
+        ['labels', 'Labels'],
         ['merge', 'Merge'],
         ['ubid', 'UBID'],
       ])
@@ -109,7 +109,7 @@ describe('HeaderComponent', () => {
     it('leaves out the groups that only apply to properties for tax lots, as the inventory list does', async () => {
       await setup({ type: 'taxlots' })
 
-      expect(sectionIds()).toEqual(['labels', 'general', 'groups', 'merge', 'ubid'])
+      expect(sectionIds()).toEqual(['general', 'groups', 'labels', 'merge', 'ubid'])
     })
 
     it('offers to unmerge only a record that has been merged', async () => {
@@ -187,17 +187,17 @@ describe('HeaderComponent', () => {
         return [heading.textContent.trim(), Array.from(group.querySelectorAll('button')).map((button) => button.textContent.trim())]
       })
       expect(groups).toEqual([
-        ['Labels', ['Add / Remove']],
+        ['General', ['Only Show Populated Columns']],
         ['Analyses', ['Run']],
         ['Audit Template', ['Export', 'Export File (XML)', 'Update']],
         ['BuildingSync', ['Export', 'Export (Excel)', 'Update']],
         ['ESPM', ['Update']],
         ['Groups', ['Add / Remove']],
+        ['Labels', ['Add / Remove']],
         ['Merge', ['Merge and Link Matches']],
         ['UBID', ['Add / Update']],
       ])
       expect(panel.querySelectorAll('mat-divider').length).toBe(component.actionSections.length - 1)
-      expect(panel.textContent).toContain('Only Show Populated Columns')
     })
 
     it('runs the action of the item that is clicked', async () => {
@@ -207,7 +207,7 @@ describe('HeaderComponent', () => {
       const openUbidModal = vi.spyOn(component, 'openUbidModal').mockReturnValue(undefined)
       const panel = await openMenu()
 
-      const labelsGroup = panel.querySelector('[role="group"]')
+      const labelsGroup = panel.querySelector('[role="group"][aria-labelledby="detail-actions-labels"]')
       labelsGroup.querySelector('button').click()
 
       expect(openLabelsModal).toHaveBeenCalledTimes(1)
