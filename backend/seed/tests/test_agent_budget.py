@@ -21,8 +21,10 @@ from django.utils import timezone
 from seed.agent.llm import AgentBudgetExceededError, AgentLLM, LLMConfig
 from seed.agent.metering import UsageMeter, budget_status, month_start, server_budget_status, spent_this_month
 from seed.models import AgentUsage, OrganizationAgent
+from seed.test_helpers.fake import FakeCycleFactory, FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
 from seed.tests.test_agent import read_events
 from seed.tests.test_agent_admin import AgentAdminTestCase
+from seed.tests.test_agent_metering import ScriptedModelServer
 from seed.utils.organizations import create_organization
 
 
@@ -184,6 +186,41 @@ class ServerBudgetTests(AgentAdminTestCase):
 
         self.assertEqual(events[-1]["type"], "error")
         self.assertIn("server's spending limit for this month", events[-1]["message"])
+
+    def test_the_tokens_a_model_server_reports_add_up_to_the_limit_for_every_organization(self):
+        """From the server's reply to the refusal, with nothing written to AgentUsage by the test"""
+        # $0.10 in and $1.90 out: $2 a call, so the limit is five calls
+        server = ScriptedModelServer(self, usage={"prompt_tokens": 100_000, "completion_tokens": 380_000})
+        cycle = FakeCycleFactory(organization=self.other_org, user=self.root_owner_user).get_cycle()
+        other_view = FakePropertyViewFactory(organization=self.other_org).get_property_view(
+            prprty=FakePropertyFactory(organization=self.other_org).get_property(),
+            cycle=cycle,
+            state=FakePropertyStateFactory(organization=self.other_org).get_property_state(),
+        )
+        self.login_as_root_owner()
+
+        def ask(organization, view):
+            url = reverse("api:v4:agent-ask-property", kwargs={"property_view_id": view.id}) + f"?organization_id={organization.id}"
+            return read_events(self.client.post(url, data=json.dumps({"question": "boiler?"}), content_type="application/json"))[-1]
+
+        with override_settings(
+            SEED_AGENT_LLM_URL=f"http://127.0.0.1:{server.server.server_address[1]}/v1",
+            SEED_AGENT_CHAT_MODEL="chat-model",
+            SEED_AGENT_EMBED_MODEL="",
+        ):
+            self.assertEqual(ask(self.org, self.root_view)["type"], "done")
+            # A question makes one call or more, so the limit is reached within five
+            last = next((event for event in (ask(self.org, self.root_view) for _ in range(5)) if event["type"] == "error"), None)
+            assert last is not None, "the agent never refused"
+            self.assertIn("server's spending limit", last["message"])
+            self.assertEqual(len(server.requests), 5)
+
+            self.assertIn("server's spending limit", ask(self.other_org, other_view)["message"])
+            self.assertEqual(len(server.requests), 5)  # refused before a call
+            self.assertEqual(sum(AgentUsage.objects.values_list("chat_calls", flat=True)), 5)
+
+            with override_settings(SEED_AGENT_MONTHLY_BUDGET_USD=100.0):
+                self.assertEqual(ask(self.other_org, other_view)["type"], "done")
 
     def test_only_superusers_see_the_spending(self):
         self.spend(self.other_org, completion=2_000_000)
