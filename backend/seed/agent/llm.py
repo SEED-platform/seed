@@ -3,7 +3,8 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 Client for an OpenAI-compatible model server, and the one place that decides where SEED text may go (`host_policy`): this
-computer, a listed private http host, or a listed https host. Proxy settings are ignored.
+computer, a listed private http host, or a listed https host. Proxy settings are ignored. A bedrock:// URL sends it to Amazon
+Bedrock instead (see seed.agent.bedrock).
 """
 
 import hashlib
@@ -151,11 +152,20 @@ class AgentLLM:
         self.config = config or LLMConfig.from_settings()
         self.meter = meter  # when given, the tokens of every call are added to it
         self.base_url = self.config.base_url.rstrip("/")
-        self.is_local = host_policy(self.base_url, self.config.allowed_hosts, self.config.http_hosts)
+        self._bedrock = None
+        if self.config.base_url.startswith("bedrock://"):  # the administrator's choice to send SEED data to Amazon Bedrock
+            from seed.agent.bedrock import BedrockServer
+
+            self.is_local = False
+            self._bedrock = BedrockServer(self.config)
+        else:
+            self.is_local = host_policy(self.base_url, self.config.allowed_hosts, self.config.http_hosts)
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirects)
         self._chat_model = self.config.chat_model
 
     def _open(self, path: str, payload: dict | None = None, *, timeout: float | None = None):
+        if self._bedrock is not None:
+            return self._bedrock.open(path, payload)
         data = json.dumps(payload).encode() if payload is not None else None
         headers = {"Content-Type": "application/json"}
         if self.config.api_key:

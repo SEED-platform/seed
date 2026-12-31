@@ -469,6 +469,7 @@ SEED_BETTER_ENABLED = yn(os.environ.get("SEED_BETTER_ENABLED", "true"))
 # personal data in documents included, goes only to a server on this computer, a private host in SEED_AGENT_ALLOW_HTTP_HOSTS,
 # or an https host in SEED_AGENT_ALLOWED_HOSTS (both comma separated). These are set by the administrator only.
 SEED_AGENT_ENABLED = yn(os.environ.get("SEED_AGENT_ENABLED", "false"))
+# "bedrock://<AWS region>" uses Amazon Bedrock instead, with the server's AWS credentials
 SEED_AGENT_LLM_URL = os.environ.get("SEED_AGENT_LLM_URL", "http://127.0.0.1:1234/v1")
 SEED_AGENT_CHAT_MODEL = os.environ.get("SEED_AGENT_CHAT_MODEL", "")  # empty: the first non-embedding model the server lists
 SEED_AGENT_EMBED_MODEL = os.environ.get("SEED_AGENT_EMBED_MODEL", "text-embedding-nomic-embed-text-v1.5")  # empty: keyword search only
