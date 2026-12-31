@@ -7,9 +7,9 @@ import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridOptions, GridReadyEvent, RowNode, Theme } from 'ag-grid-community'
 import { filter, type Observable, switchMap } from 'rxjs'
 import { type Sensor, SensorService } from '@seed/api'
-import { CardComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, CardComponent, clickedAction, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
-import { escapeHtml } from '@seed/utils'
 import { FormModalComponent } from './modal/form-modal.component'
 
 @Component({
@@ -51,7 +51,7 @@ export class SensorsGridComponent implements OnChanges {
     { field: 'units', headerName: this._transloco.translate('Units') },
     { field: 'column_name', headerName: this._transloco.translate('Column Name') },
     { field: 'description', headerName: this._transloco.translate('Description') },
-    { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: () => this.actionRenderer(), width: 300 },
+    { field: 'actions', headerName: this._transloco.translate('Actions'), width: 300, ...actionButtons(() => this.getActions()) },
   ]
 
   ngOnChanges(changes: SimpleChanges) {
@@ -78,19 +78,11 @@ export class SensorsGridComponent implements OnChanges {
     }
   }
 
-  actionRenderer() {
-    const editTitle = escapeHtml(this._transloco.translate('Edit'))
-    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
-    return `
-      <div class="mt-2 flex gap-2 align-center">
-        <button type="button" class="flex" title="${editTitle}" aria-label="${editTitle}" data-action="edit">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">edit</span>
-        </button>
-        <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
-        </button>
-      </div>
-    `
+  getActions(): GridAction[] {
+    return [
+      { action: 'edit', label: this._transloco.translate('Edit') },
+      { action: 'delete', label: this._transloco.translate('Delete') },
+    ]
   }
 
   onGridReady(agGrid: GridReadyEvent) {
@@ -101,8 +93,7 @@ export class SensorsGridComponent implements OnChanges {
   onCellClicked(event: CellClickedEvent) {
     if (event.colDef.field !== 'actions') return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id } = event.data as { id: number }
     const sensor = this.sensors.find((s) => s.id === id)
 

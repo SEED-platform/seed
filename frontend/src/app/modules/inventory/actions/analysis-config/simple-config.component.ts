@@ -46,8 +46,8 @@ export class SimpleConfigComponent implements OnChanges, OnDestroy, OnInit {
     cycle_id: new FormControl<number>(null),
     select_meters: new FormControl<SelectMetersType>('all'),
     meter: new FormGroup({
-      start_date: new FormControl<string>(null),
-      end_date: new FormControl<string>(null, SEEDValidators.afterDate('start_date')),
+      start_date: new FormControl<Date | null>(null),
+      end_date: new FormControl<Date | null>(null, SEEDValidators.afterDate('start_date')),
     }),
   })
   formCO2 = new FormGroup({

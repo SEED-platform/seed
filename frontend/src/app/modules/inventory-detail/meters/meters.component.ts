@@ -10,10 +10,10 @@ import { Chart } from 'chart.js/auto'
 import { catchError, EMPTY, filter, type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset, GroupService, Meter, MeterUsage } from '@seed/api'
 import { CycleService, DatasetService, GroupsService, InventoryService, MeterService, OrganizationService, UserService } from '@seed/api'
-import { CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, CardComponent, clickedAction, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
 import type { ViewResponse } from 'app/modules/inventory/inventory.types'
 import { FormModalComponent } from './modal/form-modal.component'
 import { GreenButtonUploadModalComponent } from './modal/green-button-upload-modal.component'
@@ -195,7 +195,7 @@ export class MetersComponent implements OnDestroy, OnInit {
       { field: 'is_virtual', headerName: this._transloco.translate('Is Virtual') },
       { field: 'scenario_id', headerName: this._transloco.translate('Scenario ID') }, // needed?
       { field: 'scenario_name', headerName: this._transloco.translate('Scenario Name') },
-      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), minWidth: 110, ...actionButtons(this.getActions) },
     ]
 
     // hide column if all values are falsy
@@ -203,19 +203,10 @@ export class MetersComponent implements OnDestroy, OnInit {
     this.meterDefs = this.meterDefs.filter((colDef) => colDef.field === 'actions' || showColumn(colDef.field, this.meterData))
   }
 
-  actionRenderer = () => {
-    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
-    const editTitle = escapeHtml(this._transloco.translate('Edit'))
-
-    return `
-      <div class="flex gap-2 mt-2 align-center">
-      <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
-        <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
-      </button>
-      ${this.groupIds.length ? `<button type="button" class="flex" title="${editTitle}" aria-label="${editTitle}" data-action="edit"><span class="material-icons cursor-pointer text-secondary" aria-hidden="true">edit</span></button>` : ''}
-      </div>
-    `
-  }
+  getActions = (): GridAction[] => [
+    ...(this.groupIds?.length ? [{ action: 'edit', label: this._transloco.translate('Edit Meter') } as const] : []),
+    { action: 'delete', label: this._transloco.translate('Delete Meter') },
+  ]
 
   setMeterData() {
     this.meterData = this.meters.map((m: Meter) => {
@@ -334,8 +325,7 @@ export class MetersComponent implements OnDestroy, OnInit {
   onMeterCellClicked(event: CellClickedEvent) {
     if (event.colDef.field !== 'actions') return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id } = event.data as { id: number }
 
     const meter = this.meters.find((m) => m.id === id)

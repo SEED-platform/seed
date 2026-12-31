@@ -40,7 +40,7 @@
 
             @if (auth.requires_member) {
               <button [disabled]="editing" (click)="clickNewReport()" mat-flat-button color="primary">
-                <mat-icon fontIcon="add_circle_outline" />
+                <mat-icon svgIcon="fa-solid:plus" />
                 {{ t('New Custom Report') }}
               </button>
             }
@@ -265,18 +265,13 @@
                 <div class="font-semibold text-secondary">{{ t('Actions') }}</div>
 
                 @if (!editing && selectedReport) {
-                  <div class="flex gap-1">
-                    <button [attr.aria-label]="t('Edit report')" [matTooltip]="t('Edit')" (click)="clickEdit()" mat-icon-button>
-                      <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil" />
-                    </button>
-                    <button
-                      [attr.aria-label]="t('Delete report')"
-                      [matTooltip]="t('Delete')"
-                      (click)="clickDelete(selectedReport)"
-                      mat-icon-button
-                    >
-                      <mat-icon class="scale-75 text-red-500" svgIcon="fa-solid:trash" />
-                    </button>
+                  <div class="flex items-center gap-1">
+                    <seed-action-button [label]="t('Edit report')" (pressed)="clickEdit()" action="edit"></seed-action-button>
+                    <seed-action-button
+                      [label]="t('Delete report')"
+                      (pressed)="clickDelete(selectedReport)"
+                      action="delete"
+                    ></seed-action-button>
                   </div>
                 }
 
@@ -296,7 +291,7 @@
 
                 @if (selectedReport && selectedReport.id) {
                   <button class="mt-2" (click)="downloadChart()" mat-stroked-button>
-                    <mat-icon fontIcon="download" />
+                    <mat-icon svgIcon="fa-solid:cloud-arrow-down" />
                     {{ t('Download Chart') }}
                   </button>
                 }

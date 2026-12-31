@@ -39,9 +39,20 @@ html.dark-mode {
     }
   }
 
+  // The page's own margins replace Swagger UI's
+  .wrapper {
+    @apply max-w-none p-0;
+  }
+
+  .filter-container,
   .information-container,
   .scheme-container,
   .authorization__btn {
+    @apply hidden;
+  }
+
+  // The filter is for endpoints, so leave out the schemas under them
+  &.filtered .models {
     @apply hidden;
   }
 }

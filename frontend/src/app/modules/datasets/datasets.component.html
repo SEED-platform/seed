@@ -21,16 +21,14 @@
         <mat-progress-spinner [diameter]="32" [attr.aria-label]="t('Loading datasets')" mode="indeterminate"></mat-progress-spinner>
       </div>
     } @else if (!datasets.length) {
-      <seed-card role="status">
-        <div class="flex flex-col items-center gap-4 text-center">
-          <div class="text-lg font-medium">{{ t('No datasets yet') }}</div>
-          <p class="text-secondary">{{ t('Create a dataset, then add data files to it to import property and tax lot data.') }}</p>
-          <button (click)="createDataset()" mat-flat-button color="primary" type="button">{{ t('Create Dataset') }}</button>
-        </div>
-      </seed-card>
+      <seed-not-found [message]="t('No datasets yet')">
+        <p class="text-secondary">{{ t('Create a dataset, then add data files to it to import property and tax lot data.') }}</p>
+        <button (click)="createDataset()" mat-flat-button color="primary" type="button">{{ t('Create Dataset') }}</button>
+      </seed-not-found>
     } @else {
       <ag-grid-angular
         [columnDefs]="columnDefs"
+        [autoSizeStrategy]="autoSizeStrategy"
         [rowData]="datasets"
         [theme]="gridTheme$ | async"
         [domLayout]="'autoHeight'"

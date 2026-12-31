@@ -67,14 +67,11 @@
         @for (colId of selectedColumnIds; track colId) {
           <div class="flex items-center justify-between border-b py-1">
             <span class="text-sm">{{ getColumnName(colId) }}</span>
-            <button
-              [attr.aria-label]="t('Remove {{name}}', { name: getColumnName(colId) })"
-              (click)="removeColumn(colId)"
-              mat-icon-button
-              type="button"
-            >
-              <mat-icon aria-hidden="true">close</mat-icon>
-            </button>
+            <seed-action-button
+              [label]="t('Remove {{name}}', { name: getColumnName(colId) })"
+              (pressed)="removeColumn(colId)"
+              action="remove"
+            ></seed-action-button>
           </div>
         }
 

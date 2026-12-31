@@ -3,7 +3,7 @@ import { type AfterViewInit, ChangeDetectionStrategy, Component, type OnInit, Vi
 import { ReactiveFormsModule } from '@angular/forms'
 import { MatPaginator } from '@angular/material/paginator'
 import { map, takeUntil } from 'rxjs'
-import { TableContainerComponent } from '@seed/components'
+import { NotFoundComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
@@ -14,7 +14,7 @@ import { DataTypesComponent } from './data-types.component'
   templateUrl: './data-types.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, SharedImports, TableContainerComponent, MaterialImports, MatPaginator, ReactiveFormsModule],
+  imports: [CommonModule, SharedImports, TableContainerComponent, MaterialImports, MatPaginator, NotFoundComponent, ReactiveFormsModule],
 })
 export class DataTypesTaxLotsComponent extends DataTypesComponent implements AfterViewInit, OnInit {
   type = 'TaxLotState'

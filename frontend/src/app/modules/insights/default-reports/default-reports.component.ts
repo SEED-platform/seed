@@ -27,7 +27,7 @@ import {
   ReportConfigurationService,
   UserService,
 } from '@seed/api'
-import { CardComponent, MODAL_WIDTH, PageComponent, ProgressBarComponent } from '@seed/components'
+import { ActionButtonComponent, CardComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ExportReportModalComponent, ReportConfigModalComponent } from './modal'
 
@@ -47,7 +47,7 @@ const UNIT_MAPPINGS: Record<string, string> = {
   selector: 'seed-default-reports',
   templateUrl: './default-reports.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CardComponent, MaterialImports, PageComponent, ProgressBarComponent, ReactiveFormsModule, RouterLink, TranslocoDirective],
+  imports: [ActionButtonComponent, CardComponent, MaterialImports, PageComponent, ReactiveFormsModule, RouterLink, TranslocoDirective],
 })
 export class DefaultReportsComponent implements OnInit, OnDestroy {
   @ViewChild('scatterCanvas', { static: true }) scatterCanvasRef!: ElementRef<HTMLCanvasElement>

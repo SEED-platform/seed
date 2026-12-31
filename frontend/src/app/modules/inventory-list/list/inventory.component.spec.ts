@@ -13,7 +13,14 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { Profile } from 'app/modules/inventory'
 import { FilterGroupSelectorComponent, FilterSortChipsComponent, InventoryGridControlsComponent } from './grid'
-import { applyColumnProfile, InventoryComponent, savedFilterModel, updatePageSelection, withLoadingOverlay } from './inventory.component'
+import {
+  applyColumnProfile,
+  InventoryComponent,
+  reorderProfile,
+  savedFilterModel,
+  updatePageSelection,
+  withLoadingOverlay,
+} from './inventory.component'
 
 describe('InventoryComponent profile columns', () => {
   it('applies saved order and pins using unique API field IDs', () => {
@@ -58,6 +65,27 @@ describe('InventoryComponent profile columns', () => {
   it('keeps the API definitions unchanged when no profile is selected', () => {
     const columnDefs: ColDef[] = [{ field: 'address_line_1' }]
     expect(applyColumnProfile(null, columnDefs)).toBe(columnDefs)
+  })
+
+  it("reorders the list's columns around those it doesn't have, numbering the ones without an order", () => {
+    const columnsOf = (orders: [string, number | null][]) => orders.map(([column_name, order], i) => ({ id: i + 1, column_name, order }))
+    const columns = columnsOf([
+      ['city', 3],
+      ['state', 1],
+      ['added', 2],
+      ['populated', null],
+    ])
+    const profile = { id: 1, name: 'Test profile', columns, derived_columns: [{ id: 7 }] } as unknown as Profile
+
+    const result = reorderProfile(profile, ['populated_4', 'city_1', 'removed_9', 'state_2'])
+
+    expect(result.columns.map(({ column_name, order }) => [column_name, order])).toEqual([
+      ['populated', 1],
+      ['added', 2],
+      ['city', 3],
+      ['state', 4],
+    ])
+    expect(result).toMatchObject({ id: 1, name: 'Test profile', derived_columns: [{ id: 7 }] })
   })
 })
 
@@ -278,12 +306,18 @@ describe('InventoryComponent saved settings', () => {
   let loads: { params: URLSearchParams; data: Record<string, unknown>; load: () => void }[]
   let loadedFilters: unknown
   let applyColumnState: Mock
+  // The profiles' columns on the server, by the ID of the profile, and the saves of their order
+  let profileColumns: Record<number, string[]>
+  let orderSaves: { id: number; columns: string[]; respond: () => void; fail: () => void }[]
   // The saves' bodies, and responses as the server sends them once told to
   let saves: { url: string; settings: OrganizationUserSettings; respond: () => void; fail: () => void }[]
 
   const cyclesOf = (orgId: number) => [orgId * 10, orgId * 10 + 1].map((id) => ({ id, organization: orgId }) as Cycle)
+  // Column ids are the organization's
+  const profileColumnsOf = (id: number) =>
+    (profileColumns[id] ?? []).map((column_name, i) => ({ id: Math.floor(id / 1000), column_name, order: i + 1 }))
   const profilesOf = (orgId: number) =>
-    ['Alpha', 'Zeta'].map((name, i) => ({ id: orgId * 1000 + i, name, inventory_type: 0, columns: [] }) as unknown as Profile)
+    ['Alpha', 'Zeta'].map((name, i) => ({ id: orgId * 1000 + i, name, inventory_type: 0, columns: profileColumnsOf(orgId * 1000 + i) }) as unknown as Profile)
   const userOf = (orgId: number, settings: OrganizationUserSettings) =>
     ({
       id: 1,
@@ -311,6 +345,8 @@ describe('InventoryComponent saved settings', () => {
   beforeEach(() => {
     saves = []
     loads = []
+    profileColumns = {}
+    orderSaves = []
     loadedFilters = undefined
     applyColumnState = vi.fn().mockName('GridApi.applyColumnState')
     currentUser$ = new BehaviorSubject(userOf(1, {}))
@@ -361,6 +397,20 @@ describe('InventoryComponent saved settings', () => {
             // The previous organization's, until the service has the new organization
             getColumnListProfile: (id: number) => of(profilesOf(Math.floor(id / 1000)).find((profile) => profile.id === id)),
             getColumnListProfiles: () => of(profilesOf(currentOrganizationId$.value)),
+            updateColumnListProfile: (_orgId: number, id: number, { columns }: Profile) => {
+              const response$ = new Subject<void>()
+              const names = columns.map(({ column_name }) => column_name)
+              const respond = () => {
+                profileColumns[id] = names
+                response$.next()
+                response$.complete()
+              }
+              const fail = () => {
+                response$.error(new Error('Bad Gateway'))
+              }
+              orderSaves.push({ id, columns: names, respond, fail })
+              return response$
+            },
           },
         },
         { provide: LabelService, useValue: { labels$: of([]), getInventoryLabels: () => of([]) } },
@@ -531,6 +581,78 @@ describe('InventoryComponent saved settings', () => {
     TestBed.tick()
     expect(applyColumnState).toHaveBeenCalledTimes(2)
     expect(applyColumnState).toHaveBeenLastCalledWith({ state: [{ colId: 'city_1', pinned: 'left' }] })
+  })
+
+  describe("with a new order of the list's columns", () => {
+    const names = () => component.profile.columns.map(({ column_name }) => column_name)
+
+    beforeEach(() => {
+      profileColumns = { 1000: ['zip', 'city'], 1001: ['city', 'state', 'zip'] }
+      currentUser$.next(userOf(1, {}))
+      loads.at(-1).load()
+    })
+
+    it('saves it in the profile as it is now, e.g., with a column someone else just added', () => {
+      profileColumns[1001] = ['city', 'added', 'state', 'zip']
+      component.onColumnOrderChange(['zip_1', 'city_1', 'state_1'])
+
+      expect(orderSaves.map(({ id, columns }) => [id, columns])).toEqual([[1001, ['zip', 'added', 'city', 'state']]])
+      // Loads show it before it's saved
+      expect(names()).toEqual(['zip', 'city', 'state'])
+    })
+
+    it('saves one at a time, and only the latest of those that wait', () => {
+      component.onColumnOrderChange(['state_1', 'city_1', 'zip_1'])
+      component.onColumnOrderChange(['state_1', 'zip_1', 'city_1'])
+      component.onColumnOrderChange(['zip_1', 'state_1', 'city_1'])
+      expect(orderSaves).toHaveLength(1)
+
+      orderSaves[0].respond()
+      expect(orderSaves.map(({ columns }) => columns)).toEqual([
+        ['state', 'city', 'zip'],
+        ['zip', 'state', 'city'],
+      ])
+    })
+
+    it('waits for the save before loading the profile again, e.g., for the next page', () => {
+      const loaded = loads.length
+      component.onColumnOrderChange(['zip_1', 'state_1', 'city_1'])
+      component.onPageChange(2)
+      expect([names(), loads.length]).toEqual([['zip', 'state', 'city'], loaded])
+
+      orderSaves[0].respond()
+      saves.at(-1).respond()
+      expect([names(), loads.length]).toEqual([['zip', 'state', 'city'], loaded + 1])
+    })
+
+    it('shows the saved order again when the save fails, and still saves the next one', () => {
+      component.onColumnOrderChange(['zip_1', 'state_1', 'city_1'])
+      orderSaves[0].fail()
+      expect(names()).toEqual(['city', 'state', 'zip'])
+
+      component.onColumnOrderChange(['state_1', 'city_1', 'zip_1'])
+      expect(orderSaves[1].columns).toEqual(['state', 'city', 'zip'])
+    })
+
+    it("saves it in the profile whose columns are shown, while another profile's load", () => {
+      component.onProfileChange(1000)
+      component.onColumnOrderChange(['zip_1', 'state_1', 'city_1'])
+
+      expect(orderSaves.map(({ id, columns }) => [id, columns])).toEqual([[1001, ['zip', 'state', 'city']]])
+    })
+
+    it('can only be changed by users who can save it, in a profile', () => {
+      const movableFor = (user: Partial<CurrentUser>) => {
+        component.currentUser = { ...component.currentUser, ...user }
+        return component.columnsMovable
+      }
+      expect(movableFor({ is_ali_root: true, org_role: 'member' })).toBe(true)
+      expect(movableFor({ is_ali_root: false, org_role: 'owner' })).toBe(false)
+      expect(movableFor({ is_ali_root: true, org_role: 'viewer' })).toBe(false)
+
+      component.shownProfileId = null
+      expect(movableFor({ is_ali_root: true, org_role: 'owner' })).toBe(false)
+    })
   })
 
   it("doesn't load a cycle or profile chosen before switching organizations during the first load", () => {

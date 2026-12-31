@@ -1,14 +1,16 @@
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
+import { DateAdapter } from '@angular/material/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
-import { combineLatest, distinctUntilChanged, type Observable, Subject, takeUntil } from 'rxjs'
+import { combineLatest, distinctUntilChanged, map, type Observable, skip, startWith, Subject, takeUntil } from 'rxjs'
 import type { Column, DataQualityFormGroup, Label, Rule } from '@seed/api'
 import { DataQualityService, LabelService } from '@seed/api'
 import { AlertComponent, LabelComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { CONDITIONS, DATATYPES_BY_CONDITION, SEVERITIES, UNITS } from '../../constants'
+import { DataQualityUtils } from '../../data-quality.utils'
 import { DataQualityValidator } from '../../data-quality.validator'
 
 @Component({
@@ -18,6 +20,8 @@ import { DataQualityValidator } from '../../data-quality.validator'
   imports: [AlertComponent, FormsModule, LabelComponent, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
+  // The date pickers' own type of dates
+  private _dateAdapter = inject<DateAdapter<Date>>(DateAdapter)
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)
   private _dataQualityService = inject(DataQualityService)
   private _labelsService = inject(LabelService)
@@ -52,8 +56,8 @@ export class FormModalComponent implements OnDestroy, OnInit {
       field: new FormControl<string | null>(null, Validators.required),
       for_derived_column: new FormControl(false), // hidden, set from the selected column on submit
       id: new FormControl<number | null>(null), // hidden
-      max: new FormControl<number | null>(null),
-      min: new FormControl<number | null>(null),
+      max: new FormControl<Date | number | null>(null),
+      min: new FormControl<Date | number | null>(null),
       not_null: new FormControl(false),
       required: new FormControl(false),
       rule_type: new FormControl<number | null>(null),
@@ -87,9 +91,15 @@ export class FormModalComponent implements OnDestroy, OnInit {
 
     if (this.data.rule) {
       this.create = false
-      this.form.patchValue(this.data.rule)
+      const { rule } = this.data
+      const toDate = (value: number | null) => DataQualityUtils.toDate(value, this._dateAdapter)
+      this.form.patchValue(
+        rule.data_type === 2 ? { ...rule, min: toDate(rule.min), max: toDate(rule.max) } : rule,
+      )
     }
+    this.watchDataType()
   }
+
   ngOnDestroy(): void {
     this._unsubscribeAll$.next()
     this._unsubscribeAll$.complete()
@@ -101,6 +111,23 @@ export class FormModalComponent implements OnDestroy, OnInit {
       ?.valueChanges.pipe(takeUntil(this._unsubscribeAll$), distinctUntilChanged())
       .subscribe((condition) => {
         this.handleConditionChange(condition)
+      })
+  }
+
+  // Dates and numbers can't be converted to each other
+  watchDataType() {
+    const { data_type, max, min } = this.form.controls
+    data_type.valueChanges
+      .pipe(
+        takeUntil(this._unsubscribeAll$),
+        startWith(data_type.value),
+        map((type) => type === 2),
+        distinctUntilChanged(),
+        skip(1),
+      )
+      .subscribe(() => {
+        min.setValue(null)
+        max.setValue(null)
       })
   }
 
@@ -144,7 +171,13 @@ export class FormModalComponent implements OnDestroy, OnInit {
   }
 
   onSubmit() {
-    const rule = { ...this.form.value, for_derived_column: this.isDerivedField(this.form.value.field) } as Rule
+    const { data_type, field, max, min } = this.form.value
+    const fromDate = (value: unknown) => DataQualityUtils.fromDate(value as Date | null, this._dateAdapter)
+    const rule = {
+      ...this.form.value,
+      for_derived_column: this.isDerivedField(field),
+      ...(data_type === 2 && { max: fromDate(max), min: fromDate(min) }),
+    } as Rule
     const fn = this.create
       ? this._dataQualityService.postRule({ rule, orgId: this.data.orgId })
       : this._dataQualityService.putRule({ rule, id: this.data.rule.id, orgId: this.data.orgId })

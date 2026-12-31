@@ -41,11 +41,11 @@ import {
   SalesforcePortfolioService,
   UserService,
 } from '@seed/api'
-import { AlertComponent, labelColor, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
+import { ActionButtonComponent, AlertComponent, clickedAction, labelColor, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { csvDownload, escapeHtml, openSelectOnEdit } from '@seed/utils'
+import { csvDownload, escapeHtml, formatDateTime, openSelectOnEdit } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { DQCStartModalComponent } from 'app/modules/data-quality/start-modal.component'
 import { LabelsModalComponent } from 'app/modules/inventory/actions'
@@ -87,6 +87,7 @@ const FIGURE_SETTINGS = [
   templateUrl: './portfolio-summary.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    ActionButtonComponent,
     AlertComponent,
     TranslocoPipe,
     AgGridAngular,
@@ -123,7 +124,6 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
 
   readonly gridTheme$ = inject(ConfigService).gridTheme$
   readonly defaultColDef: ColDef = {
-    suppressMovable: true,
     floatingFilter: true,
     // The formatter of a type that AG Grid infers would replace this one
     cellDataType: false,
@@ -462,8 +462,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
 
   onPropertyCellClicked(event: CellClickedEvent): void {
     if (event.colDef.field !== 'baseline_view_id') return
-    const target = event.event?.target as HTMLElement
-    if (target?.closest('[data-action]')?.getAttribute('data-action') !== 'detail') return
+    if (clickedAction(event) !== 'detail') return
     const viewId = (event.data as GoalProperty).baseline_view_id
     if (viewId != null) void this._router.navigate(['/properties', viewId])
   }
@@ -719,7 +718,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
 
   get partnerNoteApprovalLabel(): string {
     if (!this.currentGoal?.partner_note_approval_time) return ''
-    const timestamp = new Date(this.currentGoal.partner_note_approval_time).toLocaleString()
+    const timestamp = formatDateTime(this.currentGoal.partner_note_approval_time)
     const user = this.currentGoal.partner_note_approval_user_name ?? this.currentGoal.partner_note_approval_user ?? null
     return user
       ? this._transloco.translate('Approved on {{timestamp}} by {{user}}', { timestamp, user })
@@ -1000,7 +999,6 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
         lockPinned: true,
         sortable: false,
         filter: false,
-        suppressMovable: true,
         cellRenderer: ({ value }: { value: number }) => {
           if (!value) return ''
           const title = escapeHtml(this._transloco.translate('Go to property detail'))

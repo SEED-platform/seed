@@ -28,12 +28,10 @@
         <ng-container matColumnDef="actions">
           <th *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
           <td class="w-50" *matCellDef="let label" mat-cell>
-            <button [attr.aria-label]="t('Edit label')" [matTooltip]="t('Edit label')" (click)="edit(label)" mat-icon-button>
-              <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-            </button>
-            <button [attr.aria-label]="t('Delete label')" [matTooltip]="t('Delete label')" (click)="delete(label)" mat-icon-button>
-              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-            </button>
+            <div class="flex items-center gap-1">
+              <seed-action-button [label]="t('Edit label')" (pressed)="edit(label)" action="edit"></seed-action-button>
+              <seed-action-button [label]="t('Delete label')" (pressed)="delete(label)" action="delete"></seed-action-button>
+            </div>
           </td>
         </ng-container>
         <thead>

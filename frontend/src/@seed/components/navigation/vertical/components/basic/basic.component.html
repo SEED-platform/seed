@@ -149,7 +149,7 @@
   <div class="seed-vertical-navigation-item-title-wrapper" *transloco="let t">
     <div class="seed-vertical-navigation-item-title">
       <span [ngClass]="item().classes?.title">
-        {{ t(item().title) }}
+        {{ item().translate === false ? item().title : t(item().title) }}
       </span>
     </div>
     @if (item().subtitle) {

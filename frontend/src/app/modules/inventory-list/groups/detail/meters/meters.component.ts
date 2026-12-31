@@ -10,7 +10,8 @@ import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
 import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { GroupMeter, MeterInterval } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
-import { CardComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, CardComponent, clickedAction, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { agGridHeight, escapeHtml } from '@seed/utils'
@@ -91,28 +92,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       headerName: this._transloco.translate('Actions'),
       field: 'actions',
       width: 180,
-      sortable: false,
-      filter: false,
-      cellRenderer: () => {
-        const viewTitle = escapeHtml(this._transloco.translate('View Readings'))
-        const editTitle = escapeHtml(this._transloco.translate('Edit Meter Connection'))
-        const deleteTitle = escapeHtml(this._transloco.translate('Delete Meter'))
-        const uploadTitle = escapeHtml(this._transloco.translate('Upload Meter Readings'))
-        return `<div class="flex items-center gap-1 h-full">
-          <button type="button" data-action="view-readings" class="cursor-pointer border-none bg-transparent p-1" title="${viewTitle}" aria-label="${viewTitle}">
-            <span class="material-icons text-primary-600 dark:text-primary-400" style="font-size:18px" aria-hidden="true">bar_chart</span>
-          </button>
-          <button type="button" data-action="edit" class="cursor-pointer border-none bg-transparent p-1" title="${editTitle}" aria-label="${editTitle}">
-            <span class="material-icons text-cyan-600 dark:text-cyan-400" style="font-size:18px" aria-hidden="true">edit</span>
-          </button>
-          <button type="button" data-action="delete" class="cursor-pointer border-none bg-transparent p-1" title="${deleteTitle}" aria-label="${deleteTitle}">
-            <span class="material-icons text-red-700 dark:text-red-400" style="font-size:18px" aria-hidden="true">delete</span>
-          </button>
-          <button type="button" data-action="add-readings" class="cursor-pointer border-none bg-transparent p-1" title="${uploadTitle}" aria-label="${uploadTitle}">
-            <span class="material-icons text-primary-700 dark:text-primary-400" style="font-size:18px" aria-hidden="true">add</span>
-          </button>
-        </div>`
-      },
+      ...actionButtons(() => this.getActions()),
     },
   ]
 
@@ -142,6 +122,13 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       )
       .subscribe()
   }
+
+  getActions = (): GridAction[] => [
+    { action: 'chart', label: this._transloco.translate('View Readings') },
+    { action: 'upload', label: this._transloco.translate('Upload Meter Readings') },
+    { action: 'edit', label: this._transloco.translate('Edit Meter Connection') },
+    { action: 'delete', label: this._transloco.translate('Delete Meter') },
+  ]
 
   get meterGridHeight(): number {
     return agGridHeight(this.meters.length, 400)
@@ -228,8 +215,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
   }
 
   onMeterCellClicked(event: CellClickedEvent) {
-    const target = event.event?.target as HTMLElement
-    const action = target?.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     if (!action) return
 
     const meter = event.data as GroupMeter
@@ -240,7 +226,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       case 'delete':
         this.deleteMeter(meter)
         break
-      case 'add-readings':
+      case 'upload':
         this.addReadings(meter)
         break
       case 'navigate-property':
@@ -253,7 +239,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
           void this._router.navigate(['/', this.inventoryType, 'groups', meter.service_group, 'systems'])
         }
         break
-      case 'view-readings':
+      case 'chart':
         this.viewMeterReadings(meter)
         break
     }

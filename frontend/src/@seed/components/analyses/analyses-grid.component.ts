@@ -9,10 +9,11 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-
 import { filter, switchMap, take } from 'rxjs'
 import type { Analysis, CurrentUser, Cycle, Highlight } from '@seed/api'
 import { AnalysisService, UserService } from '@seed/api'
-import { DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, clickedAction, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { AUTO_SIZE_COLUMNS, escapeHtml, formatDateTime } from '@seed/utils'
 
 @Component({
   selector: 'seed-analyses-grid',
@@ -21,6 +22,7 @@ import { escapeHtml } from '@seed/utils'
   imports: [AgGridAngular, CommonModule, MaterialImports],
 })
 export class AnalysesGridComponent implements AfterViewInit, OnChanges {
+  protected readonly autoSizeStrategy = AUTO_SIZE_COLUMNS
   @Input() orgId: number
   @Input() analyses: Analysis[] = []
   @Input() cycles: Cycle[] = []
@@ -64,10 +66,10 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
       {
         field: 'created_at',
         headerName: this._transloco.translate('Created At'),
-        valueFormatter: ({ value }: { value: string }) => new Date(value).toLocaleDateString(),
+        valueFormatter: ({ value }: { value: string }) => formatDateTime(value),
       },
       { field: 'run_duration', headerName: this._transloco.translate('Run Duration'), valueGetter: this._analysisService.getRunDuration },
-      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), ...actionButtons(this.getActions) },
     ]
 
     if (this.highlights) {
@@ -144,25 +146,14 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     `
   }
 
-  actionRenderer = ({ data }: { data: Analysis }) => {
-    if (this.currentUser?.org_role === 'viewer') return ''
+  getActions = ({ status }: Analysis): GridAction[] => {
+    if (this.currentUser?.org_role === 'viewer') return []
 
     const runningStatuses = new Set(['Pending Creation', 'Creating', 'Queued', 'Running'])
-    const isRunning = runningStatuses.has(data.status)
-
-    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
-    const stopTitle = escapeHtml(this._transloco.translate('Stop'))
-    const startTitle = escapeHtml(this._transloco.translate('Start'))
-
-    return `
-      <div class="flex gap-2 mt-2 align-center">
-      <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
-        <span class="material-icons action-icon cursor-pointer text-secondary" aria-hidden="true">clear</span>
-      </button>
-      ${isRunning ? ` <button type="button" class="flex" title="${stopTitle}" aria-label="${stopTitle}" data-action="stop"><span class="material-icons action-icon cursor-pointer text-secondary" aria-hidden="true">dangerous</span></button>` : ''}
-      ${data.status === 'Ready' ? ` <button type="button" class="flex" title="${startTitle}" aria-label="${startTitle}" data-action="start"><span class="material-icons action-icon cursor-pointer text-secondary" aria-hidden="true">play_circle_filled</span></button>` : ''}
-      </div>
-    `
+    const actions: GridAction[] = [{ action: 'delete', label: this._transloco.translate('Delete') }]
+    if (runningStatuses.has(status)) actions.push({ action: 'stop', label: this._transloco.translate('Stop') })
+    if (status === 'Ready') actions.push({ action: 'start', label: this._transloco.translate('Start') })
+    return actions
   }
 
   getCycle(params: { value: number[] }): string {
@@ -186,8 +177,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   onCellClicked(event: CellClickedEvent) {
     if (!['actions', 'name', 'results'].includes(event.colDef.field)) return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id } = event.data as { id: number }
 
     const analysis = this.analyses.find((a) => a.id === id)

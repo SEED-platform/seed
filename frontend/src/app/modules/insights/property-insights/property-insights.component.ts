@@ -30,7 +30,7 @@ import type {
   SimpleCartesianScale,
 } from '@seed/api'
 import { ColumnService, CycleService, FilterGroupService, OrganizationService, ProgramService, UserService } from '@seed/api'
-import { CardComponent, MODAL_WIDTH, NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
+import { ActionButtonComponent, CardComponent, MODAL_WIDTH, NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { naturalSort } from '@seed/utils'
@@ -43,6 +43,7 @@ import { ProgramConfigComponent } from '../config'
   templateUrl: './property-insights.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    ActionButtonComponent,
     AgGridAngular,
     CardComponent,
     CommonModule,

@@ -1,6 +1,7 @@
 <div>
   @if (inProgress) {
     <seed-progress-bar
+      [outline]="true"
       [progress]="progressBarObj.progress"
       [total]="progressBarObj.total"
       [title]="progressBarObj.statusMessage"

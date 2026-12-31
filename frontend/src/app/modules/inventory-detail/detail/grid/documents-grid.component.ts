@@ -8,10 +8,11 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { Organization } from '@seed/api'
 import { InventoryService, MediaService } from '@seed/api'
-import { CardComponent, MODAL_WIDTH } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, CardComponent, clickedAction, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { agGridHeight, escapeHtml } from '@seed/utils'
+import { agGridHeight, formatDateTime } from '@seed/utils'
 import type { InventoryDocument, InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { DocumentUploadModalComponent } from '../modal/document-upload.component'
 
@@ -41,7 +42,6 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
     sortable: false,
     filter: false,
     resizable: true,
-    suppressMovable: true,
   }
 
   documents: InventoryDocument[]
@@ -61,8 +61,12 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
       { field: 'file', hide: true },
       { field: 'file_type', headerName: this._transloco.translate('File Type') },
       { field: 'filename', headerName: this._transloco.translate('File Name') },
-      { field: 'created', headerName: this._transloco.translate('Created') },
-      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
+      {
+        field: 'created',
+        headerName: this._transloco.translate('Created'),
+        valueFormatter: ({ value }: { value: string }) => formatDateTime(value),
+      },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), minWidth: 110, ...actionButtons(this.getActions) },
     ]
 
     this.rowData = this.view.property.inventory_documents.map(({ id, file, created, file_type, filename }) => ({
@@ -74,20 +78,10 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
     }))
   }
 
-  actionRenderer = () => {
-    const downloadTitle = escapeHtml(this._transloco.translate('Download'))
-    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
-    return `
-      <div class="flex gap-2 mt-2 align-center">
-        <button type="button" class="flex" title="${downloadTitle}" aria-label="${downloadTitle}" data-action="download">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">cloud_download</span>
-        </button>
-        <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
-        </button>
-      </div>
-    `
-  }
+  getActions = (): GridAction[] => [
+    { action: 'download', label: this._transloco.translate('Download') },
+    { action: 'delete', label: this._transloco.translate('Delete') },
+  ]
 
   get gridHeight() {
     return agGridHeight(this.rowData.length, 500)
@@ -102,8 +96,7 @@ export class DocumentsGridComponent implements OnChanges, OnDestroy {
   onCellClicked(event: CellClickedEvent) {
     if (event.colDef.field !== 'actions') return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id, file, filename } = event.data as { id: string; file: string; filename: string }
 
     if (action === 'download') {

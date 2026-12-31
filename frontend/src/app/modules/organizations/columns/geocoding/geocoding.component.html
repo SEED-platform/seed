@@ -38,18 +38,12 @@
             <div>{{ $index + 1 }}</div>
             <div>{{ column.display_name }}</div>
           </div>
-          <div class="ml-auto flex">
-            <button
-              class="focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-solid"
-              [attr.aria-label]="t('Remove {{columnName}} from geocoding', { columnName: column.display_name })"
-              [disabled]="saving"
-              [matTooltip]="t('Remove from geocoding')"
-              (click)="remove(column)"
-              mat-icon-button
-            >
-              <mat-icon class="icon-size-5 text-secondary" svgIcon="fa-solid:xmark"></mat-icon>
-            </button>
-          </div>
+          <seed-action-button
+            [disabled]="saving"
+            [label]="t('Remove {{columnName}} from geocoding', { columnName: column.display_name })"
+            (pressed)="remove(column)"
+            action="remove"
+          ></seed-action-button>
         </div>
       } @empty {
         <div class="my-4 text-secondary">{{ t('GEOCODING_COL_COUNT_REQUIREMENT') }}</div>

@@ -83,7 +83,6 @@ export class HistoryGridComponent implements OnChanges, OnDestroy {
     sortable: false,
     filter: false,
     resizable: true,
-    suppressMovable: true,
     minWidth: 100,
   }
 

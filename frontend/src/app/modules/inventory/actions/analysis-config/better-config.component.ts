@@ -5,6 +5,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { BenchmarkDataType, Cycle, SavingsTarget, SelectMetersType } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
+import { parseDate } from '@seed/utils'
 import { SEEDValidators } from '@seed/validators'
 
 @Component({
@@ -25,8 +26,8 @@ export class BetterConfigComponent implements OnInit, OnDestroy {
     cycle_id: new FormControl<number>(null),
     enable_pvwatts: new FormControl(false),
     meter: new FormGroup({
-      start_date: new FormControl<string>(null),
-      end_date: new FormControl<string>(null, SEEDValidators.afterDate('start_date')),
+      start_date: new FormControl<Date | null>(null),
+      end_date: new FormControl<Date | null>(null, SEEDValidators.afterDate('start_date')),
     }),
     min_model_r_squared: new FormControl(0.6, [Validators.required]),
     preprocess_meters: new FormControl(false),
@@ -42,11 +43,10 @@ export class BetterConfigComponent implements OnInit, OnDestroy {
     this.form.patchValue({
       cycle_id: cycle?.id,
       meter: {
-        start_date: new Date(cycle?.start).toISOString(),
-        end_date: new Date(cycle?.end).toISOString(),
+        start_date: cycle ? parseDate(cycle.start) : null,
+        end_date: cycle ? parseDate(cycle.end) : null,
       },
     })
-    console.log(this.form.value)
     this.watchForm()
   }
 

@@ -13,21 +13,15 @@ export class DataQualityValidator {
 
   hasRange(): ValidatorFn {
     return (formGroup: DataQualityFormGroup): RuleErrors | null => {
-      const { min, max, condition, data_type } = formGroup.value
+      const { min, max, condition } = formGroup.value
 
       if (condition !== 'range') return null
       if (min === null && max === null) return { rangeRequired: this._transloco.translate('Min or max required') }
       // cant have a mismatch if one is null
       if (min === null || max === null) return null
 
-      // date check
-      if (data_type === 2) {
-        const minDate = new Date(min)
-        const maxDate = new Date(max)
-        return minDate >= maxDate ? { rangeMismatch: this._transloco.translate('Min must be before max') } : null
-      }
-
-      if (min >= max) return { rangeMismatch: this._transloco.translate('Min must be before max') }
+      // Numbers, or the times of a date rule's dates
+      if (+min >= +max) return { rangeMismatch: this._transloco.translate('Min must be before max') }
 
       return null
     }

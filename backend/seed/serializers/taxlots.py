@@ -49,6 +49,34 @@ class TaxLotStateSerializer(serializers.ModelSerializer):
         return result
 
 
+class TaxLotStatePromoteWritableSerializer(serializers.ModelSerializer):
+    """
+    Used by tax lot create, which takes in a state and promotes it to a TaxLotView
+    `organization_id` and `raw_access_level_instance_id` are set by the server (not passed in directly by the user)
+    """
+
+    organization_id = serializers.IntegerField()
+    raw_access_level_instance_id = serializers.IntegerField()
+
+    class Meta:
+        model = TaxLotState
+        fields = "__all__"
+        read_only_fields = (
+            "bounding_box",
+            "centroid",
+            "data_state",
+            "derived_data",
+            "geocoding_confidence",
+            "hash_object",
+            "import_file",
+            "long_lat",
+            "merge_state",
+            "organization",
+            "raw_access_level_instance",
+            "raw_access_level_instance_error",
+        )
+
+
 class BriefTaxlotViewSerializer(serializers.ModelSerializer):
     class Meta:
         model = TaxLotView

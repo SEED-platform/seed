@@ -12,7 +12,7 @@
         @if (organization$ | async; as organization) {
           <div seedCardFooter>
             <button (click)="deleteOrganization(organization)" mat-flat-button color="warn" type="button">
-              <mat-icon class="icon-size-4" svgIcon="fa-solid:triangle-exclamation"></mat-icon>
+              <mat-icon class="icon-size-4" svgIcon="fa-solid:trash"></mat-icon>
               <span>{{ t('Delete Organization') }}</span>
             </button>
           </div>

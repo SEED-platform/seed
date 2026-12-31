@@ -15,7 +15,7 @@ import { NotFoundComponent } from '@seed/components'
 import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/components/filter-chips'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { DIFFERENCE_CELL_STYLE, DIFFERENCE_HEADER_STYLE, escapeHtml, naturalSort, valuesDiffer } from '@seed/utils'
+import { DIFFERENCE_CELL_STYLE, DIFFERENCE_HEADER_STYLE, escapeHtml, naturalSort, parseDate, valuesDiffer } from '@seed/utils'
 import type {
   CrossCyclesResponse,
   FilterSortChip,
@@ -29,15 +29,6 @@ ModuleRegistry.registerModules([AllCommunityModule])
 const DECIMAL_DATA_TYPES = new Set<Column['data_type']>(['number', 'float', 'area', 'eui'])
 // Coordinates keep full precision instead of the org's display_decimal_places
 const UNROUNDED_COLUMN_NAMES = new Set(['latitude', 'longitude'])
-
-// new Date('YYYY-MM-DD') is UTC midnight (the previous day in US time zones), so read date-only strings as local dates
-const parseDate = (value: string): Date => {
-  const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) ?? []
-  if (!y) return new Date(value)
-  const date = new Date(+y, +m - 1, +d)
-  // Reject impossible dates like 2022-02-30 instead of rolling them over to another day
-  return date.getMonth() === +m - 1 ? date : new Date(NaN)
-}
 
 @Component({
   selector: 'seed-cross-cycles-grid',
@@ -314,7 +305,6 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       sortable: false,
       filter: false,
       floatingFilter: false,
-      suppressMovable: true,
       cellRenderer: ({ data, value }: { data: Record<string, unknown>; value: number }) =>
         !data._isGroup && value
           ? `<button type="button" class="mt-2 flex w-full cursor-pointer justify-center" data-action="detail" title="${detailLabel}" aria-label="${detailLabel}"><span class="material-icons-outlined" aria-hidden="true">info</span></button>`
@@ -355,7 +345,6 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       sortable: false,
       filter: false,
       floatingFilter: false,
-      suppressMovable: true,
       cellRenderer: ({ data }: { data: Record<string, unknown> }) => {
         if (!data?._isGroup) return ''
         const expanded = this._expandedLinkingIds.has(data.id as number)

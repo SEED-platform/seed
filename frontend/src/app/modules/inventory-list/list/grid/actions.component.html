@@ -1,7 +1,7 @@
 <!-- Labeled like the toolbar's compact Cycle, Profile, and Filter Group fields -->
 <div class="flex flex-col gap-2.25" *transloco="let t">
   <span class="text-sm leading-[normal] font-medium" id="inventory-actions-label">{{ t('Actions') }}</span>
-  <seed-select-action class="w-50" [menu]="menu" labelId="inventory-actions-label"></seed-select-action>
+  <seed-select-action class="w-50 max-sm:w-full" [menu]="menu" labelId="inventory-actions-label"></seed-select-action>
 </div>
 
 <!-- mat-menu only adds the mat-menu-items in its own content to keyboard navigation, so don't wrap them in a component.
@@ -14,14 +14,6 @@
       <button (click)="selectAll()" mat-menu-item>{{ t('Select All') }}</button>
       <button (click)="deselectAll()" mat-menu-item>{{ t('Select None') }}</button>
       @if (!groupMode) {
-        <button [disabled]="!hasSelection" (click)="deleteStates()" mat-menu-item>
-          <mat-icon class="scale-50" svgIcon="fa-solid:trash-can"></mat-icon>
-          <span>{{ t('Delete') }}</span>
-        </button>
-        <button [disabled]="!hasSelection" (click)="openExportModal()" mat-menu-item>
-          <mat-icon class="scale-50" svgIcon="fa-solid:download"></mat-icon>
-          <span>{{ t('Export') }}</span>
-        </button>
         <button [disabled]="selectedViewIds.length < 2" (click)="openMergeModal()" mat-menu-item>
           <mat-icon class="scale-50" svgIcon="fa-solid:code-merge"></mat-icon>
           <span>{{ t('Merge') }}</span>
@@ -32,6 +24,14 @@
             <span>{{ t('Copy to Different Cycle') }}</span>
           </button>
         }
+        <button [disabled]="!hasSelection" (click)="openExportModal()" mat-menu-item>
+          <mat-icon class="scale-50" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
+          <span>{{ t('Export') }}</span>
+        </button>
+        <button [disabled]="!hasSelection" (click)="deleteStates()" mat-menu-item>
+          <mat-icon class="scale-50" svgIcon="fa-solid:trash"></mat-icon>
+          <span>{{ t('Delete') }}</span>
+        </button>
       }
       <button (click)="openShowPopulatedColumnsModal()" mat-menu-item>
         <mat-icon class="scale-50" svgIcon="fa-solid:filter"></mat-icon>

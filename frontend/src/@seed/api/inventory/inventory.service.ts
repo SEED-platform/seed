@@ -92,9 +92,9 @@ export class InventoryService {
     )
   }
 
-  getColumnListProfile(id: number): Observable<Profile> {
+  getColumnListProfile(id: number, orgId = this.orgId): Observable<Profile> {
     const url = `/api/v3/column_list_profiles/${id}/`
-    const params = { organization_id: this.orgId }
+    const params = { organization_id: orgId }
     return this._httpClient.get<ProfileResponse>(url, { params }).pipe(
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
@@ -140,7 +140,7 @@ export class InventoryService {
       }),
       map(({ data }) => data),
       catchError((error: HttpErrorResponse) => {
-        return this._errorService.handleError(error, this._transloco.translate('Error creating column list profile'))
+        return this._errorService.handleError(error, this._transloco.translate('Error updating column list profile'))
       }),
     )
   }
@@ -301,16 +301,9 @@ export class InventoryService {
     )
   }
 
-  createInventory(
-    data: InventoryFormCreateData,
-    inventoryType: InventoryType,
-    viewId: number | null = null,
-  ): Observable<FormCreateResponse> {
+  createInventory(data: InventoryFormCreateData, inventoryType: InventoryType): Observable<FormCreateResponse> {
     const url = `/api/v3/${inventoryType}/`
-    const params: Record<string, number> = { organization_id: this.orgId }
-    if (viewId !== null) {
-      params.related_view_id = viewId
-    }
+    const params = { organization_id: this.orgId }
     return this._httpClient.post<Record<string, unknown>>(url, data, { params }).pipe(
       map((r) => ({
         status: r.status as string,

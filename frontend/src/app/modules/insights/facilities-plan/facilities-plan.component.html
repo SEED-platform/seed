@@ -1,7 +1,7 @@
 <seed-page *transloco="let t" [config]="{ title: 'Facilities Plan', titleIcon: 'fa-solid:building-circle-check' }" fill>
   <div class="flex min-h-0 flex-auto flex-col">
     <!-- Header -->
-    <div class="flex flex-wrap items-end gap-2 border-b p-4">
+    <div class="flex flex-wrap items-end gap-2 border-b page-toolbar">
       @if (facilitiesPlanRuns.length > 0) {
         <!-- Run selector -->
         <mat-form-field class="seed-mat-dense min-w-48" subscriptSizing="dynamic">
@@ -15,37 +15,23 @@
 
         <!-- Edit / Delete icon buttons -->
         @if (currentRun) {
-          <button
-            [attr.aria-label]="t('Edit Plan Run')"
-            [title]="t('Edit Plan Run')"
-            (click)="openEditModal()"
-            mat-icon-button
-            color="primary"
-          >
-            <mat-icon aria-hidden="true">edit</mat-icon>
-          </button>
-          <button
-            [attr.aria-label]="t('Delete Plan Run')"
-            [title]="t('Delete Plan Run')"
-            (click)="openDeleteModal()"
-            mat-icon-button
-            color="warn"
-          >
-            <mat-icon aria-hidden="true">delete</mat-icon>
-          </button>
+          <div class="flex items-center gap-1">
+            <seed-action-button [label]="t('Edit Plan Run')" (pressed)="openEditModal()" action="edit"></seed-action-button>
+            <seed-action-button [label]="t('Delete Plan Run')" (pressed)="openDeleteModal()" action="delete"></seed-action-button>
+          </div>
         }
       }
 
       <!-- Create new run button -->
       <button (click)="openCreateModal()" color="primary" mat-flat-button>
-        <mat-icon>add</mat-icon>
+        <mat-icon svgIcon="fa-solid:plus"></mat-icon>
         {{ t('New Plan Run') }}
       </button>
     </div>
 
     @if (currentRun) {
       <!-- Action bar -->
-      <div class="flex flex-wrap items-center gap-3 border-b px-4 py-2">
+      <div class="flex flex-wrap items-center gap-3 border-b page-toolbar">
         <!-- Actions dropdown -->
         <button [matMenuTriggerFor]="actionsMenu" mat-stroked-button>
           {{ t('Actions') }}
@@ -72,7 +58,7 @@
         <!-- Last run info -->
         <span class="text-sm">
           @if (currentRun.run_at) {
-            <span class="text-secondary">{{ t('Last Run') }}: </span>{{ currentRun.run_at }}
+            <span class="text-secondary">{{ t('Last Run') }}: </span>{{ formatDateTime(currentRun.run_at) }}
           } @else {
             <span class="text-secondary italic">{{ t('This plan has not yet been run') }}</span>
           }
@@ -88,7 +74,7 @@
           {{ t('Calculate the Plan') }}
         </button>
         <button (click)="exportPlan()" mat-stroked-button>
-          <mat-icon>download</mat-icon>
+          <mat-icon svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
           {{ t('Export') }}
         </button>
 
@@ -111,15 +97,12 @@
         />
       </div>
     } @else if (facilitiesPlanRuns.length === 0) {
-      <!-- Empty state -->
-      <div class="flex flex-auto flex-col items-center justify-center p-8 text-center">
-        <mat-icon class="mb-4 icon-size-16 text-hint" aria-hidden="true">assignment</mat-icon>
-        <p class="mb-4 text-secondary">{{ t('No Facilities Plan Runs found') }}</p>
+      <seed-not-found class="page-gutter" [message]="t('No Facilities Plan Runs found')" icon="fa-solid:triangle-exclamation">
         <button (click)="openCreateModal()" color="primary" mat-flat-button>
-          <mat-icon>add</mat-icon>
+          <mat-icon svgIcon="fa-solid:plus"></mat-icon>
           {{ t('Create New Plan Run') }}
         </button>
-      </div>
+      </seed-not-found>
     }
   </div>
 </seed-page>

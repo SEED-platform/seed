@@ -1,5 +1,5 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [title]="t('Create New Column Mapping Profile')" titleIcon="fa-solid:folder-plus"></seed-modal-header>
+  <seed-modal-header [title]="t('Create New Column Mapping Profile')" titleIcon="fa-solid:plus"></seed-modal-header>
 
   <mat-dialog-content>
     <form class="flex flex-col gap-4" [formGroup]="form">
@@ -42,16 +42,7 @@
               <mat-label>{{ t('File Header {{rowNumber}}', { rowNumber: i + 1 }) }}</mat-label>
               <input formControlName="from_field" matInput />
             </mat-form-field>
-            <button
-              class="flex-none"
-              [attr.aria-label]="t('Remove mapping')"
-              [matTooltip]="t('Remove')"
-              (click)="removeMapping(i)"
-              mat-icon-button
-              type="button"
-            >
-              <mat-icon class="icon-size-4 text-warn" svgIcon="fa-solid:trash"></mat-icon>
-            </button>
+            <seed-action-button [label]="t('Remove mapping')" (pressed)="removeMapping(i)" action="remove"></seed-action-button>
           </div>
         }
       </div>

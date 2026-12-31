@@ -62,8 +62,11 @@ describe('AuthService', () => {
     expect(service.refreshToken).toBe(valid.refresh)
   })
 
-  it('refreshes an expired access token', () => {
-    localStorage.setItem('accessToken', token(-1))
+  it.each([
+    ['has expired', -1],
+    ['could expire on the way to the server', 5],
+  ])('refreshes an access token that %s', (_name, expiresIn) => {
+    localStorage.setItem('accessToken', token(expiresIn))
     localStorage.setItem('refreshToken', valid.refresh)
     let result: boolean
     service.isAuthenticated().subscribe((authenticated) => {

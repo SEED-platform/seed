@@ -1,12 +1,11 @@
-import type { AfterViewInit, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, ViewChild } from '@angular/core'
+import type { OnInit } from '@angular/core'
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
-import type { MatDrawer } from '@angular/material/sidenav'
 import { ActivatedRoute, RouterOutlet } from '@angular/router'
 import { combineLatest, filter, switchMap, tap } from 'rxjs'
 import { InventoryService, UbidService, UserService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
-import { DrawerService, VerticalNavigationComponent } from '@seed/components'
+import { SideNavDirective, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryType } from '../inventory/inventory.types'
@@ -15,11 +14,9 @@ import type { InventoryType } from '../inventory/inventory.types'
   selector: 'seed-inventory-detail-layout',
   templateUrl: './detail-layout.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, RouterOutlet, ScrollResetDirective, VerticalNavigationComponent],
+  imports: [MaterialImports, RouterOutlet, ScrollResetDirective, SideNavDirective, VerticalNavigationComponent],
 })
-export class DetailLayoutComponent implements AfterViewInit, OnInit {
-  @ViewChild('drawer') drawer!: MatDrawer
-  private _drawerService = inject(DrawerService)
+export class DetailLayoutComponent implements OnInit {
   private _activatedRoute = inject(ActivatedRoute)
   private _destroyRef = inject(DestroyRef)
   private _userService = inject(UserService)
@@ -49,10 +46,6 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
         takeUntilDestroyed(this._destroyRef),
       )
       .subscribe()
-  }
-
-  ngAfterViewInit() {
-    this._drawerService.setDrawer(this.drawer)
   }
 
   private _setRecord(type: InventoryType, viewId: number): void {

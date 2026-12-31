@@ -1,5 +1,5 @@
-<div class="flex items-end gap-1" *transloco="let t">
-  <mat-form-field class="seed-mat-dense seed-mat-compact w-50" subscriptSizing="dynamic">
+<div class="flex flex-wrap items-end gap-1" *transloco="let t">
+  <mat-form-field class="seed-mat-dense seed-mat-compact w-50 max-sm:w-full" subscriptSizing="dynamic">
     <mat-label>{{ t('Filter Group') }}</mat-label>
     <mat-select [(value)]="selectedFilterGroupId" [placeholder]="t('None')" (selectionChange)="onFilterGroupChange($event.value)">
       <mat-option [value]="null">{{ t('None') }}</mat-option>
@@ -22,46 +22,29 @@
     }
 
     @if (isAliRoot) {
-      <div class="flex items-center gap-2">
-        <button
-          class="seed-icon-button-compact"
-          [attr.aria-label]="t('Save Filter Group')"
+      <div class="flex items-center gap-1">
+        <seed-action-button
+          [compact]="true"
           [disabled]="!selectedFilterGroup || !modified"
-          [matTooltip]="t('Save')"
-          (click)="saveFilterGroup()"
-          mat-icon-button
-        >
-          <mat-icon class="scale-75 fill-green-700 dark:fill-green-500" svgIcon="fa-solid:floppy-disk" />
-        </button>
-        <button
-          class="seed-icon-button-compact"
-          [attr.aria-label]="t('Rename Filter Group')"
+          [label]="t('Save Filter Group')"
+          (pressed)="saveFilterGroup()"
+          action="save"
+        ></seed-action-button>
+        <seed-action-button
+          [compact]="true"
           [disabled]="!selectedFilterGroup"
-          [matTooltip]="t('Rename')"
-          (click)="renameFilterGroup()"
-          mat-icon-button
-        >
-          <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil" />
-        </button>
-        <button
-          class="seed-icon-button-compact"
-          [attr.aria-label]="t('Delete Filter Group')"
+          [label]="t('Rename Filter Group')"
+          (pressed)="renameFilterGroup()"
+          action="rename"
+        ></seed-action-button>
+        <seed-action-button
+          [compact]="true"
           [disabled]="!selectedFilterGroup"
-          [matTooltip]="t('Delete')"
-          (click)="deleteFilterGroup()"
-          mat-icon-button
-        >
-          <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" />
-        </button>
-        <button
-          class="seed-icon-button-compact"
-          [attr.aria-label]="t('New Filter Group')"
-          [matTooltip]="t('New Filter Group')"
-          (click)="newFilterGroup()"
-          mat-icon-button
-        >
-          <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:plus" />
-        </button>
+          [label]="t('Delete Filter Group')"
+          (pressed)="deleteFilterGroup()"
+          action="delete"
+        ></seed-action-button>
+        <seed-action-button [compact]="true" [label]="t('New Filter Group')" (pressed)="newFilterGroup()" action="new"></seed-action-button>
       </div>
     }
 

@@ -96,8 +96,8 @@ dynamic `:id` routes so they aren't swallowed by the id matcher, and add a match
 `src/app/core/navigation/navigation.service.ts`.
 
 ### App wiring & imports
-`app.config.ts` wires Transloco, a custom `TitleStrategy` (appends "- SEED Platform™"), a
-Luxon-based Material `DateAdapter`, `provideAuth()`, `provideIcons()`, and `provideSEED(...)`
+`app.config.ts` wires Transloco, a custom `TitleStrategy` (appends "- SEED Platform™"),
+`provideAuth()`, `provideIcons()`, and `provideSEED(...)`
 (defined in `src/@seed/seed.provider.ts`), which registers SEED-wide providers (confirmation
 dialogs, loading/media/platform/splash-screen services, HTTP interceptors) and optionally the
 mock-API interceptor for local dev without a live Django backend. `tsconfig.json` defines explicit
@@ -251,8 +251,22 @@ one-off.
   `ml-*`/`mr-*` on the icon or label. For a page's primary (and optional
   secondary) action, don't hand-roll a button at all — pass `action`/`actionIcon`/`actionText` (and
   `action2*`) into `<seed-page [config]="...">`, which renders it consistently (see
-  `organizations/cycles/cycles.component.html`). Reuse the shared icon-button styles and icons for
-  add/save/edit/delete so the look stays consistent across the site.
+  `organizations/cycles/cycles.component.html`).
+- **Action icons:** an icon-only button for a common action (save, edit, rename, duplicate, download,
+  remove, delete, new, ...) is `<seed-action-button action="edit" [label]="t('Edit cycle')"
+  (pressed)="...">`, and an ag-Grid column of them is `...actionButtons(getActions)`, read in
+  `cellClicked` with `clickedAction(event)` (all from `@seed/components`). They set the icon, color,
+  size, tooltip, and accessible name; add a missing action to its `ACTIONS` list, not to a page.
+  A group follows that list's order: what's specific to the item, save, edit, duplicate, download,
+  delete, then new, in `flex items-center gap-1`. `delete` (red trash can) is only for deleting a saved
+  record; taking something out of a list or form is `remove` (gray X). A text button or menu item uses
+  the same icon for the same action.
+- **Dates:** show every date with `formatDate()` ('Dec 31, 2026') or, when it has a time,
+  `formatDateTime()` ('Dec 31, 2026, 12:56 PM'), both from `@seed/utils`. They follow the app's language.
+  Don't use the `date` pipe or `toLocaleString()`. In a grid, format in `valueFormatter` and keep the raw
+  value in the row, so sorting still works. Date pickers hold native `Date`s (`MatNativeDateModule` in
+  `MaterialImports`), so give one an API date with `parseDate()`; a date-only string would be a day early
+  in US time zones.
 - **Icon sizing:** size `mat-icon` with the `icon-size-*` utility (e.g. `icon-size-4`, `icon-size-5`,
   on the spacing scale — defined in `src/styles/tailwind.css`), not raw `w-*`/`h-*` classes.
 - **Spacing:** prefer flex/grid `gap-*` between sibling elements over `space-x-*`/`space-y-*` or
@@ -277,13 +291,19 @@ one-off.
 These shared pieces are the only page, card, and dialog shells; use them instead of hand-rolling
 padding, borders, or headers. The look follows the Fuse admin template that `@seed` derives from.
 - **Page padding:** `<seed-page padded>` wraps the content in the `page-gutter` utility (p-6,
-  sm:p-10) and stacks its children with `gap-6`. Grid and inventory pages stay full-bleed. The
-  gutter is applied once: by the page, or by a layout that shares one header across its child routes
-  (e.g. Columns). Pages add no `p-4`/`m-5`-style wrappers of their own.
+  sm:p-10) and stacks its children with `gap-6`, including a page whose grid is only as tall as its
+  rows (Analyses, Groups, Notes). The gutter is applied once: by the page, or by a layout that shares
+  one header across its child routes (e.g. Columns). Pages add no `p-4`/`m-5`-style wrappers of their
+  own.
+- **Full-bleed pages:** a grid or map that fills the page (the inventory list, Map, Cross Cycles,
+  Column Profiles, Summary, Facilities Plan) runs edge to edge, with no gutter. Each toolbar row above
+  it is `page-toolbar` (12px above and below, 16px at the sides), and anything else outside the grid,
+  such as a chip row or legend, lines up with it at `px-4`.
 - **Page headers:** every page in a section with a left nav has a header with `sideNavToggle`, the
-  button that shows or hides that nav (grid and map pages too). Breadcrumbs say where the page is
-  and don't repeat the title: a record's or group's start with a link back to its list, and a
-  settings page's are only the section's name. On a record's pages the record's name is the title,
+  button that shows or hides that nav (grid and map pages too). The nav is `<mat-drawer seedSideNav>`,
+  which starts closed below the `md` breakpoint, where it opens over the page. Breadcrumbs say where
+  the page is and don't repeat the title: a record's or group's start with a link back to its list,
+  and a settings page's are only the section's name. On a record's pages the record's name is the title,
   its type the `subTitle`, and the page's name the last breadcrumb.
   Titles show exactly as written, so write a page's title in title case and never add `capitalize`,
   which would also change names of files and records.
@@ -302,7 +322,9 @@ padding, borders, or headers. The look follows the Fuse admin template that `@se
   that lists rows), `subtitle`, `titleIcon`, a `[seedCardActions]` header slot,
   a `[seedCardFooter]` slot (a right-aligned row: stroked Cancel, then flat Save), and `flush` to
   drop the body padding for tables and grids. Titled sections are cards stacked with `gap-6`, not
-  `mat-divider`-separated blocks; see the usage comment in `card.component.ts`. Expansion panels
+  `mat-divider`-separated blocks; see the usage comment in `card.component.ts`. A form's fields, or a
+  block of filters several rows tall, go in a card; one row of filters above what it filters sits
+  directly on the page. Expansion panels
   are for FAQ-style disclosure, not page sections; use `seed-expansion-flat` for one inside a card.
 - **Tables:** `seed-page-table-container` is a centered, flush `seed-card` for a page's table or
   form. A `mat-table` that can grow goes in `<div class="table-scroll">`, directly inside the
@@ -328,6 +350,8 @@ padding, borders, or headers. The look follows the Fuse admin template that `@se
   returns focus to its trigger.
 - **ag-Grid:** `ConfigService.gridTheme$` gives every grid the theme's colors, borders, and row
   striping, and scrollbars are styled once for the whole app; don't restyle grids individually.
+  Columns can't be moved (`src/app/ag-grid-modules.ts`) except in a grid that saves their order, as the
+  inventory list does in the selected column list profile (`suppressMovableColumns: false`).
   Clicking a cell doesn't outline it (`styles.scss`); keyboard focus does. Don't set
   `suppressCellFocus`, which traps Tab in a grid without a pager. A dropdown cell opens its list on
   the first click (`singleClickEdit` plus `openSelectOnEdit()` from `@seed/utils`). Size a grid that
@@ -388,6 +412,10 @@ record's geometry); import it instead of retyping literals, and change a default
   real button with a label, so a map is never the only way to reach what the page says.
 
 ### Empty & loading states
+- An empty list, grid, or page shows `<seed-not-found>`, a full-width card with the message and,
+  inside the element, an optional hint or button. On a full-bleed page add `class="page-gutter"`.
+- A page's own progress is `<seed-progress-bar [outline]="true">`, which puts it in a card. Don't
+  position either one with `absolute` over the page; over a chart, center it in the chart's own box.
 - When no program is selected/available, show only the "No Programs Found" empty state — do **not**
   render chart containers, chart grids, table sections, or loading spinners.
 - Show loading indicators only when a valid program is present and a fetch is in progress.

@@ -8,10 +8,10 @@ import { filter, Subject, takeUntil, tap } from 'rxjs'
 import type { BbSalesforceConfig, Column, Label, Organization, SalesforceConfig, SalesforceMapping } from '@seed/api'
 import { BbSalesforceService, ColumnService, LabelService, OrganizationService, SalesforceService } from '@seed/api'
 import type { DeleteModalData } from '@seed/components'
-import { AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
+import { ActionButtonComponent, AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
-import { naturalSort } from '@seed/utils'
+import { formatDateTime, naturalSort } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { FormModalComponent } from './modal'
 
@@ -19,9 +19,10 @@ import { FormModalComponent } from './modal'
   selector: 'seed-organizations-settings-salesforce-building-integration',
   templateUrl: './salesforce-building-integration.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, CardComponent, MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
+  imports: [ActionButtonComponent, AlertComponent, CardComponent, MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
 })
 export class SalesforceBuildingIntegrationComponent implements OnDestroy, OnInit {
+  protected readonly formatDateTime = formatDateTime
   private _organizationService = inject(OrganizationService)
   private _salesforceService = inject(SalesforceService)
   private _bbSalesforceService = inject(BbSalesforceService)

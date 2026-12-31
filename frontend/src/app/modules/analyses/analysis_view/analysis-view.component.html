@@ -43,15 +43,7 @@
     <seed-card [title]="t('Results')" titleIcon="fa-solid:chart-bar">
       @if (view.output_files?.length) {
         <div class="-mr-2" seedCardActions>
-          <button
-            [attr.aria-label]="t('Download results')"
-            [matTooltip]="t('Download results')"
-            (click)="downloadOutputFile()"
-            mat-icon-button
-            type="button"
-          >
-            <mat-icon aria-hidden="true" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
-          </button>
+          <seed-action-button [label]="t('Download results')" (pressed)="downloadOutputFile()" action="download"></seed-action-button>
         </div>
       }
       <!-- Table Display -->

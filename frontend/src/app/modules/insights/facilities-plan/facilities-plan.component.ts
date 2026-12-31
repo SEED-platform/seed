@@ -18,11 +18,11 @@ import type {
 } from '@seed/api'
 import { ColumnService, FacilitiesPlanRunService, FacilitiesPlanService, NUMERIC_DATA_TYPES, UserService } from '@seed/api'
 import type { DeleteModalData } from '@seed/components'
-import { DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
+import { ActionButtonComponent, clickedAction, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { escapeHtml, formatDateTime } from '@seed/utils'
 import { BulkEditModalComponent } from './modal/bulk-edit-modal.component'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -32,9 +32,10 @@ import { FormModalComponent } from './modal/form-modal.component'
   encapsulation: ViewEncapsulation.None,
   host: { class: 'flex flex-col flex-auto min-h-0' },
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AsyncPipe, MaterialImports, PageComponent, SharedImports],
+  imports: [ActionButtonComponent, AgGridAngular, AsyncPipe, MaterialImports, NotFoundComponent, PageComponent, SharedImports],
 })
 export class FacilitiesPlanComponent implements OnInit, OnDestroy {
+  protected readonly formatDateTime = formatDateTime
   private _columnService = inject(ColumnService)
   private _configService = inject(ConfigService)
   private _dialog = inject(MatDialog)
@@ -139,8 +140,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
 
   onCellClicked(event: CellClickedEvent): void {
     if (event.colDef.field !== 'property_view_id') return
-    const target = event.event?.target as HTMLElement
-    if (target?.closest('[data-action]')?.getAttribute('data-action') !== 'detail') return
+    if (clickedAction(event) !== 'detail') return
     const viewId = (event.data as FacilitiesPlanRunProperty).property_view_id
     void this._router.navigate(['/properties', viewId])
   }
@@ -264,7 +264,6 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
         sortable: false,
         filter: false,
         floatingFilter: false,
-        suppressMovable: true,
         cellRenderer: ({ value }: { value: number }) =>
           value
             ? `<div class="flex mt-2 align-center"><button type="button" class="flex" title="${detailTitle}" aria-label="${detailTitle}" data-action="detail"><span class="material-icons-outlined cursor-pointer" aria-hidden="true">info</span></button></div>`

@@ -24,29 +24,21 @@
 
         <ng-container matColumnDef="start">
           <th *matHeaderCellDef mat-header-cell>{{ t('Start Date') }}</th>
-          <td *matCellDef="let cycle" mat-cell>{{ cycle.start }}</td>
+          <td *matCellDef="let cycle" mat-cell>{{ formatDate(cycle.start) }}</td>
         </ng-container>
 
         <ng-container matColumnDef="end">
           <th *matHeaderCellDef mat-header-cell>{{ t('End Date') }}</th>
-          <td *matCellDef="let cycle" mat-cell>{{ cycle.end }}</td>
+          <td *matCellDef="let cycle" mat-cell>{{ formatDate(cycle.end) }}</td>
         </ng-container>
 
         <ng-container matColumnDef="actions">
-          <th class="pr-24 text-right select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
+          <th class="text-right select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
           <td class="w-50 text-right" *matCellDef="let cycle" mat-cell>
-            <button
-              class="mr-2"
-              [attr.aria-label]="t('Edit cycle')"
-              [matTooltip]="t('Edit cycle')"
-              (click)="editCycle(cycle)"
-              mat-icon-button
-            >
-              <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-            </button>
-            <button [attr.aria-label]="t('Delete cycle')" [matTooltip]="t('Delete cycle')" (click)="deleteCycle(cycle)" mat-icon-button>
-              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-            </button>
+            <div class="flex justify-end gap-1">
+              <seed-action-button [label]="t('Edit cycle')" (pressed)="editCycle(cycle)" action="edit"></seed-action-button>
+              <seed-action-button [label]="t('Delete cycle')" (pressed)="deleteCycle(cycle)" action="delete"></seed-action-button>
+            </div>
           </td>
         </ng-container>
 
