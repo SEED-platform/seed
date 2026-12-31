@@ -148,7 +148,9 @@ Property questions
     question into search queries; keyword search (an indexed PostgreSQL full-text vector) and
     semantic search (embeddings) rank the passages, fused by reciprocal rank. The best passages and
     the property's record go to the model as numbered sources it must cite. A document marked as a
-    feasibility report is cited as one, and the advisor prefers its findings.
+    feasibility report is cited as one, and the advisor prefers its findings. Pages are counted
+    from the first page of the file, so they can differ from the numbers printed on them (page 101 of the
+    New York State TRM is printed 74).
 
     A property's documents are of four kinds, which the upload dialog offers with the files each
     takes: a **Building energy model** (.idf, .osm), a **Feasibility Report** (.docx, .pdf), an

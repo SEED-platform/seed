@@ -18,6 +18,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from seed.agent.advisor import Advisor, build_profile
 from seed.agent.documents import index_document
@@ -141,6 +142,33 @@ class DocumentIsolationTests(BuildingIsolationTestCase):
 
         self.assertEqual({passage.owner_id for passage in passages}, {self.alpha_document.id})
         self.assert_none_of(BRAVO_WORDS, [passage.text for passage in passages])
+
+    def test_the_best_passage_comes_first_wherever_in_its_document_it_is(self):
+        echo = self.add_view("Echo Manual", "Echoville", self.org.root)
+        document = InventoryDocument.objects.create(
+            property=echo.property, filename="manual.pdf", file_type=InventoryDocument.PDF, indexed_at=timezone.now()
+        )
+        texts = {seq: f"[page {seq}] " + f"word{seq} " * 150 for seq in range(1, 41)}
+        ids = {
+            seq: InventoryDocumentChunk.objects.create(document=document, seq=seq, page=seq, text=text).id for seq, text in texts.items()
+        }
+        chunks = property_chunks(echo.property)
+
+        # the best is late in the document, and the second best early
+        passages = build_passages(chunks, [ids[30], ids[5]], PROPERTY_DOCUMENTS, 3000)
+        self.assertEqual(passages[0].page, 30)
+        self.assertIn("[page 30]", passages[0].text)
+        self.assertLessEqual(sum(len(passage.text) for passage in passages), 3000)
+
+        # the best is at the end of a long run of passages, which is cut before it and not at it
+        passages = build_passages(chunks, [ids[30], ids[28], ids[26]], PROPERTY_DOCUMENTS, 3000)
+        self.assertEqual(passages[0].page, 30)
+        self.assertIn(texts[30], passages[0].text)
+
+        # with room for all, everything is kept
+        passages = build_passages(chunks, [ids[30], ids[5]], PROPERTY_DOCUMENTS, 100_000)
+        self.assertEqual([passage.page for passage in passages], [30, 5])
+        self.assertTrue(all(texts[seq] in passages[0].text for seq in (29, 30, 31)))
 
     def test_the_documents_of_one_building_are_not_run_together_either(self):
         delta = self.add_view("Delta Hall", "Deltaville", self.org.root)

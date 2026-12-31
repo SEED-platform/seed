@@ -50,6 +50,7 @@ class Passage:
     page: int | None
     text: str
     kind: str = "document"  # or "building_file", "reference"
+    focus: int = 0  # where in the text the passage that was found begins, after any neighbour brought along before it
 
 
 @dataclass(frozen=True)
@@ -224,7 +225,7 @@ def ranked_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, ranks: 
     owner = f"{scope.relation}_id"
     best = {chunk.id: chunk for chunk in chunks.filter(id__in=chunk_ids).select_related(scope.relation)}
     wanted: dict[int, set[int]] = {}  # owner id -> passage numbers
-    order: dict[int, int] = {}  # owner id -> rank of its best passage
+    found: dict[int, dict[int, int]] = {}  # owner id -> passage number -> rank, of those that were found (not neighbours)
     ranked: list[tuple[int, Passage]] = []
     for position, chunk_id in enumerate(chunk_ids):
         rank = ranks[chunk_id] if ranks else position
@@ -234,7 +235,7 @@ def ranked_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, ranks: 
         if not scope.continues(chunk):
             ranked.append((rank, Passage(getattr(chunk, owner), scope.title(chunk), chunk.page, chunk.text, scope.kind)))
             continue
-        order.setdefault(getattr(chunk, owner), rank)
+        found.setdefault(getattr(chunk, owner), {})[chunk.seq] = rank
         seqs = wanted.setdefault(getattr(chunk, owner), set())
         seqs.add(chunk.seq)
         if rank < NEIGHBOUR_TOP:
@@ -245,22 +246,24 @@ def ranked_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, ranks: 
             chunk.seq: chunk for chunk in chunks.filter(**{owner: owner_id, "seq__in": seqs}).select_related(scope.relation).order_by("seq")
         }
         for run in runs(sorted(rows)):
-            first = rows[run[0]]
-            ranked.append(
-                (order[owner_id], Passage(owner_id, scope.title(first), first.page, "\n".join(rows[seq].text for seq in run), scope.kind))
-            )
+            # A run ranks as its own best passage does, not as its source's, and is cited by that passage's page
+            rank, seq = min((found[owner_id][seq], seq) for seq in run if seq in found[owner_id])
+            focus = sum(len(rows[before].text) + 1 for before in run if before < seq)
+            text = "\n".join(rows[seq].text for seq in run)
+            ranked.append((rank, Passage(owner_id, scope.title(rows[seq]), rows[seq].page, text, scope.kind, focus)))
 
     return ranked
 
 
 def within_budget(ranked: Sequence[tuple[int, Passage]], budget: int) -> list[Passage]:
-    """The best passages first, cut to the character budget"""
+    """The best passages first, cut to the character budget; what is cut from one is what comes before the passage found, then after"""
     kept, used = [], 0
     for _, passage in sorted(ranked, key=lambda item: item[0]):
         room = budget - used
         if room < 300:
             break
-        passage.text = passage.text[:room]
+        start = max(0, min(passage.focus, len(passage.text) - room))
+        passage.text = passage.text[start : start + room]
         kept.append(passage)
         used += len(passage.text)
     return kept
