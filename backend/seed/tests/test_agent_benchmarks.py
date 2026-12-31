@@ -234,6 +234,8 @@ class IntentTests(SimpleTestCase):
             "How do my buildings compare with ENERGY STAR benchmarks for their property types?",
             "Show my buildings on the ENERGY STAR Data Explorer distributions",
             "where do my buildings sit among similar buildings of each property type",
+            "How do my buildings rank within their property type?",
+            "Where do my offices stand within their peer group?",
         ):
             with self.subTest(question=question):
                 self.assertTrue(benchmarks.benchmark_intent(question))
@@ -442,7 +444,7 @@ class PortfolioBenchmarkTests(ReportBuildingsTestCase):
 
         text = text_of(events)
         self.assertIn("compares all the buildings in the cycle that you can see (12)", text)
-        self.assertIn("Conditions in the question, such as a type, size or place, are not applied", text)
+        self.assertIn("Conditions in the question or in an earlier answer, such as a type, size or place, are not applied", text)
 
     def test_nothing_to_place_is_said(self):
         PropertyState.objects.filter(organization=self.org).update(site_eui=None)

@@ -246,8 +246,8 @@ def comparison_note(total: int, *, in_list: bool) -> str:
     """What a comparison with the benchmarks covers, as it is made without reading any conditions in the question"""
     which = "the list" if in_list else "the cycle that you can see"
     return (
-        f"This compares all the buildings in {which} ({total:,}). Conditions in the question, such as a type, size or place, "
-        "are not applied to a comparison: filter the list to compare only some buildings."
+        f"This compares all the buildings in {which} ({total:,}). Conditions in the question or in an earlier answer, such as "
+        "a type, size or place, are not applied to a comparison: filter the list yourself to compare only some buildings."
     )
 
 
