@@ -18,7 +18,7 @@ import type {
   UserAuth,
 } from '@seed/api'
 import { ColumnService, CustomReportService, CycleService, FilterGroupService, UserService } from '@seed/api'
-import { DeleteModalComponent, PageComponent } from '@seed/components'
+import { AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 
@@ -56,7 +56,7 @@ const COLORS = [
   templateUrl: './custom-reports.component.html',
   styleUrl: './custom-reports.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoDirective, CommonModule, FormsModule, MaterialImports, PageComponent, RouterLink],
+  imports: [AlertComponent, CardComponent, CommonModule, FormsModule, MaterialImports, PageComponent, RouterLink, TranslocoDirective],
 })
 export class CustomReportsComponent implements OnDestroy, OnInit {
   @ViewChild('chartCanvas', { static: false }) canvas!: ElementRef<HTMLCanvasElement>
@@ -388,7 +388,7 @@ export class CustomReportsComponent implements OnDestroy, OnInit {
     }
 
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '400px',
+      width: MODAL_WIDTH.sm,
       data: { instance: report.name, model: this._transloco.translate('Custom Report') },
     })
 

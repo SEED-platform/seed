@@ -59,15 +59,15 @@ export class ColumnsComponent implements AfterViewInit, OnInit {
       helpComponent: ColumnListHelpComponent,
     },
     {
-      id: 'organizations/columns/geocoding',
-      link: '/organizations/columns/geocoding',
-      title: 'Geocoding',
+      id: 'organizations/columns/mappings',
+      link: '/organizations/columns/mappings',
+      title: 'Column Mappings',
       type: 'basic',
-      useTabs: true,
+      useTabs: false,
       fn: (n: ColumnNavigationItem) => {
         this.setPageInfo(n)
       },
-      helpComponent: ColumnGeocodingHelpComponent,
+      helpComponent: ColumnMappingHelpComponent,
     },
     {
       id: 'organization/columns/data-type',
@@ -79,6 +79,17 @@ export class ColumnsComponent implements AfterViewInit, OnInit {
         this.setPageInfo(n)
       },
       helpComponent: ColumnDataTypesHelpComponent,
+    },
+    {
+      id: 'organizations/columns/geocoding',
+      link: '/organizations/columns/geocoding',
+      title: 'Geocoding',
+      type: 'basic',
+      useTabs: true,
+      fn: (n: ColumnNavigationItem) => {
+        this.setPageInfo(n)
+      },
+      helpComponent: ColumnGeocodingHelpComponent,
     },
     {
       id: 'organizations/columns/import-settings',
@@ -101,17 +112,6 @@ export class ColumnsComponent implements AfterViewInit, OnInit {
         this.setPageInfo(n)
       },
       helpComponent: ColumnMatchingCriteriaHelpComponent,
-    },
-    {
-      id: 'organizations/columns/mappings',
-      link: '/organizations/columns/mappings',
-      title: 'Column Mappings',
-      type: 'basic',
-      useTabs: false,
-      fn: (n: ColumnNavigationItem) => {
-        this.setPageInfo(n)
-      },
-      helpComponent: ColumnMappingHelpComponent,
     },
   ]
 

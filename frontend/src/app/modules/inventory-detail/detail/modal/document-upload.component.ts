@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
 import { InventoryService } from '@seed/api'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { PropertyDocumentCategory, PropertyDocumentExtension } from 'app/modules/inventory/inventory.types'
 
@@ -39,7 +40,7 @@ export type DocumentProblem = { message: string; params?: Record<string, string>
   selector: 'seed-detail-document-upload',
   templateUrl: './document-upload.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MaterialImports, TranslocoDirective],
+  imports: [AlertComponent, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class DocumentUploadModalComponent {
   private _dialogRef = inject(MatDialogRef<DocumentUploadModalComponent>)

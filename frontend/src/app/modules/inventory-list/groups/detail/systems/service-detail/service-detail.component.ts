@@ -6,7 +6,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { GroupServiceDetail } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { CardComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 import { GroupDetailLayoutComponent } from '../../group-detail-layout.component'
@@ -17,7 +17,7 @@ import { AddPropertiesDialogComponent } from './dialogs/add-properties-dialog.co
   selector: 'seed-service-detail',
   templateUrl: './service-detail.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, RouterLink, TranslocoDirective],
+  imports: [CardComponent, MaterialImports, PageComponent, RouterLink, TranslocoDirective],
 })
 export class ServiceDetailComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
@@ -78,7 +78,8 @@ export class ServiceDetailComponent implements OnDestroy, OnInit {
     )
   }
 
-  addProperties() {
+  // The page header's action, so an arrow function
+  addProperties = () => {
     const data: AddPropertiesDialogData = {
       orgId: this.orgId,
       groupId: this.groupId,
@@ -86,7 +87,7 @@ export class ServiceDetailComponent implements OnDestroy, OnInit {
       serviceId: this.serviceId,
     }
     this._dialog
-      .open(AddPropertiesDialogComponent, { data, width: '500px' })
+      .open(AddPropertiesDialogComponent, { data, width: MODAL_WIDTH.md })
       .afterClosed()
       .pipe(
         filter(Boolean),

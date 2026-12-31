@@ -1,7 +1,11 @@
 <ng-container *transloco="let t">
-  <seed-progress-bar
-    [total]="progressBarObj.total"
-    [progress]="progressBarObj.progress"
-    [title]="progressBarObj.statusMessage || t('Running Data Quality Check...')"
-  ></seed-progress-bar>
+  <seed-modal-header [title]="t('Data Quality Check')" titleIcon="fa-solid:hourglass-half"></seed-modal-header>
+
+  <mat-dialog-content>
+    <seed-progress-bar
+      [total]="progressBarObj.total"
+      [progress]="progressBarObj.progress"
+      [title]="progressBarObj.statusMessage || t('Running Data Quality Check...')"
+    ></seed-progress-bar>
+  </mat-dialog-content>
 </ng-container>

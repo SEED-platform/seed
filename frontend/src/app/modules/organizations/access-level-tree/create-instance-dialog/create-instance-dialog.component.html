@@ -1,60 +1,50 @@
-<div class="relative flex h-full w-full flex-col" *transloco="let t">
-  <div class="flex flex-auto flex-col items-center p-8 pb-3 sm:flex-row sm:items-start">
-    <div
-      class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-primary-100 text-primary-600 sm:mr-4 dark:bg-primary-600 dark:text-primary-50"
-    >
-      <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:circle-plus"></mat-icon>
-    </div>
+<ng-container *transloco="let t">
+  <seed-modal-header
+    [close]="dismiss"
+    [title]="t('Create Child Access Level Instance')"
+    titleIcon="fa-solid:circle-plus"
+  ></seed-modal-header>
 
-    <div class="mt-4 flex w-full flex-col items-center text-left sm:mt-0 sm:items-start sm:pr-8">
-      <div class="text-xl leading-6 font-medium">{{ t('Create Child Access Level Instance') }}</div>
-      <div class="mt-1 mb-3 flex flex-wrap items-center gap-1 text-sm font-medium text-hint">
-        @for (breadcrumb of breadcrumbs; track $index) {
-          <span class="whitespace-nowrap">{{ breadcrumb }}</span>
-          @if (!$last) {
-            <mat-icon class="icon-size-3 text-current" svgIcon="fa-solid:chevron-right"></mat-icon>
-          }
+  <mat-dialog-content class="flex flex-col gap-4">
+    @if (submitted) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+
+    <div class="flex flex-wrap items-center gap-1 text-sm font-medium text-secondary">
+      @for (breadcrumb of breadcrumbs; track $index) {
+        <span class="whitespace-nowrap">{{ breadcrumb }}</span>
+        @if (!$last) {
+          <mat-icon class="icon-size-3 text-current" svgIcon="fa-solid:chevron-right"></mat-icon>
         }
-      </div>
-      <div class="flex w-full flex-auto items-center">
-        <mat-form-field
-          class="seed-mat-rounded seed-mat-dense flex-auto"
-          [cdkTrapFocusAutoCapture]="true"
-          subscriptSizing="fixed"
-          cdkTrapFocus
-        >
-          <mat-icon class="icon-size-5" svgIcon="fa-solid:file" matPrefix></mat-icon>
-          <input
-            class="text-ellipsis"
-            #nameInput
-            [formControl]="nameValidator"
-            (keydown.enter)="create(nameInput.value)"
-            matInput
-            cdkFocusInitial
-            autocomplete="off"
-          />
-          @if (nameValidator.hasError('siblingName')) {
-            <mat-error>{{ t('Name must not match any of its siblings') }}</mat-error>
-          }
-        </mat-form-field>
-      </div>
+      }
     </div>
-  </div>
 
-  <div class="flex items-center justify-center space-x-3 bg-gray-50 px-6 py-4 sm:justify-end dark:bg-black/10">
-    <button class="w-24" [matDialogClose]="false" [disabled]="submitted" mat-stroked-button>{{ t('Cancel') }}</button>
+    <mat-form-field class="w-full">
+      <mat-label>{{ t('Name') }}</mat-label>
+      <input
+        #nameInput
+        [formControl]="nameValidator"
+        (keydown.enter)="create(nameInput.value)"
+        matInput
+        cdkFocusInitial
+        autocomplete="off"
+      />
+      @if (nameValidator.hasError('siblingName')) {
+        <mat-error>{{ t('Name must not match any of its siblings') }}</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions>
+    <button [matDialogClose]="false" [disabled]="submitted" mat-stroked-button type="button">{{ t('Cancel') }}</button>
     <button
-      class="flex w-24 items-center justify-center"
       [disabled]="submitted || !isValid(nameInput.value)"
       (click)="create(nameInput.value)"
       mat-flat-button
       color="primary"
+      type="button"
     >
-      @if (!submitted) {
-        {{ t('Create') }}
-      } @else {
-        <mat-progress-spinner [diameter]="24" mode="indeterminate"></mat-progress-spinner>
-      }
+      {{ t('Create') }}
     </button>
-  </div>
-</div>
+  </mat-dialog-actions>
+</ng-container>

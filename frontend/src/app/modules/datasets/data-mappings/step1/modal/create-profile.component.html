@@ -1,13 +1,8 @@
 <ng-container *transloco="let t">
-  <div class="mt-4 ml-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:pen-to-square"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ t('Create Column Mapping Profile') }}</div>
-  </div>
-  <mat-divider></mat-divider>
+  <seed-modal-header [title]="t('Create Column Mapping Profile')" titleIcon="fa-solid:pen-to-square"></seed-modal-header>
 
-  <!-- CONTENT -->
-  <div class="m-4">
-    <form class="flex flex-col gap-4" [formGroup]="form">
+  <mat-dialog-content>
+    <form id="create-mapping-profile-form" [formGroup]="form" (ngSubmit)="onSubmit()">
       <mat-form-field class="w-full">
         <mat-label>{{ t('Name') }}</mat-label>
         <input [placeholder]="t('Profile Name')" matInput formControlName="name" />
@@ -16,15 +11,12 @@
         }
       </mat-form-field>
     </form>
-  </div>
+  </mat-dialog-content>
 
-  <!-- FOOTER -->
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button [disabled]="form.invalid" (click)="onSubmit()" color="primary" mat-raised-button>{{ t('Create') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close()" mat-stroked-button>{{ t('Dismiss') }}</button>
-    </mat-dialog-actions>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid" form="create-mapping-profile-form" mat-flat-button color="primary" type="submit">
+      {{ t('Create') }}
+    </button>
+  </mat-dialog-actions>
 </ng-container>

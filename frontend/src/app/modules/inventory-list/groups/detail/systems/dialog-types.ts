@@ -1,14 +1,14 @@
 import type { GroupSystem } from '@seed/api'
 
 export type SystemDialogData = {
-  action: 'create' | 'edit' | 'delete';
+  action: 'create' | 'edit';
   orgId: number;
   groupId: number;
   system?: GroupSystem;
 }
 
 export type ServiceDialogData = {
-  action: 'create' | 'edit' | 'delete';
+  action: 'create' | 'edit';
   orgId: number;
   groupId: number;
   systemId: number;

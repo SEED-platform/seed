@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
 import { TranslocoService } from '@jsverse/transloco'
-import { combineLatest, finalize, map, Subject, takeUntil, tap } from 'rxjs'
+import { combineLatest, filter, finalize, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { ColumnService, DataQualityService, OrganizationService } from '@seed/api'
-import { InventoryTabComponent, PageComponent, TableContainerComponent } from '@seed/components'
+import { InventoryTabComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
+import { ConfirmationService } from '@seed/services'
 import { naturalSort } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryTypeGoal } from 'app/modules/inventory/inventory.types'
@@ -38,6 +39,7 @@ export class DataQualityComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
   private _dataQualityService = inject(DataQualityService)
   private _columnService = inject(ColumnService)
+  private _confirmationService = inject(ConfirmationService)
   private _dialog = inject(MatDialog)
   private _snackBar = inject(SnackBarService)
   private _transloco = inject(TranslocoService)
@@ -127,18 +129,27 @@ export class DataQualityComponent implements OnDestroy, OnInit {
   }
 
   resetRules = () => {
-    if (confirm(this._transloco.translate('Are you sure you want to reset all data quality rules? This action cannot be undone.'))) {
-      this._dataQualityService.resetRules(this._orgId).subscribe(() => {
+    this._confirmationService
+      .open({
+        title: this._transloco.translate('Reset All Rules'),
+        message: this._transloco.translate('Are you sure you want to reset all data quality rules? This action cannot be undone.'),
+        actions: { confirm: { label: this._transloco.translate('Reset') } },
+      })
+      .afterClosed()
+      .pipe(
+        filter((result) => result === 'confirmed'),
+        switchMap(() => this._dataQualityService.resetRules(this._orgId)),
+      )
+      .subscribe(() => {
         this.getRules()
       })
-    }
   }
 
   createRule = () => {
     const columns$ = this.type === 'properties' ? this._columnService.propertyColumns$ : this._columnService.taxLotColumns$
     const tableName = this.type === 'properties' ? 'PropertyState' : 'TaxLotState'
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { rule: null, orgId: this._orgId, columns$, tableName, currentRules: this.currentRules },
     })
 

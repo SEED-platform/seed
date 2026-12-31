@@ -5,7 +5,8 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { switchMap, takeUntil } from 'rxjs'
 import { Subject } from 'rxjs/internal/Subject'
 import { DataQualityService } from '@seed/api'
-import { ProgressBarComponent } from '@seed/components'
+import { MODAL_WIDTH, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
+import { MaterialImports } from '@seed/materials'
 import { UploaderService } from '@seed/services/uploader/uploader.service'
 import type { InventoryType } from '../inventory'
 import { DQCResultsModalComponent } from './results-modal.component'
@@ -14,7 +15,7 @@ import { DQCResultsModalComponent } from './results-modal.component'
   selector: 'seed-dqc-start-modal',
   templateUrl: './start-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [ProgressBarComponent, TranslocoDirective],
+  imports: [MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class DQCStartModalComponent implements OnDestroy, OnInit {
   private _dataQualityService = inject(DataQualityService)
@@ -54,7 +55,7 @@ export class DQCStartModalComponent implements OnDestroy, OnInit {
 
   openDataQualityResultsModal(dqcId: number) {
     this._dialog.open(DQCResultsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { orgId: this.data.orgId, dqcId },
     })
 

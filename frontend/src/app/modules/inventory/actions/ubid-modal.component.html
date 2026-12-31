@@ -1,7 +1,11 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t('UBIDs')" titleIcon="fa-solid:building"> </seed-modal-header>
+  <seed-modal-header [title]="t('UBIDs')" titleIcon="fa-solid:building"></seed-modal-header>
 
-  <div>
+  <mat-dialog-content class="flex flex-col gap-4">
+    @if (inProgress) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    }
+
     <ag-grid-angular
       [columnDefs]="colDefs"
       [rowData]="ubids"
@@ -12,10 +16,8 @@
     >
     </ag-grid-angular>
 
-    @if (inProgress) {
-      <seed-progress-bar></seed-progress-bar>
-    } @else if (errMessages.length) {
-      <seed-alert class="my-4" type="error" showIcon="false" appearance="outline">
+    @if (!inProgress && errMessages.length) {
+      <seed-alert type="error" appearance="soft" showIcon="false">
         <ul class="list-disc">
           @for (msg of errMessages; track $index) {
             <li class="ml-8">{{ msg }}</li>
@@ -23,10 +25,11 @@
         </ul>
       </seed-alert>
     }
-  </div>
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    <button (click)="addRow()" mat-stroked-button>{{ t('Add UBID') }}</button>
-    <button (click)="onSubmit()" mat-raised-button color="primary">{{ t('Save') }}</button>
-  </div>
+  <mat-dialog-actions>
+    <button class="sm:mr-auto" (click)="addRow()" mat-button type="button">{{ t('Add UBID') }}</button>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="inProgress" (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Save') }}</button>
+  </mat-dialog-actions>
 </ng-container>

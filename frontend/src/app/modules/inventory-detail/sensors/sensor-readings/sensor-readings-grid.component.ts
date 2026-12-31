@@ -8,6 +8,7 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent, Theme } from 'a
 import type { Observable } from 'rxjs'
 import type { ReadingInterval, SensorReading, SensorUsage } from '@seed/api'
 import { SensorService } from '@seed/api'
+import { CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { Pagination } from 'app/modules/inventory/inventory.types'
 
@@ -15,7 +16,7 @@ import type { Pagination } from 'app/modules/inventory/inventory.types'
   selector: 'seed-inventory-detail-sensor-readings-grid',
   templateUrl: './sensor-readings-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, FormsModule, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, FormsModule, MaterialImports, TranslocoDirective],
 })
 export class SensorReadingsGridComponent implements OnChanges {
   @Input() usage: SensorUsage
@@ -36,6 +37,11 @@ export class SensorReadingsGridComponent implements OnChanges {
   pagination: Pagination
   gridOptions = {
     paginationPageSizeSelector: [500],
+  }
+
+  // Whether the card's own filters differ from their defaults, so an empty result can come from them
+  get isFiltered(): boolean {
+    return this.occupiedHoursOnly || this.interval !== 'Exact'
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -59,12 +65,10 @@ export class SensorReadingsGridComponent implements OnChanges {
     return headers[field] ? this._transloco.translate(headers[field]) : undefined
   }
 
+  // Fit the rows, up to 90% of the viewport below the page header
   getGridHeight() {
-    const div = document.querySelector('#content')
-    if (!div || !this.readings?.length) return
-
-    const divHeight = div.getBoundingClientRect().height ?? 1
-    this.gridHeight = Math.min(this.readings.length * 29 + 97, divHeight * 0.9)
+    if (!this.readings?.length) return
+    this.gridHeight = Math.min(this.readings.length * 29 + 97, (window.innerHeight - 265) * 0.9)
   }
 
   actionRenderer() {

@@ -98,7 +98,7 @@ seed-vertical-navigation {
     }
   }
 
-  // Inner mode: fills its drawer so the wrapper's divider runs the drawer's full height, and the drawer scrolls longer content
+  // Inner mode: fills the drawer it sits in, which scrolls longer content
   &.seed-vertical-navigation-inner {
     position: relative;
     width: auto;
@@ -109,11 +109,13 @@ seed-vertical-navigation {
     max-height: none;
     box-shadow: none;
 
+    // The drawer's own border divides it from the content, so the wrapper draws no divider of its own
     .seed-vertical-navigation-wrapper {
       position: relative;
       overflow: visible;
       height: auto;
       max-height: none;
+      box-shadow: none;
 
       .seed-vertical-navigation-content {
         overflow: visible !important;
@@ -489,8 +491,9 @@ seed-vertical-navigation-collapsible-item {
 
 // Collapsible
 seed-vertical-navigation-collapsible-item {
-  // Expanded state
-  &.seed-vertical-navigation-item-expanded {
+  // The group that holds the current page is highlighted. Being open only turns the arrow (see above), so a group
+  // opened by hand isn't mistaken for the current section
+  &.seed-vertical-navigation-item-active-group {
     > .seed-vertical-navigation-item-wrapper {
       .seed-vertical-navigation-item {
         .seed-vertical-navigation-item-icon {

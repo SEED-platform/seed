@@ -10,6 +10,7 @@ import { UbidService } from '@seed/api'
 import { AlertComponent, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { agGridHeight } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory'
 
 @Component({
@@ -30,7 +31,7 @@ export class UbidDecodeComponent implements OnInit, OnDestroy {
     { field: 'value', headerName: this._transloco.translate('Value'), flex: 0.5 },
   ]
   errorMessage: string
-  gridHeight = 175
+  gridHeight: number
   gridTheme$ = this._configService.gridTheme$
   rowData: { key: string; value: number }[]
   status: 'review' | 'complete' | 'inProgress' | 'error' = 'inProgress'
@@ -52,6 +53,7 @@ export class UbidDecodeComponent implements OnInit, OnDestroy {
             { key: this._transloco.translate('UBID Already Decoded - unlikely to change'), value: results.ubid_successfully_decoded },
             { key: this._transloco.translate('Missing UBID - will be ignored'), value: results.ubid_unpopulated },
           ]
+          this.gridHeight = agGridHeight(this.rowData.length)
           this.status = 'review'
         }),
       )
@@ -67,11 +69,11 @@ export class UbidDecodeComponent implements OnInit, OnDestroy {
         switchMap(() => this._ubidService.decodeResults(this.data.orgId, this.data.viewIds, this.data.type)),
         take(1),
         tap((results) => {
-          this.gridHeight = 135
           this.rowData = [
             { key: this._transloco.translate('UBID Not Decoded'), value: results.ubid_not_decoded },
             { key: this._transloco.translate('UBID Successfully Decoded'), value: results.ubid_successfully_decoded },
           ]
+          this.gridHeight = agGridHeight(this.rowData.length)
           this.status = 'complete'
         }),
         catchError(() => {

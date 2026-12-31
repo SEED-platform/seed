@@ -1,34 +1,34 @@
 <ng-container *transloco="let t">
-  <div class="mt-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:copy"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ t('Rename Column') }}</div>
-  </div>
-  <mat-divider class="mb-8"></mat-divider>
+  <seed-modal-header [close]="dismiss" [title]="t('Rename Column')" titleIcon="fa-solid:copy"></seed-modal-header>
 
   @if (step === 1) {
     <mat-dialog-content class="flex flex-col gap-4">
-      <mat-form-field>
+      @if (inProgress) {
+        <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+      }
+
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Current Name') }}</mat-label>
         <input [value]="data.column.column_name" matInput disabled />
       </mat-form-field>
 
-      <mat-form-field>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('New Name') }}</mat-label>
         <input [(ngModel)]="newName" (ngModelChange)="checkNameExists()" matInput />
       </mat-form-field>
 
       @if (nameExists) {
-        <seed-alert type="warning">{{
+        <seed-alert type="warning" appearance="soft">{{
           t('A column with the name "{{newName}}" already exists. Data will be merged if you proceed.', { newName: newName })
         }}</seed-alert>
       }
 
       @if (newName === data.column.column_name) {
-        <seed-alert type="error">{{ t('The new name must be different from the current name.') }}</seed-alert>
+        <seed-alert type="error" appearance="soft">{{ t('The new name must be different from the current name.') }}</seed-alert>
       }
 
-      <seed-alert type="error">
-        <ul class="list-disc pl-4">
+      <seed-alert type="error" appearance="soft">
+        <ul class="my-0 list-disc pl-4">
           <li>{{ t('This operation is irreversible.') }}</li>
           <li>{{ t("The new column will replace the original column's data.") }}</li>
           <li>{{ t('Default units will be applied to the renamed column.') }}</li>
@@ -41,32 +41,30 @@
       }
 
       <mat-checkbox [(ngModel)]="userAcknowledgement">{{ t('I acknowledge the above warnings') }}</mat-checkbox>
-
-      @if (inProgress) {
-        <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-      }
     </mat-dialog-content>
 
-    <div class="flex justify-end" mat-dialog-actions>
-      <button (click)="close()" mat-stroked-button>{{ t('Cancel') }}</button>
-      <button [disabled]="!isValid() || inProgress" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Rename') }}</button>
-    </div>
+    <mat-dialog-actions>
+      <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+      <button [disabled]="!isValid() || inProgress" (click)="onSubmit()" mat-flat-button color="primary" type="button">
+        {{ t('Rename') }}
+      </button>
+    </mat-dialog-actions>
   } @else {
     <mat-dialog-content class="flex flex-col gap-4">
       @if (result?.success) {
-        <seed-alert type="success">{{ result.message }}</seed-alert>
+        <seed-alert type="success" appearance="soft">{{ result.message }}</seed-alert>
       } @else {
-        <seed-alert type="error">{{ result?.message || t('An error occurred') }}</seed-alert>
+        <seed-alert type="error" appearance="soft">{{ result?.message || t('An error occurred') }}</seed-alert>
       }
 
-      <mat-form-field>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('New Name') }}</mat-label>
         <input [value]="newName" matInput disabled />
       </mat-form-field>
     </mat-dialog-content>
 
-    <div class="flex justify-end" mat-dialog-actions>
-      <button (click)="close(!!result?.success)" mat-raised-button color="primary">{{ t('Done') }}</button>
-    </div>
+    <mat-dialog-actions>
+      <button (click)="close(!!result?.success)" mat-flat-button color="primary" type="button">{{ t('Done') }}</button>
+    </mat-dialog-actions>
   }
 </ng-container>

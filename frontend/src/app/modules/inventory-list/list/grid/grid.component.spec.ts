@@ -296,6 +296,23 @@ describe('InventoryGridComponent server-side filtering', () => {
     expect(values).toEqual(['1000', '2,500', '4000'])
   })
 
+  it("names a record's groups in the tooltip and to screen readers", async () => {
+    TestBed.resetTestingModule()
+    await createGrid([
+      { ...rowData[0], groups_indicator: true, group_names: ['Campus', 'R&D "East"'] },
+      { ...rowData[1], groups_indicator: false, group_names: [] },
+    ])
+    const { tooltip } = component.gridApi.getColumnDef('groups_indicator')
+    const tooltips: unknown[] = []
+    component.gridApi.forEachNode(({ data }) => {
+      tooltips.push((tooltip as (params: { data: unknown }) => unknown)({ data }))
+    })
+    expect(tooltips).toEqual(['Campus, R&D "East"', ''])
+
+    const icons = (fixture.nativeElement as HTMLElement).querySelectorAll('.ag-row [col-id="groups_indicator"] [role="img"]')
+    expect([...icons].map((icon) => icon.getAttribute('aria-label'))).toEqual(['Groups: Campus, R&D "East"'])
+  })
+
   it('restores filters before it has rows', async () => {
     // e.g., saved filters that the cycle's inventory doesn't match
     TestBed.resetTestingModule()
@@ -304,6 +321,68 @@ describe('InventoryGridComponent server-side filtering', () => {
     await fixture.whenStable()
 
     expect(component.gridApi.getFilterModel()).toEqual(excludingFilters)
+  })
+
+  it('keeps the shortcut and access level columns in place, ahead of any column the user moves', () => {
+    const locked = [
+      'ag-Grid-SelectionColumn',
+      'property_view_id',
+      'merged_indicator',
+      'meters_exist_indicator',
+      'notes_count',
+      'groups_indicator',
+      'labels',
+      'Building',
+    ]
+    const { gridApi } = component
+    const order = () => gridApi.getAllGridColumns().map((column) => column.getColId())
+    const initialOrder = order()
+    expect(initialOrder.slice(0, locked.length)).toEqual(locked)
+
+    // Dragged elsewhere
+    gridApi.moveColumns(['Building'], initialOrder.length - 1)
+    gridApi.moveColumns(['labels'], initialOrder.length - 1)
+    expect(order()).toEqual(initialOrder)
+
+    // Another pinned column dropped before or among them
+    gridApi.setColumnsPinned(['year_ending_3'], 'left')
+    gridApi.moveColumns(['year_ending_3'], 1)
+    gridApi.moveColumns(['year_ending_3'], locked.length - 1)
+    expect(order()).toEqual(initialOrder)
+
+    // The other columns still move
+    gridApi.moveColumns(['year_ending_3'], locked.length)
+    expect(order().slice(0, locked.length + 1)).toEqual([...locked, 'year_ending_3'])
+  })
+
+  it('keeps the shortcut and access level columns in place when moved with the keyboard', () => {
+    const { gridApi } = component
+    const order = () => gridApi.getAllGridColumns().map((column) => column.getColId())
+    const move = (colId: string, key: 'ArrowLeft' | 'ArrowRight') => {
+      gridApi.setFocusedHeader(colId)
+      const header = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`.ag-header-cell[col-id="${colId}"]`)
+      header.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true }))
+    }
+    const initialOrder = order()
+
+    move('property_view_id', 'ArrowLeft')
+    move('notes_count', 'ArrowRight')
+    move('Building', 'ArrowLeft')
+    expect(order()).toEqual(initialOrder)
+
+    // The other columns still move
+    move('address_line_1_1', 'ArrowRight')
+    expect(order()).not.toEqual(initialOrder)
+  })
+
+  it('shows new access levels that load after the rows', async () => {
+    fixture.componentRef.setInput('accessLevelNames', ['Root', 'Region', 'Site'])
+    fixture.detectChanges()
+    await fixture.whenStable()
+
+    expect(component.gridApi.getColumn('Building')).toBeNull()
+    expect(component.gridApi.getColumn('Region')).not.toBeNull()
+    expect(component.gridApi.getColumn('Site')).not.toBeNull()
   })
 
   describe('sorting by a shortcut column', () => {
@@ -465,12 +544,12 @@ describe('InventoryGridComponent server-side filtering', () => {
       { field: 'taxlot_footprint_7', headerName: 'Tax Lot Footprint', filter: false },
     ]
 
-    it('show the picture of the footprint as a tooltip, and no other column has a tooltip', async () => {
+    it('show the picture of the footprint as a tooltip, and no other API column has a tooltip', async () => {
       fixture.componentRef.setInput('columnDefs', [...apiColumnDefs, ...footprints])
       fixture.detectChanges()
       await fixture.whenStable()
 
-      const tooltips = component.columnDefs.filter(({ tooltip }) => tooltip)
+      const tooltips = component.columnDefs.filter(({ field, tooltip }) => tooltip && field !== 'groups_indicator')
       expect(tooltips.map(({ field }) => field)).toEqual(['property_footprint_6', 'taxlot_footprint_7'])
       expect(tooltips.every(({ tooltipComponent }) => tooltipComponent === FootprintTooltipComponent)).toBe(true)
     })
@@ -481,7 +560,7 @@ describe('InventoryGridComponent server-side filtering', () => {
       fixture.detectChanges()
       await fixture.whenStable()
 
-      expect(component.columnDefs.some(({ tooltip }) => tooltip)).toBe(false)
+      expect(component.columnDefs.some(({ field, tooltip }) => tooltip && field !== 'groups_indicator')).toBe(false)
     })
 
     it('show it after half a second, as the legacy list does', () => {

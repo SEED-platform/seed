@@ -1,20 +1,26 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close" [title]="t('Welcome to SEED!')" titleIcon="fa-solid:city"></seed-modal-header>
+  <seed-modal-header
+    [subtitle]="t('Create an Organization to continue')"
+    [title]="t('Welcome to SEED!')"
+    titleIcon="fa-solid:city"
+  ></seed-modal-header>
 
-  <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="onSubmit()">
-    <p class="text-lg" id="create-organization-title">{{ t('Create an Organization to continue') }}</p>
+  <mat-dialog-content>
+    <form id="create-organization-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Organization Name') }}</mat-label>
+        <input matInput cdkFocusInitial formControlName="name" maxlength="100" />
+        @if (form.controls.name.invalid) {
+          <mat-error>{{ t('Organization Name required') }}</mat-error>
+        }
+      </mat-form-field>
+    </form>
+  </mat-dialog-content>
 
-    <mat-form-field>
-      <mat-label>{{ t('Organization Name') }}</mat-label>
-      <input matInput cdkFocusInitial formControlName="name" maxlength="100" />
-      @if (form.controls.name.invalid) {
-        <mat-error>{{ t('Organization Name required') }}</mat-error>
-      }
-    </mat-form-field>
-
-    <div class="flex justify-end gap-2">
-      <button (click)="signOut()" mat-stroked-button type="button">{{ t('Sign out') }}</button>
-      <button [disabled]="form.invalid || submitting" mat-flat-button color="primary" type="submit">{{ t('Create Organization') }}</button>
-    </div>
-  </form>
+  <mat-dialog-actions>
+    <button (click)="signOut()" mat-stroked-button type="button">{{ t('Sign out') }}</button>
+    <button [disabled]="form.invalid || submitting" form="create-organization-form" mat-flat-button color="primary" type="submit">
+      {{ t('Create Organization') }}
+    </button>
+  </mat-dialog-actions>
 </ng-container>

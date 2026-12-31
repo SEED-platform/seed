@@ -1,13 +1,18 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close" [title]="t(title)" titleIcon="fa-solid:arrow-up-from-bracket"></seed-modal-header>
-  <mat-stepper class="stepper-disable-hover" #stepper [linear]="true">
-    <!-- STEP 1: select file -->
-    <mat-step [completed]="completed[1]" [label]="t('File Select')" editable="false">
-      <div class="">
-        <form class="flex flex-col" [formGroup]="form">
+  <seed-modal-header [title]="t(title)" titleIcon="fa-solid:arrow-up-from-bracket"></seed-modal-header>
+
+  <mat-dialog-content>
+    <mat-stepper class="stepper-disable-hover" #stepper [linear]="true">
+      <!-- STEP 1: select file -->
+      <mat-step [completed]="completed[1]" [label]="t('File Select')" editable="false">
+        <form class="flex flex-col gap-4" [formGroup]="form">
+          @if (uploading) {
+            <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+          }
+
           <!-- Cycle -->
-          <div class="flex gap-4">
-            <mat-form-field class="w-2/3">
+          <div class="flex items-center gap-4">
+            <mat-form-field class="w-2/3" subscriptSizing="dynamic">
               <mat-label>{{ form.get('multiCycle').value ? t('Default Cycle') : t('Cycle') }}</mat-label>
 
               <mat-select formControlName="cycleId">
@@ -18,10 +23,8 @@
             </mat-form-field>
 
             <!-- Multi Cycle -->
-            <mat-checkbox formControlName="multiCycle" color="primary"> {{ t('Multi-Cycle') }} </mat-checkbox>
+            <mat-checkbox formControlName="multiCycle">{{ t('Multi-Cycle') }}</mat-checkbox>
           </div>
-
-          <mat-divider class="my-4"></mat-divider>
 
           <!-- File select -->
           <input
@@ -36,16 +39,16 @@
 
           <div class="flex w-full flex-col gap-2">
             <div class="flex gap-4">
-              <button class="flex w-2/3 gap-4" (click)="triggerUpload('Assessed Raw')" mat-flat-button color="primary">
+              <button class="flex w-2/3 gap-4" (click)="triggerUpload('Assessed Raw')" mat-flat-button color="primary" type="button">
                 <mat-icon svgIcon="fa-solid:file"></mat-icon>
                 <span class="inline-block w-40 text-left">{{ t('Upload Spreadsheet') }}</span>
               </button>
               <span class="my-auto text-secondary">.csv, .xls, .xlsx</span>
             </div>
-            <div class="mb-2 ml-4 text-secondary">{{ t('Note: only the first sheet of multi-sheet Excel files will be imported.') }}</div>
+            <div class="text-secondary">{{ t('Note: only the first sheet of multi-sheet Excel files will be imported.') }}</div>
 
             <div class="flex gap-4">
-              <button class="flex w-2/3 gap-4" (click)="triggerUpload('GeoJSON')" mat-stroked-button disabled="true">
+              <button class="flex w-2/3 gap-4" (click)="triggerUpload('GeoJSON')" mat-stroked-button disabled="true" type="button">
                 <mat-icon svgIcon="fa-solid:globe"></mat-icon>
                 <span class="inline-block w-40 text-left">{{ t('Upload GeoJSON') }}</span>
               </button>
@@ -53,7 +56,7 @@
             </div>
 
             <div class="flex gap-4">
-              <button class="flex w-2/3 gap-4" (click)="triggerUpload('BuildingSync Raw')" mat-stroked-button disabled="true">
+              <button class="flex w-2/3 gap-4" (click)="triggerUpload('BuildingSync Raw')" mat-stroked-button disabled="true" type="button">
                 <mat-icon svgIcon="fa-solid:building"></mat-icon>
                 <span class="inline-block w-40 text-left">{{ t('Upload BuildingSync') }}</span>
               </button>
@@ -61,33 +64,32 @@
             </div>
           </div>
         </form>
-      </div>
+      </mat-step>
 
-      @if (uploading) {
-        <mat-progress-bar class="my-5" mode="indeterminate"></mat-progress-bar>
-      } @else {
-        <!-- spacer -->
-        <div class="my-5"></div>
-      }
-    </mat-step>
+      <!-- STEP 2: Upload -->
+      <mat-step [completed]="completed[2]" [editable]="false" [label]="t('Uploading')">
+        @if (inProgress) {
+          <seed-progress-bar
+            [progress]="progressBarObj.progress"
+            [total]="progressBarObj.total"
+            [title]="t('Uploading Data...')"
+          ></seed-progress-bar>
+        }
+      </mat-step>
+    </mat-stepper>
+  </mat-dialog-content>
 
-    <!-- STEP 2: Upload -->
-    <mat-step [completed]="completed[2]" [editable]="false" [label]="t('Uploading')">
-      @if (inProgress) {
-        <seed-progress-bar
-          [progress]="progressBarObj.progress"
-          [total]="progressBarObj.total"
-          [title]="t('Uploading Data...')"
-        ></seed-progress-bar>
-      } @else {
-        <div class="mt-5 flex w-full justify-between">
-          <button (click)="resetStepper()" mat-stroked-button>{{ t('Select New File') }}</button>
-          <button (click)="goToMapping()" mat-flat-button color="primary">
-            <mat-icon class="scale-50" svgIcon="fa-solid:arrow-up-right-from-square"></mat-icon>
-            <span>{{ t('Continue to Mapping') }}</span>
-          </button>
-        </div>
-      }
-    </mat-step>
-  </mat-stepper>
+  @if (stepper.selectedIndex === 0) {
+    <mat-dialog-actions>
+      <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    </mat-dialog-actions>
+  } @else if (!inProgress) {
+    <mat-dialog-actions>
+      <button (click)="resetStepper()" mat-stroked-button type="button">{{ t('Select New File') }}</button>
+      <button (click)="goToMapping()" mat-flat-button color="primary" type="button">
+        <mat-icon svgIcon="fa-solid:arrow-up-right-from-square"></mat-icon>
+        <span>{{ t('Continue to Mapping') }}</span>
+      </button>
+    </mat-dialog-actions>
+  }
 </ng-container>

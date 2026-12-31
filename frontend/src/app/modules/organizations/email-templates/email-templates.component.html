@@ -8,25 +8,24 @@
     actionLabel: 'Help',
     actionExpanded: helpOpened,
   }"
+  padded
 >
-  <!-- White card like the other organization pages. Its height follows the content so the editor and Save are never cut off -->
-  <div class="p-4">
-    <div class="overflow-hidden rounded-2xl bg-card shadow-sm">
-      <mat-drawer-container class="min-h-96">
-        <mat-drawer class="w-1/2" #drawer [(opened)]="helpOpened" [attr.aria-label]="t('Help')" mode="over" position="end" role="dialog">
-          <button class="float-right m-2" [attr.aria-label]="t('Close')" (click)="helpOpened = false" mat-icon-button>
-            <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
-          </button>
-          <ng-container *ngTemplateOutlet="helpTemplate"></ng-container>
-        </mat-drawer>
-        <ng-container *ngTemplateOutlet="mainTemplate"></ng-container>
-      </mat-drawer-container>
-    </div>
-  </div>
+  <!-- A card like the other organization pages, centered at their width. Its height follows the content so the editor and Save are never cut off -->
+  <seed-card class="mx-auto w-full max-w-(--breakpoint-xl)" flush>
+    <mat-drawer-container class="min-h-96">
+      <mat-drawer class="w-1/2" #drawer [(opened)]="helpOpened" [attr.aria-label]="t('Help')" mode="over" position="end" role="dialog">
+        <button class="float-right m-2" [attr.aria-label]="t('Close')" (click)="helpOpened = false" mat-icon-button>
+          <mat-icon svgIcon="heroicons-outline:x-mark"></mat-icon>
+        </button>
+        <ng-container *ngTemplateOutlet="helpTemplate"></ng-container>
+      </mat-drawer>
+      <ng-container *ngTemplateOutlet="mainTemplate"></ng-container>
+    </mat-drawer-container>
+  </seed-card>
 </seed-page>
 
 <!-- HELP CONTENT -->
-<ng-template class="w-1/3" #helpTemplate>
+<ng-template #helpTemplate>
   <div class="prose px-4" *transloco="let t">
     <h2 class="mt-6 flex items-center border-b-2 font-extrabold tracking-tight">
       {{ t('Help') }}<mat-icon class="mx-2 icon-size-3 text-current" svgIcon="fa-solid:chevron-right"></mat-icon>{{ t('Email Templates') }}
@@ -34,7 +33,7 @@
     <h3>{{ t('Custom Emails') }}</h3>
     <div class="mt-4 mb-4">{{ t('EMAIL_TEMPLATE_INSTRUCTIONS_1') }}</div>
     <div class="mt-4 mb-4">{{ t('EMAIL_TEMPLATE_INSTRUCTIONS_2') }}</div>
-    <div class="mt-4 mb-4 w-fit rounded-sm bg-gray-100 p-2 dark:bg-gray-900">{{ unescapeBraces(t('EMAIL_TEMPLATE_EXAMPLE')) }}</div>
+    <div class="mt-4 mb-4 w-fit rounded-sm bg-default p-2">{{ unescapeBraces(t('EMAIL_TEMPLATE_EXAMPLE')) }}</div>
   </div>
 </ng-template>
 
@@ -69,13 +68,14 @@
     @if (!selectedTemplate) {
       <seed-not-found [message]="t('No Email Templates Found')" icon="fa-solid:triangle-exclamation"> </seed-not-found>
       <div class="mt-4 mb-5 flex w-full justify-center">
-        <button class="flex gap-4" (click)="create()" mat-raised-button color="primary">
-          <mat-icon class="icon-size-4 fill-white" svgIcon="fa-solid:plus"></mat-icon> {{ t('Create New Template') }}
+        <button (click)="create()" mat-flat-button color="primary">
+          <mat-icon class="icon-size-4" svgIcon="fa-solid:plus"></mat-icon>
+          <span>{{ t('Create New Template') }}</span>
         </button>
       </div>
     } @else {
       <div class="ml-8 w-2/3">
-        <form class="m-l-8 flex flex-col" [formGroup]="templateForm">
+        <form class="flex flex-col" [formGroup]="templateForm">
           <mat-form-field class="flex">
             <mat-label class="text-secondary">{{ t('Subject') }}</mat-label>
             <input matInput formControlName="subject" />

@@ -143,17 +143,24 @@ export class FeatureComponent implements OnInit, OnDestroy {
 }
 ```
 
-Template essentials (`<feature>.component.html`):
+Template essentials (`<feature>.component.html`). The shared pieces supply the padding, card, and
+button styles, so add none here (see "UI consistency" in [`AGENTS.md`](../AGENTS.md)):
 ```html
-<seed-page [config]="{ title: t('Create Thing'), titleIcon: 'fa-solid:building' }">
-  <div class="p-6 sm:p-10" *transloco="let t">
-    @if (formErrors.length) {
-      <seed-alert type="error" appearance="outline">…</seed-alert>
-    }
-    <form [formGroup]="form"> … </form>
-  </div>
+<seed-page *transloco="let t" [config]="{ title: 'Create Thing', titleIcon: 'fa-solid:building' }" padded>
+  @if (formErrors.length) {
+    <seed-alert type="error" appearance="soft">…</seed-alert>
+  }
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <seed-card>
+      …
+      <div seedCardFooter>
+        <button [disabled]="form.invalid || saving" mat-flat-button color="primary" type="submit">{{ t('Save') }}</button>
+      </div>
+    </seed-card>
+  </form>
 </seed-page>
 ```
+`seed-page` translates its own `title`, so pass the key.
 
 **Member ordering** (enforced by eslint): fields (including arrow-function fields) come before
 methods; public methods before `private _*` methods. Keep all private helpers at the bottom.
@@ -176,7 +183,17 @@ export class FeatureModalComponent implements OnDestroy {
   close(success = false) { this._dialogRef.close(success) }
 }
 ```
-Render `ModalHeaderComponent` at the top of the modal template (title + close button).
+The template is the shared dialog shell, with nothing else around it:
+```html
+<ng-container *transloco="let t">
+  <seed-modal-header [title]="t('Create Thing')" titleIcon="fa-solid:pencil"></seed-modal-header>
+  <mat-dialog-content> … </mat-dialog-content>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid" (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Save') }}</button>
+  </mat-dialog-actions>
+</ng-container>
+```
 
 ---
 
@@ -283,6 +300,7 @@ how to stand up a throwaway backend + test data in this environment.
 - [ ] Reactive form with typed controls + validation + `formErrors` list
 - [ ] Existing `@seed/api` service reused; new HTTP method typed with `ErrorService.handleError`
 - [ ] Confirm dialog before mutate; success snackbar + navigate; info on no-op/duplicate
+- [ ] Shared page, card, dialog, button, and field styles used as they are; any special case commented
 - [ ] All strings via Transloco (`t('…')`)
 - [ ] Route added before `:id`; nav entry added; icon verified in sprite
 - [ ] `pnpm lint` and `pnpm build` pass

@@ -4,9 +4,9 @@ import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute } from '@angular/router'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
-import { BehaviorSubject, map, NEVER, of, Subject, throwError } from 'rxjs'
+import { BehaviorSubject, EMPTY, map, NEVER, of, Subject, throwError } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
-import type { AgentResult, CurrentUser, Cycle, FilterGroup, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
+import type { AgentResult, CurrentUser, Cycle, FilterGroup, Label, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
 import { ColumnService, CycleService, forgetAgentSession, GroupsService, InventoryService, LabelService, rememberAgentResult, UserService } from '@seed/api'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -481,6 +481,34 @@ describe('InventoryComponent saved settings', () => {
     expect(component.userSettings.profile.list.properties).toBe(1000)
   })
 
+  describe('with a profile from the actions, e.g., Only Show Populated Columns', () => {
+    it('selects it and loads its columns once', () => {
+      loads[0].load()
+      component.onRefreshInventory(1000)
+      expect(component.profileId).toBe(1000)
+
+      for (const { respond } of saves) respond()
+      expect(loads.slice(1).map(({ data }) => data.profile_id)).toEqual([1000])
+    })
+
+    it('keeps it when another change comes before its details load', () => {
+      loads[0].load()
+      const getColumnListProfile = vi.spyOn(TestBed.inject(InventoryService), 'getColumnListProfile').mockReturnValue(NEVER)
+      component.onRefreshInventory(1000)
+      component.onPageChange(2)
+
+      expect(getColumnListProfile.mock.calls).toEqual([[1000], [1000]])
+    })
+
+    it('loads it after a first load that was still loading', () => {
+      component.onRefreshInventory(1000)
+      loads[0].load()
+      for (const { respond } of saves) respond()
+
+      expect(loads.at(-1).data.profile_id).toBe(1000)
+    })
+  })
+
   it('still loads the next change after a failed save', () => {
     loads[0].load()
     component.onPageChange(2)
@@ -562,7 +590,7 @@ describe('InventoryComponent filter and sort changes', () => {
       page: 3,
       accessLevelNames: ['Root', 'Building'],
       columnDefs: [{ field: 'address_line_1_1' }, { field: 'site_eui_2' }],
-      refreshInventory$: new Subject<number | null>(),
+      refreshInventory$: new Subject<void>(),
       userSettings: { filters: { properties: structuredClone(filters) }, sorts: { properties: ['-site_eui_2'] } },
       requestedFilterSorts: { filters: structuredClone(filters), sorts: ['-site_eui_2'] },
     })
@@ -775,11 +803,9 @@ describe('InventoryComponent filter and sort changes', () => {
         _filterGroupService: filterGroupService,
         _snackBar: { success: () => undefined },
         _transloco: { translate: (key: string) => key },
-        andLabels: [],
-        excludeLabels: [],
         // As the template binds the page's
         filters: component.filters,
-        orLabels: [],
+        labelSelections: { andLabels: [], orLabels: [], excludeLabels: [] },
         orgId: 1,
         selectedFilterGroup: { id: 1, name: 'Saved' },
       })
@@ -891,11 +917,12 @@ describe('InventoryComponent agent result', () => {
       gridApi,
       labelSelections: { andLabels: [], orLabels: [], excludeLabels: [] },
       orgId: 1,
-      refreshInventory$: new Subject<number | null>(),
+      refreshInventory$: new Subject<void>(),
       userSettings: { filters: { properties: structuredClone(previousFilters) }, sorts: { properties: ['city_2'] } },
       requestedFilterSorts: { filters: structuredClone(previousFilters), sorts: ['city_2'] },
       _injector: TestBed.inject(Injector),
       _inventoryService: inventoryService,
+      _loadId: 0,
       _withLoadingOverlay: withLoadingOverlay(() => undefined),
     })
     refresh = vi.spyOn(component.refreshInventory$, 'next').mockReturnValue(undefined)
@@ -975,7 +1002,7 @@ describe('InventoryComponent agent result', () => {
     it('can still be cleared after coming back to the list, when the panel has no conversation to clear it from', () => {
       component.onAgentApplied(agentResult({ exact: true }))
 
-      const returned = comeBack({ refreshInventory$: new Subject<number | null>() })
+      const returned = comeBack({ refreshInventory$: new Subject<void>() })
       expect(returned.agentResultShown).toBe(true)
       returned.onAgentCleared()
 
@@ -986,7 +1013,7 @@ describe('InventoryComponent agent result', () => {
 
     it('forgets the records when the cycle changes', () => {
       component.onAgentApplied(agentResult({ exact: false }))
-      Object.assign(component, { cycles: [{ id: 3 }], cycleId$: new Subject<number>(), _fetchAppliedLabels: () => undefined })
+      Object.assign(component, { cycles: [{ id: 3 }], cycleId$: new Subject<number>(), _resetAppliedLabels: () => undefined })
       component.onCycleChange(3)
 
       expect(comeBack().agentViewIds).toBeNull()
@@ -1045,7 +1072,7 @@ describe('InventoryComponent agent result', () => {
           userSettings: resultSettings(),
           cycles: [{ id: 3 }],
           cycleId$: new Subject<number>(),
-          _fetchAppliedLabels: () => undefined,
+          _resetAppliedLabels: () => undefined,
         })
         group.onCycleChange(3)
 
@@ -1114,7 +1141,7 @@ describe('InventoryComponent agent result', () => {
     it('limits the inventory to the records that the labels also include', () => {
       component.agentViewIds = [4, 5, 6]
       component.labelSelections = { andLabels: [9], orLabels: [], excludeLabels: [] }
-      component.appliedLabels = [{ id: 9, is_applied: [5, 6, 7] }] as never
+      Object.assign(component, { _appliedLabels$: of([{ id: 9, is_applied: [5, 6, 7] }]) })
       expect(requestBody().include_view_ids).toEqual([5, 6])
     })
 
@@ -1124,7 +1151,7 @@ describe('InventoryComponent agent result', () => {
 
       component.agentViewIds = [4]
       component.labelSelections = { andLabels: [9], orLabels: [], excludeLabels: [] }
-      component.appliedLabels = [{ id: 9, is_applied: [7] }] as never
+      Object.assign(component, { _appliedLabels$: of([{ id: 9, is_applied: [7] }]) })
       expect(requestBody().include_view_ids).toEqual([0])
     })
 
@@ -1256,6 +1283,89 @@ describe('InventoryComponent agent result', () => {
       expect(gridApi.setFilterModel).not.toHaveBeenCalled()
       expect(refresh).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('InventoryComponent label filters', () => {
+  const labelResponses: Subject<Label[]>[] = []
+  const inventoryRequest = vi.fn().mockName('InventoryService.getAgInventory')
+  let component: InventoryComponent
+
+  const respond = (index: number, is_applied: number[]) => {
+    labelResponses[index].next([{ id: 5, is_applied }] as Label[])
+    labelResponses[index].complete()
+  }
+  const requestedViewIds = () => inventoryRequest.mock.calls.map(([, data]: [string, { include_view_ids?: number[] }]) => data.include_view_ids)
+
+  beforeEach(() => {
+    labelResponses.length = 0
+    inventoryRequest.mockReset().mockReturnValue(EMPTY)
+    // Without Angular, which loading doesn't use
+    component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      _inventoryService: { getAgInventory: inventoryRequest },
+      _labelService: {
+        getInventoryLabels: () => {
+          labelResponses.push(new Subject<Label[]>())
+          return labelResponses.at(-1)
+        },
+      },
+      _loadId: 0,
+      _withLoadingOverlay: withLoadingOverlay(() => undefined),
+      appliedLabels: [],
+      chunk: 100,
+      cycle: { organization: 1 },
+      cycleId: 2,
+      cycleId$: new Subject<number>(),
+      cycles: [
+        { id: 2, organization: 1 },
+        { id: 3, organization: 1 },
+      ],
+      labelSelections: { andLabels: [5], orLabels: [], excludeLabels: [] },
+      orgId: 1,
+      page: 1,
+      refreshInventory$: new Subject<void>(),
+      type: 'properties',
+      userSettings: { filters: {}, sorts: {} },
+    })
+    component.onRefreshInventory(null)
+  })
+
+  it('waits for which records have the labels, and asks again only after an action', () => {
+    component.loadInventory().subscribe()
+    expect(inventoryRequest).not.toHaveBeenCalled()
+    respond(0, [7, 8])
+    // e.g., another page
+    component.loadInventory().subscribe()
+    expect(labelResponses).toHaveLength(1)
+    expect(requestedViewIds()).toEqual([
+      [7, 8],
+      [7, 8],
+    ])
+
+    // An action that removed the label from a record
+    component.onRefreshInventory(null)
+    component.loadInventory().subscribe()
+    expect(inventoryRequest).toHaveBeenCalledTimes(2)
+    respond(1, [8])
+    expect(requestedViewIds().at(-1)).toEqual([8])
+  })
+
+  it("filters a new cycle by its own records, even if the previous cycle's arrive later", () => {
+    component.loadInventory().subscribe()
+    component.onCycleChange(3)
+    component.loadInventory().subscribe()
+    respond(1, [30])
+    respond(0, [20])
+
+    expect(requestedViewIds()[0]).toEqual([30])
+    expect(component.appliedLabels[0].is_applied).toEqual([30])
+  })
+
+  it("doesn't ask without a label filter", () => {
+    component.labelSelections = { andLabels: [], orLabels: [], excludeLabels: [] }
+    component.loadInventory().subscribe()
+    expect(labelResponses).toHaveLength(0)
+    expect(inventoryRequest).toHaveBeenCalledTimes(1)
   })
 })
 

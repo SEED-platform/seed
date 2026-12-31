@@ -1,21 +1,18 @@
-<div class="mb-5 flex flex-col gap-4" *transloco="let t">
-  <div class="ml-4 flex items-center gap-2 text-lg font-medium">
-    <mat-icon svgIcon="fa-solid:atom"></mat-icon>
-    <span>{{ t('Property Elements ({{count}})', { count: elements.length }) }}</span>
+<seed-card *transloco="let t" [count]="elements.length" [title]="t('Property Elements')" flush titleIcon="fa-solid:atom">
+  <div class="px-6 pb-6">
+    @if (loading) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    } @else if (!elements.length) {
+      <div class="text-sm text-secondary">{{ t('No property elements.') }}</div>
+    } @else {
+      <ag-grid-angular
+        [columnDefs]="columnDefs"
+        [rowData]="elements"
+        [theme]="gridTheme$ | async"
+        [style.height.px]="getGridHeight()"
+        [tooltipShowDelay]="300"
+        (gridReady)="onGridReady($event)"
+      ></ag-grid-angular>
+    }
   </div>
-
-  @if (loading) {
-    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-  } @else if (!elements.length) {
-    <div class="ml-4 text-sm text-secondary">{{ t('No property elements.') }}</div>
-  } @else {
-    <ag-grid-angular
-      [columnDefs]="columnDefs"
-      [rowData]="elements"
-      [theme]="gridTheme$ | async"
-      [style.height.px]="getGridHeight()"
-      [tooltipShowDelay]="300"
-      (gridReady)="onGridReady($event)"
-    ></ag-grid-angular>
-  }
-</div>
+</seed-card>

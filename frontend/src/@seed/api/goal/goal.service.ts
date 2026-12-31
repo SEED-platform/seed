@@ -37,8 +37,8 @@ export class GoalService {
     this._organizationService.currentOrganization$
       .pipe(
         tap(({ org_id }) => {
-          this.get(org_id)
           this.orgId = org_id
+          this.get(org_id)
         }),
       )
       .subscribe()
@@ -52,7 +52,8 @@ export class GoalService {
         take(1),
         map(({ goals }) => goals),
         tap((goals) => {
-          this._goals.next(goals)
+          // Unless the organization has changed since
+          if (orgId === this.orgId) this._goals.next(goals)
         }),
         catchError((error: HttpErrorResponse) => {
           return this._errorService.handleError(error, this._transloco.translate('Error fetching goals'))

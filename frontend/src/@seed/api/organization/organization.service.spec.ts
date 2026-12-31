@@ -1,8 +1,10 @@
 import type { HttpErrorResponse, HttpEvent } from '@angular/common/http'
 import { HttpEventType, provideHttpClient } from '@angular/common/http'
+import type { TestRequest } from '@angular/common/http/testing'
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing'
 import { TestBed } from '@angular/core/testing'
-import { NEVER, of } from 'rxjs'
+import type { Observable } from 'rxjs'
+import { BehaviorSubject, NEVER, of, throwError } from 'rxjs'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -134,6 +136,131 @@ describe('OrganizationService user settings', () => {
     const request = http.expectOne('/api/v4/organization_users/3/?organization_id=1')
     expect(request.request.body).toEqual({ settings: { filters: { properties: agent.filters } } })
     request.flush({ data: { settings: {} } })
+  })
+})
+
+describe('OrganizationService access levels', () => {
+  const url = '/api/v3/organizations/7'
+  let currentOrganizationId$: BehaviorSubject<number>
+  let service: OrganizationService
+  let http: HttpTestingController
+  // The level names that each stream last had (for users, the name of the first one's level)
+  let latest: { organization?: string[]; tree?: string[]; users?: string }
+
+  // Answers the requests for an organization's level names, wherever they are
+  const flushLevels = (level: string, organizationUrl = url) => {
+    const names = ['Root', level]
+    http.expectOne(`${organizationUrl}/access_levels/tree/`).flush({ access_level_names: names, access_level_tree: [] })
+    http.expectOne(`${organizationUrl}/users/`).flush({ users: [{ last_name: 'Smith', access_level: level }] })
+    http.expectOne(`${organizationUrl}/`).flush({ organization: { access_level_names: names } })
+  }
+
+  beforeEach(() => {
+    currentOrganizationId$ = new BehaviorSubject(7)
+    TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: UserService, useValue: { currentOrganizationId$ } },
+        { provide: InventoryService, useValue: {} },
+        { provide: ErrorService, useValue: { handleError: () => throwError(() => new Error('Failed')) } },
+        { provide: SnackBarService, useValue: {} },
+      ],
+    })
+    service = TestBed.inject(OrganizationService)
+    http = TestBed.inject(HttpTestingController)
+    latest = {}
+    service.currentOrganization$.subscribe(({ access_level_names }) => (latest.organization = access_level_names))
+    service.accessLevelTree$.subscribe(({ accessLevelNames }) => (latest.tree = accessLevelNames))
+    service.organizationUsers$.subscribe(([user]) => (latest.users = user.access_level))
+    flushLevels('Building')
+  })
+
+  afterEach(() => {
+    http.verify()
+  })
+
+  const changes: [string, string, () => Observable<unknown>, (request: TestRequest) => void][] = [
+    [
+      'the levels change',
+      'access_level_names/',
+      () => service.updateAccessLevels(7, ['Root', 'Site']),
+      (request) => {
+        request.flush([])
+      },
+    ],
+    [
+      'an instance is renamed',
+      '3/edit_instance/',
+      () => service.editAccessLevelInstance(7, 3, 'North'),
+      (request) => {
+        request.flush({})
+      },
+    ],
+    [
+      'an instance is deleted',
+      '3/delete_instance/',
+      () => service.deleteAccessLevelInstance(7, 3),
+      (request) => {
+        request.flush(null)
+      },
+    ],
+    [
+      'an instance is deleted with a response the proxy cannot read',
+      '3/delete_instance/',
+      () => service.deleteAccessLevelInstance(7, 3),
+      (request) => {
+        request.error(new ProgressEvent('error'))
+      },
+    ],
+  ]
+
+  it.each(changes)('reloads everything with access levels before it completes when %s', (_, path, change, respond) => {
+    const completed = vi.fn().mockName('completed')
+    change().subscribe({ complete: completed })
+    respond(http.expectOne(`${url}/access_levels/${path}`))
+    expect(completed).not.toHaveBeenCalled()
+
+    flushLevels('Site')
+
+    expect(latest).toEqual({ organization: ['Root', 'Site'], tree: ['Root', 'Site'], users: 'Site' })
+    expect(completed).toHaveBeenCalledTimes(1)
+  })
+
+  it("returns another organization's data without replacing the current organization's", () => {
+    const returned: unknown[] = []
+    service.getAccessLevelTree(8).subscribe(({ accessLevelNames }) => returned.push(accessLevelNames))
+    service.getOrganizationUsers(8).subscribe(([user]) => returned.push(user.access_level))
+    service.getById(8).subscribe(({ access_level_names }) => returned.push(access_level_names))
+
+    flushLevels('Campus', '/api/v3/organizations/8')
+
+    expect(returned).toEqual([['Root', 'Campus'], 'Campus', ['Root', 'Campus']])
+    expect(latest).toEqual({ organization: ['Root', 'Building'], tree: ['Root', 'Building'], users: 'Building' })
+  })
+
+  it("ignores the previous organization's new instance if it is saved after a switch", () => {
+    service.createAccessLevelInstance(7, 1, 'North').subscribe()
+    const request = http.expectOne(`${url}/access_levels/add_instance/`)
+    currentOrganizationId$.next(8)
+    flushLevels('Campus', '/api/v3/organizations/8')
+
+    request.flush({ access_level_names: ['Root', 'Building'], access_level_tree: [] })
+
+    expect(latest.tree).toEqual(['Root', 'Campus'])
+  })
+
+  it('still loads the next organization after one fails to load', () => {
+    currentOrganizationId$.next(8)
+    http.expectOne('/api/v3/organizations/8/access_levels/tree/').flush({ access_level_names: [], access_level_tree: [] })
+    http.expectOne('/api/v3/organizations/8/users/').flush({ users: [{ last_name: 'Smith' }] })
+    http.expectOne('/api/v3/organizations/8/').flush(null, { status: 500, statusText: 'Server Error' })
+
+    currentOrganizationId$.next(7)
+    flushLevels('Site')
+
+    expect(latest).toEqual({ organization: ['Root', 'Site'], tree: ['Root', 'Site'], users: 'Site' })
   })
 })
 

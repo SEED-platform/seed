@@ -9,7 +9,7 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-
 import { filter, switchMap, take } from 'rxjs'
 import type { Analysis, CurrentUser, Cycle, Highlight } from '@seed/api'
 import { AnalysisService, UserService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { escapeHtml } from '@seed/utils'
@@ -24,7 +24,6 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   @Input() orgId: number
   @Input() analyses: Analysis[] = []
   @Input() cycles: Cycle[] = []
-  @Input() parentRef!: HTMLDivElement
   @Input() highlights = false
   private _analysisService = inject(AnalysisService)
   private _configService = inject(ConfigService)
@@ -36,7 +35,6 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
 
   gridApi: GridApi
   gridTheme$ = this._configService.gridTheme$
-  gridHeight = 0
   columnDefs: ColDef[] = []
 
   ngAfterViewInit(): void {
@@ -49,9 +47,6 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if ((changes.analyses?.currentValue as Analysis[])?.length) {
-      this.getGridHeight()
-    }
     if (changes.cycles) {
       this.setColumnDefs()
     }
@@ -178,13 +173,6 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     return this.cycles.find((c) => c.id === cycleId)?.name ?? ''
   }
 
-  getGridHeight() {
-    if (!this.parentRef || !this.analyses?.length) return
-
-    const divHeight = this.parentRef.getBoundingClientRect().height ?? 1
-    this.gridHeight = Math.min(this.analyses.length * 42 + 52, divHeight * 0.9)
-  }
-
   getRowHeight = (params: { data: Analysis }) => {
     if (!this.highlights) return undefined
 
@@ -221,7 +209,7 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
 
   deleteAnalysis(analysis: Analysis) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Analysis'), instance: analysis.name },
     })
 

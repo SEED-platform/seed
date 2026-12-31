@@ -6,7 +6,7 @@ import type { Observable } from 'rxjs'
 import { BehaviorSubject, catchError, map, tap } from 'rxjs'
 import { ErrorService, SKIP_LOADING } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
-import { UserService } from '../user'
+import { OrganizationService } from '../organization'
 import type {
   FacilitiesPlanRun,
   FacilitiesPlanRunColumnFilter,
@@ -23,7 +23,7 @@ export class FacilitiesPlanRunService {
   private _httpClient = inject(HttpClient)
   private _errorService = inject(ErrorService)
   private _snackBar = inject(SnackBarService)
-  private _userService = inject(UserService)
+  private _organizationService = inject(OrganizationService)
   private _transloco = inject(TranslocoService)
   private _facilitiesPlanRuns = new BehaviorSubject<FacilitiesPlanRun[]>([])
 
@@ -31,20 +31,23 @@ export class FacilitiesPlanRunService {
   orgId: number
 
   constructor() {
-    this._userService.currentOrganizationId$.subscribe((id) => {
-      this.orgId = id
+    // Also when the organization reloads, e.g., after a change to the access level instances that the runs show
+    this._organizationService.currentOrganization$.subscribe(({ org_id }) => {
+      this.orgId = org_id
       this.list()
     })
   }
 
   list(): void {
-    const url = `/api/v3/facilities_plan_runs/?organization_id=${this.orgId}`
+    const { orgId } = this
+    const url = `/api/v3/facilities_plan_runs/?organization_id=${orgId}`
     this._httpClient
       .get<FacilitiesPlanRunsResponse>(url, { context: new HttpContext().set(SKIP_LOADING, true) })
       .pipe(
         map(({ data }) => data),
         tap((runs) => {
-          this._facilitiesPlanRuns.next(runs)
+          // Unless the organization has changed since
+          if (orgId === this.orgId) this._facilitiesPlanRuns.next(runs)
         }),
         catchError((error: HttpErrorResponse) =>
           this._errorService.handleError(error, this._transloco.translate('Error fetching Facilities Plan Runs')),
