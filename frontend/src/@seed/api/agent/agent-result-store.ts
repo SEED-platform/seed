@@ -12,6 +12,8 @@ export type StoredAgentResult = {
   viewIds: number[] | null;
   shown: AgentFiltersSorts;
   before: AgentFiltersSorts;
+  // Its filters as it was applied, which `shown` no longer has once the user changes them
+  applied?: Record<string, unknown>;
 }
 
 // An org user is one user in one organization

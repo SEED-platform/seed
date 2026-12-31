@@ -1204,6 +1204,27 @@ describe('InventoryComponent agent result', () => {
       expect(component.agentListScope()).toEqual({ filters: previousFilters })
     })
 
+    it('is the one from before a result on the grid, whose conditions a follow-up question repeats', () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      expect(component.agentListScope()).toEqual({ filters: previousFilters })
+      expect(comeBack({ appliedLabels: [], labelSelections: component.labelSelections }).agentListScope()).toEqual({ filters: previousFilters })
+    })
+
+    it('is not narrowed by a result alone', () => {
+      emptyList()
+      component.onAgentApplied(agentResult({ exact: false }))
+      expect(component.agentListNarrowed).toBe(false)
+      expect(component.agentListScope()).toBeNull()
+    })
+
+    it("is what the grid shows once the user changes a result's filters", () => {
+      component.onAgentApplied(agentResult({ exact: false }))
+      const changed = { ...filterModel, ...previousFilters }
+      component.onFilterSortChange({ filters: changed, sorts: [] })
+
+      expect(component.agentListScope()).toEqual({ filters: changed, include_view_ids: [4, 5, 6] })
+    })
+
     it('is none when nothing narrows it, so that the agent asks about every record', () => {
       emptyList()
       expect(component.agentListScope()).toBeNull()
@@ -1401,6 +1422,16 @@ describe('InventoryComponent agent panel', () => {
     expect([returned.agentPanelOpen, returned.agentExpanded]).toEqual([true, true])
   })
 
+  it('is part of the page only while the agent answers questions there, so that it never hides the grid for nothing', () => {
+    component.toggleAgentPanel()
+    component.onAgentExpandToggled(true)
+
+    // The agent was turned off, or its status can't be known, since
+    expect(comeBack({ agentEnabled: false }).agentPanelShown).toBe(false)
+    expect(comeBack({ agentEnabled: true }).agentPanelShown).toBe(true)
+    expect(comeBack({ agentEnabled: true, cycleId: null }).agentPanelShown).toBe(false)
+  })
+
   it('goes back to the side when the user wants the grid, and stays there when they come back', () => {
     component.toggleAgentPanel()
     component.onAgentExpandToggled(true)
@@ -1449,15 +1480,5 @@ describe('InventoryComponent agent panel', () => {
     }
 
     expect(sessionStorage.length).toBe(0)
-  it('is part of the page only while the agent answers questions there, so that it never hides the grid for nothing', () => {
-    component.toggleAgentPanel()
-    component.onAgentExpandToggled(true)
-
-    // The agent was turned off, or its status can't be known, since
-    expect(comeBack({ agentEnabled: false }).agentPanelShown).toBe(false)
-    expect(comeBack({ agentEnabled: true }).agentPanelShown).toBe(true)
-    expect(comeBack({ agentEnabled: true, cycleId: null }).agentPanelShown).toBe(false)
-  })
-
   })
 })
