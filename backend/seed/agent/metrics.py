@@ -102,7 +102,7 @@ class Period:
 class MetricData:
     period: Period
     values: dict[int, float]  # property id -> kBtu, for the buildings with readings in each of the months
-    partial: int = 0  # buildings with readings, but not for each of the months
+    partial: int = 0  # buildings with readings, but not for each of the months and fuels
 
 
 def cycle_window(cycle: Cycle) -> tuple[datetime, datetime, str]:
@@ -152,22 +152,34 @@ def month_slots(metric: Metric, start: datetime, end: datetime) -> list[tuple[da
 
 
 def measure(metric: Metric, properties: Collection[int] | QuerySet, period: Period) -> MetricData:
-    """kBtu per property over the metric's months within the period, for those with readings across each month"""
+    """
+    kBtu per property over the metric's months within the period, for those with readings across each month of every fuel that
+    they have readings of at any time in the period: a fuel whose readings stop is not known to be unused.
+    """
     slots = month_slots(metric, period.start, period.end)
     index_of = {first.date(): index for index, (first, _) in enumerate(slots)}
     seconds_in = [(after - first).total_seconds() for first, after in slots]
     totals: dict[int, float] = defaultdict(float)
-    covered: dict[int, list[float]] = defaultdict(lambda: [0.0] * len(slots))
+    # property id -> meter type -> of each month, the share its best covered meter has readings for
+    covered: dict[int, dict[int, list[float]]] = defaultdict(lambda: defaultdict(lambda: [0.0] * len(slots)))
     readings = MeterReading.objects.filter(meter__property_id__in=properties).energy_use()
     rows = readings.monthly_usage(timezone.get_current_timezone(), period.start, period.end, months=metric.months)
-    for _, property_id, month, total, seconds in rows:
+    type_of: dict[int, int] = {}
+    for meter_id, property_id, meter_type in readings.metered_between(period.start, period.end):
+        type_of[meter_id] = meter_type
+        covered[property_id].setdefault(meter_type, [0.0] * len(slots))  # expected, even without readings in the metric's months
+    for meter_id, property_id, month, total, seconds in rows:
         index = index_of.get(month)
         if index is None:  # a month outside the slots, e.g., before the first whole one
             continue
         totals[property_id] += total or 0.0
-        # the best covered meter says whether the month has data (a property may have a meter for each fuel)
-        covered[property_id][index] = max(covered[property_id][index], (seconds or 0.0) / seconds_in[index])
-    complete = {property_id for property_id, shares in covered.items() if min(shares) >= MIN_MONTH_COVERAGE}
+        shares = covered[property_id][type_of[meter_id]]
+        shares[index] = max(shares[index], (seconds or 0.0) / seconds_in[index])
+    complete = {
+        property_id
+        for property_id in totals
+        if min(share for shares in covered[property_id].values() for share in shares) >= MIN_MONTH_COVERAGE
+    }
     return MetricData(period, {property_id: totals[property_id] for property_id in complete}, len(totals) - len(complete))
 
 

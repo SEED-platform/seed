@@ -324,7 +324,8 @@ Limits
 * Inventory questions cover properties, one cycle at a time; conditions combine with AND.
 * Meter-based energy use is the total of every energy meter (all fuels, kBtu, not per square
   foot), shared among the calendar months each reading covers. A building counts only if its
-  readings cover half of each month asked about. Seasons are the northern hemisphere's; the months
+  readings cover half of each month asked about, for every fuel it has readings of in that year (a
+  fuel whose readings stop is missing, not zero, and the answer says how many were left out). Seasons are the northern hemisphere's; the months
   are those of the cycle's first year, or the closest year with readings, as the answer says. Only
   whole calendar months are measured, so a cycle that does not begin and end on the first of a month
   is read as the whole months nearest its dates, which the answer also says. A reading counts for

@@ -324,6 +324,17 @@ class MeterReadingQuerySet(models.QuerySet):
             cursor.execute(sql, [*params, name, name, name, name, *bound_params])
             return cursor.fetchall()
 
+    def metered_between(self, start, end):
+        """(meter id, property id, meter type) of each meter with a reading that covers any time between them"""
+        return (
+            self.filter(end_time__gt=F("start_time"))
+            .exclude(reading=None)
+            .filter(end_time__gt=start, start_time__lt=end)
+            .order_by()
+            .values_list("meter_id", "meter__property_id", "meter__type")
+            .distinct()
+        )
+
     def covered_months(self, zone, *, months=None) -> list:
         """
         The first days of the calendar months (in `zone`) that a reading covers any part of, in one query; with `months` (1-12),

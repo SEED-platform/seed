@@ -55,7 +55,7 @@ export const monthlyConfiguration = ({
     return {
       type: 'bar' as const,
       label: fuel,
-      data: chart.months.map((month) => month.values[fuel] ?? 0),
+      data: chart.months.map((month) => month.values[fuel] ?? null),
       backgroundColor: color,
       borderColor: color,
       stack: 'energy',

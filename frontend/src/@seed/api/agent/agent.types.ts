@@ -299,7 +299,8 @@ export type AgentMeterMonth = {
   // The readings cover only part of the month, which the models leave out
   partial: boolean;
   temperature: number | null;
-  values: Record<string, number>;
+  // By fuel, without those that have no readings in the month (which is not the same as no use)
+  values: Partial<Record<string, number>>;
 }
 
 // A change-point model of one fuel's average daily use (kBtu/day) against the outdoor temperature, as the CalTRACK

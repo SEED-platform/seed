@@ -597,7 +597,7 @@ class OrgAgent:
             )
         if data.partial:
             notes.append(
-                f"{data.partial} building{'s' if data.partial != 1 else ''} with readings for only some of those months "
+                f"{data.partial} building{'s' if data.partial != 1 else ''} with readings for only some of those months or fuels "
                 f"{'were' if data.partial != 1 else 'was'} left out."
             )
         resolved.assumptions.extend(note for note in notes if note not in resolved.assumptions)

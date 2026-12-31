@@ -248,10 +248,16 @@ def meter_chart(property_view: PropertyView, *, fit: bool = True, by_year: bool 
             f"{_label(months[-1])}."
         )
     ]
-    partial = [month for month in months if energy.coverage[month] < WHOLE_MONTH]
+    partial = [month for month in months if not energy.is_whole(month, energy.usage[month])]
     if partial:
-        left_out = " and left out of the models" if fit else ""
+        left_out = " and left out of the model of the fuel" if fit else ""
         lines.append(f"{len(partial)} of the months have readings for only part of the month; they are marked{left_out}.")
+    for fuel in fuels:
+        missing = sum(fuel not in energy.usage[month] for month in months)
+        if missing:
+            lines.append(
+                f"{fuel} has no readings in {missing} of the months: they are shown without it, which does not mean that none was used."
+            )
     if found is None:
         lines.append(weather_note)
     elif not fit:
@@ -300,7 +306,8 @@ def meter_chart(property_view: PropertyView, *, fit: bool = True, by_year: bool 
                 "label": _label(month),
                 "partial": month in partial,
                 "temperature": round(temperatures[month], 1) if month in temperatures else None,
-                "values": {fuel: round(energy.usage[month].get(fuel, 0.0), 1) for fuel in fuels},
+                # Without the fuels that have no readings in the month
+                "values": {fuel: round(value, 1) for fuel, value in sorted(energy.usage[month].items())},
             }
             for month in months
         ],
@@ -365,7 +372,14 @@ def _yearly(
     if issues:
         text += f"\n\nSome years are outside CalTRACK's data sufficiency rules ({'; '.join(issues)}); take those as descriptions."
     (first_year, first), (last_year, last) = fitted[0], fitted[-1]
-    if len(fitted) > 1 and first.intercept > 0:
+    if len(fitted) > 1 and first.kind != last.kind:
+        text += (
+            f"\n\nThe baseloads of {first_year} and {last_year} are not compared, as their models are of different kinds: that of a model "
+            "without weather dependence is all of the fuel's use."
+        )
+    elif len(fitted) > 1 and any(model.kind != "1P" and model.r2 < WEAK_FIT_R2 for model in (first, last)):
+        text += f"\n\nThe baseloads of {first_year} and {last_year} are not compared, as the weather explains little of the use in a model."
+    elif len(fitted) > 1 and first.intercept > 0:
         change = last.intercept / first.intercept - 1
         text += (
             f"\n\nFrom {first_year} to {last_year} the baseload went from {first.intercept:,.0f} to {last.intercept:,.0f} kBtu/day "

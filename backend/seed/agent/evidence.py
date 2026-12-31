@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from dateutil.relativedelta import relativedelta
 from django.utils import timezone
 
 from seed.agent.retrieval import Passage
@@ -24,7 +25,7 @@ METERS_TITLE = "Meter readings in SEED"
 BETTER_TITLE = "BETTER analysis"
 RECENT_MONTHS = 12
 EARLIER_YEARS = 3
-# Of a month's time, what its best covered meter must have readings for, for the month to count as whole
+# Of a month's time, what each fuel must have readings for, for the month to count as whole
 WHOLE_MONTH = 0.9
 WINTER = (12, 1, 2)
 SUMMER = (6, 7, 8)
@@ -47,12 +48,19 @@ R2_FUEL = "inverse_model.FOSSIL_FUEL.r2"
 
 @dataclass(frozen=True)
 class MonthlyEnergy:
-    """A property's metered energy use (kBtu) by calendar month and fuel, and how much of each month the readings cover"""
+    """
+    A property's metered energy use (kBtu) by calendar month and fuel, and how much of each month the readings cover. A fuel
+    without readings in a month is not in its `usage`: how much was used is not known, which is not the same as none.
+    """
 
     usage: dict[date, dict[str, float]]
-    # Of each month's time, the share its best covered meter has readings for (0 to 1): overall, and for each fuel
-    coverage: dict[date, float]
+    # Of each month's time, the share that each fuel's best covered meter has readings for (0 to 1)
+    # shortcut: a gap in one of a fuel's several meters does not show, compare each meter once a replaced one can be told from a gap
     fuel_coverage: dict[date, dict[str, float]]
+
+    def is_whole(self, month: date, fuels: Iterable[str]) -> bool:
+        """Whether each of the fuels has readings for (nearly) all of the month"""
+        return all(self.fuel_coverage[month].get(fuel, 0.0) >= WHOLE_MONTH for fuel in fuels)
 
 
 def monthly_energy(prprty: Property) -> MonthlyEnergy | None:
@@ -62,18 +70,16 @@ def monthly_energy(prprty: Property) -> MonthlyEnergy | None:
         return None
     rows = MeterReading.objects.filter(meter__property=prprty).energy_use().monthly_usage(timezone.get_current_timezone())
     usage: dict[date, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-    coverage: dict[date, float] = defaultdict(float)
     fuel_coverage: dict[date, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     for meter_id, _, month, total, seconds in rows:
         fuel = Meter.ENERGY_TYPE_BY_METER_TYPE.get(types.get(meter_id), "Other")
         usage[month][fuel] += total or 0.0
         days = calendar.monthrange(month.year, month.month)[1]
         share = (seconds or 0.0) / (days * 86400)
-        coverage[month] = max(coverage[month], share)
         fuel_coverage[month][fuel] = max(fuel_coverage[month][fuel], share)
     if not usage:
         return None
-    return MonthlyEnergy(usage=usage, coverage=coverage, fuel_coverage=fuel_coverage)
+    return MonthlyEnergy(usage=usage, fuel_coverage=fuel_coverage)
 
 
 def building_evidence(property_view: PropertyView) -> list[Passage]:
@@ -98,14 +104,21 @@ def meter_passage(property_view: PropertyView) -> Passage | None:
     energy = monthly_energy(prprty)
     if energy is None:
         return None
-    usage, coverage = energy.usage, energy.coverage
+    usage = energy.usage
 
     months = sorted(usage)
-    recent = months[-RECENT_MONTHS:]
+    # The calendar year up to the latest month with readings, so months from before a gap are not taken for part of it
+    first = months[-1] - relativedelta(months=RECENT_MONTHS - 1)
+    recent = [month for month in months if month >= first]
     fuels = sorted({fuel for month in recent for fuel in usage[month]})
     totals = {fuel: sum(usage[month].get(fuel, 0.0) for month in recent) for fuel in fuels}
     total = sum(totals.values())
-    partial = [month for month in recent if coverage[month] < WHOLE_MONTH]
+    partial = [month for month in recent if not energy.is_whole(month, fuels)]
+
+    def used(fuel: str, in_months: list[date]) -> str:
+        """The fuel's use in the months, or "-" when it has readings in none of them"""
+        values = [usage[month][fuel] for month in in_months if fuel in usage[month]]
+        return _number(sum(values)) if values else "-"
 
     lines = [
         (
@@ -119,18 +132,25 @@ def meter_passage(property_view: PropertyView) -> Passage | None:
         )
         + f"; all fuels: {_number(total)} kBtu.",
     ]
+    for fuel in fuels:
+        whole = sum(energy.is_whole(month, [fuel]) for month in recent)
+        if whole < len(recent):
+            lines.append(
+                f"{fuel} has complete readings for only {whole} of these {len(recent)} months, so its totals and those of all fuels leave "
+                "out what it used in the others: they are too low, and no year of use or site EUI can be given."
+            )
     area = _square_feet(property_view.state.gross_floor_area)
     if area and len(recent) == RECENT_MONTHS and not partial:
         lines.append(f"Metered site EUI over these 12 months: {total / area:,.1f} kBtu/ft²/year (gross floor area {_number(area)} ft²).")
     for name, season_months in (("Winter (Dec to Feb)", WINTER), ("Summer (Jun to Aug)", SUMMER)):
         season = [month for month in recent if month.month in season_months]
         if season:
-            by_fuel = ", ".join(f"{fuel} {_number(sum(usage[month].get(fuel, 0.0) for month in season))}" for fuel in fuels)
+            by_fuel = ", ".join(f"{fuel} {used(fuel, season)}" for fuel in fuels)
             lines.append(f"{name} months, kBtu: {by_fuel}.")
-    lines.append("Month | " + " | ".join(fuels) + " | All fuels")
+    lines.append("Month | " + " | ".join(fuels) + ' | All fuels ("-" means no readings, not zero use)')
     for month in recent:
-        flag = " (partial month of readings)" if month in partial else ""
-        values = " | ".join(_number(usage[month].get(fuel, 0.0)) for fuel in fuels)
+        flag = " (incomplete readings)" if month in partial else ""
+        values = " | ".join(used(fuel, [month]) for fuel in fuels)
         lines.append(f"{_month_name(month)}{flag} | {values} | {_number(sum(usage[month].values()))}")
 
     earlier = sorted({month.year for month in months[: -len(recent)]}, reverse=True)[:EARLIER_YEARS]
