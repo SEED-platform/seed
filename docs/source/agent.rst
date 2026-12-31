@@ -12,7 +12,8 @@ The SEED Agent answers questions in plain language with a language model, in the
   "...complied and have over 100,000 ft²?"), and applies the matching filter to the grid.
 
 The agent is off by default. It needs a model server that speaks the OpenAI API (LM Studio,
-Ollama, vLLM, llama.cpp or a hosted endpoint), and SEED's Celery workers read the documents.
+Ollama, vLLM, llama.cpp or a hosted endpoint) or Amazon Bedrock, and SEED's Celery workers read the
+documents.
 
 Run it locally
 --------------
@@ -38,6 +39,28 @@ plain http only if it is listed in ``SEED_AGENT_ALLOW_HTTP_HOSTS`` and resolves 
 
 ``docker-compose.yml`` passes the ``SEED_AGENT_*`` variables to the web and Celery containers.
 
+Use Amazon Bedrock
+------------------
+
+Set the same values for the web server and its Celery workers::
+
+    SEED_AGENT_ENABLED=true
+    SEED_AGENT_LLM_URL=bedrock://us-east-1
+    SEED_AGENT_CHAT_MODEL=us.anthropic.claude-haiku-5-5
+    SEED_AGENT_EMBED_MODEL=amazon.titan-embed-text-v2:0
+    SEED_AGENT_REASONING_EFFORT=medium
+
+* The chat model is a model or inference profile id from Bedrock. The embedding model must be an Amazon
+  Titan text model, or empty for keyword search only. The documents have to be read again after
+  changing it.
+* ``SEED_AGENT_API_KEY``, ``SEED_AGENT_ALLOWED_HOSTS`` and ``SEED_AGENT_ALLOW_HTTP_HOSTS`` are not used: the
+  ``bedrock://`` URL itself allows SEED to send its data to AWS.
+* SEED signs in with the usual AWS credentials (a role, a profile or keys), which need
+  ``bedrock:InvokeModel`` and ``bedrock:InvokeModelWithResponseStream`` for these models. In a Kubernetes pod
+  with its own role, the agent uses the role, not the AWS keys that SEED has for sending email.
+* Claude models think before they answer, and the thinking is billed as output. Use ``medium``: with
+  ``low``, Claude Haiku 5.5 failed to turn some inventory questions into filters. ``none`` turns thinking off.
+
 Settings
 --------
 
@@ -56,7 +79,7 @@ superusers; only the server's administrator can change them.
      - Turns the agent on; its endpoints answer 404 when off.
    * - ``SEED_AGENT_LLM_URL``
      - ``http://127.0.0.1:1234/v1``
-     - The model server.
+     - The model server, or ``bedrock://`` and an AWS region.
    * - ``SEED_AGENT_CHAT_MODEL``, ``SEED_AGENT_EMBED_MODEL``
      - (first listed), nomic-embed
      - Model ids. No embedding model means keyword search only.
@@ -96,8 +119,8 @@ superusers; only the server's administrator can change them.
 
 **Where data goes.** Prompts and embeddings carry text from SEED, including any personal data in
 uploaded documents. SEED sends them only to a model server on the same computer, a private host in
-``SEED_AGENT_ALLOW_HTTP_HOSTS``, or an https host in ``SEED_AGENT_ALLOWED_HOSTS``; it ignores proxy
-settings and does not follow redirects. The URL is the administrator's, so its address is checked
+``SEED_AGENT_ALLOW_HTTP_HOSTS``, an https host in ``SEED_AGENT_ALLOWED_HOSTS``, or Amazon Bedrock with a
+``bedrock://`` URL. Except for Bedrock, it ignores proxy settings and does not follow redirects. The URL is the administrator's, so its address is checked
 when a request starts, not pinned for it. Before allowing a remote host, make sure its terms fit the
 data.
 
