@@ -145,17 +145,8 @@
           <div class="flex items-center gap-1 text-sm">
             <span class="mr-1 text-secondary">{{ t('Currently Viewing:') }}</span>
             <span class="font-semibold">{{ currentCycleGoal.current_cycle.name }}</span>
-            <button [attr.aria-label]="'Edit cycle' | transloco" [title]="t('Edit cycle')" (click)="openEditCycleGoal()" mat-icon-button>
-              <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-            </button>
-            <button
-              [attr.aria-label]="'Delete cycle' | transloco"
-              [title]="t('Delete cycle')"
-              (click)="openDeleteCycleGoal()"
-              mat-icon-button
-            >
-              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-            </button>
+            <seed-action-button [label]="t('Edit cycle')" (pressed)="openEditCycleGoal()" action="edit"></seed-action-button>
+            <seed-action-button [label]="t('Delete cycle')" (pressed)="openDeleteCycleGoal()" action="delete"></seed-action-button>
           </div>
         }
       </div>
@@ -303,7 +294,7 @@
         <div class="flex items-center justify-between">
           <div class="text-base font-semibold">{{ t('Performance Data') }}</div>
           <button [disabled]="!chart" (click)="exportChart()" mat-stroked-button>
-            <mat-icon class="icon-size-4" svgIcon="fa-solid:share-from-square"></mat-icon>
+            <mat-icon class="icon-size-4" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
             <span>{{ t('Export Chart') }}</span>
           </button>
         </div>
@@ -360,7 +351,7 @@
         <div class="flex items-center justify-between">
           <div class="text-base font-semibold">{{ t('Goal Summary') }}</div>
           <button [disabled]="!goalSummaryData.length" (click)="exportTable()" mat-stroked-button>
-            <mat-icon class="icon-size-4" svgIcon="fa-solid:share-from-square"></mat-icon>
+            <mat-icon class="icon-size-4" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
             <span>{{ t('Export Table') }}</span>
           </button>
         </div>
@@ -374,6 +365,6 @@
       </div>
     </div>
   } @else {
-    <seed-not-found [message]="t('No Goal Selected')" icon="fa-solid:square-poll-horizontal"></seed-not-found>
+    <seed-not-found class="page-gutter" [message]="t('No Goal Selected')" icon="fa-solid:square-poll-horizontal"></seed-not-found>
   }
 </seed-page>

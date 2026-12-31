@@ -32,14 +32,15 @@ $soft-snackbars: (
   user-select: text;
 }
 
+// Otherwise dragging a header, to move or resize its column, selects the headers' text
+.ag-root .ag-header {
+  user-select: none;
+}
+
 // Clicking a cell selects nothing, so only outline the focused cell while the keyboard is moving through the grid. (Don't
 // use ag-grid's `suppressCellFocus` for this: it also stops Tab from leaving a grid that has no pager.)
 .ag-root .ag-cell.ag-cell-focus:not(:focus-visible, :has(:focus-visible))::before {
   border: none;
-}
-
-.access-level-header:not(.ag-floating-filter) {
-  @apply bg-blue-100! dark:bg-blue-900/40!;
 }
 
 .label {

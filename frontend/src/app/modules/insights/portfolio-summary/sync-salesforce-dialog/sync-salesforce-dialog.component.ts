@@ -9,6 +9,7 @@ import type { CycleGoal, SalesforceAnnualReport, SalesforceSummaryEntry, Salesfo
 import { GoalService } from '@seed/api'
 import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
+import { formatDate } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { SyncSalesforceData } from '../portfolio-summary.types'
 
@@ -145,6 +146,11 @@ export class SyncSalesforceDialogComponent implements OnInit {
           this.isLoading = false
         },
       })
+  }
+
+  // Of these values, only the reporting year's dates are text
+  displayValue(value: number | string | null): number | string | null {
+    return typeof value === 'string' ? formatDate(value) : value
   }
 
   isMismatch(seed: number | string | null, salesforce: number | string | null): boolean {

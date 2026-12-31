@@ -5,7 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { finalize, Subject, takeUntil } from 'rxjs'
 import type { AccessLevelsByDepth } from '@seed/api'
 import { OrganizationService } from '@seed/api'
-import { AlertComponent, ModalHeaderComponent } from '@seed/components'
+import { ActionButtonComponent, AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { arraysEqual } from '@seed/utils'
@@ -16,7 +16,7 @@ import type { EditAccessLevelsData } from '..'
   templateUrl: './edit-access-levels-dialog.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SharedImports],
+  imports: [ActionButtonComponent, AlertComponent, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SharedImports],
 })
 export class EditAccessLevelsDialogComponent implements OnInit, OnDestroy {
   private _data = inject(MAT_DIALOG_DATA) as EditAccessLevelsData

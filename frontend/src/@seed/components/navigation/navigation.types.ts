@@ -3,6 +3,8 @@ import type { IsActiveMatchOptions, Params, QueryParamsHandling } from '@angular
 export type NavigationItem = {
   id?: string;
   title?: string;
+  // False for a title that's a name rather than UI text
+  translate?: boolean;
   subtitle?: string;
   type: 'aside' | 'basic' | 'collapsible' | 'divider' | 'group' | 'spacer';
   hidden?: (item: NavigationItem) => boolean;

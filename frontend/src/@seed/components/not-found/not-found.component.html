@@ -1,4 +1,12 @@
-<div class="mx-auto mt-20 flex w-1/2 justify-center space-x-2 rounded-xl border bg-white p-10 dark:bg-gray-800">
-  <mat-icon class="text-primary-600" [svgIcon]="icon"></mat-icon>
-  <div class="text-xl font-medium text-secondary">{{ message }}</div>
-</div>
+<!-- Inside another card it's only the message, without a box of its own -->
+<seed-card class="in-[.card-body]:shadow-none" role="status">
+  <div class="flex flex-col items-center gap-4 text-center">
+    <div class="flex items-center gap-2 text-lg font-medium">
+      @if (icon) {
+        <mat-icon class="text-primary-600 dark:text-primary-400" [svgIcon]="icon" aria-hidden="true"></mat-icon>
+      }
+      <span>{{ message }}</span>
+    </div>
+    <ng-content></ng-content>
+  </div>
+</seed-card>

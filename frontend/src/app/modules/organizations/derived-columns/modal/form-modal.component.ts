@@ -6,7 +6,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import type { Column, DerivedColumn } from '@seed/api'
 import { ColumnService, DerivedColumnService } from '@seed/api'
-import { ModalHeaderComponent } from '@seed/components'
+import { ActionButtonComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import { SEEDValidators } from '@seed/validators'
@@ -17,7 +17,7 @@ import { DerivedColumnsValidator } from '../derived-columns.validator'
   selector: 'seed-organizations-members-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
+  imports: [ActionButtonComponent, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

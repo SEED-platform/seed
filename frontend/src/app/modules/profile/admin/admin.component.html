@@ -59,7 +59,7 @@
 
             <ng-container matColumnDef="created">
               <th *matHeaderCellDef mat-header-cell>{{ t('Created') }}</th>
-              <td *matCellDef="let org" mat-cell>{{ org.created | date: 'shortDate' }}</td>
+              <td *matCellDef="let org" mat-cell>{{ formatDate(org.created) }}</td>
             </ng-container>
 
             <ng-container matColumnDef="number_of_users">

@@ -71,10 +71,10 @@ export class PageComponent {
     return this.config.tabs?.find((tab) => tab !== this.type)
   }
 
-  // Pulls the toggle up beside the breadcrumbs, but never above the header's top padding
+  // Pulls the toggle up beside the breadcrumbs, but never above the header's top padding or past the edge of a small screen
   get sideNavToggleClass(): string {
     if (!this.config.sideNavToggle) return ''
-    return this.dense ? '-ml-10 -mt-2.5' : '-ml-10 -mt-3'
+    return this.dense ? '-ml-6 -mt-2.5 sm:-ml-10' : '-ml-6 -mt-3 sm:-ml-10'
   }
 
   get titleClass(): string {

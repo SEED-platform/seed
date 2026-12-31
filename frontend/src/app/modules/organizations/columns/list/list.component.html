@@ -42,17 +42,13 @@
       <ng-container matColumnDef="actions">
         <th class="select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
         <td class="w-50 py-2" *matCellDef="let c" mat-cell>
-          <button class="mr-2" [attr.aria-label]="t('Edit Column')" [matTooltip]="t('Edit Column')" (click)="edit(c)" mat-icon-button>
-            <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-          </button>
-          <button class="mr-2" [attr.aria-label]="t('Rename Column')" [matTooltip]="t('Rename Column')" (click)="rename(c)" mat-icon-button>
-            <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:copy"></mat-icon>
-          </button>
-          @if (c.is_extra_data) {
-            <button [attr.aria-label]="t('Delete Column')" [matTooltip]="t('Delete Column')" (click)="delete(c)" mat-icon-button>
-              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-            </button>
-          }
+          <div class="flex items-center gap-1">
+            <seed-action-button [label]="t('Edit Column')" (pressed)="edit(c)" action="edit"></seed-action-button>
+            <seed-action-button [label]="t('Rename Column')" (pressed)="rename(c)" action="renameBesideEdit"></seed-action-button>
+            @if (c.is_extra_data) {
+              <seed-action-button [label]="t('Delete Column')" (pressed)="delete(c)" action="delete"></seed-action-button>
+            }
+          </div>
         </td>
       </ng-container>
 

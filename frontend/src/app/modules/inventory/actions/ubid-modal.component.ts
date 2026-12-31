@@ -8,7 +8,8 @@ import type { CellClickedEvent, CellValueChangedEvent, ColDef, GridApi, GridRead
 import { filter, finalize, forkJoin, map, of, Subject, switchMap, take, tap } from 'rxjs'
 import type { Ubid } from '@seed/api'
 import { InventoryService, UbidService } from '@seed/api'
-import { AlertComponent, ModalHeaderComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { agGridHeight, escapeHtml } from '@seed/utils'
@@ -96,10 +97,10 @@ export class UbidModalComponent implements OnInit, OnDestroy {
         onCellValueChanged: this.onPreferredChange,
       },
       {
-        field: 'delete',
-        headerName: this._transloco.translate('Delete'),
+        field: 'remove',
+        headerName: this._transloco.translate('Remove'),
         flex: 0.5,
-        cellRenderer: this.deleteRenderer,
+        ...actionButtons(this.getActions),
       },
     ]
   }
@@ -115,7 +116,7 @@ export class UbidModalComponent implements OnInit, OnDestroy {
   }
 
   onCellClicked(event: CellClickedEvent) {
-    if (event.colDef.field !== 'delete') return
+    if (event.colDef.field !== 'remove') return
     const { id } = event.data as { id: number }
     const index = event.rowIndex
 
@@ -132,16 +133,7 @@ export class UbidModalComponent implements OnInit, OnDestroy {
     `
   }
 
-  deleteRenderer = () => {
-    const title = escapeHtml(this._transloco.translate('Delete'))
-    return `
-      <div class="mt-2">
-        <button type="button" class="inline-flex" title="${title}" aria-label="${title}" data-action="delete">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
-        </button>
-      </div>
-    `
-  }
+  getActions = (): GridAction[] => [{ action: 'remove', label: this._transloco.translate('Remove') }]
 
   onPreferredChange = (params: CellValueChangedEvent<{ preferred: boolean }>) => {
     if (params.newValue) {

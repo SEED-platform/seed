@@ -10,7 +10,8 @@ import type { Observable } from 'rxjs'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Ubid } from '@seed/api'
 import { InventoryService, OrganizationService, UbidService, UserService } from '@seed/api'
-import { DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, clickedAction, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { agGridHeight, escapeHtml } from '@seed/utils'
@@ -109,7 +110,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
       { field: 'taxlot', hide: true },
       { field: 'ubid', headerName: 'UBID' },
       { field: 'preferred', headerName: this._transloco.translate('Preferred'), cellRenderer: this.preferredRenderer },
-      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), minWidth: 110, ...actionButtons(this.getActions) },
     ]
   }
 
@@ -124,22 +125,10 @@ export class UbidsComponent implements OnDestroy, OnInit {
     `
   }
 
-  actionRenderer = ({ data }: { data: Ubid }) => {
-    // The preferred row is solid blue with white text (see getRowClass)
-    const iconColor = data.preferred ? 'text-white' : 'text-secondary'
-    const editLabel = escapeHtml(this._transloco.translate('Edit'))
-    const deleteLabel = escapeHtml(this._transloco.translate('Delete'))
-    return `
-      <div class="flex gap-2 mt-2 align-center">
-        <button type="button" class="flex" aria-label="${editLabel}" data-action="edit">
-          <span class="material-icons cursor-pointer ${iconColor}" aria-hidden="true">edit</span>
-        </button>
-        <button type="button" class="flex" aria-label="${deleteLabel}" data-action="delete">
-          <span class="material-icons cursor-pointer ${iconColor}" aria-hidden="true">clear</span>
-        </button>
-      </div>
-    `
-  }
+  getActions = (): GridAction[] => [
+    { action: 'edit', label: this._transloco.translate('Edit') },
+    { action: 'delete', label: this._transloco.translate('Delete') },
+  ]
 
   setRowData() {
     this.rowData = this.ubids
@@ -155,8 +144,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
   onCellClicked(event: CellClickedEvent) {
     if (event.colDef.field !== 'actions') return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
 
     if (action === 'edit') {
       this.editUbid(event.data as Ubid)
@@ -166,7 +154,8 @@ export class UbidsComponent implements OnDestroy, OnInit {
   }
 
   getRowClass = ({ data }: { data: Ubid }) => {
-    return data.preferred ? 'bg-primary text-white' : ''
+    // White icons too, since the actions' own colors don't show on the solid blue row
+    return data.preferred ? 'bg-primary text-white [&_mat-icon]:fill-white' : ''
   }
 
   createUbid = () => {

@@ -271,7 +271,6 @@
   width: 40px !important;
   padding: 0 !important;
 
-  svg,
   img {
     height: auto !important;
   }
@@ -401,21 +400,6 @@
     content: none;
   }
 
-  /* A stepper in the dialog body lines up with the content padding instead of adding its own 24px insets */
-  .mat-mdc-dialog-content {
-    .mat-horizontal-stepper-header:first-child {
-      padding-left: 0;
-    }
-
-    .mat-horizontal-stepper-header:last-child {
-      padding-right: 0;
-    }
-
-    .mat-horizontal-content-container {
-      padding: 0;
-    }
-  }
-
   .mat-mdc-dialog-actions {
     gap: 0.75rem;
 
@@ -425,6 +409,22 @@
     .mat-mdc-button-base + .mat-mdc-button-base {
       margin-left: 0;
     }
+  }
+}
+
+/* A stepper in a dialog body or a page gutter lines up with that padding instead of adding its own 24px insets */
+.mat-mdc-dialog-content,
+.page-gutter {
+  .mat-horizontal-stepper-header:first-child {
+    padding-left: 0;
+  }
+
+  .mat-horizontal-stepper-header:last-child {
+    padding-right: 0;
+  }
+
+  .mat-horizontal-content-container {
+    padding: 0;
   }
 }
 
@@ -697,7 +697,7 @@
     }
   }
 
-  /* Dense */
+  /* Dense: 40px fields with their borders, as tall as the buttons beside them */
   &.seed-mat-dense {
     .mat-mdc-text-field-wrapper {
       .mat-mdc-form-field-flex {
@@ -730,7 +730,7 @@
         }
 
         .mat-mdc-form-field-infix {
-          min-height: 40px;
+          min-height: 38px;
 
           /* Textarea */
           textarea.mat-mdc-input-element {

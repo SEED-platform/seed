@@ -1,9 +1,5 @@
 <ng-container *transloco="let t">
-  <seed-modal-header
-    [close]="dismiss"
-    [title]="t('Create Child Access Level Instance')"
-    titleIcon="fa-solid:circle-plus"
-  ></seed-modal-header>
+  <seed-modal-header [close]="dismiss" [title]="t('Create Child Access Level Instance')" titleIcon="fa-solid:plus"></seed-modal-header>
 
   <mat-dialog-content class="flex flex-col gap-4">
     @if (submitted) {

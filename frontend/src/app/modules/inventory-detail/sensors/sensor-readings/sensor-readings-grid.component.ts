@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output
 import { FormsModule } from '@angular/forms'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent, Theme } from 'ag-grid-community'
+import type { ColDef, GridApi, GridReadyEvent, Theme } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
 import type { ReadingInterval, SensorReading, SensorUsage } from '@seed/api'
 import { SensorService } from '@seed/api'
@@ -71,32 +71,7 @@ export class SensorReadingsGridComponent implements OnChanges {
     this.gridHeight = Math.min(this.readings.length * 29 + 97, (window.innerHeight - 265) * 0.9)
   }
 
-  actionRenderer() {
-    return `
-      <div class="mt-2 flex gap-2 align-center">
-        <span class="material-icons cursor-pointer text-secondary" title="Edit" data-action="edit">edit</span>
-        <span class="material-icons cursor-pointer text-secondary" title="Delete" data-action="delete">clear</span>
-      </div>
-    `
-  }
-
   onGridReady(agGrid: GridReadyEvent) {
     this.gridApi = agGrid.api
-    this.gridApi.addEventListener('cellClicked', this.onCellClicked.bind(this) as (event: CellClickedEvent) => void)
-  }
-
-  onCellClicked(event: CellClickedEvent) {
-    if (event.colDef.field !== 'actions') return
-
-    const target = event.event.target as HTMLElement
-    const action = target.getAttribute('data-action')
-
-    if (action === 'edit') {
-      // Handle edit action
-      console.log('Edit action clicked for sensor:', event.data)
-    } else if (action === 'delete') {
-      // Handle delete action
-      console.log('Delete action clicked for sensor:', event.data)
-    }
   }
 }

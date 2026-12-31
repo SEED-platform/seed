@@ -42,9 +42,9 @@
         </mat-drawer>
 
         <mat-drawer-content class="flex flex-col overflow-hidden">
-          <div class="relative flex flex-auto flex-col overflow-y-auto">
-            <div class="mx-6 mt-10 mb-8 text-3xl leading-none font-extrabold tracking-tight">{{ t('Access Level Instances') }}</div>
-            <div class="max-w-4xl px-6 pb-6">
+          <div class="relative flex flex-auto flex-col overflow-y-auto page-gutter">
+            <div class="mb-8 text-3xl leading-none font-extrabold tracking-tight">{{ t('Access Level Instances') }}</div>
+            <div class="max-w-4xl">
               <div class="mb-4 flex h-12 flex-auto items-center">
                 <mat-form-field class="seed-mat-rounded seed-mat-dense flex-auto" subscriptSizing="dynamic">
                   <mat-icon class="icon-size-5" svgIcon="fa-solid:magnifying-glass" matPrefix></mat-icon>
@@ -209,17 +209,17 @@
       matTooltipPosition="before"
     >
       <button [disabled]="isMaximumDepth" (click)="createInstance(instance)" mat-menu-item>
-        <mat-icon class="icon-size-5" svgIcon="fa-solid:circle-plus"></mat-icon>
+        <mat-icon class="icon-size-5" svgIcon="fa-solid:plus"></mat-icon>
         <span>{{ t('Create child instances') }}</span>
       </button>
     </div>
     <button (click)="renameInstance(instance)" mat-menu-item>
-      <mat-icon class="icon-size-5" svgIcon="fa-solid:pen"></mat-icon>
+      <mat-icon class="icon-size-5" svgIcon="fa-solid:pencil"></mat-icon>
       <span>{{ t('Rename') }}</span>
     </button>
     @if (depth > 0) {
       <button (click)="deleteInstance(instance)" mat-menu-item>
-        <mat-icon class="icon-size-5" svgIcon="fa-solid:trash-can"></mat-icon>
+        <mat-icon class="icon-size-5" svgIcon="fa-solid:trash"></mat-icon>
         <span>{{ t('Delete') }}</span>
       </button>
     }

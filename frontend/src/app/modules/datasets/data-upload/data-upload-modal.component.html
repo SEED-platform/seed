@@ -1,5 +1,5 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [title]="t(title)" titleIcon="fa-solid:arrow-up-from-bracket"></seed-modal-header>
+  <seed-modal-header [title]="t(title)" titleIcon="fa-solid:cloud-arrow-up"></seed-modal-header>
 
   <mat-dialog-content>
     <mat-stepper class="stepper-disable-hover" #stepper [linear]="true">
@@ -87,8 +87,7 @@
     <mat-dialog-actions>
       <button (click)="resetStepper()" mat-stroked-button type="button">{{ t('Select New File') }}</button>
       <button (click)="goToMapping()" mat-flat-button color="primary" type="button">
-        <mat-icon svgIcon="fa-solid:arrow-up-right-from-square"></mat-icon>
-        <span>{{ t('Continue to Mapping') }}</span>
+        {{ t('Continue to Mapping') }}
       </button>
     </mat-dialog-actions>
   }

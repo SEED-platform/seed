@@ -98,7 +98,6 @@ export class SummaryComponent implements OnDestroy, OnInit {
   currentUser: CurrentUser
   cycles: OrgCycle[] = []
   defaultColDef = {
-    suppressMovable: true,
     sortable: true,
     filter: 'agTextColumnFilter',
     floatingFilter: true,

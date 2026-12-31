@@ -9,7 +9,7 @@ import type { ColDef, GridApi, GridOptions, GridReadyEvent, ICellRendererParams,
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, CurrentUser } from '@seed/api'
 import { ColumnService, InventoryService, OrganizationService, UserService } from '@seed/api'
-import { columnNameWithIcon, ColumnTypeLegendComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
+import { ActionButtonComponent, columnNameWithIcon, ColumnTypeLegendComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { escapeHtml, naturalSort } from '@seed/utils'
@@ -24,7 +24,7 @@ type ProfileColumnSettings = Pick<ProfileColumn, 'id'> & Partial<Pick<ProfileCol
   templateUrl: './column-profiles.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   host: { class: 'flex min-h-0 flex-auto flex-col' },
-  imports: [AgGridAngular, ColumnTypeLegendComponent, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [ActionButtonComponent, AgGridAngular, ColumnTypeLegendComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class ColumnProfilesComponent implements OnDestroy, OnInit {
   @Input() profileType: 'list' | 'detail'
@@ -74,7 +74,6 @@ export class ColumnProfilesComponent implements OnDestroy, OnInit {
     sortable: false,
     filter: true,
     resizable: true,
-    suppressMovable: true,
     floatingFilter: true,
   }
 

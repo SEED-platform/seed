@@ -2,7 +2,6 @@ import { DatePipe } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
-import { MAT_DATE_FORMATS } from '@angular/material/core'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
@@ -10,25 +9,13 @@ import type { Cycle } from '@seed/api'
 import { CycleService } from '@seed/api'
 import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
+import { parseDate } from '@seed/utils'
 import { SEEDValidators } from '@seed/validators'
-
-// configure the datepicker to display 01/01/2000 instead of January 1, 2000
-export const MY_DATE_FORMATS = {
-  parse: {
-    dateInput: 'MM/dd/yyyy',
-  },
-  display: {
-    dateInput: 'MM/dd/yyyy',
-    monthYearLabel: 'MMM yyyy',
-    dateA11yLabel: 'MM/dd/yyyy',
-    monthYearA11yLabel: 'MMMM yyyy',
-  },
-}
 
 @Component({
   selector: 'seed-cycles-form-modal',
   templateUrl: './form-modal.component.html',
-  providers: [DatePipe, { provide: MAT_DATE_FORMATS, useValue: MY_DATE_FORMATS }],
+  providers: [DatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
@@ -45,14 +32,15 @@ export class FormModalComponent implements OnDestroy, OnInit {
       Validators.required,
       SEEDValidators.uniqueValue(this.data.existingNames.filter((name) => name !== this.data.cycle?.name)),
     ]),
-    start: new FormControl<string | null>(null, Validators.required),
-    end: new FormControl<string | null>(null, [Validators.required, SEEDValidators.afterDate('start')]),
+    start: new FormControl<Date | null>(null, Validators.required),
+    end: new FormControl<Date | null>(null, [Validators.required, SEEDValidators.afterDate('start')]),
   })
 
   ngOnInit(): void {
     if (this.data.cycle) {
       this.create = false
-      this.form.patchValue(this.data.cycle)
+      const { name, start, end } = this.data.cycle
+      this.form.patchValue({ name, start: parseDate(start), end: parseDate(end) })
     }
     this.form
       .get('start')
@@ -66,10 +54,12 @@ export class FormModalComponent implements OnDestroy, OnInit {
   }
 
   onSubmit() {
-    this._formatDates()
+    const { name, start, end } = this.form.value
+    const formatDay = (date: Date) => this._datePipe.transform(date, 'yyyy-MM-dd')
+    const data = { name, start: formatDay(start), end: formatDay(end) } as Cycle
     const fn = this.create
-      ? this._cycleService.post({ data: this.form.value as Cycle, orgId: this.data.orgId })
-      : this._cycleService.put({ data: this.form.value as Cycle, id: this.data.cycle.id, orgId: this.data.orgId })
+      ? this._cycleService.post({ data, orgId: this.data.orgId })
+      : this._cycleService.put({ data, id: this.data.cycle.id, orgId: this.data.orgId })
 
     fn.subscribe(() => {
       this.close()
@@ -87,10 +77,5 @@ export class FormModalComponent implements OnDestroy, OnInit {
   ngOnDestroy(): void {
     this._unsubscribeAll$.next()
     this._unsubscribeAll$.complete()
-  }
-
-  private _formatDates() {
-    this.form.value.start = this._datePipe.transform(this.form.value.start, 'yyyy-MM-dd')
-    this.form.value.end = this._datePipe.transform(this.form.value.end, 'yyyy-MM-dd')
   }
 }

@@ -10,7 +10,7 @@ import { ScenarioService } from '@seed/api'
 import { CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { agGridHeight, escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml, formatDateTime } from '@seed/utils'
 import type { ViewResponse } from 'app/modules/inventory/inventory.types'
 
 type MeasureStatusCount = { status: string; label: string; count: number; classes: string }
@@ -247,7 +247,7 @@ export class ScenariosGridComponent implements OnChanges, OnDestroy {
     // states, so looking at history alone hides the newest scenarios entirely.
     const states = [{ date_edited: this.view.date_edited, state: this.view.state }, ...this.view.history]
     for (const { date_edited, state } of states) {
-      const date = new Date(date_edited).toLocaleString('en-US', {})
+      const date = date_edited ? formatDateTime(new Date(date_edited)) : ''
       const entry = { date, rawDate: date_edited, rowData: this.getScenarios(state.scenarios) }
       if (entry.rowData.length) this.rowDataEntries.push(entry)
     }

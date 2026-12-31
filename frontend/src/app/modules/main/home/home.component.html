@@ -4,7 +4,7 @@
       @if (config.branding.home_hero_image_url) {
         <img class="block h-auto w-full" [src]="config.branding.home_hero_image_url" alt="" />
       }
-      <div class="prose p-6 sm:p-10">
+      <div class="prose page-gutter">
         <h1>{{ config.branding.home_heading || t('The SEED Platform™') }}</h1>
         <p class="whitespace-pre-line">{{ config.branding.home_text }}</p>
       </div>

@@ -7,7 +7,7 @@ import { TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { BriefOrganization, OrganizationUser, UserAuth } from '@seed/api'
 import { OrganizationService, UserService } from '@seed/api'
-import { DeleteModalComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
+import { ActionButtonComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
 import type { Config } from '@seed/components/page/page.types'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
@@ -19,7 +19,7 @@ import { ResetPasswordsModalComponent } from './modal/reset-passwords-modal.comp
   selector: 'seed-organizations-members',
   templateUrl: './members.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, SharedImports, TableContainerComponent],
+  imports: [ActionButtonComponent, MaterialImports, PageComponent, SharedImports, TableContainerComponent],
 })
 export class MembersComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)

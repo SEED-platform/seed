@@ -136,7 +136,9 @@
                   </div>
                   @if (salesforceConfig) {
                     <div class="flex flex-row items-center gap-2">
-                      <div class="text-lg">{{ t('Last Salesforce Update') }}: {{ salesforceConfig.last_update_date || t('N/A') }}</div>
+                      <div class="text-lg">
+                        {{ t('Last Salesforce Update') }}: {{ formatDateTime(salesforceConfig.last_update_date) || t('N/A') }}
+                      </div>
                       @if (salesforceConfig.last_update_date) {
                         <button (click)="resetUpdateDate()" type="button" mat-stroked-button>{{ t('Reset') }}</button>
                       }
@@ -485,25 +487,10 @@
               <ng-container matColumnDef="actions">
                 <th class="select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
                 <td class="w-50 py-2" *matCellDef="let sfm" mat-cell>
-                  <button
-                    class="mr-2"
-                    [attr.aria-label]="t('Edit Mapping')"
-                    [matTooltip]="t('Edit Mapping')"
-                    (click)="editMapping(sfm)"
-                    mat-icon-button
-                    type="button"
-                  >
-                    <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-                  </button>
-                  <button
-                    [attr.aria-label]="t('Delete Mapping')"
-                    [matTooltip]="t('Delete Mapping')"
-                    (click)="deleteMapping(sfm)"
-                    mat-icon-button
-                    type="button"
-                  >
-                    <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-                  </button>
+                  <div class="flex items-center gap-1">
+                    <seed-action-button [label]="t('Edit Mapping')" (pressed)="editMapping(sfm)" action="edit"></seed-action-button>
+                    <seed-action-button [label]="t('Delete Mapping')" (pressed)="deleteMapping(sfm)" action="delete"></seed-action-button>
+                  </div>
                 </td>
               </ng-container>
 

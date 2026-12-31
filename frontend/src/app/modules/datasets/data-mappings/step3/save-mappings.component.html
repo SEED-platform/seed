@@ -1,5 +1,5 @@
 <ng-container *transloco="let t">
-  <div class="border-bottom mx-2 flex gap-4 rounded-lg">
+  <div class="flex gap-4">
     <div class="font-bold text-secondary">{{ t('Cycle:') }}</div>
     <div class="">{{ cycle?.name }}</div>
   </div>
@@ -32,7 +32,7 @@
   <mat-divider class="my-2"></mat-divider>
 
   @if (propertyResults.length) {
-    <div class="mb-4 ml-4 flex items-center gap-4 font-medium">
+    <div class="mb-4 flex items-center gap-4 font-medium">
       <mat-icon svgIcon="fa-solid:layer-group"></mat-icon>
       <span>{{ t('Properties') }}</span>
       <div class="vertical-divider"></div>
@@ -54,7 +54,7 @@
     <mat-divider class="my-5"></mat-divider>
   }
   @if (taxlotResults.length) {
-    <div class="mb-4 ml-4 flex items-center gap-4 font-medium">
+    <div class="mb-4 flex items-center gap-4 font-medium">
       <mat-icon svgIcon="fa-solid:layer-group"></mat-icon>
       <span>{{ t('Tax Lots') }}</span>
       <div class="vertical-divider"></div>

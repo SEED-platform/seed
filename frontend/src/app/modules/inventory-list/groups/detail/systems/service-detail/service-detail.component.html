@@ -40,16 +40,13 @@
                 @for (prop of service.properties; track prop.property_id) {
                   <tr class="border-b hover:bg-default">
                     <td class="px-3 py-2">
-                      <a
-                        class="text-primary hover:underline dark:text-primary-400"
-                        [routerLink]="['/', inventoryType, prop.property_view_id]"
-                      >
+                      <a class="text-primary underline dark:text-primary-400" [routerLink]="['/', inventoryType, prop.property_view_id]">
                         {{ prop.property_display_name || t('Property {{id}}', { id: prop.property_id }) }}
                       </a>
                     </td>
                     <td class="px-3 py-2">
                       <a
-                        class="text-primary hover:underline dark:text-primary-400"
+                        class="text-primary underline dark:text-primary-400"
                         [routerLink]="['/', inventoryType, prop.property_view_id, 'meters']"
                       >
                         {{ prop.meter_alias || t('Meter {{id}}', { id: prop.meter_id }) }}

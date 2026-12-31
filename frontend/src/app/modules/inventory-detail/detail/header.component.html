@@ -1,8 +1,8 @@
 <div class="flex flex-col gap-6" *transloco="let t">
   <div class="flex gap-4">
-    <div>
+    <div class="flex flex-col gap-1">
       <!--  Actions -->
-      <div class="m-1 flex flex-row items-center gap-4">
+      <div class="flex items-center gap-4">
         <mat-label class="w-15 text-sm text-secondary" id="detail-actions-label">{{ t('Actions') }}</mat-label>
         <seed-select-action class="w-60" [menu]="actionMenu" labelId="detail-actions-label"></seed-select-action>
       </div>
@@ -29,7 +29,7 @@
       </mat-menu>
 
       <!--  Cycles -->
-      <div class="m-1 flex flex-row items-center gap-4">
+      <div class="flex items-center gap-4">
         <mat-label class="w-15 text-sm text-secondary" id="inventory-detail-cycle-label">{{ t('Cycle') }}</mat-label>
         <mat-form-field class="seed-mat-dense seed-mat-compact w-60" subscriptSizing="dynamic">
           <mat-select
@@ -48,7 +48,7 @@
 
       <!-- Profiles -->
       @if (profiles && profiles.length) {
-        <div class="m-1 flex flex-row items-center gap-4">
+        <div class="flex items-center gap-4">
           <mat-label class="w-15 text-sm text-secondary" id="inventory-detail-profile-label">{{ t('Profile') }}</mat-label>
           <mat-form-field class="seed-mat-dense seed-mat-compact w-60" subscriptSizing="dynamic">
             <mat-select
@@ -68,7 +68,7 @@
       <!-- Labels and Groups share the label column of the rows above, with each name on the first chip's baseline.
            Labels: every label applied to the record, including those not shown in the inventory list -->
       @if (labels?.length) {
-        <div class="m-1 mt-2 flex items-baseline gap-4">
+        <div class="mt-1 flex items-baseline gap-4">
           <span class="w-15 shrink-0 text-sm text-secondary">{{ t('Labels') }}</span>
           <div class="flex flex-wrap gap-1">
             @for (label of labels; track label.id) {
@@ -80,7 +80,7 @@
 
       <!-- Groups -->
       @if (type === 'properties' && groupMappings.length) {
-        <div class="m-1 mt-2 flex items-baseline gap-4">
+        <div class="mt-1 flex items-baseline gap-4">
           <span class="w-15 shrink-0 text-sm text-secondary">{{ t('Groups') }}</span>
           <!-- Each group links to its page, as a chip shaped like the labels' -->
           <div class="flex flex-wrap gap-1">

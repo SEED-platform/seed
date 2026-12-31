@@ -7,7 +7,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { NgxWigComponent, NgxWigModule } from 'ngx-wig'
 import { filter, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import { type EmailTemplate, PostOfficeService, UserService } from '@seed/api'
-import { CardComponent, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
+import { ActionButtonComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -19,6 +19,7 @@ import { sanitizeEmailHtml } from './sanitize-email-html'
   templateUrl: './email-templates.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    ActionButtonComponent,
     CardComponent,
     CommonModule,
     MaterialImports,

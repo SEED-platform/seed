@@ -9,10 +9,19 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle, Dataset } from '@seed/api'
 import { CycleService, DatasetService, UserService } from '@seed/api'
-import { AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import {
+  actionButtons,
+  AlertComponent,
+  clickedAction,
+  DeleteModalComponent,
+  MODAL_WIDTH,
+  NotFoundComponent,
+  PageComponent,
+} from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml, naturalSort } from '@seed/utils'
+import { AUTO_SIZE_COLUMNS, escapeHtml, formatDateTime, naturalSort } from '@seed/utils'
 import { DataUploadModalComponent } from './data-upload/data-upload-modal.component'
 import { MeterDataUploadModalComponent } from './data-upload/meter-upload-modal.component'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -22,9 +31,10 @@ import { FormModalComponent } from './modal/form-modal.component'
   templateUrl: './datasets.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CardComponent, CommonModule, MaterialImports, PageComponent, TranslocoDirective],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class DatasetsComponent implements OnDestroy, OnInit {
+  protected readonly autoSizeStrategy = AUTO_SIZE_COLUMNS
   private _configService = inject(ConfigService)
   private _cycleService = inject(CycleService)
   private _datasetService = inject(DatasetService)
@@ -108,23 +118,21 @@ export class DatasetsComponent implements OnDestroy, OnInit {
   setColumnDefs() {
     this.columnDefs = [
       { field: 'id', hide: true },
-      { field: 'name', headerName: this._transloco.translate('Name'), cellRenderer: this.nameRenderer },
+      { field: 'name', headerName: this._transloco.translate('Name'), cellRenderer: this.nameRenderer, flex: 1, minWidth: 120 },
       {
         field: 'importfiles',
         headerName: this._transloco.translate('Files'),
-        flex: 0.5,
         valueGetter: ({ data }: { data: Dataset }) => data.importfiles.length,
       },
       {
         field: 'updated_at',
         headerName: this._transloco.translate('Updated At'),
-        flex: 0.5,
-        minWidth: 180,
-        valueFormatter: ({ value }: { value: string }) => (value ? new Date(value).toLocaleString() : ''),
+        valueFormatter: ({ value }: { value: string }) => formatDateTime(value),
         comparator: (a: string, b: string) => this.toTimestamp(a) - this.toTimestamp(b),
       },
       { field: 'last_modified_by', headerName: this._transloco.translate('Last Modified By') },
-      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionsRenderer, flex: 1 },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionsRenderer },
+      { field: 'rowActions', headerName: '', width: 110, pinned: 'right', resizable: false, suppressSizeToFit: true, ...actionButtons(this.getActions) },
     ]
   }
 
@@ -136,9 +144,8 @@ export class DatasetsComponent implements OnDestroy, OnInit {
 
   nameRenderer = ({ value }: { value: string }) => {
     return `
-      <button type="button" class="block w-full text-left text-primary dark:text-primary-300 cursor-pointer" title="${escapeHtml(this._transloco.translate('Dataset Detail'))}" data-action="detail">
+      <button type="button" class="block w-full text-left text-primary underline dark:text-primary-400 cursor-pointer" title="${escapeHtml(this._transloco.translate('Dataset Detail'))}" data-action="detail">
         ${escapeHtml(value)}
-        <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
       </button>
     `
   }
@@ -148,8 +155,6 @@ export class DatasetsComponent implements OnDestroy, OnInit {
     const dataFiles = escapeHtml(this._transloco.translate('Data Files'))
     const addMeterDataTitle = escapeHtml(this._transloco.translate('Add Meter Data'))
     const meterData = escapeHtml(this._transloco.translate('Meter Data'))
-    const renameTitle = escapeHtml(this._transloco.translate('Rename Dataset'))
-    const deleteTitle = escapeHtml(this._transloco.translate('Delete Dataset'))
 
     // Buttons so assistive technology can find and activate the actions; activating one dispatches a click, which
     // reaches onCellClicked like a mouse click
@@ -159,31 +164,28 @@ export class DatasetsComponent implements OnDestroy, OnInit {
         <span class="material-icons text-base" aria-hidden="true">add</span>
         <span class="text-sm">${dataFiles}</span>
       </button>
-      <button type="button" class="inline-flex items-center gap-1 cursor-pointer border rounded-full h-8 mt-1 px-3 hover:bg-gray-400" title="${addMeterDataTitle}" aria-label="${addMeterDataTitle}" data-action="addMeterData">
+      <button type="button" class="inline-flex items-center gap-1 cursor-pointer border rounded-full h-8 mt-1 px-3 hover:bg-gray-800/10 dark:hover:bg-white/12" title="${addMeterDataTitle}" aria-label="${addMeterDataTitle}" data-action="addMeterData">
         <span class="material-icons text-base" aria-hidden="true">add</span>
         <span class="text-sm">${meterData}</span>
-      </button>
-      <button type="button" class="flex cursor-pointer text-cyan-600 my-auto" title="${renameTitle}" aria-label="${renameTitle}" data-action="rename">
-        <span class="material-icons" aria-hidden="true">edit</span>
-      </button>
-      <button type="button" class="flex cursor-pointer text-red-500 my-auto" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
-        <span class="material-icons" aria-hidden="true">delete</span>
       </button>
       </div>
     `
   }
 
+  getActions = (): GridAction[] => [
+    { action: 'rename', label: this._transloco.translate('Rename Dataset') },
+    { action: 'delete', label: this._transloco.translate('Delete Dataset') },
+  ]
+
   onGridReady(agGrid: GridReadyEvent) {
     this.gridApi = agGrid.api
-    this.gridApi.sizeColumnsToFit()
     this.gridApi.addEventListener('cellClicked', this.onCellClicked.bind(this) as (event: CellClickedEvent) => void)
   }
 
   onCellClicked(event: CellClickedEvent) {
-    if (!['actions', 'name'].includes(event.colDef.field)) return
+    if (!['actions', 'name', 'rowActions'].includes(event.colDef.field)) return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id } = event.data as { id: number }
     const dataset = this.datasets.find((ds) => ds.id === id)
 

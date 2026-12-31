@@ -204,6 +204,11 @@
   }
 }
 
+/* Padding of a toolbar row above a full-bleed grid or map. Rows below it that line up with it use `px-4` */
+@utility page-toolbar {
+  padding: 0.75rem 1rem;
+}
+
 /*
  * Bounded scroll region for long tables, so a sticky header row (`*matHeaderRowDef="cols; sticky: true"`) stays in
  * view while the rows scroll. Header cells get an opaque background (in styles.scss) so rows don't show through them.

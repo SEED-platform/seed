@@ -1,5 +1,12 @@
-<!-- Without the outline it adds no margin, so it lines up with the dialog or page content around it -->
-<div [ngClass]="outline ? 'mx-auto mt-20 w-1/2 rounded-xl border bg-card p-10' : ''">
+@if (outline) {
+  <seed-card>
+    <ng-container [ngTemplateOutlet]="bar"></ng-container>
+  </seed-card>
+} @else {
+  <ng-container [ngTemplateOutlet]="bar"></ng-container>
+}
+
+<ng-template #bar>
   <div>
     <div class="flex justify-between">
       <div class="mb-5 flex items-center space-x-2">
@@ -32,4 +39,4 @@
       <mat-progress-bar [value]="subPercent" mode="determinate"></mat-progress-bar>
     </div>
   }
-</div>
+</ng-template>

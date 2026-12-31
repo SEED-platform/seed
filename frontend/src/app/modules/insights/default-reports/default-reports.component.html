@@ -1,144 +1,134 @@
 <seed-page [config]="{ title: 'Default Reports', titleIcon: 'fa-solid:chart-column' }" padded>
   <!-- Separate Transloco scopes keep the chart canvases out of embedded views (their ViewChild queries are static) -->
-  <!-- Report Configuration Bar -->
-  <div class="flex items-end gap-4" *transloco="let t">
-    <mat-form-field class="seed-mat-dense flex-1" subscriptSizing="dynamic">
-      <mat-label class="text-secondary">{{ t('Report Configuration') }}</mat-label>
-      <mat-select [value]="selectedConfigId" (selectionChange)="changeReportConfig($event.value)">
-        <mat-option [value]="0">{{ t('-- Select --') }}</mat-option>
-        @for (config of reportConfigurations; track config.id) {
-          <mat-option [value]="config.id">{{ config.name }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+  <!-- What the charts below show -->
+  <seed-card *transloco="let t">
+    <!-- Report Configuration Bar -->
+    <div class="flex items-end gap-4">
+      <mat-form-field class="seed-mat-dense flex-1" subscriptSizing="dynamic">
+        <mat-label class="text-secondary">{{ t('Report Configuration') }}</mat-label>
+        <mat-select [value]="selectedConfigId" (selectionChange)="changeReportConfig($event.value)">
+          <mat-option [value]="0">{{ t('-- Select --') }}</mat-option>
+          @for (config of reportConfigurations; track config.id) {
+            <mat-option [value]="config.id">{{ config.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
 
-    @if (isOwner) {
-      <div class="flex gap-1">
-        <button
-          [disabled]="!currentConfig?.id || !reportModified"
-          [title]="t('Save')"
-          [attr.aria-label]="t('Save')"
-          (click)="saveReportConfig()"
-          mat-icon-button
-        >
-          <mat-icon class="scale-75 text-green-600" svgIcon="fa-solid:floppy-disk"></mat-icon>
-        </button>
-        <button
-          [disabled]="!currentConfig || currentConfig.id === null"
-          [title]="t('Rename')"
-          [attr.aria-label]="t('Rename')"
-          (click)="renameConfig()"
-          mat-icon-button
-        >
-          <mat-icon class="scale-75 fill-cyan-600" svgIcon="fa-solid:pencil"></mat-icon>
-        </button>
-        <button
-          [disabled]="!currentConfig || currentConfig.id === null"
-          [title]="t('Delete')"
-          [attr.aria-label]="t('Delete')"
-          (click)="deleteConfig()"
-          mat-icon-button
-        >
-          <mat-icon class="scale-75 text-red-500" svgIcon="fa-solid:trash"></mat-icon>
-        </button>
-        <button [title]="t('New')" [attr.aria-label]="t('New')" (click)="newConfig()" mat-icon-button>
-          <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-300" svgIcon="fa-solid:plus"></mat-icon>
-        </button>
+      @if (isOwner) {
+        <div class="flex items-center gap-1">
+          <seed-action-button
+            [disabled]="!currentConfig?.id || !reportModified"
+            [label]="t('Save')"
+            (pressed)="saveReportConfig()"
+            action="save"
+          ></seed-action-button>
+          <seed-action-button
+            [disabled]="!currentConfig || currentConfig.id === null"
+            [label]="t('Rename Report Configuration')"
+            (pressed)="renameConfig()"
+            action="rename"
+          ></seed-action-button>
+          <seed-action-button
+            [disabled]="!currentConfig || currentConfig.id === null"
+            [label]="t('Delete Report Configuration')"
+            (pressed)="deleteConfig()"
+            action="delete"
+          ></seed-action-button>
+          <seed-action-button [label]="t('Create Report Configuration')" (pressed)="newConfig()" action="new"></seed-action-button>
+        </div>
+      }
+    </div>
+
+    <!-- Controls Form -->
+    <form class="mt-6 grid gap-x-8 gap-y-4 md:grid-cols-3" [formGroup]="form">
+      <!-- Col 1: Access Level -->
+      <div class="flex flex-col gap-4">
+        <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
+          <mat-label class="text-secondary">{{ t('Access Level') }}</mat-label>
+          <mat-select formControlName="accessLevelIndex" panelClass="wide-select-sm">
+            @for (name of levelNames; track $index) {
+              <mat-option [value]="$index">{{ name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
+          <mat-label class="text-secondary">{{ t('Access Level Instance') }}</mat-label>
+          <mat-select formControlName="accessLevelInstanceId" panelClass="wide-select-sm">
+            @for (inst of potentialLevelInstances; track inst.id) {
+              <mat-option [value]="inst.id">{{ inst.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
       </div>
-    }
-  </div>
 
-  <!-- Controls Form -->
-  <form class="grid grid-cols-3 gap-x-8" *transloco="let t" [formGroup]="form">
-    <!-- Col 1: Access Level -->
-    <div class="flex flex-col gap-4">
-      <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
-        <mat-label class="text-secondary">{{ t('Access Level') }}</mat-label>
-        <mat-select formControlName="accessLevelIndex" panelClass="wide-select-sm">
-          @for (name of levelNames; track $index) {
-            <mat-option [value]="$index">{{ name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
-        <mat-label class="text-secondary">{{ t('Access Level Instance') }}</mat-label>
-        <mat-select formControlName="accessLevelInstanceId" panelClass="wide-select-sm">
-          @for (inst of potentialLevelInstances; track inst.id) {
-            <mat-option [value]="inst.id">{{ inst.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    </div>
+      <!-- Col 2: Cycles & Filter Group -->
+      <div class="flex flex-col gap-4">
+        <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
+          <mat-label class="text-secondary">{{ t('Cycles to Include') }}</mat-label>
+          <mat-select formControlName="cycles" multiple panelClass="wide-select">
+            @for (cycle of cycles; track cycle.id) {
+              <mat-option [value]="cycle.id">{{ cycle.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
+          <mat-label class="text-secondary">{{ t('Filter Group') }}</mat-label>
+          <mat-select formControlName="filterGroupId" panelClass="wide-select-sm">
+            <mat-option [value]="null">{{ t('None') }}</mat-option>
+            @for (group of filterGroups; track group.id) {
+              <mat-option [value]="group.id">{{ group.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
 
-    <!-- Col 2: Cycles & Filter Group -->
-    <div class="flex flex-col gap-4">
-      <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
-        <mat-label class="text-secondary">{{ t('Cycles to Include') }}</mat-label>
-        <mat-select formControlName="cycles" multiple panelClass="wide-select">
-          @for (cycle of cycles; track cycle.id) {
-            <mat-option [value]="cycle.id">{{ cycle.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
-        <mat-label class="text-secondary">{{ t('Filter Group') }}</mat-label>
-        <mat-select formControlName="filterGroupId" panelClass="wide-select-sm">
-          <mat-option [value]="null">{{ t('None') }}</mat-option>
-          @for (group of filterGroups; track group.id) {
-            <mat-option [value]="group.id">{{ group.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    </div>
-
-    <!-- Col 3: Axes & Aggregation + Update -->
-    <div class="flex flex-col gap-4">
-      <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
-        <mat-label class="text-secondary">{{ t('X Axis') }}</mat-label>
-        <mat-select formControlName="xAxis" panelClass="wide-select-lg">
-          @for (v of xAxisVars; track v.varName) {
-            <mat-option [value]="v.varName">{{ v.name }}</mat-option>
-          }
-        </mat-select>
-        <mat-hint>
-          <a class="text-primary hover:underline" routerLink="/organizations/settings/display-fields">{{ t('Add more display fields') }}</a>
-        </mat-hint>
-      </mat-form-field>
-      <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
-        <mat-label class="text-secondary">{{ t('Y Axis') }}</mat-label>
-        <mat-select formControlName="yAxis" panelClass="wide-select-lg">
-          @for (v of yAxisVars; track v.varName) {
-            <mat-option [value]="v.varName">{{ v.name }}</mat-option>
-          }
-        </mat-select>
-        <mat-hint>
-          <a class="text-primary hover:underline" routerLink="/organizations/settings/display-fields">{{ t('Add more display fields') }}</a>
-        </mat-hint>
-      </mat-form-field>
-      <div class="flex items-end gap-4">
-        <mat-form-field class="seed-mat-dense flex-1" subscriptSizing="dynamic">
+      <!-- Col 3: Axes & Aggregation + Update -->
+      <div class="flex flex-col gap-4">
+        <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
+          <mat-label class="text-secondary">{{ t('X Axis') }}</mat-label>
+          <mat-select formControlName="xAxis" panelClass="wide-select-lg">
+            @for (v of xAxisVars; track v.varName) {
+              <mat-option [value]="v.varName">{{ v.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>
+            <a class="text-primary underline dark:text-primary-400" routerLink="/organizations/settings/display-fields">{{
+              t('Add more display fields')
+            }}</a>
+          </mat-hint>
+        </mat-form-field>
+        <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
+          <mat-label class="text-secondary">{{ t('Y Axis') }}</mat-label>
+          <mat-select formControlName="yAxis" panelClass="wide-select-lg">
+            @for (v of yAxisVars; track v.varName) {
+              <mat-option [value]="v.varName">{{ v.name }}</mat-option>
+            }
+          </mat-select>
+          <mat-hint>
+            <a class="text-primary underline dark:text-primary-400" routerLink="/organizations/settings/display-fields">{{
+              t('Add more display fields')
+            }}</a>
+          </mat-hint>
+        </mat-form-field>
+        <mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">
           <mat-label class="text-secondary">{{ t('Aggregation Type') }}</mat-label>
           <mat-select formControlName="aggregationType">
             <mat-option value="Sum">{{ t('Sum') }}</mat-option>
             <mat-option value="Average">{{ t('Average') }}</mat-option>
           </mat-select>
         </mat-form-field>
-        <button
-          class="shrink-0"
-          [disabled]="!form.value.accessLevelInstanceId"
-          (click)="updateChartData()"
-          mat-flat-button
-          color="primary"
-          type="button"
-        >
-          {{ t('Update Charts') }}
-        </button>
       </div>
+    </form>
+
+    <div seedCardFooter>
+      <button [disabled]="!form.value.accessLevelInstanceId" (click)="updateChartData()" mat-flat-button color="primary" type="button">
+        {{ t('Update Charts') }}
+      </button>
     </div>
-  </form>
+  </seed-card>
 
   <!-- Charts -->
-  <div class="grid grid-cols-2 gap-6">
+  <div class="grid gap-6 md:grid-cols-2">
     <!-- Scatter Chart -->
     <seed-card [title]="chart1Title">
       <div class="relative h-[400px]">
@@ -231,11 +221,11 @@
   <!-- Export Buttons -->
   <div class="flex justify-end gap-2" *transloco="let t">
     <button [disabled]="!hasChartData" (click)="openExportModal()" mat-stroked-button>
-      <mat-icon class="scale-50" svgIcon="fa-solid:table"></mat-icon>
+      <mat-icon class="icon-size-4" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
       {{ t('Export Data') }}
     </button>
     <button [disabled]="!hasChartData" (click)="downloadCharts()" mat-stroked-button>
-      <mat-icon class="scale-50" svgIcon="fa-solid:image"></mat-icon>
+      <mat-icon class="icon-size-4" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
       {{ t('Export Charts') }}
     </button>
   </div>
@@ -295,12 +285,6 @@
           </mat-expansion-panel>
         }
       </mat-accordion>
-    </div>
-  }
-
-  @if (scatterLoading && aggLoading) {
-    <div class="absolute inset-x-0 top-20" *transloco="let t">
-      <seed-progress-bar [outline]="true" [title]="t('Loading Report Data...')"></seed-progress-bar>
     </div>
   }
 </seed-page>

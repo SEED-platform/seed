@@ -2,13 +2,14 @@ import type { OnDestroy, OnInit } from '@angular/core'
 import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, Input, ViewChild, ViewEncapsulation } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
 import type { ColDef, ColumnState, GridApi } from 'ag-grid-community'
-import { isEqual } from 'lodash-es'
+import { isEqual, sortBy } from 'lodash-es'
 import type { Observable } from 'rxjs'
 import {
   BehaviorSubject,
   catchError,
   combineLatest,
   concatMap,
+  defaultIfEmpty,
   defer,
   EMPTY,
   filter,
@@ -36,6 +37,7 @@ import type {
   InventoryType,
   Pagination,
   Profile,
+  ProfileColumn,
   State,
 } from 'app/modules/inventory'
 import type { LabelChip } from '../label-filter'
@@ -52,20 +54,32 @@ import {
 } from './grid'
 import type { ApiColumnContext } from './grid/grid.component'
 
+const profileField = ({ column_name, id }: ProfileColumn) => `${column_name}_${id}`
+const profileOrder = (column?: ProfileColumn) => column?.order ?? Number.MAX_SAFE_INTEGER
+
 export function applyColumnProfile(profile: Profile, columnDefs: ColDef[]): ColDef[] {
   if (!profile?.columns) return columnDefs
 
-  const profileColumns = new Map(profile.columns.map((column) => [`${column.column_name}_${column.id}`, column]))
+  const profileColumns = new Map(profile.columns.map((column) => [profileField(column), column]))
   return columnDefs
     .map((column) => {
       const profileColumn = profileColumns.get(column.field)
       return profileColumn ? { ...column, pinned: profileColumn.pinned ? ('left' as const) : null } : column
     })
-    .sort((first, second) => {
-      const firstOrder = profileColumns.get(first.field)?.order ?? Number.MAX_SAFE_INTEGER
-      const secondOrder = profileColumns.get(second.field)?.order ?? Number.MAX_SAFE_INTEGER
-      return firstOrder - secondOrder
-    })
+    .sort((first, second) => profileOrder(profileColumns.get(first.field)) - profileOrder(profileColumns.get(second.field)))
+}
+
+/*
+ * The profile with its columns in the order of the list's fields. Any that the list doesn't have (e.g., that someone else
+ * just added) keep their places.
+ */
+export function reorderProfile(profile: Profile, fields: string[]): Profile {
+  const columns = sortBy(profile.columns, profileOrder)
+  const byField = new Map(columns.map((column) => [profileField(column), column]))
+  const listed = fields.filter((field) => byField.has(field)).map((field) => byField.get(field))
+  const isListed = new Set(listed)
+  const reordered = columns.map((column) => (isListed.has(column) ? listed.shift() : column))
+  return { ...profile, columns: reordered.map((column, i) => ({ ...column, order: i + 1 })) }
 }
 
 /*
@@ -158,6 +172,10 @@ export class InventoryComponent implements OnDestroy, OnInit {
   @ViewChild(FilterGroupSelectorComponent) filterGroupSelector: FilterGroupSelectorComponent
   private _groupPropertyIds: number[] | null = null
   private _loadId = 0
+  // Completes once every change of the columns' order is saved
+  private _columnOrderSaved$: Observable<unknown> = of(null)
+  // The latest change of each profile's order
+  private _columnOrders = new Map<number, string[]>()
   private _appliedLabels$: Observable<Label[]>
   private _selectAllRequestId = 0
   accessLevelNames: string[] = []
@@ -185,6 +203,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
   pagination: Pagination
   profile: Profile
   profileId: number
+  // The profile of the columns shown, which is the previous one while a new one loads
+  shownProfileId: number | null = null
   profileId$ = new BehaviorSubject<number>(null)
   propertyProfiles: Profile[]
   refreshInventory$ = new Subject<void>()
@@ -369,7 +389,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
       return of(null)
     }
 
-    return this._inventoryService.getColumnListProfile(id).pipe(
+    return this._getSavedProfile(id).pipe(
       tap((profile) => {
         this.profile = profile
         this.profileId = profile.id
@@ -406,6 +426,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
       switchMap(([, appliedLabels]) => {
         if (appliedLabels && loadId === this._loadId) this.appliedLabels = appliedLabels
 
+        const { profileId } = this
         const params = this._inventoryParams({ idsOnly: false })
         params.set('page', this.page.toString())
         params.set('per_page', this.chunk.toString())
@@ -419,6 +440,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
             const fields = new Set(this.columnDefs.map(({ field }) => field))
             this.pagination = pagination
             this.inventory = results
+            this.shownProfileId = profileId
             this.columnDefs = this.applyProfileColumns(column_defs)
             this.rowData = results
             this.setPins()
@@ -529,6 +551,37 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.profileId = id
     this.userSettings.profile.list[this.type] = id
     this.profileId$.next(id)
+  }
+
+  // Only if their new order can be saved, i.e., in a profile, by a user whom the API lets change it
+  get columnsMovable(): boolean {
+    return !!this.shownProfileId && (this.currentUser?.is_ali_root ?? false) && this.currentUser.org_role !== 'viewer'
+  }
+
+  // Saves the order in the profile, which everyone in the organization shares
+  onColumnOrderChange(fields: string[]) {
+    const { orgId, shownProfileId: profileId } = this
+    this._columnOrders.set(profileId, fields)
+    // For a load that ends before the save
+    if (this.profile?.id === profileId) this.profile = reorderProfile(this.profile, fields)
+
+    const save$ = this._columnOrderSaved$.pipe(
+      // Only the latest of several quick changes
+      filter(() => this._columnOrders.get(profileId) === fields),
+      // The profile as it is now, since a save replaces its columns
+      switchMap(() => this._inventoryService.getColumnListProfile(profileId, orgId)),
+      switchMap((profile) => this._inventoryService.updateColumnListProfile(orgId, profileId, reorderProfile(profile, fields))),
+      catchError(() => {
+        // The error is already shown, so show the saved order again
+        if (this.orgId === orgId) this.refreshInventory$.next()
+        return EMPTY
+      }),
+      defaultIfEmpty(null),
+      shareReplay(1),
+    )
+    this._columnOrderSaved$ = save$
+    // Even after leaving the page
+    save$.subscribe()
   }
 
   onCycleChange(id: number) {
@@ -677,6 +730,15 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this._unsubscribeAll$.complete()
   }
 
+  // Once its order is saved, including one that changes during the request
+  private _getSavedProfile(id: number): Observable<Profile> {
+    const saved$ = this._columnOrderSaved$
+    return saved$.pipe(
+      switchMap(() => this._inventoryService.getColumnListProfile(id)),
+      switchMap((profile) => (saved$ === this._columnOrderSaved$ ? of(profile) : this._getSavedProfile(id))),
+    )
+  }
+
   private _inventoryParams({ idsOnly }: { idsOnly: boolean }): URLSearchParams {
     return new URLSearchParams({
       cycle: this.cycleId.toString(),
@@ -706,6 +768,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.selectedStateIds = []
     this.inventory = []
     this.pagination = undefined
+    this.shownProfileId = null
     // Not before the first load, when the grid shows that it's loading
     if (this.rowData) this.rowData = []
   }

@@ -10,7 +10,7 @@ import { PropertyElementService, UniformatService } from '@seed/api'
 import { CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { agGridHeight } from '@seed/utils'
+import { agGridHeight, formatDate } from '@seed/utils'
 
 @Component({
   selector: 'seed-inventory-detail-building-elements-grid',
@@ -68,7 +68,12 @@ export class BuildingElementsGridComponent implements OnChanges {
         tooltip: ({ data }: TooltipCallbackParams<PropertyElement>) => `${this.buildHierarchy(data?.code, uniformat)} (${data?.code})`,
       },
       { field: 'description', headerName: this._transloco.translate('Description'), flex: 2 },
-      { field: 'installation_date', headerName: this._transloco.translate('Installation Date'), flex: 1 },
+      {
+        field: 'installation_date',
+        headerName: this._transloco.translate('Installation Date'),
+        flex: 1,
+        valueFormatter: ({ value }: { value: string | null }) => formatDate(value),
+      },
       {
         field: 'condition_index',
         headerName: this._transloco.translate('Condition Index'),

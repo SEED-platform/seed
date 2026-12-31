@@ -1,12 +1,11 @@
 import { CommonModule, Location } from '@angular/common'
-import type { AfterViewInit, OnInit, Type } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
-import type { MatDrawer } from '@angular/material/sidenav'
+import type { OnInit, Type } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { Title } from '@angular/platform-browser'
 import { Router, RouterOutlet } from '@angular/router'
 import { TranslocoPipe } from '@jsverse/transloco'
-import { DrawerService, type NavigationItem, VerticalNavigationComponent } from '@seed/components'
-import { PageComponent } from '@seed/components'
+import type { NavigationItem } from '@seed/components'
+import { PageComponent, SideNavDirective, VerticalNavigationComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryType } from 'app/modules/inventory'
@@ -22,15 +21,12 @@ type ColumnNavigationItem = NavigationItem & { useTabs: boolean; helpComponent: 
   selector: 'seed-organizations-columns',
   templateUrl: './columns.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, SharedImports, MaterialImports, PageComponent, VerticalNavigationComponent, RouterOutlet, TranslocoPipe],
+  imports: [CommonModule, SharedImports, MaterialImports, PageComponent, SideNavDirective, VerticalNavigationComponent, RouterOutlet, TranslocoPipe],
 })
-export class ColumnsComponent implements AfterViewInit, OnInit {
-  @ViewChild('drawer') drawer!: MatDrawer
-  private _drawerService = inject(DrawerService)
+export class ColumnsComponent implements OnInit {
   private _title = inject(Title)
   private _router = inject(Router)
   private _location = inject(Location)
-  drawerOpened = true
   helpOpened = false
   helpComponent: Type<Component> | null
   tabs = [
@@ -119,10 +115,6 @@ export class ColumnsComponent implements AfterViewInit, OnInit {
     this.setTitle()
   }
 
-  ngAfterViewInit() {
-    this._drawerService.setDrawer(this.drawer)
-  }
-
   currentType() {
     return this._location.path().split('/').pop() as InventoryType
   }
@@ -154,13 +146,6 @@ export class ColumnsComponent implements AfterViewInit, OnInit {
       basePath = `${this._location.path().split('/').slice(0, -1).join('/')}/properties`
     }
     this.setPageInfo(this.columnsNavigationMenu.find((n) => basePath.includes(n.link)))
-  }
-
-  toggleDrawer = (): void => {
-    this.drawerOpened = !this.drawerOpened
-    if (this.drawerOpened) {
-      this.helpOpened = false
-    }
   }
 
   toggleHelp = () => {
