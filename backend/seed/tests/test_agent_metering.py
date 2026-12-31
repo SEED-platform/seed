@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from seed.agent.knowledge import index_source
-from seed.agent.llm import CUT_OFF_NOTE, AgentLLM, AgentLLMError, AgentLLMUnavailableError, LLMConfig
+from seed.agent.llm import CUT_OFF_NOTE, UNREADABLE_REPLY, AgentLLM, AgentLLMError, AgentLLMUnavailableError, LLMConfig
 from seed.agent.metering import UsageMeter, estimate_tokens, reported_tokens
 from seed.agent.usage import token_usage
 from seed.models import AgentKnowledgeSource, AgentUsage, Column, Cycle, User
@@ -385,6 +385,18 @@ class BrokenReplyTests(SimpleTestCase):
             llm = self.llm(self.ok(b'{"data": [{"index": 0, "embedding": %s}]}' % embedding))
             with self.subTest(embedding=embedding):
                 self.assert_reported(lambda llm=llm: llm.embed(["boiler"]))
+
+    def test_a_stream_that_becomes_unreadable_after_some_text(self):
+        start = b'data: {"choices": [{"delta": {"content": "Hel"}}]}\n\n'
+        end = b'data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}\n\ndata: [DONE]\n\n'
+        for broken in (b'{"choices": [{"delta": {"content": ["secret"]}}]}', b'{"choices": [{"delta": {"content": 0}}]}', b'{"choices": [{"secret'):
+            pieces = []
+            llm = self.llm(self.ok(start + b"data: " + broken + b"\n\n" + end))
+            with self.subTest(broken=broken):
+                with pytest.raises(AgentLLMError, match=UNREADABLE_REPLY):
+                    for piece in llm.stream(self.MESSAGES):
+                        pieces.append(piece)  # noqa: PERF402
+                self.assertEqual(pieces, ["Hel"])
 
     def test_an_error_whose_explanation_breaks_off(self):
         reply = b"HTTP/1.1 500 Server Error\r\nTransfer-Encoding: chunked\r\n\r\nff\r\nsecret"

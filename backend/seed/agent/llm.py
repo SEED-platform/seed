@@ -355,15 +355,22 @@ class AgentLLM:
                     body = line[5:].strip()
                     if body == "[DONE]":
                         break
+                    if not body:
+                        continue
                     try:
                         chunk = json.loads(body)
+                    except ValueError as exc:
+                        raise AgentLLMError(UNREADABLE_REPLY) from exc
+                    try:
                         usage = chunk.get("usage") or usage
                         choice = chunk["choices"][0]
                         finish_reason = choice.get("finish_reason") or finish_reason
                         delta = choice.get("delta", {}).get("content")
-                    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+                    except (KeyError, IndexError, TypeError, AttributeError):
                         continue
-                    if isinstance(delta, str) and delta:
+                    if delta is not None and not isinstance(delta, str):
+                        raise AgentLLMError(UNREADABLE_REPLY)
+                    if delta:
                         reply_characters += len(delta)
                         answered = answered or bool(delta.strip())
                         yield delta
