@@ -1,0 +1,451 @@
+<seed-page *transloco="let t" [config]="{ title: 'Agent Admin', titleIcon: 'fa-solid:user-gear' }">
+  <div class="mx-auto flex w-full max-w-(--breakpoint-xl) flex-col gap-4 p-4 sm:p-6">
+    @if (loading()) {
+      <mat-progress-bar [attr.aria-label]="t('Loading')" mode="indeterminate"></mat-progress-bar>
+    } @else if (failed()) {
+      <div class="flex items-center gap-3" role="alert">
+        <p class="text-secondary">{{ t('The agent usage could not be loaded.') }}</p>
+        <button (click)="load()" mat-stroked-button type="button">{{ t('Retry') }}</button>
+      </div>
+    } @else if (usage(); as agentUsage) {
+      <seed-agent-server></seed-agent-server>
+
+      <p class="text-secondary">
+        {{
+          t('The reference library and property documents that each organization agent can search. Each is private to its organization.')
+        }}
+      </p>
+      <p>
+        <span class="font-medium">{{ t('Embedding model') }}:</span>
+        {{ agentUsage.embedding_model ?? t('None (keyword search only)') }}
+      </p>
+
+      @if (rows().length && totals(); as total) {
+        <div class="table-scroll rounded-2xl bg-card p-5 shadow-sm">
+          <table
+            class="w-full bg-transparent"
+            [dataSource]="rows()"
+            [matSortActive]="sort().active"
+            [matSortDirection]="sort().direction"
+            [trackBy]="trackById"
+            (matSortChange)="onSort($event)"
+            mat-table
+            matSort
+            matSortDisableClear
+          >
+            <ng-container matColumnDef="name">
+              <th *matHeaderCellDef mat-header-cell mat-sort-header>{{ t('Organization') }}</th>
+              <td class="font-medium wrap-break-word" *matCellDef="let row" mat-cell>{{ row.name }}</td>
+              <td class="font-semibold" *matFooterCellDef mat-footer-cell>
+                {{ t('Total ({{count}} organizations)', { count: total.organizations }) }}
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="enabled">
+              <th *matHeaderCellDef mat-header-cell mat-sort-header>{{ t('Agent') }}</th>
+              <td *matCellDef="let row" mat-cell>
+                <span
+                  class="rounded-full px-2 py-0.5 text-xs font-medium"
+                  [class]="
+                    row.enabled
+                      ? 'bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100'
+                      : 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100'
+                  "
+                >
+                  {{ row.adminDisabled ? t('Off (administrator)') : row.enabled ? t('On') : t('Off') }}
+                </span>
+              </td>
+              <td *matFooterCellDef mat-footer-cell></td>
+            </ng-container>
+
+            <ng-container matColumnDef="sources">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Sources') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.sources | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.sources | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="documents">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Documents') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.documents | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.documents | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="contexts">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Contexts') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.contexts | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.contexts | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="libraryTokens">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Library tokens') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.libraryTokens | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.libraryTokens | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="documentTokens">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Document tokens') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.documentTokens | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.documentTokens | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="tokens">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Total tokens') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>{{ row.tokens | number }}</td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>{{ total.tokens | number }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="embeddedFraction">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('Embedded') }}
+              </th>
+              <td class="text-right" *matCellDef="let row" mat-cell>
+                @if (row.embeddedFraction !== null) {
+                  {{ row.embeddedFraction | percent: '1.0-0' }}
+                } @else {
+                  <span aria-hidden="true">—</span>
+                  <span class="sr-only">{{ t('None') }}</span>
+                }
+              </td>
+              <td class="text-right font-semibold" *matFooterCellDef mat-footer-cell>
+                @if (total.embeddedFraction !== null) {
+                  {{ total.embeddedFraction | percent: '1.0-0' }}
+                } @else {
+                  <span aria-hidden="true">—</span>
+                  <span class="sr-only">{{ t('None') }}</span>
+                }
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="budgetShare">
+              <th class="[&_.mat-sort-header-container]:justify-end" *matHeaderCellDef mat-header-cell mat-sort-header>
+                {{ t('This month') }}
+              </th>
+              <td class="text-right whitespace-nowrap" *matCellDef="let row" mat-cell>
+                @if (row.budget !== null) {
+                  <span
+                    [class.font-semibold]="row.budgetShare >= 0.8"
+                    [class.text-red-700]="row.budgetShare >= 1"
+                    [class.text-amber-700]="row.budgetShare >= 0.8 && row.budgetShare < 1"
+                  >
+                    {{ t('{{spent}} of {{budget}}', { spent: row.spentThisMonth | number, budget: row.budget | number }) }}
+                  </span>
+                } @else {
+                  {{ row.spentThisMonth | number }} <span class="text-secondary">({{ t('no limit') }})</span>
+                }
+              </td>
+              <td *matFooterCellDef mat-footer-cell></td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
+              <td class="text-right whitespace-nowrap" *matCellDef="let row" mat-cell>
+                <button
+                  [attr.aria-label]="
+                    row.adminDisabled
+                      ? t('Allow the agent for {{name}}', { name: row.name })
+                      : t('Switch the agent off for {{name}}', { name: row.name })
+                  "
+                  [disabled]="busyIds().has(row.id)"
+                  [matTooltip]="row.adminDisabled ? t('Allow the agent') : t('Switch the agent off')"
+                  (click)="toggleAdminDisabled(row)"
+                  mat-icon-button
+                  type="button"
+                >
+                  <mat-icon
+                    class="scale-75"
+                    [class]="row.adminDisabled ? 'fill-green-700 dark:fill-green-400' : 'fill-red-700 dark:fill-red-400'"
+                    [svgIcon]="row.adminDisabled ? 'fa-solid:circle-check' : 'fa-solid:ban'"
+                  ></mat-icon>
+                </button>
+                <button
+                  [attr.aria-label]="t('Set the monthly token budget of {{name}}', { name: row.name })"
+                  [disabled]="busyIds().has(row.id)"
+                  [matTooltip]="t('Set the monthly token budget')"
+                  (click)="editBudget(row)"
+                  mat-icon-button
+                  type="button"
+                >
+                  <mat-icon class="scale-75 fill-amber-600 dark:fill-amber-400" svgIcon="fa-solid:gauge"></mat-icon>
+                </button>
+                <button
+                  [attr.aria-label]="t('Read the unread files of {{name}}', { name: row.name })"
+                  [disabled]="busyIds().has(row.id) || row.adminDisabled"
+                  [matTooltip]="t('Read unread and failed files')"
+                  (click)="readOrganization(row)"
+                  mat-icon-button
+                  type="button"
+                >
+                  <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:rotate"></mat-icon>
+                </button>
+              </td>
+              <td *matFooterCellDef mat-footer-cell></td>
+            </ng-container>
+
+            <thead>
+              <tr *matHeaderRowDef="columns; sticky: true" mat-header-row></tr>
+            </thead>
+            <tbody>
+              <tr *matRowDef="let row; columns: columns" mat-row></tr>
+            </tbody>
+            <tfoot>
+              <tr *matFooterRowDef="columns; sticky: true" mat-footer-row></tr>
+            </tfoot>
+          </table>
+        </div>
+      } @else {
+        <p class="text-secondary">{{ t('No organizations found.') }}</p>
+      }
+    }
+
+    <!-- TOKEN USAGE -->
+    <section class="rounded-2xl bg-card p-5 shadow-sm" aria-labelledby="agent-token-usage-heading">
+      <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-semibold" id="agent-token-usage-heading">{{ t('Token usage') }}</h2>
+        <mat-form-field class="seed-mat-rounded seed-mat-dense w-48" subscriptSizing="dynamic">
+          <mat-label>{{ t('Period') }}</mat-label>
+          <mat-select [value]="periodId()" (selectionChange)="onPeriodChange($event.value)">
+            @for (period of periods; track period.id) {
+              <mat-option [value]="period.id">{{ t(period.label) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <p class="mb-4 text-sm text-secondary">
+        {{ t('Only superusers see this. It counts tokens only, never the questions or the answers.') }}
+      </p>
+
+      @if (tokensLoading()) {
+        <mat-progress-bar [attr.aria-label]="t('Loading')" mode="indeterminate"></mat-progress-bar>
+      } @else if (tokensFailed()) {
+        <div class="flex items-center gap-3" role="alert">
+          <p class="text-secondary">{{ t('The token usage could not be loaded.') }}</p>
+          <button (click)="loadTokens()" mat-stroked-button type="button">{{ t('Retry') }}</button>
+        </div>
+      } @else if (tokenUsage(); as tokens) {
+        @if (tokens.totals.requests) {
+          <dl class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            @for (count of tokenCounts; track count.key) {
+              <div class="rounded-lg border p-3">
+                <dt class="text-sm text-secondary">{{ t(count.label) }}</dt>
+                <dd class="text-2xl font-semibold">
+                  @if (count.key === 'total_tokens') {
+                    <ng-container *ngTemplateOutlet="estimate; context: { $implicit: tokens.totals }"></ng-container>
+                  }
+                  {{ tokens.totals[count.key] | number }}
+                </dd>
+              </div>
+            }
+          </dl>
+
+          <h3 class="mb-2 font-medium" id="agent-token-organizations-heading">{{ t('By organization') }}</h3>
+          <div class="mb-6 table-scroll">
+            <table
+              class="w-full bg-transparent"
+              [dataSource]="tokens.organizations"
+              [trackBy]="trackById"
+              aria-labelledby="agent-token-organizations-heading"
+              mat-table
+            >
+              <ng-container matColumnDef="organization">
+                <th *matHeaderCellDef mat-header-cell>{{ t('Organization') }}</th>
+                <td *matCellDef="let row" mat-cell>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium wrap-break-word">{{ row.name }}</span>
+                    @if (!row.agent_enabled) {
+                      <span
+                        class="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-100"
+                      >
+                        <span class="sr-only">{{ t('Agent') }}:</span>
+                        {{ t('Off') }}
+                      </span>
+                    }
+                  </div>
+                </td>
+              </ng-container>
+
+              <ng-container matColumnDef="users">
+                <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Users') }}</th>
+                <td class="text-right" *matCellDef="let row" mat-cell>{{ row.users | number }}</td>
+              </ng-container>
+
+              @for (count of tokenTableCounts; track count.column) {
+                <ng-container [matColumnDef]="count.column">
+                  <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t(count.label) }}</th>
+                  <td class="text-right" *matCellDef="let row" mat-cell>{{ row[count.key] | number }}</td>
+                </ng-container>
+              }
+
+              <ng-container matColumnDef="total">
+                <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Total') }}</th>
+                <td class="text-right font-medium" *matCellDef="let row" mat-cell>
+                  <ng-container *ngTemplateOutlet="estimate; context: { $implicit: row }"></ng-container>
+                  {{ row.total_tokens | number }}
+                </td>
+              </ng-container>
+
+              <ng-container matColumnDef="lastUsed">
+                <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Last used') }}</th>
+                <td class="text-right whitespace-nowrap" *matCellDef="let row" mat-cell>
+                  <ng-container *ngTemplateOutlet="lastUsed; context: { $implicit: row }"></ng-container>
+                </td>
+              </ng-container>
+
+              <thead>
+                <tr *matHeaderRowDef="tokenOrganizationColumns; sticky: true" mat-header-row></tr>
+              </thead>
+              <tbody>
+                <tr *matRowDef="let row; columns: tokenOrganizationColumns" mat-row></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="mb-2 font-medium" id="agent-token-users-heading">{{ t('By user') }}</h3>
+          <mat-form-field class="seed-mat-rounded seed-mat-dense mb-1 w-full max-w-md" subscriptSizing="dynamic">
+            <mat-icon class="icon-size-5" svgIcon="fa-solid:magnifying-glass" matPrefix></mat-icon>
+            <input
+              #userFilterInput
+              [attr.aria-label]="t('Filter by organization or user')"
+              [placeholder]="t('Filter by organization or user')"
+              [value]="userFilter()"
+              (input)="userFilter.set(userFilterInput.value)"
+              matInput
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </mat-form-field>
+          <p class="mb-2 text-sm text-secondary" aria-live="polite">
+            {{ t('Showing {{shown}} of {{total}} users', { shown: tokenUsers().length, total: tokens.users.length }) }}
+          </p>
+          @if (tokenUsers().length) {
+            <div class="mb-6 table-scroll">
+              <table class="w-full bg-transparent" [dataSource]="tokenUsers()" aria-labelledby="agent-token-users-heading" mat-table>
+                <ng-container matColumnDef="organization">
+                  <th *matHeaderCellDef mat-header-cell>{{ t('Organization') }}</th>
+                  <td class="font-medium wrap-break-word" *matCellDef="let row" mat-cell>{{ row.organization_name }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="user">
+                  <th *matHeaderCellDef mat-header-cell>{{ t('User') }}</th>
+                  <td *matCellDef="let row" mat-cell>
+                    @let label = userLabel(row);
+                    @if (label.system) {
+                      <div class="font-medium">{{ t('System (no user)') }}</div>
+                      <div class="text-xs text-secondary">{{ t('Work nobody started, or a deleted user') }}</div>
+                    } @else {
+                      <div class="font-medium wrap-break-word">{{ label.name }}</div>
+                      @if (label.email) {
+                        <div class="text-xs wrap-break-word text-secondary">{{ label.email }}</div>
+                      }
+                    }
+                  </td>
+                </ng-container>
+
+                @for (count of tokenTableCounts; track count.column) {
+                  <ng-container [matColumnDef]="count.column">
+                    <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t(count.label) }}</th>
+                    <td class="text-right" *matCellDef="let row" mat-cell>{{ row[count.key] | number }}</td>
+                  </ng-container>
+                }
+
+                <ng-container matColumnDef="total">
+                  <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Total') }}</th>
+                  <td class="text-right font-medium" *matCellDef="let row" mat-cell>
+                    <ng-container *ngTemplateOutlet="estimate; context: { $implicit: row }"></ng-container>
+                    {{ row.total_tokens | number }}
+                  </td>
+                </ng-container>
+
+                <ng-container matColumnDef="lastUsed">
+                  <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Last used') }}</th>
+                  <td class="text-right whitespace-nowrap" *matCellDef="let row" mat-cell>
+                    <ng-container *ngTemplateOutlet="lastUsed; context: { $implicit: row }"></ng-container>
+                  </td>
+                </ng-container>
+
+                <thead>
+                  <tr *matHeaderRowDef="tokenUserColumns; sticky: true" mat-header-row></tr>
+                </thead>
+                <tbody>
+                  <tr *matRowDef="let row; columns: tokenUserColumns" mat-row></tr>
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="mb-6 text-secondary">{{ t('No users match the filter.') }}</p>
+          }
+
+          <h3 class="mb-2 font-medium" id="agent-token-features-heading">{{ t('By kind of request') }}</h3>
+          <div class="mb-4 overflow-x-auto">
+            <table class="w-full bg-transparent" [dataSource]="tokens.features" aria-labelledby="agent-token-features-heading" mat-table>
+              <ng-container matColumnDef="label">
+                <th *matHeaderCellDef mat-header-cell>{{ t('Kind of request') }}</th>
+                <td class="font-medium" *matCellDef="let row" mat-cell>{{ row.label }}</td>
+              </ng-container>
+
+              <ng-container matColumnDef="requests">
+                <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Requests') }}</th>
+                <td class="text-right" *matCellDef="let row" mat-cell>{{ row.requests | number }}</td>
+              </ng-container>
+
+              <ng-container matColumnDef="total">
+                <th class="text-right" *matHeaderCellDef mat-header-cell>{{ t('Total') }}</th>
+                <td class="text-right font-medium" *matCellDef="let row" mat-cell>
+                  <ng-container *ngTemplateOutlet="estimate; context: { $implicit: row }"></ng-container>
+                  {{ row.total_tokens | number }}
+                </td>
+              </ng-container>
+
+              <thead>
+                <tr *matHeaderRowDef="tokenFeatureColumns" mat-header-row></tr>
+              </thead>
+              <tbody>
+                <tr *matRowDef="let row; columns: tokenFeatureColumns" mat-row></tr>
+              </tbody>
+            </table>
+          </div>
+
+          @if (tokens.totals.estimated_requests) {
+            <p class="text-sm text-secondary">
+              {{ t('≈ = some tokens are estimated (about 4 characters per token) because the model server did not report them.') }}
+            </p>
+          }
+        } @else {
+          <p class="text-secondary">{{ t('No agent use in this period.') }}</p>
+        }
+      }
+    </section>
+  </div>
+
+  <!-- A mark for tokens that are estimated, because the model server did not report them -->
+  <ng-template #estimate let-spent>
+    @if (spent.estimated_requests > 0) {
+      @let explanation =
+        t('{{estimated}} of {{requests}} requests were estimated from text length because the model server did not report tokens', {
+          estimated: spent.estimated_requests,
+          requests: spent.requests,
+        });
+      <span class="text-secondary" [attr.aria-label]="explanation" [attr.title]="explanation" role="img">≈</span>
+    }
+  </ng-template>
+
+  <ng-template #lastUsed let-spent>
+    @if (spent.last_used) {
+      {{ spent.last_used | date: 'yyyy-MM-dd HH:mm' }}
+    } @else {
+      <span aria-hidden="true">—</span>
+      <span class="sr-only">{{ t('None') }}</span>
+    }
+  </ng-template>
+</seed-page>

@@ -1,0 +1,3109 @@
+# Draft questions made from concepts.yaml by `manage.py agent_questions generate`. Do not edit: change concepts.yaml, then
+# generate again. Decisions about these questions go in reviews.yaml, which generating never touches.
+questions:
+- id: inv.benchmarking.gen-number-over-site-eui-50
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI over 50?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:site_eui']
+  expected:
+    conditions:
+    - {field: site_eui, op: '>', value: 50}
+- id: inv.benchmarking.gen-number-over-site-eui-100
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI over 100?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:site_eui']
+  expected:
+    conditions:
+    - {field: site_eui, op: '>', value: 100}
+- id: inv.benchmarking.gen-number-over-site-eui-150
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI over 150?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:site_eui']
+  expected:
+    conditions:
+    - {field: site_eui, op: '>', value: 150}
+- id: inv.benchmarking.gen-number-over-source-eui-100
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI over 100?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: '>', value: 100}
+- id: inv.benchmarking.gen-number-over-source-eui-150
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI over 150?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: '>', value: 150}
+- id: inv.benchmarking.gen-number-over-source-eui-200
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI over 200?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: '>', value: 200}
+- id: inv.benchmarking.gen-number-over-site-eui-weather-normalized-50
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI weather normalized over 50?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:site_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: site_eui_weather_normalized, op: '>', value: 50}
+- id: inv.benchmarking.gen-number-over-site-eui-weather-normalized-100
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI weather normalized over 100?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:site_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: site_eui_weather_normalized, op: '>', value: 100}
+- id: inv.benchmarking.gen-number-over-source-eui-weather-normalized-100
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI weather normalized over 100?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:source_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: source_eui_weather_normalized, op: '>', value: 100}
+- id: inv.benchmarking.gen-number-over-source-eui-weather-normalized-150
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI weather normalized over 150?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:source_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: source_eui_weather_normalized, op: '>', value: 150}
+- id: inv.benchmarking.gen-number-over-energy-score-75
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have ENERGY STAR score over 75?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: '>', value: 75}
+- id: inv.benchmarking.gen-number-over-energy-score-50
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have ENERGY STAR score over 50?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: '>', value: 50}
+- id: inv.size-and-age.gen-number-over-gross-floor-area-50000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have gross floor area over 50,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: '>', value: 50000}
+- id: inv.size-and-age.gen-number-over-gross-floor-area-100000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have gross floor area over 100,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: '>', value: 100000}
+- id: inv.size-and-age.gen-number-over-gross-floor-area-500000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have gross floor area over 500,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: '>', value: 500000}
+- id: inv.size-and-age.gen-number-over-gross-floor-area-1000000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have gross floor area over 1,000,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: '>', value: 1000000}
+- id: inv.size-and-age.gen-number-over-conditioned-floor-area-50000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have conditioned floor area over 50,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:conditioned_floor_area']
+  expected:
+    conditions:
+    - {field: conditioned_floor_area, op: '>', value: 50000}
+- id: inv.size-and-age.gen-number-over-conditioned-floor-area-100000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have conditioned floor area over 100,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:conditioned_floor_area']
+  expected:
+    conditions:
+    - {field: conditioned_floor_area, op: '>', value: 100000}
+- id: inv.size-and-age.gen-number-over-occupied-floor-area-50000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have occupied floor area over 50,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:occupied_floor_area']
+  expected:
+    conditions:
+    - {field: occupied_floor_area, op: '>', value: 50000}
+- id: inv.size-and-age.gen-number-over-occupied-floor-area-100000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have occupied floor area over 100,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:occupied_floor_area']
+  expected:
+    conditions:
+    - {field: occupied_floor_area, op: '>', value: 100000}
+- id: inv.size-and-age.gen-number-over-building-count-2
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have building count over 2?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:building_count']
+  expected:
+    conditions:
+    - {field: building_count, op: '>', value: 2}
+- id: inv.size-and-age.gen-number-over-building-count-5
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have building count over 5?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:building_count']
+  expected:
+    conditions:
+    - {field: building_count, op: '>', value: 5}
+- id: inv.emissions-and-water.gen-number-over-total-ghg-emissions-100
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have total GHG emissions over 100?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:total_ghg_emissions']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions, op: '>', value: 100}
+- id: inv.emissions-and-water.gen-number-over-total-ghg-emissions-5000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have total GHG emissions over 5,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:total_ghg_emissions']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions, op: '>', value: 5000}
+- id: inv.emissions-and-water.gen-number-over-total-ghg-emissions-intensity-5
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have total GHG emissions intensity over 5?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:total_ghg_emissions_intensity']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions_intensity, op: '>', value: 5}
+- id: inv.emissions-and-water.gen-number-over-total-ghg-emissions-intensity-10
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have total GHG emissions intensity over 10?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:total_ghg_emissions_intensity']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions_intensity, op: '>', value: 10}
+- id: inv.emissions-and-water.gen-number-over-water-use-100000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have water use over 100,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:water_use']
+  expected:
+    conditions:
+    - {field: water_use, op: '>', value: 100000}
+- id: inv.emissions-and-water.gen-number-over-water-use-1000000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have water use over 1,000,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:water_use']
+  expected:
+    conditions:
+    - {field: water_use, op: '>', value: 1000000}
+- id: inv.emissions-and-water.gen-number-over-indoor-water-use-100000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have indoor water use over 100,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:indoor_water_use']
+  expected:
+    conditions:
+    - {field: indoor_water_use, op: '>', value: 100000}
+- id: inv.emissions-and-water.gen-number-over-wui-20
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have WUI over 20?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:wui']
+  expected:
+    conditions:
+    - {field: wui, op: '>', value: 20}
+- id: inv.emissions-and-water.gen-number-over-wui-50
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have WUI over 50?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:wui']
+  expected:
+    conditions:
+    - {field: wui, op: '>', value: 50}
+- id: inv.emissions-and-water.gen-number-over-indoor-wui-20
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have indoor WUI over 20?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:indoor_wui']
+  expected:
+    conditions:
+    - {field: indoor_wui, op: '>', value: 20}
+- id: inv.benchmarking.gen-number-under-site-eui-30
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI under 30?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:site_eui']
+  expected:
+    conditions:
+    - {field: site_eui, op: <, value: 30}
+- id: inv.benchmarking.gen-number-under-site-eui-50
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI under 50?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:site_eui']
+  expected:
+    conditions:
+    - {field: site_eui, op: <, value: 50}
+- id: inv.benchmarking.gen-number-under-source-eui-60
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI under 60?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: <, value: 60}
+- id: inv.benchmarking.gen-number-under-source-eui-100
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI under 100?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: <, value: 100}
+- id: inv.benchmarking.gen-number-under-site-eui-weather-normalized-50
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI weather normalized under 50?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:site_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: site_eui_weather_normalized, op: <, value: 50}
+- id: inv.benchmarking.gen-number-under-source-eui-weather-normalized-100
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI weather normalized under 100?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:source_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: source_eui_weather_normalized, op: <, value: 100}
+- id: inv.benchmarking.gen-number-under-energy-score-50
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have ENERGY STAR score under 50?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: <, value: 50}
+- id: inv.benchmarking.gen-number-under-energy-score-25
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have ENERGY STAR score under 25?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: <, value: 25}
+- id: inv.size-and-age.gen-number-under-gross-floor-area-10000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have gross floor area under 10,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: <, value: 10000}
+- id: inv.size-and-age.gen-number-under-gross-floor-area-25000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have gross floor area under 25,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: <, value: 25000}
+- id: inv.size-and-age.gen-number-under-conditioned-floor-area-10000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have conditioned floor area under 10,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:conditioned_floor_area']
+  expected:
+    conditions:
+    - {field: conditioned_floor_area, op: <, value: 10000}
+- id: inv.size-and-age.gen-number-under-occupied-floor-area-10000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have occupied floor area under 10,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:occupied_floor_area']
+  expected:
+    conditions:
+    - {field: occupied_floor_area, op: <, value: 10000}
+- id: inv.size-and-age.gen-number-under-building-count-2
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have building count under 2?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:building_count']
+  expected:
+    conditions:
+    - {field: building_count, op: <, value: 2}
+- id: inv.emissions-and-water.gen-number-under-total-ghg-emissions-100
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have total GHG emissions under 100?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:total_ghg_emissions']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions, op: <, value: 100}
+- id: inv.emissions-and-water.gen-number-under-total-ghg-emissions-intensity-5
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have total GHG emissions intensity under 5?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:total_ghg_emissions_intensity']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions_intensity, op: <, value: 5}
+- id: inv.emissions-and-water.gen-number-under-water-use-100000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have water use under 100,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:water_use']
+  expected:
+    conditions:
+    - {field: water_use, op: <, value: 100000}
+- id: inv.emissions-and-water.gen-number-under-indoor-water-use-100000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have indoor water use under 100,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:indoor_water_use']
+  expected:
+    conditions:
+    - {field: indoor_water_use, op: <, value: 100000}
+- id: inv.emissions-and-water.gen-number-under-outdoor-water-use-50000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have outdoor water use under 50,000?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:outdoor_water_use']
+  expected:
+    conditions:
+    - {field: outdoor_water_use, op: <, value: 50000}
+- id: inv.emissions-and-water.gen-number-under-wui-20
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have WUI under 20?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:wui']
+  expected:
+    conditions:
+    - {field: wui, op: <, value: 20}
+- id: inv.emissions-and-water.gen-number-under-indoor-wui-20
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have indoor WUI under 20?
+  intent: filter
+  interest: medium
+  tags: [threshold]
+  requires: ['column:indoor_wui']
+  expected:
+    conditions:
+    - {field: indoor_wui, op: <, value: 20}
+- id: inv.benchmarking.gen-number-between-source-eui-100-200
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI between 100 and 200?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: between, value: 100, value_to: 200}
+- id: inv.benchmarking.gen-number-between-site-eui-weather-normalized-50-100
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have site EUI weather normalized between 50 and 100?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:site_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: site_eui_weather_normalized, op: between, value: 50, value_to: 100}
+- id: inv.benchmarking.gen-number-between-source-eui-weather-normalized-100-200
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have source EUI weather normalized between 100 and 200?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:source_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: source_eui_weather_normalized, op: between, value: 100, value_to: 200}
+- id: inv.benchmarking.gen-number-between-energy-score-50-75
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings have ENERGY STAR score between 50 and 75?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: between, value: 50, value_to: 75}
+- id: inv.size-and-age.gen-number-between-gross-floor-area-50000-100000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have gross floor area between 50,000 and 100,000?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: between, value: 50000, value_to: 100000}
+- id: inv.size-and-age.gen-number-between-conditioned-floor-area-10000-50000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have conditioned floor area between 10,000 and 50,000?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:conditioned_floor_area']
+  expected:
+    conditions:
+    - {field: conditioned_floor_area, op: between, value: 10000, value_to: 50000}
+- id: inv.size-and-age.gen-number-between-occupied-floor-area-10000-50000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings have occupied floor area between 10,000 and 50,000?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:occupied_floor_area']
+  expected:
+    conditions:
+    - {field: occupied_floor_area, op: between, value: 10000, value_to: 50000}
+- id: inv.emissions-and-water.gen-number-between-total-ghg-emissions-100-1000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have total GHG emissions between 100 and 1,000?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:total_ghg_emissions']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions, op: between, value: 100, value_to: 1000}
+- id: inv.emissions-and-water.gen-number-between-total-ghg-emissions-intensity-5-10
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have total GHG emissions intensity between 5 and 10?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:total_ghg_emissions_intensity']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions_intensity, op: between, value: 5, value_to: 10}
+- id: inv.emissions-and-water.gen-number-between-water-use-100000-1000000
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings have water use between 100,000 and 1,000,000?
+  intent: filter
+  interest: low
+  tags: [range]
+  requires: ['column:water_use']
+  expected:
+    conditions:
+    - {field: water_use, op: between, value: 100000, value_to: 1000000}
+- id: inv.benchmarking.gen-number-top-site-eui
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the top 10% for site EUI?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:site_eui']
+  expected:
+    conditions:
+    - {field: site_eui, op: top_percent, value: 10}
+- id: inv.benchmarking.gen-number-top-source-eui
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the top 10% for source EUI?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: top_percent, value: 10}
+- id: inv.benchmarking.gen-number-top-site-eui-weather-normalized
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the top 10% for site EUI weather normalized?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:site_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: site_eui_weather_normalized, op: top_percent, value: 10}
+- id: inv.benchmarking.gen-number-top-source-eui-weather-normalized
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the top 10% for source EUI weather normalized?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:source_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: source_eui_weather_normalized, op: top_percent, value: 10}
+- id: inv.benchmarking.gen-number-top-energy-score
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the top 10% for ENERGY STAR score?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: top_percent, value: 10}
+- id: inv.size-and-age.gen-number-top-gross-floor-area
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings are in the top 10% for gross floor area?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: top_percent, value: 10}
+- id: inv.size-and-age.gen-number-top-conditioned-floor-area
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings are in the top 10% for conditioned floor area?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:conditioned_floor_area']
+  expected:
+    conditions:
+    - {field: conditioned_floor_area, op: top_percent, value: 10}
+- id: inv.size-and-age.gen-number-top-occupied-floor-area
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings are in the top 10% for occupied floor area?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:occupied_floor_area']
+  expected:
+    conditions:
+    - {field: occupied_floor_area, op: top_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-top-total-ghg-emissions
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the top 10% for total GHG emissions?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:total_ghg_emissions']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions, op: top_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-top-total-ghg-emissions-intensity
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the top 10% for total GHG emissions intensity?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:total_ghg_emissions_intensity']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions_intensity, op: top_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-top-water-use
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the top 10% for water use?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:water_use']
+  expected:
+    conditions:
+    - {field: water_use, op: top_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-top-indoor-water-use
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the top 10% for indoor water use?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:indoor_water_use']
+  expected:
+    conditions:
+    - {field: indoor_water_use, op: top_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-top-outdoor-water-use
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the top 10% for outdoor water use?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:outdoor_water_use']
+  expected:
+    conditions:
+    - {field: outdoor_water_use, op: top_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-top-wui
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the top 10% for WUI?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:wui']
+  expected:
+    conditions:
+    - {field: wui, op: top_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-top-indoor-wui
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the top 10% for indoor WUI?
+  intent: filter
+  interest: high
+  tags: [percentile]
+  requires: ['column:indoor_wui']
+  expected:
+    conditions:
+    - {field: indoor_wui, op: top_percent, value: 10}
+- id: inv.benchmarking.gen-number-bottom-site-eui
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the bottom 10% for site EUI?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:site_eui']
+  expected:
+    conditions:
+    - {field: site_eui, op: bottom_percent, value: 10}
+- id: inv.benchmarking.gen-number-bottom-source-eui
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the bottom 10% for source EUI?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: bottom_percent, value: 10}
+- id: inv.benchmarking.gen-number-bottom-site-eui-weather-normalized
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the bottom 10% for site EUI weather normalized?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:site_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: site_eui_weather_normalized, op: bottom_percent, value: 10}
+- id: inv.benchmarking.gen-number-bottom-source-eui-weather-normalized
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the bottom 10% for source EUI weather normalized?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:source_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: source_eui_weather_normalized, op: bottom_percent, value: 10}
+- id: inv.benchmarking.gen-number-bottom-energy-score
+  agent: inventory
+  topic: benchmarking
+  text: Which buildings are in the bottom 10% for ENERGY STAR score?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: bottom_percent, value: 10}
+- id: inv.size-and-age.gen-number-bottom-gross-floor-area
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings are in the bottom 10% for gross floor area?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: bottom_percent, value: 10}
+- id: inv.size-and-age.gen-number-bottom-conditioned-floor-area
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings are in the bottom 10% for conditioned floor area?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:conditioned_floor_area']
+  expected:
+    conditions:
+    - {field: conditioned_floor_area, op: bottom_percent, value: 10}
+- id: inv.size-and-age.gen-number-bottom-occupied-floor-area
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings are in the bottom 10% for occupied floor area?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:occupied_floor_area']
+  expected:
+    conditions:
+    - {field: occupied_floor_area, op: bottom_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-bottom-total-ghg-emissions
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the bottom 10% for total GHG emissions?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:total_ghg_emissions']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions, op: bottom_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-bottom-total-ghg-emissions-intensity
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the bottom 10% for total GHG emissions intensity?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:total_ghg_emissions_intensity']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions_intensity, op: bottom_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-bottom-water-use
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the bottom 10% for water use?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:water_use']
+  expected:
+    conditions:
+    - {field: water_use, op: bottom_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-bottom-indoor-water-use
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the bottom 10% for indoor water use?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:indoor_water_use']
+  expected:
+    conditions:
+    - {field: indoor_water_use, op: bottom_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-bottom-outdoor-water-use
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the bottom 10% for outdoor water use?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:outdoor_water_use']
+  expected:
+    conditions:
+    - {field: outdoor_water_use, op: bottom_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-bottom-wui
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the bottom 10% for WUI?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:wui']
+  expected:
+    conditions:
+    - {field: wui, op: bottom_percent, value: 10}
+- id: inv.emissions-and-water.gen-number-bottom-indoor-wui
+  agent: inventory
+  topic: emissions-and-water
+  text: Which buildings are in the bottom 10% for indoor WUI?
+  intent: filter
+  interest: medium
+  tags: [percentile]
+  requires: ['column:indoor_wui']
+  expected:
+    conditions:
+    - {field: indoor_wui, op: bottom_percent, value: 10}
+- id: inv.data-quality.gen-number-blank-source-eui
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing source EUI?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: is_blank}
+- id: inv.data-quality.gen-number-blank-site-eui-weather-normalized
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing site EUI weather normalized?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:site_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: site_eui_weather_normalized, op: is_blank}
+- id: inv.data-quality.gen-number-blank-source-eui-weather-normalized
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing source EUI weather normalized?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:source_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: source_eui_weather_normalized, op: is_blank}
+- id: inv.data-quality.gen-number-blank-energy-score
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing ENERGY STAR score?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: is_blank}
+- id: inv.data-quality.gen-number-blank-conditioned-floor-area
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing conditioned floor area?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:conditioned_floor_area']
+  expected:
+    conditions:
+    - {field: conditioned_floor_area, op: is_blank}
+- id: inv.data-quality.gen-number-blank-occupied-floor-area
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing occupied floor area?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:occupied_floor_area']
+  expected:
+    conditions:
+    - {field: occupied_floor_area, op: is_blank}
+- id: inv.data-quality.gen-number-blank-building-count
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing building count?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:building_count']
+  expected:
+    conditions:
+    - {field: building_count, op: is_blank}
+- id: inv.data-quality.gen-number-blank-total-ghg-emissions
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing total GHG emissions?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:total_ghg_emissions']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions, op: is_blank}
+- id: inv.data-quality.gen-number-blank-total-ghg-emissions-intensity
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing total GHG emissions intensity?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:total_ghg_emissions_intensity']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions_intensity, op: is_blank}
+- id: inv.data-quality.gen-number-blank-water-use
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing water use?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:water_use']
+  expected:
+    conditions:
+    - {field: water_use, op: is_blank}
+- id: inv.data-quality.gen-number-blank-indoor-water-use
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing indoor water use?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:indoor_water_use']
+  expected:
+    conditions:
+    - {field: indoor_water_use, op: is_blank}
+- id: inv.data-quality.gen-number-blank-outdoor-water-use
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing outdoor water use?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:outdoor_water_use']
+  expected:
+    conditions:
+    - {field: outdoor_water_use, op: is_blank}
+- id: inv.data-quality.gen-number-blank-wui
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing WUI?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:wui']
+  expected:
+    conditions:
+    - {field: wui, op: is_blank}
+- id: inv.data-quality.gen-number-blank-indoor-wui
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing indoor WUI?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:indoor_wui']
+  expected:
+    conditions:
+    - {field: indoor_wui, op: is_blank}
+- id: inv.data-quality.gen-number-present-site-eui
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report site EUI?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:site_eui']
+  expected:
+    conditions:
+    - {field: site_eui, op: not_blank}
+- id: inv.data-quality.gen-number-present-source-eui
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report source EUI?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:source_eui']
+  expected:
+    conditions:
+    - {field: source_eui, op: not_blank}
+- id: inv.data-quality.gen-number-present-site-eui-weather-normalized
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report site EUI weather normalized?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:site_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: site_eui_weather_normalized, op: not_blank}
+- id: inv.data-quality.gen-number-present-source-eui-weather-normalized
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report source EUI weather normalized?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:source_eui_weather_normalized']
+  expected:
+    conditions:
+    - {field: source_eui_weather_normalized, op: not_blank}
+- id: inv.data-quality.gen-number-present-energy-score
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report ENERGY STAR score?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:energy_score']
+  expected:
+    conditions:
+    - {field: energy_score, op: not_blank}
+- id: inv.data-quality.gen-number-present-gross-floor-area
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report gross floor area?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:gross_floor_area']
+  expected:
+    conditions:
+    - {field: gross_floor_area, op: not_blank}
+- id: inv.data-quality.gen-number-present-conditioned-floor-area
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report conditioned floor area?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:conditioned_floor_area']
+  expected:
+    conditions:
+    - {field: conditioned_floor_area, op: not_blank}
+- id: inv.data-quality.gen-number-present-occupied-floor-area
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report occupied floor area?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:occupied_floor_area']
+  expected:
+    conditions:
+    - {field: occupied_floor_area, op: not_blank}
+- id: inv.data-quality.gen-number-present-building-count
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report building count?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:building_count']
+  expected:
+    conditions:
+    - {field: building_count, op: not_blank}
+- id: inv.data-quality.gen-number-present-year-built
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report year built?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:year_built']
+  expected:
+    conditions:
+    - {field: year_built, op: not_blank}
+- id: inv.data-quality.gen-number-present-total-ghg-emissions
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report total GHG emissions?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:total_ghg_emissions']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions, op: not_blank}
+- id: inv.data-quality.gen-number-present-total-ghg-emissions-intensity
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report total GHG emissions intensity?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:total_ghg_emissions_intensity']
+  expected:
+    conditions:
+    - {field: total_ghg_emissions_intensity, op: not_blank}
+- id: inv.data-quality.gen-number-present-water-use
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report water use?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:water_use']
+  expected:
+    conditions:
+    - {field: water_use, op: not_blank}
+- id: inv.data-quality.gen-number-present-indoor-water-use
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report indoor water use?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:indoor_water_use']
+  expected:
+    conditions:
+    - {field: indoor_water_use, op: not_blank}
+- id: inv.data-quality.gen-number-present-outdoor-water-use
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report outdoor water use?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:outdoor_water_use']
+  expected:
+    conditions:
+    - {field: outdoor_water_use, op: not_blank}
+- id: inv.data-quality.gen-number-present-wui
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report WUI?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:wui']
+  expected:
+    conditions:
+    - {field: wui, op: not_blank}
+- id: inv.data-quality.gen-number-present-indoor-wui
+  agent: inventory
+  topic: data-quality
+  text: Which buildings report indoor WUI?
+  intent: filter
+  interest: low
+  tags: [completeness]
+  requires: ['column:indoor_wui']
+  expected:
+    conditions:
+    - {field: indoor_wui, op: not_blank}
+- id: inv.size-and-age.gen-year-before-year-built-1950
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings were built before 1950?
+  intent: filter
+  interest: high
+  tags: [age]
+  requires: ['column:year_built']
+  expected:
+    conditions:
+    - {field: year_built, op: <, value: 1950}
+- id: inv.size-and-age.gen-year-before-year-built-2000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings were built before 2000?
+  intent: filter
+  interest: high
+  tags: [age]
+  requires: ['column:year_built']
+  expected:
+    conditions:
+    - {field: year_built, op: <, value: 2000}
+- id: inv.size-and-age.gen-year-after-year-built-2010
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings were built after 2010?
+  intent: filter
+  interest: medium
+  tags: [age]
+  requires: ['column:year_built']
+  expected:
+    conditions:
+    - {field: year_built, op: '>', value: 2010}
+- id: inv.size-and-age.gen-year-between-year-built-1980-2000
+  agent: inventory
+  topic: size-and-age
+  text: Which buildings were built between 1980 and 2000?
+  intent: filter
+  interest: medium
+  tags: [age]
+  requires: ['column:year_built']
+  expected:
+    conditions:
+    - {field: year_built, op: between, value: 1980, value_to: 2000}
+- id: inv.identity-and-location.gen-text-is-property-type-office
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have property type Office?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:property_type']
+  expected:
+    conditions:
+    - field: property_type
+      op: ['=', contains]
+      value: Office
+- id: inv.identity-and-location.gen-text-is-property-type-hotel
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have property type Hotel?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:property_type']
+  expected:
+    conditions:
+    - field: property_type
+      op: ['=', contains]
+      value: Hotel
+- id: inv.identity-and-location.gen-text-is-property-type-retail-store
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have property type Retail Store?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:property_type']
+  expected:
+    conditions:
+    - field: property_type
+      op: ['=', contains]
+      value: Retail Store
+- id: inv.identity-and-location.gen-text-is-property-type-multifamily-housing
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have property type Multifamily Housing?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:property_type']
+  expected:
+    conditions:
+    - field: property_type
+      op: ['=', contains]
+      value: Multifamily Housing
+- id: inv.identity-and-location.gen-text-is-property-type-hospital
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have property type Hospital?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:property_type']
+  expected:
+    conditions:
+    - field: property_type
+      op: ['=', contains]
+      value: Hospital
+- id: inv.identity-and-location.gen-text-is-property-type-k-12-school
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have property type K-12 School?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:property_type']
+  expected:
+    conditions:
+    - field: property_type
+      op: ['=', contains]
+      value: K-12 School
+- id: inv.identity-and-location.gen-text-is-city-denver
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have city Denver?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:city']
+  expected:
+    conditions:
+    - field: city
+      op: ['=', contains]
+      value: Denver
+- id: inv.identity-and-location.gen-text-is-city-chicago
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have city Chicago?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:city']
+  expected:
+    conditions:
+    - field: city
+      op: ['=', contains]
+      value: Chicago
+- id: inv.identity-and-location.gen-text-is-city-boston
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have city Boston?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:city']
+  expected:
+    conditions:
+    - field: city
+      op: ['=', contains]
+      value: Boston
+- id: inv.identity-and-location.gen-text-is-state-co
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have state CO?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:state']
+  expected:
+    conditions:
+    - field: state
+      op: ['=', contains]
+      value: CO
+- id: inv.identity-and-location.gen-text-is-state-ny
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have state NY?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:state']
+  expected:
+    conditions:
+    - field: state
+      op: ['=', contains]
+      value: NY
+- id: inv.identity-and-location.gen-text-is-state-ca
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have state CA?
+  intent: filter
+  interest: medium
+  tags: [category]
+  requires: ['column:state']
+  expected:
+    conditions:
+    - field: state
+      op: ['=', contains]
+      value: CA
+- id: inv.identity-and-location.gen-text-contains-property-name-tower
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a property name that contains Tower?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:property_name']
+  expected:
+    conditions:
+    - {field: property_name, op: contains, value: Tower}
+- id: inv.identity-and-location.gen-text-contains-property-name-plaza
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a property name that contains Plaza?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:property_name']
+  expected:
+    conditions:
+    - {field: property_name, op: contains, value: Plaza}
+- id: inv.identity-and-location.gen-text-contains-property-name-school
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a property name that contains School?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:property_name']
+  expected:
+    conditions:
+    - {field: property_name, op: contains, value: School}
+- id: inv.identity-and-location.gen-text-contains-address-line-1-main-st
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a address line 1 that contains Main St?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:address_line_1']
+  expected:
+    conditions:
+    - {field: address_line_1, op: contains, value: Main St}
+- id: inv.identity-and-location.gen-text-contains-address-line-1-broadway
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a address line 1 that contains Broadway?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:address_line_1']
+  expected:
+    conditions:
+    - {field: address_line_1, op: contains, value: Broadway}
+- id: inv.identity-and-location.gen-text-contains-owner-city-of
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a owner that contains City of?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:owner']
+  expected:
+    conditions:
+    - {field: owner, op: contains, value: City of}
+- id: inv.identity-and-location.gen-text-contains-owner-university
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a owner that contains University?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:owner']
+  expected:
+    conditions:
+    - {field: owner, op: contains, value: University}
+- id: inv.identity-and-location.gen-text-starts-postal-code-100
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a postal code starting with 100?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:postal_code']
+  expected:
+    conditions:
+    - {field: postal_code, op: starts_with, value: '100'}
+- id: inv.identity-and-location.gen-text-starts-postal-code-606
+  agent: inventory
+  topic: identity-and-location
+  text: Which buildings have a postal code starting with 606?
+  intent: filter
+  interest: low
+  tags: [text-search]
+  requires: ['column:postal_code']
+  expected:
+    conditions:
+    - {field: postal_code, op: starts_with, value: '606'}
+- id: inv.data-quality.gen-text-blank-city
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing a city?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:city']
+  expected:
+    conditions:
+    - {field: city, op: is_blank}
+- id: inv.data-quality.gen-text-blank-state
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing a state?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:state']
+  expected:
+    conditions:
+    - {field: state, op: is_blank}
+- id: inv.data-quality.gen-text-blank-postal-code
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing a postal code?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:postal_code']
+  expected:
+    conditions:
+    - {field: postal_code, op: is_blank}
+- id: inv.data-quality.gen-text-blank-property-name
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing a property name?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:property_name']
+  expected:
+    conditions:
+    - {field: property_name, op: is_blank}
+- id: inv.data-quality.gen-text-blank-address-line-1
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing a address line 1?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:address_line_1']
+  expected:
+    conditions:
+    - {field: address_line_1, op: is_blank}
+- id: inv.data-quality.gen-text-blank-owner
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing a owner?
+  intent: filter
+  interest: high
+  tags: [completeness]
+  requires: ['column:owner']
+  expected:
+    conditions:
+    - {field: owner, op: is_blank}
+- id: inv.dates.gen-date-after-year-ending-2020-12-31
+  agent: inventory
+  topic: dates
+  text: Which buildings have a year ending after 2020-12-31?
+  intent: filter
+  interest: low
+  tags: [date]
+  requires: ['column:year_ending']
+  expected:
+    conditions:
+    - {field: year_ending, op: '>', value: '2020-12-31'}
+- id: inv.dates.gen-date-after-recent-sale-date-2015-01-01
+  agent: inventory
+  topic: dates
+  text: Which buildings have a recent sale date after 2015-01-01?
+  intent: filter
+  interest: low
+  tags: [date]
+  requires: ['column:recent_sale_date']
+  expected:
+    conditions:
+    - {field: recent_sale_date, op: '>', value: '2015-01-01'}
+- id: inv.dates.gen-date-after-recent-sale-date-2020-01-01
+  agent: inventory
+  topic: dates
+  text: Which buildings have a recent sale date after 2020-01-01?
+  intent: filter
+  interest: low
+  tags: [date]
+  requires: ['column:recent_sale_date']
+  expected:
+    conditions:
+    - {field: recent_sale_date, op: '>', value: '2020-01-01'}
+- id: inv.dates.gen-date-before-year-ending-2020-12-31
+  agent: inventory
+  topic: dates
+  text: Which buildings have a year ending before 2020-12-31?
+  intent: filter
+  interest: low
+  tags: [date]
+  requires: ['column:year_ending']
+  expected:
+    conditions:
+    - {field: year_ending, op: <, value: '2020-12-31'}
+- id: inv.dates.gen-date-before-year-ending-2022-12-31
+  agent: inventory
+  topic: dates
+  text: Which buildings have a year ending before 2022-12-31?
+  intent: filter
+  interest: low
+  tags: [date]
+  requires: ['column:year_ending']
+  expected:
+    conditions:
+    - {field: year_ending, op: <, value: '2022-12-31'}
+- id: inv.dates.gen-date-before-recent-sale-date-2015-01-01
+  agent: inventory
+  topic: dates
+  text: Which buildings have a recent sale date before 2015-01-01?
+  intent: filter
+  interest: low
+  tags: [date]
+  requires: ['column:recent_sale_date']
+  expected:
+    conditions:
+    - {field: recent_sale_date, op: <, value: '2015-01-01'}
+- id: inv.dates.gen-date-before-recent-sale-date-2020-01-01
+  agent: inventory
+  topic: dates
+  text: Which buildings have a recent sale date before 2020-01-01?
+  intent: filter
+  interest: low
+  tags: [date]
+  requires: ['column:recent_sale_date']
+  expected:
+    conditions:
+    - {field: recent_sale_date, op: <, value: '2020-01-01'}
+- id: inv.data-quality.gen-date-blank-recent-sale-date
+  agent: inventory
+  topic: data-quality
+  text: Which buildings are missing a recent sale date?
+  intent: filter
+  interest: medium
+  tags: [completeness]
+  requires: ['column:recent_sale_date']
+  expected:
+    conditions:
+    - {field: recent_sale_date, op: is_blank}
+- id: inv.access-levels.gen-report-breakdown-property-type
+  agent: inventory
+  topic: access-levels
+  text: Give me a breakdown of property type at each access level
+  intent: report
+  interest: high
+  audience: [analyst, program-manager]
+  tags: [breakdown]
+  requires: [access_levels, 'column:property_type']
+  expected:
+    report: {kind: breakdown, field: property_type}
+- id: inv.access-levels.gen-report-breakdown-city
+  agent: inventory
+  topic: access-levels
+  text: Give me a breakdown of city at each access level
+  intent: report
+  interest: high
+  audience: [analyst, program-manager]
+  tags: [breakdown]
+  requires: [access_levels, 'column:city']
+  expected:
+    report: {kind: breakdown, field: city}
+- id: inv.access-levels.gen-report-breakdown-state
+  agent: inventory
+  topic: access-levels
+  text: Give me a breakdown of state at each access level
+  intent: report
+  interest: high
+  audience: [analyst, program-manager]
+  tags: [breakdown]
+  requires: [access_levels, 'column:state']
+  expected:
+    report: {kind: breakdown, field: state}
+- id: inv.access-levels.gen-report-inconsistencies-state
+  agent: inventory
+  topic: access-levels
+  text: List inconsistencies in state across all the access levels
+  intent: report
+  interest: high
+  audience: [analyst, program-manager]
+  tags: [data-quality]
+  requires: [access_levels, 'column:state']
+  expected:
+    report: {kind: inconsistencies, field: state}
+- id: inv.energy-use.gen-season-top-spring-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the top 10% for spring energy use?
+  intent: filter
+  interest: high
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: spring_energy, op: top_percent, value: 10}
+- id: inv.energy-use.gen-season-top-summer-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the top 10% for summer energy use?
+  intent: filter
+  interest: high
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: summer_energy, op: top_percent, value: 10}
+- id: inv.energy-use.gen-season-top-fall-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the top 10% for fall energy use?
+  intent: filter
+  interest: high
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: fall_energy, op: top_percent, value: 10}
+- id: inv.energy-use.gen-season-top-winter-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the top 10% for winter energy use?
+  intent: filter
+  interest: high
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: winter_energy, op: top_percent, value: 10}
+- id: inv.energy-use.gen-season-top-annual-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the top 10% for annual energy use?
+  intent: filter
+  interest: high
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: annual_energy, op: top_percent, value: 10}
+- id: inv.energy-use.gen-season-bottom-spring-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the bottom 10% for spring energy use?
+  intent: filter
+  interest: medium
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: spring_energy, op: bottom_percent, value: 10}
+- id: inv.energy-use.gen-season-bottom-summer-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the bottom 10% for summer energy use?
+  intent: filter
+  interest: medium
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: summer_energy, op: bottom_percent, value: 10}
+- id: inv.energy-use.gen-season-bottom-fall-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the bottom 10% for fall energy use?
+  intent: filter
+  interest: medium
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: fall_energy, op: bottom_percent, value: 10}
+- id: inv.energy-use.gen-season-bottom-winter-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the bottom 10% for winter energy use?
+  intent: filter
+  interest: medium
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: winter_energy, op: bottom_percent, value: 10}
+- id: inv.energy-use.gen-season-bottom-annual-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings are in the bottom 10% for annual energy use?
+  intent: filter
+  interest: medium
+  tags: [percentile, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: annual_energy, op: bottom_percent, value: 10}
+- id: inv.energy-use.gen-season-large-spring-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings have large spring energy use?
+  intent: filter
+  interest: high
+  tags: [vague-size, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: spring_energy, op: top_percent}
+- id: inv.energy-use.gen-season-large-fall-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings have large fall energy use?
+  intent: filter
+  interest: high
+  tags: [vague-size, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: fall_energy, op: top_percent}
+- id: inv.energy-use.gen-season-large-winter-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings have large winter energy use?
+  intent: filter
+  interest: high
+  tags: [vague-size, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: winter_energy, op: top_percent}
+- id: inv.energy-use.gen-season-large-annual-energy
+  agent: inventory
+  topic: energy-use
+  text: Which buildings have large annual energy use?
+  intent: filter
+  interest: high
+  tags: [vague-size, meters]
+  requires: [meters]
+  expected:
+    conditions:
+    - {field: annual_energy, op: top_percent}
+- id: inv.systems.gen-search-has-vav-boxes
+  agent: inventory
+  topic: systems
+  text: Which buildings have VAV boxes?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [VAV, variable air volume]
+- id: inv.systems.gen-search-has-building-automation
+  agent: inventory
+  topic: systems
+  text: Which buildings have a building automation system?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [BAS, building automation, building automation system, BMS, building management system]
+- id: inv.systems.gen-search-has-economizers
+  agent: inventory
+  topic: systems
+  text: Which buildings have economizers?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [economizer, economizers]
+- id: inv.systems.gen-search-has-variable-frequency-drives
+  agent: inventory
+  topic: systems
+  text: Which buildings have variable frequency drives?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [VFD, VFDs, variable frequency drive, variable speed drive]
+- id: inv.systems.gen-search-has-cooling-towers
+  agent: inventory
+  topic: systems
+  text: Which buildings have cooling towers?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [cooling tower, cooling towers]
+- id: inv.systems.gen-search-has-geothermal
+  agent: inventory
+  topic: systems
+  text: Which buildings have geothermal systems?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [geothermal, ground source heat pump, GSHP]
+- id: inv.systems.gen-search-has-cogeneration
+  agent: inventory
+  topic: systems
+  text: Which buildings have cogeneration?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [cogeneration, CHP, combined heat and power]
+- id: inv.systems.gen-search-has-steam
+  agent: inventory
+  topic: systems
+  text: Which buildings have steam heating?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [steam, steam boiler, steam heating, district steam]
+- id: inv.systems.gen-search-has-hot-water-heaters
+  agent: inventory
+  topic: systems
+  text: Which buildings have hot water heaters?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [water heater, water heaters, hot water heater, domestic hot water]
+- id: inv.systems.gen-search-has-air-handling-units
+  agent: inventory
+  topic: systems
+  text: Which buildings have air handling units?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [air handler, air handlers, AHU, air handling unit]
+- id: inv.systems.gen-search-has-thermostats
+  agent: inventory
+  topic: systems
+  text: Which buildings have smart thermostats?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [thermostat, thermostats, smart thermostat]
+- id: inv.systems.gen-search-has-occupancy-sensors
+  agent: inventory
+  topic: systems
+  text: Which buildings have occupancy sensors?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [occupancy sensor, occupancy sensors, motion sensor]
+- id: inv.systems.gen-search-has-daylighting
+  agent: inventory
+  topic: systems
+  text: Which buildings have daylighting controls?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [daylighting, daylight harvesting, photocell]
+- id: inv.systems.gen-search-has-double-pane-windows
+  agent: inventory
+  topic: systems
+  text: Which buildings have double pane windows?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [double pane, double-pane, double glazed, low-e]
+- id: inv.systems.gen-search-has-roof-insulation
+  agent: inventory
+  topic: systems
+  text: Which buildings have roof insulation?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [roof insulation, insulated roof, cool roof]
+- id: inv.systems.gen-search-has-elevators
+  agent: inventory
+  topic: systems
+  text: Which buildings have elevators?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [elevator, elevators, lift]
+- id: inv.systems.gen-search-has-ev-chargers
+  agent: inventory
+  topic: systems
+  text: Which buildings have electric vehicle chargers?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [EV charger, EV chargers, electric vehicle charging]
+- id: inv.systems.gen-search-has-battery-storage
+  agent: inventory
+  topic: systems
+  text: Which buildings have battery storage?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [battery storage, battery, energy storage]
+- id: inv.systems.gen-search-has-natural-gas
+  agent: inventory
+  topic: systems
+  text: Which buildings have natural gas?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [natural gas, gas furnace, gas-fired]
+- id: inv.systems.gen-search-has-fuel-oil
+  agent: inventory
+  topic: systems
+  text: Which buildings have fuel oil?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [fuel oil, oil-fired, heating oil, '#2 oil']
+- id: inv.systems.gen-search-has-commissioning
+  agent: inventory
+  topic: systems
+  text: Which buildings have commissioning?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [commissioning, retro-commissioning, recommissioning]
+- id: inv.systems.gen-search-has-chilled-water
+  agent: inventory
+  topic: systems
+  text: Which buildings have a chilled water plant?
+  intent: search
+  interest: medium
+  tags: [equipment]
+  expected:
+    conditions:
+    - field: search
+      op: mentions
+      value: [chilled water, chilled water plant, central plant]
+- id: inv.systems.gen-search-lacks-boilers
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention boilers?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [boiler, boilers]
+- id: inv.systems.gen-search-lacks-chillers
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention chillers?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [chiller, chillers]
+- id: inv.systems.gen-search-lacks-rooftop-units
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention rooftop units?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [rooftop unit, rooftop units, RTU, RTUs]
+- id: inv.systems.gen-search-lacks-heat-pumps
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention heat pumps?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [heat pump, heat pumps]
+- id: inv.systems.gen-search-lacks-led-lighting
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention LED lighting?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [LED, LEDs, LED lighting]
+- id: inv.systems.gen-search-lacks-solar-panels
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention solar panels?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [solar, solar panel, solar panels, photovoltaic, PV]
+- id: inv.systems.gen-search-lacks-vav-boxes
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention VAV boxes?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [VAV, variable air volume]
+- id: inv.systems.gen-search-lacks-building-automation
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention a building automation system?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [BAS, building automation, building automation system, BMS, building management system]
+- id: inv.systems.gen-search-lacks-economizers
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention economizers?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [economizer, economizers]
+- id: inv.systems.gen-search-lacks-variable-frequency-drives
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention variable frequency drives?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [VFD, VFDs, variable frequency drive, variable speed drive]
+- id: inv.systems.gen-search-lacks-cooling-towers
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention cooling towers?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [cooling tower, cooling towers]
+- id: inv.systems.gen-search-lacks-geothermal
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention geothermal systems?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [geothermal, ground source heat pump, GSHP]
+- id: inv.systems.gen-search-lacks-cogeneration
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention cogeneration?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [cogeneration, CHP, combined heat and power]
+- id: inv.systems.gen-search-lacks-steam
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention steam heating?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [steam, steam boiler, steam heating, district steam]
+- id: inv.systems.gen-search-lacks-hot-water-heaters
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention hot water heaters?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [water heater, water heaters, hot water heater, domestic hot water]
+- id: inv.systems.gen-search-lacks-air-handling-units
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention air handling units?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [air handler, air handlers, AHU, air handling unit]
+- id: inv.systems.gen-search-lacks-thermostats
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention smart thermostats?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [thermostat, thermostats, smart thermostat]
+- id: inv.systems.gen-search-lacks-occupancy-sensors
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention occupancy sensors?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [occupancy sensor, occupancy sensors, motion sensor]
+- id: inv.systems.gen-search-lacks-daylighting
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention daylighting controls?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [daylighting, daylight harvesting, photocell]
+- id: inv.systems.gen-search-lacks-double-pane-windows
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention double pane windows?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [double pane, double-pane, double glazed, low-e]
+- id: inv.systems.gen-search-lacks-roof-insulation
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention roof insulation?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [roof insulation, insulated roof, cool roof]
+- id: inv.systems.gen-search-lacks-elevators
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention elevators?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [elevator, elevators, lift]
+- id: inv.systems.gen-search-lacks-ev-chargers
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention electric vehicle chargers?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [EV charger, EV chargers, electric vehicle charging]
+- id: inv.systems.gen-search-lacks-battery-storage
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention battery storage?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [battery storage, battery, energy storage]
+- id: inv.systems.gen-search-lacks-natural-gas
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention natural gas?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [natural gas, gas furnace, gas-fired]
+- id: inv.systems.gen-search-lacks-fuel-oil
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention fuel oil?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [fuel oil, oil-fired, heating oil, '#2 oil']
+- id: inv.systems.gen-search-lacks-commissioning
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention commissioning?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [commissioning, retro-commissioning, recommissioning]
+- id: inv.systems.gen-search-lacks-chilled-water
+  agent: inventory
+  topic: systems
+  text: Which buildings do not mention a chilled water plant?
+  intent: search
+  interest: low
+  tags: [equipment, absence]
+  expected:
+    conditions:
+    - field: search
+      op: not_mentions
+      value: [chilled water, chilled water plant, central plant]
+- id: prop.trends.gen-chart-cycles-source-eui
+  agent: property
+  topic: trends
+  text: Plot source EUI over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:source_eui']
+  expected:
+    fields: [source_eui]
+- id: prop.trends.gen-chart-cycles-site-eui-weather-normalized
+  agent: property
+  topic: trends
+  text: Plot site EUI weather normalized over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:site_eui_weather_normalized']
+  expected:
+    fields: [site_eui_weather_normalized]
+- id: prop.trends.gen-chart-cycles-source-eui-weather-normalized
+  agent: property
+  topic: trends
+  text: Plot source EUI weather normalized over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:source_eui_weather_normalized']
+  expected:
+    fields: [source_eui_weather_normalized]
+- id: prop.trends.gen-chart-cycles-energy-score
+  agent: property
+  topic: trends
+  text: Plot ENERGY STAR score over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:energy_score']
+  expected:
+    fields: [energy_score]
+- id: prop.trends.gen-chart-cycles-gross-floor-area
+  agent: property
+  topic: trends
+  text: Plot gross floor area over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:gross_floor_area']
+  expected:
+    fields: [gross_floor_area]
+- id: prop.trends.gen-chart-cycles-conditioned-floor-area
+  agent: property
+  topic: trends
+  text: Plot conditioned floor area over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:conditioned_floor_area']
+  expected:
+    fields: [conditioned_floor_area]
+- id: prop.trends.gen-chart-cycles-occupied-floor-area
+  agent: property
+  topic: trends
+  text: Plot occupied floor area over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:occupied_floor_area']
+  expected:
+    fields: [occupied_floor_area]
+- id: prop.trends.gen-chart-cycles-total-ghg-emissions-intensity
+  agent: property
+  topic: trends
+  text: Plot total GHG emissions intensity over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:total_ghg_emissions_intensity']
+  expected:
+    fields: [total_ghg_emissions_intensity]
+- id: prop.trends.gen-chart-cycles-water-use
+  agent: property
+  topic: trends
+  text: Plot water use over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:water_use']
+  expected:
+    fields: [water_use]
+- id: prop.trends.gen-chart-cycles-indoor-water-use
+  agent: property
+  topic: trends
+  text: Plot indoor water use over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:indoor_water_use']
+  expected:
+    fields: [indoor_water_use]
+- id: prop.trends.gen-chart-cycles-outdoor-water-use
+  agent: property
+  topic: trends
+  text: Plot outdoor water use over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:outdoor_water_use']
+  expected:
+    fields: [outdoor_water_use]
+- id: prop.trends.gen-chart-cycles-wui
+  agent: property
+  topic: trends
+  text: Plot WUI over the cycles
+  intent: chart
+  interest: high
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:wui']
+  expected:
+    fields: [wui]
+- id: prop.trends.gen-chart-time-site-eui
+  agent: property
+  topic: trends
+  text: How has site EUI changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:site_eui']
+  expected:
+    fields: [site_eui]
+- id: prop.trends.gen-chart-time-source-eui
+  agent: property
+  topic: trends
+  text: How has source EUI changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:source_eui']
+  expected:
+    fields: [source_eui]
+- id: prop.trends.gen-chart-time-site-eui-weather-normalized
+  agent: property
+  topic: trends
+  text: How has site EUI weather normalized changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:site_eui_weather_normalized']
+  expected:
+    fields: [site_eui_weather_normalized]
+- id: prop.trends.gen-chart-time-source-eui-weather-normalized
+  agent: property
+  topic: trends
+  text: How has source EUI weather normalized changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:source_eui_weather_normalized']
+  expected:
+    fields: [source_eui_weather_normalized]
+- id: prop.trends.gen-chart-time-energy-score
+  agent: property
+  topic: trends
+  text: How has ENERGY STAR score changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:energy_score']
+  expected:
+    fields: [energy_score]
+- id: prop.trends.gen-chart-time-gross-floor-area
+  agent: property
+  topic: trends
+  text: How has gross floor area changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:gross_floor_area']
+  expected:
+    fields: [gross_floor_area]
+- id: prop.trends.gen-chart-time-conditioned-floor-area
+  agent: property
+  topic: trends
+  text: How has conditioned floor area changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:conditioned_floor_area']
+  expected:
+    fields: [conditioned_floor_area]
+- id: prop.trends.gen-chart-time-occupied-floor-area
+  agent: property
+  topic: trends
+  text: How has occupied floor area changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:occupied_floor_area']
+  expected:
+    fields: [occupied_floor_area]
+- id: prop.trends.gen-chart-time-total-ghg-emissions
+  agent: property
+  topic: trends
+  text: How has total GHG emissions changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:total_ghg_emissions']
+  expected:
+    fields: [total_ghg_emissions]
+- id: prop.trends.gen-chart-time-total-ghg-emissions-intensity
+  agent: property
+  topic: trends
+  text: How has total GHG emissions intensity changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:total_ghg_emissions_intensity']
+  expected:
+    fields: [total_ghg_emissions_intensity]
+- id: prop.trends.gen-chart-time-water-use
+  agent: property
+  topic: trends
+  text: How has water use changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:water_use']
+  expected:
+    fields: [water_use]
+- id: prop.trends.gen-chart-time-indoor-water-use
+  agent: property
+  topic: trends
+  text: How has indoor water use changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:indoor_water_use']
+  expected:
+    fields: [indoor_water_use]
+- id: prop.trends.gen-chart-time-outdoor-water-use
+  agent: property
+  topic: trends
+  text: How has outdoor water use changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:outdoor_water_use']
+  expected:
+    fields: [outdoor_water_use]
+- id: prop.trends.gen-chart-time-wui
+  agent: property
+  topic: trends
+  text: How has WUI changed over time?
+  intent: chart
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [trend]
+  requires: [cycles>=2, 'column:wui']
+  expected:
+    fields: [wui]
+- id: prop.record.gen-record-value-site-eui
+  agent: property
+  topic: record
+  text: What is this property's site EUI?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:site_eui']
+- id: prop.record.gen-record-value-source-eui
+  agent: property
+  topic: record
+  text: What is this property's source EUI?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:source_eui']
+- id: prop.record.gen-record-value-site-eui-weather-normalized
+  agent: property
+  topic: record
+  text: What is this property's site EUI weather normalized?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:site_eui_weather_normalized']
+- id: prop.record.gen-record-value-source-eui-weather-normalized
+  agent: property
+  topic: record
+  text: What is this property's source EUI weather normalized?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:source_eui_weather_normalized']
+- id: prop.record.gen-record-value-energy-score
+  agent: property
+  topic: record
+  text: What is this property's ENERGY STAR score?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:energy_score']
+- id: prop.record.gen-record-value-gross-floor-area
+  agent: property
+  topic: record
+  text: What is this property's gross floor area?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:gross_floor_area']
+- id: prop.record.gen-record-value-conditioned-floor-area
+  agent: property
+  topic: record
+  text: What is this property's conditioned floor area?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:conditioned_floor_area']
+- id: prop.record.gen-record-value-occupied-floor-area
+  agent: property
+  topic: record
+  text: What is this property's occupied floor area?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:occupied_floor_area']
+- id: prop.record.gen-record-value-total-ghg-emissions
+  agent: property
+  topic: record
+  text: What is this property's total GHG emissions?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:total_ghg_emissions']
+- id: prop.record.gen-record-value-total-ghg-emissions-intensity
+  agent: property
+  topic: record
+  text: What is this property's total GHG emissions intensity?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:total_ghg_emissions_intensity']
+- id: prop.record.gen-record-value-water-use
+  agent: property
+  topic: record
+  text: What is this property's water use?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:water_use']
+- id: prop.record.gen-record-value-indoor-water-use
+  agent: property
+  topic: record
+  text: What is this property's indoor water use?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:indoor_water_use']
+- id: prop.record.gen-record-value-outdoor-water-use
+  agent: property
+  topic: record
+  text: What is this property's outdoor water use?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:outdoor_water_use']
+- id: prop.record.gen-record-value-wui
+  agent: property
+  topic: record
+  text: What is this property's WUI?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:wui']
+- id: prop.record.gen-record-value-indoor-wui
+  agent: property
+  topic: record
+  text: What is this property's indoor WUI?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:indoor_wui']
+- id: prop.record.gen-record-value-property-type
+  agent: property
+  topic: record
+  text: What is this property's property type?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:property_type']
+- id: prop.record.gen-record-value-city
+  agent: property
+  topic: record
+  text: What is this property's city?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:city']
+- id: prop.record.gen-record-value-state
+  agent: property
+  topic: record
+  text: What is this property's state?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:state']
+- id: prop.record.gen-record-value-postal-code
+  agent: property
+  topic: record
+  text: What is this property's postal code?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:postal_code']
+- id: prop.record.gen-record-value-property-name
+  agent: property
+  topic: record
+  text: What is this property's property name?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:property_name']
+- id: prop.record.gen-record-value-address-line-1
+  agent: property
+  topic: record
+  text: What is this property's address line 1?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:address_line_1']
+- id: prop.record.gen-record-value-owner
+  agent: property
+  topic: record
+  text: What is this property's owner?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:owner']
+- id: prop.record.gen-record-value-year-ending
+  agent: property
+  topic: record
+  text: What is this property's year ending?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:year_ending']
+- id: prop.record.gen-record-value-recent-sale-date
+  agent: property
+  topic: record
+  text: What is this property's recent sale date?
+  intent: record
+  interest: medium
+  audience: [analyst, building-owner]
+  tags: [record]
+  requires: ['column:recent_sale_date']

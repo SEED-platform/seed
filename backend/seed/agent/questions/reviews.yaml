@@ -1,0 +1,4 @@
+# What people decided about each question: status (draft, approved, needs-work or rejected), who decided and when, and why.
+# Edit by hand, or fill in the spreadsheet from `manage.py agent_questions report` and bring it back with
+# `manage.py agent_questions review --from-csv <file>`. Generating questions never changes this file.
+reviews: {}

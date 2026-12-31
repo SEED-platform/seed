@@ -1,0 +1,155 @@
+topic: ideas
+agent: inventory
+title: Questions people want to ask that the agent cannot answer yet
+summary: >
+  The backlog. Each of these is a question an analyst would reasonably ask of an inventory, written as they would ask it,
+  with what is missing. They are planned, not supported: the agent should say it cannot answer them, which tests check, and
+  when one is built its support moves to supported and its expectation becomes the real plan. Reviewers decide what is worth
+  building by moving ideas to approved or rejected.
+
+questions:
+  - id: inv.ideas.improved-since-last-year
+    text: Which buildings improved their site EUI the most since last year?
+    intent: filter
+    interest: high
+    audience: [program-manager, policy]
+    tags: [cycles, change, trend]
+    support: planned
+    notes: Compares the same building across cycles. The agent filters one cycle at a time; the property agent can only chart one property.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.rank-by-eui
+    text: Rank all buildings by site EUI
+    intent: filter
+    interest: high
+    audience: [analyst]
+    tags: [sort, ranking]
+    support: planned
+    notes: A sort without a condition. The planner can sort a filtered list but needs at least one condition or a report.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.average-by-type
+    text: What is the average site EUI by property type?
+    intent: report
+    interest: high
+    audience: [analyst, policy]
+    tags: [statistics, aggregation]
+    support: planned
+    notes: Reports count buildings; they do not yet average, sum or take medians of a number column.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.above-peer-median
+    text: Which buildings use more energy than the median for their property type?
+    intent: filter
+    interest: high
+    audience: [program-manager, policy]
+    tags: [peer-comparison, aggregation]
+    support: planned
+    notes: Needs a per-group statistic to compare each building against.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.rising-three-years
+    text: Which buildings have had rising energy use for three years in a row?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [cycles, trend]
+    support: planned
+    notes: Needs conditions over several cycles at once.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.savings-potential
+    text: Which buildings have the largest potential energy savings?
+    intent: filter
+    interest: high
+    audience: [program-manager, auditor]
+    tags: [savings, retrofit-candidates]
+    support: planned
+    notes: Needs modeled or audited savings per building, which the inventory does not hold in a comparable form.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.energy-cost
+    text: Which buildings have the highest energy cost?
+    intent: filter
+    interest: medium
+    audience: [building-owner]
+    tags: [cost]
+    support: planned
+    notes: Cost is not a standard column, and meter readings are in energy, not currency.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.only-electric
+    text: Which buildings use only electricity?
+    intent: filter
+    interest: medium
+    audience: [policy]
+    tags: [fuel-mix, electrification]
+    support: planned
+    notes: Needs the meter types of each building as a condition. Today only equipment mentions can hint at it.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.near-location
+    text: Which buildings are within one mile of City Hall?
+    intent: filter
+    interest: low
+    audience: [policy]
+    tags: [location, geography]
+    support: planned
+    notes: Buildings have coordinates, but the agent has no spatial conditions.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.recent-audit
+    text: Which buildings had an energy audit in the last two years?
+    intent: filter
+    interest: medium
+    audience: [auditor, policy]
+    tags: [audits, documents]
+    support: planned
+    notes: Audit dates are not a column. Documents can be searched for words but not for when they were written.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.export-results
+    text: Export the buildings you just found
+    intent: filter
+    interest: high
+    audience: [analyst]
+    tags: [export, workflow]
+    support: partial
+    check: manual
+    notes: >
+      A result can be applied to the grid, where the normal export works, and an inconsistencies report has its own export of the
+      buildings to fix. A plain "export this answer" request is not understood as a command.
+
+  - id: inv.ideas.change-data
+    text: Set the property type of these buildings to Office
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [write, data-quality]
+    support: planned
+    notes: >
+      The agent never changes data. This is the end of the inconsistencies workflow today: export the buildings to fix, then fix
+      them by reimporting or with another tool. A reviewer should decide whether writes are ever in scope.
+    expected:
+      unsupported: true
+
+  - id: inv.ideas.explain-why
+    text: Why is this building's energy use so high?
+    intent: filter
+    interest: high
+    audience: [building-owner, analyst]
+    tags: [explanation]
+    support: planned
+    notes: A causal question. The inventory agent finds buildings; the property agent can only report what the sources say about one.
+    expected:
+      unsupported: true

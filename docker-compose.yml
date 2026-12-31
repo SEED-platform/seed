@@ -64,6 +64,24 @@ services:
       - SEED_HIDDEN_NAVIGATION
       - SEED_SALESFORCE_ENABLED
       - SEED_BETTER_ENABLED
+      # SEED Agent (docs/source/agent.rst): off unless SEED_AGENT_ENABLED=true. A model server in Docker on the same network
+      # is reached over http only if listed in SEED_AGENT_ALLOW_HTTP_HOSTS, e.g., SEED_AGENT_LLM_URL=http://ollama:11434/v1
+      # with SEED_AGENT_ALLOW_HTTP_HOSTS=ollama (or host.docker.internal for a server on the Docker host)
+      - SEED_AGENT_ENABLED
+      - SEED_AGENT_LLM_URL
+      - SEED_AGENT_CHAT_MODEL
+      - SEED_AGENT_EMBED_MODEL
+      - SEED_AGENT_API_KEY
+      - SEED_AGENT_ALLOWED_HOSTS
+      - SEED_AGENT_ALLOW_HTTP_HOSTS
+      - SEED_AGENT_REASONING_EFFORT
+      - SEED_AGENT_TIMEOUT_SECONDS
+      - SEED_AGENT_THROTTLE_RATE
+      - SEED_AGENT_MAX_STREAMS_PER_ORG
+      - SEED_AGENT_MAX_UPLOAD_MB
+      - SEED_AGENT_MAX_PDF_PAGES
+      - SEED_AGENT_INDEX_TIME_LIMIT
+      - SEED_AGENT_DEFAULT_KNOWLEDGE_DIR
       - DJANGO_SETTINGS_MODULE=config.settings.docker
       - NGINX_LISTEN_OPTS="http2"
       # Sentry configuration if you want to use it (make sure to enable on web-celery container too)
@@ -111,6 +129,17 @@ services:
       - NUMBER_OF_WORKERS
       - SEED_SALESFORCE_ENABLED
       - SEED_BETTER_ENABLED
+      # The worker reads documents for the SEED Agent, so it needs the same model server settings as web
+      - SEED_AGENT_ENABLED
+      - SEED_AGENT_LLM_URL
+      - SEED_AGENT_EMBED_MODEL
+      - SEED_AGENT_API_KEY
+      - SEED_AGENT_ALLOWED_HOSTS
+      - SEED_AGENT_ALLOW_HTTP_HOSTS
+      - SEED_AGENT_TIMEOUT_SECONDS
+      - SEED_AGENT_MAX_PDF_PAGES
+      - SEED_AGENT_INDEX_TIME_LIMIT
+      - SEED_AGENT_DEFAULT_KNOWLEDGE_DIR
     depends_on:
       - db-redis
       - db-postgres

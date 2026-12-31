@@ -347,6 +347,12 @@ class PropertyStateWritableSerializer(serializers.ModelSerializer):
     total_marginal_ghg_emissions = PintQuantitySerializerField(allow_null=True, required=False)
     total_ghg_emissions_intensity = PintQuantitySerializerField(allow_null=True, required=False)
     total_marginal_ghg_emissions_intensity = PintQuantitySerializerField(allow_null=True, required=False)
+    # without these, a state with a value for any of them cannot be serialized (a quantity of gallons is no float)
+    water_use = PintQuantitySerializerField(allow_null=True, required=False)
+    indoor_water_use = PintQuantitySerializerField(allow_null=True, required=False)
+    outdoor_water_use = PintQuantitySerializerField(allow_null=True, required=False)
+    wui = PintQuantitySerializerField(allow_null=True, required=False)
+    indoor_wui = PintQuantitySerializerField(allow_null=True, required=False)
 
     class Meta:
         fields = "__all__"

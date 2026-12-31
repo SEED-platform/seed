@@ -56,12 +56,30 @@ RUN apk add --no-cache \
         readline-dev \
         sqlite-dev \
         xz-dev \
-        zlib-dev
+        zlib-dev && \
+    # Musl has no wheels for some of OpenDSM's dependencies (see docker/build-python-deps.sh). llvmlite needs the
+    # LLVM it was written for, clang and compiler-rt because uv's Python was built with clang, OpenMP for numba
+    # and scikit-learn, CMake and SWIG for nlopt, and FreeType and Qhull for matplotlib on ARM
+    apk add --no-cache \
+        clang \
+        cmake \
+        compiler-rt \
+        curl-dev \
+        freetype-dev \
+        llvm22-dev \
+        llvm22-gtest \
+        llvm22-static \
+        llvm22-test-utils \
+        openmp-dev \
+        qhull-dev \
+        swig \
+        zstd-dev
 
 COPY ./backend/pyproject.toml /seed/pyproject.toml
 COPY ./backend/uv.lock /seed/uv.lock
+COPY ./docker/build-python-deps.sh /usr/local/bin/build-python-deps
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --managed-python --no-dev --no-install-project && \
+    sh /usr/local/bin/build-python-deps --no-dev && \
     uv pip install supervisor==4.3.0
 
 # The Angular app builds into ../backend/collected_static/ng-app (see frontend/angular.json)
@@ -90,8 +108,13 @@ FROM ${DOCKERHUB_REGISTRY}/library/node:24-alpine AS runtime
 
 ARG NGINX_LISTEN_OPTS
 
-ENV GDAL_LIBRARY_PATH="/usr/lib/libgdal.so" \
+# The Celery worker runs as uid 1000, which can write neither to the virtual environment nor to a home directory. numba (for
+# OpenDSM's change-point models) compiles into a cache as it is imported, and eeweather keeps the weather it downloads, so
+# both caches go in a folder that every user can write to
+ENV EEWEATHER_CACHE_URL="sqlite:////var/cache/seed/eeweather.db" \
+    GDAL_LIBRARY_PATH="/usr/lib/libgdal.so" \
     GEOS_LIBRARY_PATH="/usr/lib/libgeos_c.so" \
+    NUMBA_CACHE_DIR="/var/cache/seed/numba" \
     PATH="/seed/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
 
@@ -114,18 +137,23 @@ RUN apk add --no-cache \
         libffi \
         libxml2 \
         libxslt \
+        freetype \
         ncurses-libs \
         'nginx>=1.30.7-r0' \
         'nginx-mod-http-brotli>=1.30.7-r0' \
+        openmp \
         openssl \
         libpq \
         pcre \
+        qhull \
         readline \
         sqlite-libs \
         tzdata \
         xz-libs \
-        zlib && \
-    mkdir -p /run/nginx /var/log/supervisord && \
+        zlib \
+        zstd-libs && \
+    mkdir -p /run/nginx /var/log/supervisord /var/cache/seed && \
+    chmod 1777 /var/cache/seed && \
     # Remove the npm CLI bundled with the base node image: this app installs all JS
     # dependencies via pnpm and never invokes npm/npx at build or run time, so dropping it
     # trims unused attack surface

@@ -66,6 +66,9 @@ dependencies = [
     # Geo / Building data
     "shapely==2.2.0",
     "buildingid==2.3.1",
+    # Energy models / weather (change-point models of meter data for the SEED Agent)
+    "opendsm",
+    "eeweather",
     # Integrations
     "buildingsync-asset-extractor==0.4.0", # BuildingSync Asset Extractor (includes lxml dependency required by SEED)
     "tkbl==0.7",
@@ -79,6 +82,7 @@ dependencies = [
     # Misc
     "geojson==3.3.0", # only used in managed tasks at the moment
     "semantic-version==2.10.0",
+    "pypdf==7.3.1", # reads uploaded inventory PDFs for the SEED Agent
 ]
 
 [project.urls]
@@ -126,3 +130,7 @@ override-dependencies = ["django>=6.1,<6.2"] # Remove this override once django-
 
 [tool.uv.sources]
 simple-salesforce = { git = "https://github.com/simple-salesforce/simple-salesforce.git", tag = "v1.12.12" } # Remove this source once 1.12.12 has been published to PyPI
+# Unreleased commits: the released opendsm (1.2.7) requires pandas < 3 and the released eeweather (0.3.30) predates its
+# GHCNh / NASA POWER sources. Replace both with PyPI releases once they are published.
+opendsm = { git = "https://github.com/opendsm/opendsm.git", rev = "55c4da5f5f8ce664c0d365d5834017b53cd68574" }
+eeweather = { git = "https://github.com/opendsm/eeweather.git", rev = "5dd19599788fafd59d3e3c71086041465c943900" }

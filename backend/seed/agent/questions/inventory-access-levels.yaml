@@ -1,0 +1,155 @@
+topic: access-levels
+agent: inventory
+title: Reports across access levels
+summary: >
+  Breakdowns count how a text column's values are spread over the instances of an access level (regions, sites, campuses);
+  inconsistencies find values written differently for the same thing. Both are reports on a text column, not lists of
+  buildings, and both can be narrowed by conditions. Access level names are different in every organization, so a question
+  that names one ("at the Region level") must use a name the organization has.
+
+questions:
+  - id: inv.access-levels.type-breakdown
+    text: Give me a breakdown of property types at each access level
+    intent: report
+    interest: high
+    audience: [program-manager, analyst]
+    tags: [breakdown, property-type]
+    requires: [access_levels, "column:property_type"]
+    variants:
+      - List the property types at each access level
+      - Break down property type by access level
+    expected:
+      report: { kind: breakdown, field: property_type }
+    leads_to:
+      - {
+          id: inv.access-levels.type-inconsistencies,
+          why: Check whether the same type is written several ways,
+        }
+      - {
+          id: inv.access-levels.state-breakdown,
+          why: Break down another text column,
+        }
+
+  - id: inv.access-levels.type-inconsistencies
+    text: List inconsistencies in property type across all the access levels
+    intent: report
+    interest: high
+    audience: [analyst, program-manager]
+    tags: [inconsistencies, property-type, data-quality]
+    requires: [access_levels, "column:property_type"]
+    variants:
+      - Where are property type names inconsistent?
+      - Which property types are spelled differently for the same thing?
+    expected:
+      report: { kind: inconsistencies, field: property_type }
+    leads_to:
+      - {
+          id: inv.access-levels.type-breakdown,
+          why: Now see the spread of the values,
+        }
+      - {
+          id: inv.access-levels.large-type-inconsistencies,
+          why: Focus on the buildings that matter most,
+        }
+    notes: The export button on the report writes the buildings to fix, for reimporting or for another tool.
+
+  - id: inv.access-levels.state-breakdown
+    text: Give me a breakdown of states at each access level
+    intent: report
+    interest: medium
+    audience: [policy]
+    tags: [breakdown, location]
+    requires: [access_levels, "column:state"]
+    expected:
+      report: { kind: breakdown, field: state }
+    leads_to:
+      - {
+          id: inv.access-levels.state-inconsistencies,
+          why: States are often a mix of names and abbreviations,
+        }
+
+  - id: inv.access-levels.state-inconsistencies
+    text: Are the state names in my data consistent across the access levels?
+    intent: report
+    interest: medium
+    audience: [analyst]
+    tags: [inconsistencies, location, data-quality]
+    requires: [access_levels, "column:state"]
+    expected:
+      report: { kind: inconsistencies, field: state }
+
+  - id: inv.access-levels.city-inconsistencies
+    text: List inconsistencies in city across all the access levels
+    intent: report
+    interest: medium
+    audience: [analyst]
+    tags: [inconsistencies, location, data-quality]
+    requires: [access_levels, "column:city"]
+    expected:
+      report: { kind: inconsistencies, field: city }
+
+  - id: inv.access-levels.high-eui-type-breakdown
+    text: Give me a breakdown of property types at each access level for buildings with site EUI over 100
+    intent: report
+    interest: high
+    audience: [program-manager]
+    tags: [breakdown, property-type, eui, narrowed]
+    requires: [access_levels, "column:property_type", "column:site_eui"]
+    notes: A report can be narrowed by conditions. Only the buildings that match are counted.
+    expected:
+      conditions:
+        - { field: site_eui, op: ">", value: 100 }
+      report: { kind: breakdown, field: property_type }
+    leads_to:
+      - {
+          id: inv.systems.high-eui-boilers,
+          why: Look for equipment in the types that dominate,
+        }
+
+  - id: inv.access-levels.large-type-breakdown
+    text: Give me a breakdown of property types at each access level for buildings larger than 100,000 sqft
+    intent: report
+    interest: medium
+    audience: [policy]
+    tags: [breakdown, property-type, size, narrowed]
+    requires: [access_levels, "column:property_type", "column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: ">", value: 100000 }
+      report: { kind: breakdown, field: property_type }
+
+  - id: inv.access-levels.large-type-inconsistencies
+    text: List inconsistencies in property type across all the access levels for buildings larger than 100,000 sqft
+    intent: report
+    interest: medium
+    audience: [analyst]
+    tags: [inconsistencies, property-type, size, narrowed]
+    requires: [access_levels, "column:property_type", "column:gross_floor_area"]
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: ">", value: 100000 }
+      report: { kind: inconsistencies, field: property_type }
+
+  - id: inv.access-levels.violation-type-breakdown
+    text: Give me a breakdown of property types at each access level for buildings labeled Violation
+    intent: report
+    interest: medium
+    audience: [policy]
+    tags: [breakdown, property-type, labels, narrowed]
+    requires: [access_levels, labels, "column:property_type"]
+    expected:
+      conditions:
+        - { field: labels, op: has_label, value: [Violation] }
+      report: { kind: breakdown, field: property_type }
+
+  - id: inv.access-levels.one-level-only
+    text: At the top access level below the root, give me a breakdown of property types
+    intent: report
+    interest: low
+    audience: [program-manager]
+    tags: [breakdown, level-named]
+    requires: [access_levels, "column:property_type"]
+    support: partial
+    notes: >
+      A report on one level needs that level's real name (for example "Region"), which differs between organizations, so a
+      generic wording cannot be checked here. Add an organization specific wording with the level's name when reviewing.

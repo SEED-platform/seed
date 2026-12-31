@@ -1,0 +1,853 @@
+# The vocabulary of the question catalog, and the templates that turn it into draft questions (generated.yaml).
+#
+# A concept is something people ask about: a column of the inventory, or a piece of equipment to search for. A template is a way
+# to ask about a kind of concept. `manage.py agent_questions generate` makes a draft for each concept and template that fit, so
+# adding a concept here (or a template) adds a whole family of questions for people to review.
+#
+# Concept keys: id (the column name unless `column` says another), label (as SEED names the column, so a person's words and the
+# agent's agree), kind (number, text or date), unit, topic, flags (record, chart, report, year), and the values a template can use:
+# values and low (thresholds), ranges ([low, high]), examples, contains, prefixes. `templates` limits a concept to some templates.
+#
+# Template keys: id, for (columns, search_terms or seasons), kind and when (the kind and flag a concept needs), each (what to repeat
+# for: values, low, ranges, examples, contains, prefixes or once), agent, topic (else the concept's), intent, interest, audience,
+# tags, requires, text and expected. In text and expected, {name} is filled from the concept ({label}, {column}, {unit}, ...) and
+# from what is repeated ({value}, {low}, {high} or {example}); text may format a number, as {value:,}.
+
+concepts:
+  columns:
+    # ---- benchmarking
+    - {
+        id: site_eui,
+        label: site EUI,
+        kind: number,
+        unit: kBtu/ft²/yr,
+        topic: benchmarking,
+        values: [50, 100, 150],
+        low: [30, 50],
+        ranges: [[50, 100]],
+        flags: [record, chart],
+      }
+    - {
+        id: source_eui,
+        label: source EUI,
+        kind: number,
+        unit: kBtu/ft²/yr,
+        topic: benchmarking,
+        values: [100, 150, 200],
+        low: [60, 100],
+        ranges: [[100, 200]],
+        flags: [record, chart],
+      }
+    - {
+        id: site_eui_weather_normalized,
+        label: site EUI weather normalized,
+        kind: number,
+        unit: kBtu/ft²/yr,
+        topic: benchmarking,
+        values: [50, 100],
+        low: [50],
+        ranges: [[50, 100]],
+        flags: [record, chart],
+      }
+    - {
+        id: source_eui_weather_normalized,
+        label: source EUI weather normalized,
+        kind: number,
+        unit: kBtu/ft²/yr,
+        topic: benchmarking,
+        values: [100, 150],
+        low: [100],
+        ranges: [[100, 200]],
+        flags: [record, chart],
+      }
+    - {
+        id: energy_score,
+        label: ENERGY STAR score,
+        kind: number,
+        topic: benchmarking,
+        values: [75, 50],
+        low: [50, 25],
+        ranges: [[50, 75]],
+        flags: [record, chart],
+      }
+    # ---- size and age
+    - {
+        id: gross_floor_area,
+        label: gross floor area,
+        kind: number,
+        unit: ft²,
+        topic: size-and-age,
+        values: [50000, 100000, 500000, 1000000],
+        low: [10000, 25000],
+        ranges: [[50000, 100000]],
+        flags: [record, chart],
+      }
+    - {
+        id: conditioned_floor_area,
+        label: conditioned floor area,
+        kind: number,
+        unit: ft²,
+        topic: size-and-age,
+        values: [50000, 100000],
+        low: [10000],
+        ranges: [[10000, 50000]],
+        flags: [record, chart],
+      }
+    - {
+        id: occupied_floor_area,
+        label: occupied floor area,
+        kind: number,
+        unit: ft²,
+        topic: size-and-age,
+        values: [50000, 100000],
+        low: [10000],
+        ranges: [[10000, 50000]],
+        flags: [record, chart],
+      }
+    - {
+        id: building_count,
+        label: building count,
+        kind: number,
+        topic: size-and-age,
+        values: [2, 5],
+        low: [2],
+        templates: [number-over, number-under, number-blank, number-present],
+        flags: [record],
+      }
+    - {
+        id: year_built,
+        label: year built,
+        kind: number,
+        topic: size-and-age,
+        values: [1950, 1980, 2000],
+        low: [2000, 2010],
+        ranges: [[1950, 1980], [1980, 2000]],
+        templates:
+          [year-before, year-after, year-between, number-blank, number-present],
+        flags: [record, year],
+      }
+    # ---- emissions and water
+    - {
+        id: total_ghg_emissions,
+        label: total GHG emissions,
+        kind: number,
+        unit: kgCO2e,
+        topic: emissions-and-water,
+        values: [100, 1000, 5000],
+        low: [100],
+        ranges: [[100, 1000]],
+        flags: [record, chart],
+      }
+    - {
+        id: total_ghg_emissions_intensity,
+        label: total GHG emissions intensity,
+        kind: number,
+        unit: kgCO2e/ft²,
+        topic: emissions-and-water,
+        values: [5, 10],
+        low: [5],
+        ranges: [[5, 10]],
+        flags: [record, chart],
+      }
+    - {
+        id: water_use,
+        label: water use,
+        kind: number,
+        unit: kgal,
+        topic: emissions-and-water,
+        values: [100000, 1000000],
+        low: [100000],
+        ranges: [[100000, 1000000]],
+        flags: [record, chart],
+      }
+    - {
+        id: indoor_water_use,
+        label: indoor water use,
+        kind: number,
+        unit: kgal,
+        topic: emissions-and-water,
+        values: [100000],
+        low: [100000],
+        flags: [record, chart],
+      }
+    - {
+        id: outdoor_water_use,
+        label: outdoor water use,
+        kind: number,
+        unit: kgal,
+        topic: emissions-and-water,
+        values: [50000],
+        low: [50000],
+        flags: [record, chart],
+      }
+    - {
+        id: wui,
+        label: WUI,
+        kind: number,
+        unit: gal/ft²,
+        topic: emissions-and-water,
+        values: [20, 50],
+        low: [20],
+        flags: [record, chart],
+      }
+    - {
+        id: indoor_wui,
+        label: indoor WUI,
+        kind: number,
+        unit: gal/ft²,
+        topic: emissions-and-water,
+        values: [20],
+        low: [20],
+        flags: [record],
+      }
+    # ---- identity and location
+    - {
+        id: property_type,
+        label: property type,
+        kind: text,
+        topic: identity-and-location,
+        examples:
+          [
+            Office,
+            Hotel,
+            Retail Store,
+            Multifamily Housing,
+            Hospital,
+            K-12 School,
+          ],
+        flags: [record, report],
+      }
+    - {
+        id: city,
+        label: city,
+        kind: text,
+        topic: identity-and-location,
+        examples: [Denver, Chicago, Boston],
+        flags: [record, report],
+      }
+    - {
+        id: state,
+        label: state,
+        kind: text,
+        topic: identity-and-location,
+        examples: [CO, NY, CA],
+        flags: [record, report],
+      }
+    - {
+        id: postal_code,
+        label: postal code,
+        kind: text,
+        topic: identity-and-location,
+        prefixes: ["80", "100", "606"],
+        flags: [record],
+      }
+    - {
+        id: property_name,
+        label: property name,
+        kind: text,
+        topic: identity-and-location,
+        contains: [Tower, Plaza, School],
+        flags: [record],
+      }
+    - {
+        id: address_line_1,
+        label: address line 1,
+        kind: text,
+        topic: identity-and-location,
+        contains: [Main St, Broadway],
+        flags: [record],
+      }
+    - {
+        id: owner,
+        label: owner,
+        kind: text,
+        topic: identity-and-location,
+        contains: [City of, University],
+        flags: [record],
+      }
+    # ---- dates
+    - {
+        id: year_ending,
+        label: year ending,
+        kind: date,
+        topic: dates,
+        values: ["2020-12-31", "2022-12-31"],
+        flags: [record],
+      }
+    - {
+        id: recent_sale_date,
+        label: recent sale date,
+        kind: date,
+        topic: dates,
+        values: ["2015-01-01", "2020-01-01"],
+        flags: [record],
+      }
+
+  # Equipment, systems and technologies the agent can search for in a building's elements, recorded measures, documents and files
+  search_terms:
+    - { id: boilers, label: boilers, words: [boiler, boilers], topic: systems }
+    - {
+        id: chillers,
+        label: chillers,
+        words: [chiller, chillers],
+        topic: systems,
+      }
+    - {
+        id: rooftop-units,
+        label: rooftop units,
+        words: [rooftop unit, rooftop units, RTU, RTUs],
+        topic: systems,
+      }
+    - {
+        id: heat-pumps,
+        label: heat pumps,
+        words: [heat pump, heat pumps],
+        topic: systems,
+      }
+    - {
+        id: led-lighting,
+        label: LED lighting,
+        words: [LED, LEDs, LED lighting],
+        topic: systems,
+      }
+    - {
+        id: solar-panels,
+        label: solar panels,
+        words: [solar, solar panel, solar panels, photovoltaic, PV],
+        topic: systems,
+      }
+    - {
+        id: vav-boxes,
+        label: VAV boxes,
+        words: [VAV, variable air volume],
+        topic: systems,
+      }
+    - {
+        id: building-automation,
+        label: a building automation system,
+        words:
+          [
+            BAS,
+            building automation,
+            building automation system,
+            BMS,
+            building management system,
+          ],
+        topic: systems,
+      }
+    - {
+        id: economizers,
+        label: economizers,
+        words: [economizer, economizers],
+        topic: systems,
+      }
+    - {
+        id: variable-frequency-drives,
+        label: variable frequency drives,
+        words: [VFD, VFDs, variable frequency drive, variable speed drive],
+        topic: systems,
+      }
+    - {
+        id: cooling-towers,
+        label: cooling towers,
+        words: [cooling tower, cooling towers],
+        topic: systems,
+      }
+    - {
+        id: geothermal,
+        label: geothermal systems,
+        words: [geothermal, ground source heat pump, GSHP],
+        topic: systems,
+      }
+    - {
+        id: cogeneration,
+        label: cogeneration,
+        words: [cogeneration, CHP, combined heat and power],
+        topic: systems,
+      }
+    - {
+        id: steam,
+        label: steam heating,
+        words: [steam, steam boiler, steam heating, district steam],
+        topic: systems,
+      }
+    - {
+        id: hot-water-heaters,
+        label: hot water heaters,
+        words:
+          [water heater, water heaters, hot water heater, domestic hot water],
+        topic: systems,
+      }
+    - {
+        id: air-handling-units,
+        label: air handling units,
+        words: [air handler, air handlers, AHU, air handling unit],
+        topic: systems,
+      }
+    - {
+        id: thermostats,
+        label: smart thermostats,
+        words: [thermostat, thermostats, smart thermostat],
+        topic: systems,
+      }
+    - {
+        id: occupancy-sensors,
+        label: occupancy sensors,
+        words: [occupancy sensor, occupancy sensors, motion sensor],
+        topic: systems,
+      }
+    - {
+        id: daylighting,
+        label: daylighting controls,
+        words: [daylighting, daylight harvesting, photocell],
+        topic: systems,
+      }
+    - {
+        id: double-pane-windows,
+        label: double pane windows,
+        words: [double pane, double-pane, double glazed, low-e],
+        topic: systems,
+      }
+    - {
+        id: roof-insulation,
+        label: roof insulation,
+        words: [roof insulation, insulated roof, cool roof],
+        topic: systems,
+      }
+    - {
+        id: elevators,
+        label: elevators,
+        words: [elevator, elevators, lift],
+        topic: systems,
+      }
+    - {
+        id: ev-chargers,
+        label: electric vehicle chargers,
+        words: [EV charger, EV chargers, electric vehicle charging],
+        topic: systems,
+      }
+    - {
+        id: battery-storage,
+        label: battery storage,
+        words: [battery storage, battery, energy storage],
+        topic: systems,
+      }
+    - {
+        id: natural-gas,
+        label: natural gas,
+        words: [natural gas, gas furnace, gas-fired],
+        topic: systems,
+      }
+    - {
+        id: fuel-oil,
+        label: fuel oil,
+        words: [fuel oil, oil-fired, heating oil, "#2 oil"],
+        topic: systems,
+      }
+    - {
+        id: commissioning,
+        label: commissioning,
+        words: [commissioning, retro-commissioning, recommissioning],
+        topic: systems,
+      }
+    - {
+        id: chilled-water,
+        label: a chilled water plant,
+        words: [chilled water, chilled water plant, central plant],
+        topic: systems,
+      }
+
+templates:
+  # ---- numbers
+  - {
+      id: number-over,
+      for: columns,
+      kind: number,
+      each: values,
+      intent: filter,
+      interest: medium,
+      tags: [threshold],
+      requires: ["column:{column}"],
+      text: "Which buildings have {label} over {value:,}?",
+      expected:
+        { conditions: [{ field: "{column}", op: ">", value: "{value}" }] },
+    }
+  - {
+      id: number-under,
+      for: columns,
+      kind: number,
+      each: low,
+      intent: filter,
+      interest: medium,
+      tags: [threshold],
+      requires: ["column:{column}"],
+      text: "Which buildings have {label} under {value:,}?",
+      expected:
+        { conditions: [{ field: "{column}", op: "<", value: "{value}" }] },
+    }
+  - {
+      id: number-between,
+      for: columns,
+      kind: number,
+      each: ranges,
+      intent: filter,
+      interest: low,
+      tags: [range],
+      requires: ["column:{column}"],
+      text: "Which buildings have {label} between {low:,} and {high:,}?",
+      expected:
+        {
+          conditions:
+            [
+              {
+                field: "{column}",
+                op: between,
+                value: "{low}",
+                value_to: "{high}",
+              },
+            ],
+        },
+    }
+  - {
+      id: number-top,
+      for: columns,
+      kind: number,
+      each: once,
+      intent: filter,
+      interest: high,
+      tags: [percentile],
+      requires: ["column:{column}"],
+      text: "Which buildings are in the top 10% for {label}?",
+      expected:
+        { conditions: [{ field: "{column}", op: top_percent, value: 10 }] },
+    }
+  - {
+      id: number-bottom,
+      for: columns,
+      kind: number,
+      each: once,
+      intent: filter,
+      interest: medium,
+      tags: [percentile],
+      requires: ["column:{column}"],
+      text: "Which buildings are in the bottom 10% for {label}?",
+      expected:
+        { conditions: [{ field: "{column}", op: bottom_percent, value: 10 }] },
+    }
+  - {
+      id: number-blank,
+      for: columns,
+      kind: number,
+      each: once,
+      topic: data-quality,
+      intent: filter,
+      interest: high,
+      tags: [completeness],
+      requires: ["column:{column}"],
+      text: "Which buildings are missing {label}?",
+      expected: { conditions: [{ field: "{column}", op: is_blank }] },
+    }
+  - {
+      id: number-present,
+      for: columns,
+      kind: number,
+      each: once,
+      topic: data-quality,
+      intent: filter,
+      interest: low,
+      tags: [completeness],
+      requires: ["column:{column}"],
+      text: "Which buildings report {label}?",
+      expected: { conditions: [{ field: "{column}", op: not_blank }] },
+    }
+  # ---- years
+  - {
+      id: year-before,
+      for: columns,
+      kind: number,
+      when: year,
+      each: values,
+      intent: filter,
+      interest: high,
+      tags: [age],
+      requires: ["column:{column}"],
+      text: "Which buildings were built before {value}?",
+      expected:
+        { conditions: [{ field: "{column}", op: "<", value: "{value}" }] },
+    }
+  - {
+      id: year-after,
+      for: columns,
+      kind: number,
+      when: year,
+      each: low,
+      intent: filter,
+      interest: medium,
+      tags: [age],
+      requires: ["column:{column}"],
+      text: "Which buildings were built after {value}?",
+      expected:
+        { conditions: [{ field: "{column}", op: ">", value: "{value}" }] },
+    }
+  - {
+      id: year-between,
+      for: columns,
+      kind: number,
+      when: year,
+      each: ranges,
+      intent: filter,
+      interest: medium,
+      tags: [age],
+      requires: ["column:{column}"],
+      text: "Which buildings were built between {low} and {high}?",
+      expected:
+        {
+          conditions:
+            [
+              {
+                field: "{column}",
+                op: between,
+                value: "{low}",
+                value_to: "{high}",
+              },
+            ],
+        },
+    }
+  # ---- text
+  - {
+      id: text-is,
+      for: columns,
+      kind: text,
+      each: examples,
+      intent: filter,
+      interest: medium,
+      tags: [category],
+      requires: ["column:{column}"],
+      text: "Which buildings have {label} {example}?",
+      expected:
+        {
+          conditions:
+            [{ field: "{column}", op: ["=", contains], value: "{example}" }],
+        },
+    }
+  - {
+      id: text-contains,
+      for: columns,
+      kind: text,
+      each: contains,
+      intent: filter,
+      interest: low,
+      tags: [text-search],
+      requires: ["column:{column}"],
+      text: "Which buildings have a {label} that contains {example}?",
+      expected:
+        {
+          conditions: [{ field: "{column}", op: contains, value: "{example}" }],
+        },
+    }
+  - {
+      id: text-starts,
+      for: columns,
+      kind: text,
+      each: prefixes,
+      intent: filter,
+      interest: low,
+      tags: [text-search],
+      requires: ["column:{column}"],
+      text: "Which buildings have a {label} starting with {example}?",
+      expected:
+        {
+          conditions:
+            [{ field: "{column}", op: starts_with, value: "{example}" }],
+        },
+    }
+  - {
+      id: text-blank,
+      for: columns,
+      kind: text,
+      each: once,
+      topic: data-quality,
+      intent: filter,
+      interest: high,
+      tags: [completeness],
+      requires: ["column:{column}"],
+      text: "Which buildings are missing a {label}?",
+      expected: { conditions: [{ field: "{column}", op: is_blank }] },
+    }
+  # ---- dates
+  - {
+      id: date-after,
+      for: columns,
+      kind: date,
+      each: values,
+      intent: filter,
+      interest: low,
+      tags: [date],
+      requires: ["column:{column}"],
+      text: "Which buildings have a {label} after {value}?",
+      expected:
+        { conditions: [{ field: "{column}", op: ">", value: "{value}" }] },
+    }
+  - {
+      id: date-before,
+      for: columns,
+      kind: date,
+      each: values,
+      intent: filter,
+      interest: low,
+      tags: [date],
+      requires: ["column:{column}"],
+      text: "Which buildings have a {label} before {value}?",
+      expected:
+        { conditions: [{ field: "{column}", op: "<", value: "{value}" }] },
+    }
+  - {
+      id: date-blank,
+      for: columns,
+      kind: date,
+      each: once,
+      topic: data-quality,
+      intent: filter,
+      interest: medium,
+      tags: [completeness],
+      requires: ["column:{column}"],
+      text: "Which buildings are missing a {label}?",
+      expected: { conditions: [{ field: "{column}", op: is_blank }] },
+    }
+  # ---- reports over the access levels
+  - {
+      id: report-breakdown,
+      for: columns,
+      kind: text,
+      when: report,
+      each: once,
+      topic: access-levels,
+      intent: report,
+      interest: high,
+      audience: [analyst, program-manager],
+      tags: [breakdown],
+      requires: [access_levels, "column:{column}"],
+      text: "Give me a breakdown of {label} at each access level",
+      expected: { report: { kind: breakdown, field: "{column}" } },
+    }
+  - {
+      id: report-inconsistencies,
+      for: columns,
+      kind: text,
+      when: report,
+      each: once,
+      topic: access-levels,
+      intent: report,
+      interest: high,
+      audience: [analyst, program-manager],
+      tags: [data-quality],
+      requires: [access_levels, "column:{column}"],
+      text: "List inconsistencies in {label} across all the access levels",
+      expected: { report: { kind: inconsistencies, field: "{column}" } },
+    }
+  # ---- energy use from meter readings, by season
+  - {
+      id: season-top,
+      for: seasons,
+      each: once,
+      intent: filter,
+      interest: high,
+      tags: [percentile, meters],
+      requires: [meters],
+      text: "Which buildings are in the top 10% for {label}?",
+      expected: { conditions: [{ field: "{id}", op: top_percent, value: 10 }] },
+    }
+  - {
+      id: season-bottom,
+      for: seasons,
+      each: once,
+      intent: filter,
+      interest: medium,
+      tags: [percentile, meters],
+      requires: [meters],
+      text: "Which buildings are in the bottom 10% for {label}?",
+      expected:
+        { conditions: [{ field: "{id}", op: bottom_percent, value: 10 }] },
+    }
+  - {
+      id: season-large,
+      for: seasons,
+      each: once,
+      intent: filter,
+      interest: high,
+      tags: [vague-size, meters],
+      requires: [meters],
+      text: "Which buildings have large {label}?",
+      expected: { conditions: [{ field: "{id}", op: top_percent }] },
+    }
+  # ---- equipment and systems, searched in the records
+  - {
+      id: search-has,
+      for: search_terms,
+      each: once,
+      intent: search,
+      interest: medium,
+      tags: [equipment],
+      text: "Which buildings have {label}?",
+      expected:
+        { conditions: [{ field: search, op: mentions, value: "{words}" }] },
+    }
+  - {
+      id: search-lacks,
+      for: search_terms,
+      each: once,
+      intent: search,
+      interest: low,
+      tags: [equipment, absence],
+      text: "Which buildings do not mention {label}?",
+      expected:
+        { conditions: [{ field: search, op: not_mentions, value: "{words}" }] },
+    }
+
+  # ---- the property agent: values over cycles, and the record
+  - {
+      id: chart-cycles,
+      for: columns,
+      kind: number,
+      when: chart,
+      each: once,
+      agent: property,
+      topic: trends,
+      intent: chart,
+      interest: high,
+      audience: [analyst, building-owner],
+      tags: [trend],
+      requires: ["cycles>=2", "column:{column}"],
+      text: "Plot {label} over the cycles",
+      expected: { fields: ["{column}"] },
+    }
+  - {
+      id: chart-time,
+      for: columns,
+      kind: number,
+      when: chart,
+      each: once,
+      agent: property,
+      topic: trends,
+      intent: chart,
+      interest: medium,
+      audience: [analyst, building-owner],
+      tags: [trend],
+      requires: ["cycles>=2", "column:{column}"],
+      text: "How has {label} changed over time?",
+      expected: { fields: ["{column}"] },
+    }
+  - {
+      id: record-value,
+      for: columns,
+      when: record,
+      each: once,
+      agent: property,
+      topic: record,
+      intent: record,
+      interest: medium,
+      audience: [analyst, building-owner],
+      tags: [record],
+      requires: ["column:{column}"],
+      text: "What is this property's {label}?",
+    }

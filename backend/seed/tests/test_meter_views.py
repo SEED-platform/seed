@@ -558,6 +558,15 @@ class TestMeterReadingCRUD(DeleteModelsTestCase):
         # faker class for properties
         self.property_view_factory = FakePropertyViewFactory(organization=self.org)
 
+    def test_monthly_usage_of_a_property_without_meters_is_empty(self):
+        property_view = self.property_view_factory.get_property_view()
+        url = reverse("api:v3:properties-meter-usage", kwargs={"pk": property_view.id}) + f"?organization_id={self.org.id}"
+
+        response = self.client.post(url, json.dumps({"interval": "Month", "excluded_meter_ids": []}), content_type="application/json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["readings"], [])
+
     def test_create_meter_readings(self):
         property_view = self.property_view_factory.get_property_view()
         url = reverse("api:v3:property-meters-list", kwargs={"property_pk": property_view.id}) + f"?organization_id={self.org.id}"

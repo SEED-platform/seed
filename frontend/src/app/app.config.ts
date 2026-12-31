@@ -8,7 +8,7 @@ import { Title } from '@angular/platform-browser'
 import { provideAnimations } from '@angular/platform-browser/animations'
 import type { RouterStateSnapshot } from '@angular/router'
 import { provideRouter, TitleStrategy, UrlSerializer, withInMemoryScrolling, withRouterConfig } from '@angular/router'
-import { provideTransloco, TranslocoService } from '@jsverse/transloco'
+import { provideTransloco, provideTranslocoMissingHandler, TranslocoService } from '@jsverse/transloco'
 import { catchError, combineLatest, firstValueFrom, of, tap } from 'rxjs'
 import { provideSEED } from '@seed'
 import { ConfigService } from '@seed/api'
@@ -16,6 +16,7 @@ import { LowerCaseUrlSerializer } from '@seed/routing/url.serializer'
 import { appRoutes } from 'app/app.routes'
 import { provideAuth } from 'app/core/auth/auth.provider'
 import { provideIcons } from 'app/core/icons/icons.provider'
+import { InterpolatingMissingHandler } from './core/transloco/transloco-missing-handler'
 import { TranslocoHttpLoader } from './core/transloco/transloco.http-loader'
 
 @Injectable({ providedIn: 'root' })
@@ -79,6 +80,7 @@ export const appConfig: ApplicationConfig = {
       },
       loader: TranslocoHttpLoader,
     }),
+    provideTranslocoMissingHandler(InterpolatingMissingHandler),
     provideAppInitializer(() => {
       const translocoService = inject(TranslocoService)
       const defaultLang = translocoService.getDefaultLang()

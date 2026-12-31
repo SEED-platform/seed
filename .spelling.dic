@@ -160,6 +160,7 @@ dbressan
 dcps
 dedeploy
 derivedcolumnparameter
+describedby
 dest
 dev
 diffupdate
@@ -185,6 +186,7 @@ epsg
 ergx
 esbuild
 estcp
+etrm
 euis
 eula
 femp
@@ -236,6 +238,7 @@ importfile
 importfiles
 importrecord
 infile
+inlines
 io
 isnt
 iterchildren
@@ -348,6 +351,8 @@ redis
 rediss
 reengagement
 registerables
+reindex
+reindexing
 replicasets
 repo
 reqs
@@ -355,6 +360,7 @@ reso
 rextra
 rgba
 rgetattr
+rmse
 rtype
 runserver
 salesforce
@@ -462,6 +468,7 @@ webp
 webservers
 weifh
 whatisseed
+wordprocessingml
 wsgi
 xlarge
 xlrd

@@ -1,0 +1,234 @@
+<div class="flex flex-col gap-8" *transloco="let t">
+  <mat-button-toggle-group
+    class="self-start"
+    [attr.aria-label]="t('Questions about')"
+    [value]="scopeName()"
+    (change)="scopeName.set($event.value)"
+    hideSingleSelectionIndicator
+  >
+    <mat-button-toggle value="inventory">{{ t('Portfolio questions') }}</mat-button-toggle>
+    <mat-button-toggle value="property">{{ t('Building questions') }}</mat-button-toggle>
+  </mat-button-toggle-group>
+
+  @if (scope(); as current) {
+    <!-- TOPICS -->
+    <section class="flex flex-col gap-3" aria-labelledby="agent-flow-topics-heading">
+      <h3 class="text-base font-semibold" id="agent-flow-topics-heading">{{ t('How the topics lead on to each other') }}</h3>
+      <p class="text-sm text-secondary">
+        {{
+          t(
+            'An arrow means that a question of one topic leads on to a question of another, and its number is how many do. The bar of a topic shows how many of its questions your data supports. Choose a topic to highlight its arrows.'
+          )
+        }}
+      </p>
+      <ul class="flex flex-wrap gap-2 text-xs" [attr.aria-label]="t('Colors')">
+        @for (state of states; track state) {
+          <li class="rounded-full px-2 py-0.5" [class]="stateClasses[state]">{{ t(stateLabels[state]) }}</li>
+        }
+      </ul>
+
+      <div class="overflow-x-auto">
+        <svg
+          [attr.aria-label]="t('Diagram of how the topics lead on to each other')"
+          [attr.height]="wheel().height"
+          [attr.viewBox]="'0 0 ' + wheel().width + ' ' + wheel().height"
+          [attr.width]="wheel().width"
+          role="img"
+        >
+          <defs>
+            <marker id="agent-topic-arrow" markerHeight="6" markerWidth="6" orient="auto" refX="9" refY="5" viewBox="0 0 10 10">
+              <path class="fill-gray-400 dark:fill-gray-600" d="M 0 0 L 10 5 L 0 10 z"></path>
+            </marker>
+            <marker id="agent-topic-arrow-chosen" markerHeight="6" markerWidth="6" orient="auto" refX="9" refY="5" viewBox="0 0 10 10">
+              <path class="fill-primary-700 dark:fill-primary-300" d="M 0 0 L 10 5 L 0 10 z"></path>
+            </marker>
+          </defs>
+          @for (placed of wheel().edges; track $index) {
+            <path
+              [attr.class]="
+                placed.related ? 'fill-none stroke-primary-700 dark:stroke-primary-300' : 'fill-none stroke-gray-300 dark:stroke-gray-700'
+              "
+              [attr.d]="placed.path"
+              [attr.marker-end]="placed.related ? 'url(#agent-topic-arrow-chosen)' : 'url(#agent-topic-arrow)'"
+              [attr.stroke-width]="placed.related ? strokeOf(placed.edge.count) + 0.5 : 1"
+            ></path>
+          }
+          @for (placed of wheel().edges; track $index) {
+            @if (placed.related) {
+              <text class="fill-current text-xs font-semibold" [attr.x]="placed.labelX" [attr.y]="placed.labelY" text-anchor="middle">
+                {{ placed.edge.count }}
+              </text>
+            }
+          }
+          @for (placed of wheel().nodes; track placed.node.id) {
+            <g class="cursor-pointer" (click)="chooseTopic(placed.node.id)">
+              <rect
+                class="fill-white stroke-gray-400 dark:fill-gray-900"
+                [attr.height]="wheelSize.nodeHeight"
+                [attr.width]="wheelSize.nodeWidth"
+                [attr.x]="placed.x"
+                [attr.y]="placed.y"
+                [class.stroke-2]="topicId() === placed.node.id"
+                [class.stroke-primary-700]="topicId() === placed.node.id"
+                rx="8"
+              ></rect>
+              @for (line of placed.node.lines; track $index) {
+                <text class="fill-current text-xs font-medium" [attr.x]="placed.x + 10" [attr.y]="placed.y + 16 + $index * 13">
+                  {{ line }}
+                </text>
+              }
+              @for (segment of bar(placed.node.counts, wheelSize.nodeWidth - 20); track $index) {
+                <rect
+                  [attr.class]="segment.className"
+                  [attr.height]="5"
+                  [attr.width]="segment.width"
+                  [attr.x]="placed.x + 10 + segment.x"
+                  [attr.y]="placed.y + wheelSize.nodeHeight - 11"
+                ></rect>
+              }
+              @let supported =
+                t('{{available}} of {{total}} supported by your data', {
+                  available: placed.node.counts.available,
+                  total: placed.node.counts.questions,
+                });
+              <title>{{ placed.node.title }}: {{ supported }}</title>
+            </g>
+          }
+        </svg>
+      </div>
+    </section>
+
+    <!-- A QUESTION, AND THE ONES BEFORE AND AFTER IT -->
+    <section class="flex flex-col gap-3" aria-labelledby="agent-flow-questions-heading">
+      <h3 class="text-base font-semibold" id="agent-flow-questions-heading">{{ t('Follow a question') }}</h3>
+      <p class="text-sm text-secondary">
+        {{
+          t(
+            'Choose a topic and a question to see the questions that lead to it, on the left, and those it leads on to, on the right, with why. Click a box to follow it.'
+          )
+        }}
+      </p>
+      <div class="flex flex-wrap gap-x-4">
+        <mat-form-field class="w-80 max-w-full" subscriptSizing="dynamic">
+          <mat-label>{{ t('Topic') }}</mat-label>
+          <mat-select [value]="topicId()" (selectionChange)="chooseTopic($event.value)">
+            @for (topic of current.topics; track topic.id) {
+              <mat-option [value]="topic.id">{{ topic.title }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        @if (questions().length) {
+          <mat-form-field class="w-[40rem] max-w-full" subscriptSizing="dynamic">
+            <mat-label>{{ t('Question') }}</mat-label>
+            <mat-select [value]="questionId()" (selectionChange)="chooseQuestion($event.value)">
+              @for (question of questions(); track question.id) {
+                <mat-option [value]="question.id">{{ question.text }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      </div>
+
+      @if (steps().connected) {
+        <div class="overflow-x-auto">
+          <svg
+            [attr.aria-label]="
+              t('Diagram of the questions that lead to {{question}} and those it leads on to', { question: questionText() })
+            "
+            [attr.height]="stepsLayout().height"
+            [attr.viewBox]="'0 0 ' + stepsLayout().width + ' ' + stepsLayout().height"
+            [attr.width]="stepsLayout().width"
+            role="img"
+          >
+            <defs>
+              <marker id="agent-question-arrow" markerHeight="7" markerWidth="7" orient="auto" refX="9" refY="5" viewBox="0 0 10 10">
+                <path class="fill-gray-500" d="M 0 0 L 10 5 L 0 10 z"></path>
+              </marker>
+            </defs>
+            @for (placed of stepsLayout().edges; track $index) {
+              <path
+                class="fill-none stroke-gray-400"
+                [attr.d]="placed.path"
+                [attr.stroke-width]="1.5"
+                marker-end="url(#agent-question-arrow)"
+              >
+                <title>{{ placed.edge.why }}</title>
+              </path>
+            }
+            @for (placed of stepsLayout().nodes; track placed.node.id) {
+              <g
+                [class.cursor-pointer]="placed.node.role !== 'this'"
+                (click)="placed.node.role !== 'this' && chooseQuestion(placed.node.questionId)"
+              >
+                <rect
+                  [attr.class]="nodeClasses[placed.node.state]"
+                  [attr.height]="placed.height"
+                  [attr.stroke-dasharray]="placed.node.otherTopic ? '5 3' : null"
+                  [attr.stroke-width]="placed.node.role === 'this' ? 3 : 1"
+                  [attr.width]="journeySize.nodeWidth"
+                  [attr.x]="placed.x"
+                  [attr.y]="placed.y"
+                  rx="8"
+                ></rect>
+                @for (line of placed.node.lines; track $index) {
+                  <text
+                    class="fill-current text-xs"
+                    [class.font-semibold]="placed.node.role === 'this'"
+                    [attr.x]="placed.x + 10"
+                    [attr.y]="placed.y + 18 + $index * 15"
+                  >
+                    {{ line }}
+                  </text>
+                }
+                @for (line of placed.node.why; track $index) {
+                  <text
+                    class="fill-current text-[11px] italic opacity-70"
+                    [attr.x]="placed.x + 10"
+                    [attr.y]="placed.y + 18 + placed.node.lines.length * 15 + 4 + $index * 13"
+                  >
+                    {{ line }}
+                  </text>
+                }
+                <title>{{ placed.node.otherTopic ? placed.node.topicTitle + ': ' + placed.node.text : placed.node.text }}</title>
+              </g>
+            }
+          </svg>
+        </div>
+      } @else {
+        <p class="text-sm text-secondary">{{ t('No question of this topic leads on to another, or is led to, yet.') }}</p>
+      }
+    </section>
+
+    <!-- DATA -->
+    <section class="flex flex-col gap-3" aria-labelledby="agent-flow-data-heading">
+      <h3 class="text-base font-semibold" id="agent-flow-data-heading">{{ t('What to add to unlock more questions') }}</h3>
+      @if (gaps().length) {
+        <p class="text-sm text-secondary">
+          {{
+            t('How many questions that are built need each kind of data that your organization lacks, and how many it alone would unlock.')
+          }}
+        </p>
+        <ul class="flex flex-col gap-3">
+          @for (gap of gaps(); track gap.need) {
+            <li class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+                <span class="font-medium">{{ t(dataLabel(gap.need).key, dataLabel(gap.need).params) }}</span>
+                <span class="text-secondary">
+                  {{ t('{{count}} need it', { count: gap.needing }) }}
+                  @if (gap.alone) {
+                    &middot; {{ t('{{count}} would be unlocked by it alone', { count: gap.alone }) }}
+                  }
+                </span>
+              </div>
+              <div class="h-2 w-full rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
+                <div class="h-2 rounded-full bg-amber-500" [style.width.%]="(100 * gap.needing) / mostNeeded()"></div>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-sm text-secondary">{{ t('Your data supports every question that is built.') }}</p>
+      }
+    </section>
+  }
+</div>

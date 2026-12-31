@@ -1,0 +1,161 @@
+topic: energy-use
+agent: inventory
+title: Energy use from meter readings
+summary: >
+  Questions about when and how much energy buildings use, answered from meter readings rather than the reported EUI.
+  They only make sense for organizations whose properties have meters, and they depend on the selected cycle's year of
+  readings. Seasons are meteorological: spring March-May, summer June-August, fall September-November, winter
+  December-February.
+
+questions:
+  - id: inv.energy-use.large-summer
+    text: Which buildings have large summer energy use?
+    intent: filter
+    interest: high
+    audience: [analyst, program-manager]
+    tags: [meters, season, vague-size, percentile]
+    requires: [meters]
+    expected:
+      conditions:
+        - { field: summer_energy, op: top_percent }
+    leads_to:
+      - {
+          id: inv.energy-use.summer-and-solar,
+          why: "Could solar offset the summer peak?",
+        }
+      - {
+          id: inv.energy-use.july-peak,
+          why: Narrow the season to the peak month,
+        }
+      - { id: inv.systems.chillers, why: Summer peaks are usually cooling }
+
+  - id: inv.energy-use.large-winter
+    text: Which buildings have the highest winter energy use?
+    intent: filter
+    interest: high
+    audience: [analyst]
+    tags: [meters, season, percentile]
+    requires: [meters]
+    expected:
+      conditions:
+        - { field: winter_energy, op: top_percent }
+    leads_to:
+      - { id: inv.systems.boilers, why: Winter peaks are usually heating }
+      - {
+          id: inv.energy-use.winter-old-buildings,
+          why: "Do the winter heavy users share an age?",
+        }
+
+  - id: inv.energy-use.july-peak
+    text: Which buildings have the highest energy use in July?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [meters, month, percentile]
+    requires: [meters]
+    notes: A single named month needs energy_use with months, since only seasons and the year have their own fields.
+    expected:
+      conditions:
+        - { field: energy_use, months: [7], op: top_percent }
+
+  - id: inv.energy-use.june-to-september
+    text: Which buildings are in the top 10% for energy use from June to September?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [meters, month, percentile]
+    requires: [meters]
+    expected:
+      conditions:
+        - {
+            field: energy_use,
+            months: [6, 7, 8, 9],
+            op: top_percent,
+            value: 10,
+          }
+    leads_to:
+      - { id: inv.energy-use.large-summer, why: "Only the large buildings" }
+      - { id: inv.energy-use.july-peak, why: "Look at the peak month alone" }
+
+  - id: inv.energy-use.annual-top
+    text: Which buildings have the highest annual energy use?
+    intent: filter
+    interest: high
+    audience: [program-manager]
+    tags: [meters, year, percentile]
+    requires: [meters]
+    expected:
+      conditions:
+        - { field: annual_energy, op: top_percent }
+    leads_to:
+      - {
+          id: inv.benchmarking.worst-performers,
+          why: Total use is not the same as intensity,
+          so compare with EUI,
+        }
+
+  - id: inv.energy-use.annual-bottom
+    text: Which buildings have the lowest annual energy use?
+    intent: filter
+    interest: low
+    audience: [program-manager]
+    tags: [meters, year, percentile]
+    requires: [meters]
+    expected:
+      conditions:
+        - { field: annual_energy, op: bottom_percent }
+    leads_to:
+      - {
+          id: inv.data-quality.no-meter-data,
+          why: Very low use can mean missing readings,
+        }
+
+  - id: inv.energy-use.summer-and-solar
+    text: Which buildings have large summer energy use and solar panels?
+    intent: search
+    interest: medium
+    audience: [analyst]
+    tags: [meters, season, equipment, combination]
+    requires: [meters]
+    expected:
+      conditions:
+        - { field: summer_energy, op: top_percent }
+        - {
+            field: search,
+            op: mentions,
+            value: [solar, solar panel, solar panels],
+          }
+
+  - id: inv.energy-use.winter-old-buildings
+    text: Which buildings built before 1980 have large winter energy use?
+    intent: filter
+    interest: high
+    audience: [auditor, program-manager]
+    tags: [meters, season, age, combination]
+    requires: [meters, "column:year_built"]
+    expected:
+      conditions:
+        - { field: winter_energy, op: top_percent }
+        - { field: year_built, op: "<", value: 1980 }
+    leads_to:
+      - {
+          id: inv.systems.old-gas-heat,
+          why: Look for the equipment behind the winter use,
+        }
+
+  - id: inv.energy-use.low-shoulder
+    text: Which buildings have the lowest spring energy use?
+    intent: filter
+    interest: low
+    audience: [analyst]
+    tags: [meters, season, percentile]
+    requires: [meters]
+    expected:
+      conditions:
+        - { field: spring_energy, op: bottom_percent }
+    leads_to:
+      - {
+          id: inv.energy-use.annual-bottom,
+          why: "Compare with the lowest annual use",
+        }
+      - { id: inv.systems.heat-pumps, why: "Do efficient systems explain it?" }

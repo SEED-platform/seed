@@ -1,0 +1,99 @@
+<figure class="flex w-full min-w-0 flex-col gap-2 rounded-lg border bg-card p-3" *transloco="let t">
+  <figcaption class="text-sm font-medium">{{ t('Metered energy by month') }}</figcaption>
+  <div class="relative h-64">
+    <canvas #monthly [attr.aria-label]="t('Metered energy by month')" role="img"></canvas>
+  </div>
+  @if (hasModels()) {
+    <p class="text-sm font-medium">{{ t('Change-point models: average daily use against outdoor temperature') }}</p>
+    <div class="relative h-64">
+      <canvas #models [attr.aria-label]="t('Change-point models: average daily use against outdoor temperature')" role="img"></canvas>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <caption class="sr-only">
+          {{
+            t('Change-point models')
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th class="border-b px-2 py-1 font-semibold" scope="col">{{ t('Fuel') }}</th>
+            <th class="border-b px-2 py-1 font-semibold" scope="col">{{ t('Model') }}</th>
+            <th class="border-b px-2 py-1 text-right font-semibold" scope="col">{{ t('Baseload (kBtu/day)') }}</th>
+            <th class="border-b px-2 py-1 text-right font-semibold" scope="col">
+              {{ t('Change points') }} ({{ chart().temperature_unit }})
+            </th>
+            <th class="border-b px-2 py-1 text-right font-semibold" scope="col">{{ t('Heating slope') }}</th>
+            <th class="border-b px-2 py-1 text-right font-semibold" scope="col">{{ t('Cooling slope') }}</th>
+            <th class="border-b px-2 py-1 text-right font-semibold" scope="col">R²</th>
+            <th class="border-b px-2 py-1 text-right font-semibold" scope="col">CV(RMSE)</th>
+            <th class="border-b px-2 py-1 text-right font-semibold" scope="col">{{ t('Months') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (model of chart().models; track $index) {
+            <tr>
+              <th class="border-b px-2 py-1 font-normal" scope="row">
+                {{ modelName(model) }}
+                @if (model.issues?.length) {
+                  <span class="text-secondary" [matTooltip]="model.issues.join('; ')">*</span>
+                }
+              </th>
+              <td class="border-b px-2 py-1">{{ model.kind }}</td>
+              <td class="border-b px-2 py-1 text-right tabular-nums">
+                {{ model.intercept | number: '1.0-0' }}
+              </td>
+              <td class="border-b px-2 py-1 text-right tabular-nums">{{ changePoints(model).join(', ') || '–' }}</td>
+              <td class="border-b px-2 py-1 text-right tabular-nums">
+                {{ model.heating_slope === null ? '–' : (model.heating_slope | number: '1.0-1') }}
+              </td>
+              <td class="border-b px-2 py-1 text-right tabular-nums">
+                {{ model.cooling_slope === null ? '–' : (model.cooling_slope | number: '1.0-1') }}
+              </td>
+              <td class="border-b px-2 py-1 text-right tabular-nums">{{ model.r2 | number: '1.2-2' }}</td>
+              <td class="border-b px-2 py-1 text-right tabular-nums">{{ model.cv_rmse | percent: '1.0-0' }}</td>
+              <td class="border-b px-2 py-1 text-right tabular-nums">{{ model.months }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="text-sm text-secondary">{{ t('Models: the CalTRACK billing method of OpenDSM (formerly OpenEEmeter)') }}</p>
+    @if (hasIssues()) {
+      <p class="text-sm text-secondary">
+        * {{ t("Outside CalTRACK's data sufficiency rules: a description of these months, not a baseline") }}
+      </p>
+    }
+  }
+  @if (chart().weather) {
+    <p class="text-sm text-secondary">{{ t('Outdoor temperatures: {{source}}', { source: chart().weather }) }}</p>
+  }
+  <div class="flex flex-wrap gap-2">
+    <button
+      [attr.aria-busy]="downloading() === 'monthly'"
+      [disabled]="downloading() !== null"
+      (click)="downloadImage('monthly')"
+      mat-stroked-button
+      type="button"
+    >
+      <mat-icon svgIcon="fa-solid:download"></mat-icon>
+      {{ t('Download monthly plot') }}
+    </button>
+    @if (hasModels()) {
+      <button
+        [attr.aria-busy]="downloading() === 'models'"
+        [disabled]="downloading() !== null"
+        (click)="downloadImage('models')"
+        mat-stroked-button
+        type="button"
+      >
+        <mat-icon svgIcon="fa-solid:download"></mat-icon>
+        {{ t('Download change-point plot') }}
+      </button>
+    }
+    <button (click)="downloadValues()" mat-stroked-button type="button">
+      <mat-icon svgIcon="fa-solid:file-csv"></mat-icon>
+      {{ t('Download as CSV') }}
+    </button>
+  </div>
+</figure>

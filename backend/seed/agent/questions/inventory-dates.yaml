@@ -1,0 +1,67 @@
+topic: dates
+agent: inventory
+title: Dates
+summary: >
+  The few date columns of a property (the year a report ended, the last sale). Dates are compared as written, so the
+  agent is given them as YYYY-MM-DD.
+
+questions:
+  - id: inv.dates.year-ending-recent
+    text: Which buildings have a year ending after 2022-12-31?
+    intent: filter
+    interest: low
+    audience: [analyst]
+    tags: [date, reporting-period]
+    requires: ["column:year_ending"]
+    expected:
+      conditions:
+        - { field: year_ending, op: ">", value: "2022-12-31" }
+    leads_to:
+      - {
+          id: inv.dates.year-ending-missing,
+          why: Buildings with no reporting period end are not in this list,
+        }
+
+  - id: inv.dates.year-ending-missing
+    text: Which buildings are missing a year ending?
+    intent: filter
+    interest: medium
+    audience: [analyst]
+    tags: [date, completeness]
+    requires: ["column:year_ending"]
+    expected:
+      conditions:
+        - { field: year_ending, op: is_blank }
+
+  - id: inv.dates.sold-recently
+    text: Which buildings were sold after 2020-01-01?
+    intent: filter
+    interest: medium
+    audience: [policy, program-manager]
+    tags: [date, ownership]
+    requires: ["column:recent_sale_date"]
+    notes: A recent sale often means new ownership that has not yet been told about a program's requirements.
+    expected:
+      conditions:
+        - { field: recent_sale_date, op: ">", value: "2020-01-01" }
+    leads_to:
+      - {
+          id: inv.dates.sold-long-ago,
+          why: "See the other end of the same date",
+        }
+
+  - id: inv.dates.sold-long-ago
+    text: Which buildings have not been sold since before 2010-01-01?
+    intent: filter
+    interest: low
+    audience: [policy]
+    tags: [date, ownership]
+    requires: ["column:recent_sale_date"]
+    expected:
+      conditions:
+        - { field: recent_sale_date, op: "<", value: "2010-01-01" }
+    leads_to:
+      - {
+          id: inv.size-and-age.built-before-1980,
+          why: "Are the long-held buildings also old?",
+        }

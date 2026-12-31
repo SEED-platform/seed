@@ -1,0 +1,219 @@
+topic: systems
+agent: inventory
+title: Equipment and systems
+summary: >
+  What buildings are made of and run on. The agent looks for the words in each building's recorded elements, recorded
+  measures, uploaded documents and BuildingSync files, so an answer shows what the records say, not what is installed
+  today, and "not mentioned" never means "does not have". Plurals and common synonyms are searched together.
+
+questions:
+  - id: inv.systems.boilers
+    text: Which buildings have boilers?
+    intent: search
+    interest: high
+    audience: [auditor, program-manager]
+    tags: [equipment, heating]
+    variants:
+      - List the buildings with a boiler
+      - Which buildings mention boilers in their records?
+    expected:
+      conditions:
+        - { field: search, op: mentions, value: [boiler, boilers] }
+    leads_to:
+      - {
+          id: inv.systems.high-eui-boilers,
+          why: "Which of them also use a lot of energy?",
+        }
+      - {
+          id: inv.systems.old-gas-heat,
+          why: Narrow to the oldest,
+          gas fired plants,
+        }
+      - {
+          id: inv.systems.heat-pumps,
+          why: Compare with buildings that already have electric heat,
+        }
+
+  - id: inv.systems.high-eui-boilers
+    text: Which buildings with site EUI over 100 have boilers?
+    intent: search
+    interest: high
+    audience: [auditor, program-manager]
+    tags: [equipment, heating, eui, combination]
+    requires: ["column:site_eui"]
+    expected:
+      conditions:
+        - { field: site_eui, op: ">", value: 100 }
+        - { field: search, op: mentions, value: [boiler, boilers] }
+    leads_to:
+      - {
+          id: inv.systems.old-gas-heat,
+          why: "Which of these are oldest and gas fired?",
+        }
+
+  - id: inv.systems.old-gas-heat
+    text: Which buildings built before 1980 have natural gas or boilers?
+    intent: search
+    interest: high
+    audience: [auditor, policy]
+    tags: [equipment, heating, age, fossil-fuel, combination]
+    requires: ["column:year_built"]
+    notes: One search condition with several words, since different conditions combine with AND.
+    expected:
+      conditions:
+        - { field: year_built, op: "<", value: 1980 }
+        - { field: search, op: mentions, value: [natural gas, boiler, boilers] }
+    leads_to:
+      - {
+          id: inv.systems.heat-pumps,
+          why: These are the buildings a heat pump retrofit would replace,
+        }
+
+  - id: inv.systems.fuel-oil
+    text: Which buildings mention fuel oil?
+    intent: search
+    interest: medium
+    audience: [policy]
+    tags: [equipment, heating, fossil-fuel]
+    expected:
+      conditions:
+        - {
+            field: search,
+            op: mentions,
+            value: [fuel oil, oil-fired, heating oil],
+          }
+    leads_to:
+      - {
+          id: inv.emissions-and-water.top-emitters,
+          why: Fuel oil buildings are likely among the top emitters,
+        }
+
+  - id: inv.systems.heat-pumps
+    text: Which buildings have heat pumps?
+    intent: search
+    interest: medium
+    audience: [policy, program-manager]
+    tags: [equipment, heating, electrification]
+    expected:
+      conditions:
+        - { field: search, op: mentions, value: [heat pump, heat pumps] }
+
+  - id: inv.systems.chillers
+    text: Which buildings have chillers?
+    intent: search
+    interest: medium
+    audience: [auditor]
+    tags: [equipment, cooling]
+    expected:
+      conditions:
+        - { field: search, op: mentions, value: [chiller, chillers] }
+    leads_to:
+      - {
+          id: inv.systems.cooling-towers,
+          why: Chillers are usually paired with cooling towers,
+        }
+
+  - id: inv.systems.cooling-towers
+    text: Which buildings mention cooling towers?
+    intent: search
+    interest: low
+    audience: [auditor]
+    tags: [equipment, cooling, water]
+    expected:
+      conditions:
+        - {
+            field: search,
+            op: mentions,
+            value: [cooling tower, cooling towers],
+          }
+    leads_to:
+      - {
+          id: inv.emissions-and-water.high-water,
+          why: Cooling towers drive water use,
+        }
+
+  - id: inv.systems.solar-panels
+    text: Which buildings have solar panels?
+    intent: search
+    interest: high
+    audience: [policy, program-manager]
+    tags: [equipment, renewables]
+    expected:
+      conditions:
+        - {
+            field: search,
+            op: mentions,
+            value: [solar, solar panel, solar panels, photovoltaic, PV],
+          }
+    leads_to:
+      - {
+          id: inv.energy-use.summer-and-solar,
+          why: See how solar relates to summer use,
+        }
+
+  - id: inv.systems.led-lighting
+    text: Which buildings have LED lighting?
+    intent: search
+    interest: medium
+    audience: [auditor]
+    tags: [equipment, lighting]
+    expected:
+      conditions:
+        - { field: search, op: mentions, value: [LED, LEDs, LED lighting] }
+    leads_to:
+      - {
+          id: inv.systems.no-controls-large,
+          why: "Look for large buildings with no lighting controls",
+        }
+
+  - id: inv.systems.no-controls-large
+    text: Which buildings larger than 100,000 sqft do not mention a building automation system?
+    intent: search
+    interest: high
+    audience: [auditor, program-manager]
+    tags: [equipment, controls, absence, size, combination]
+    requires: ["column:gross_floor_area"]
+    notes: A missing mention is not proof of absence. The answer says nothing was found, and a reviewer should keep that caveat visible.
+    expected:
+      conditions:
+        - { field: gross_floor_area, op: ">", value: 100000 }
+        - {
+            field: search,
+            op: not_mentions,
+            value:
+              [
+                BAS,
+                building automation,
+                building automation system,
+                BMS,
+                building management system,
+              ],
+          }
+    leads_to:
+      - {
+          id: inv.benchmarking.high-eui-large,
+          why: Large buildings without controls that also use a lot of energy are strong candidates,
+        }
+
+  - id: inv.systems.rooftop-units
+    text: Which buildings have rooftop units?
+    intent: search
+    interest: low
+    audience: [auditor]
+    tags: [equipment, hvac]
+    expected:
+      conditions:
+        - {
+            field: search,
+            op: mentions,
+            value: [rooftop unit, rooftop units, RTU, RTUs],
+          }
+    leads_to:
+      - {
+          id: inv.systems.heat-pumps,
+          why: "Which buildings have heat pumps instead?",
+        }
+      - {
+          id: inv.energy-use.large-summer,
+          why: "Cooling drives the summer peak",
+        }

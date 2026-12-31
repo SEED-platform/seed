@@ -36,6 +36,7 @@ with funding from the U.S. Department of Energy.
    data_quality
    mapping
    matching
+   agent
    modules
    developer_resources
    license

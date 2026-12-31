@@ -1,5 +1,6 @@
-.PHONY: help dev stop install install-python install-backend-js install-frontend settings check-tools \
-        services-up services-down run-backend run-frontend watch migrate createuser makemigrations-check \
+.PHONY: help dev dev-agent stop install install-python install-backend-js install-frontend settings check-tools \
+        services-up services-down llm llm-models llm-stop llm-status \
+        run-backend run-frontend watch migrate createuser makemigrations-check \
         test test-backend test-legacy test-frontend lint \
         format typecheck build clean
 
@@ -13,6 +14,22 @@ SEED_DB_VOLUME ?= seed_pgdata
 # Django test label(s) for `make test-backend`, e.g. `make test-backend TEST=seed.tests.test_columns`.
 TEST ?= seed
 
+# Local model server for the in-app SEED Agent (docs/source/agent.rst). Uses the LM Studio CLI (`lms`), like the Confluence project.
+# AGENT_*_MODEL is what `lms get` downloads; AGENT_*_KEY is the id the model is loaded as and the agent asks for.
+# Any variable can be set on the command line to use another chat model, e.g. AGENT_LLM_MODEL=... AGENT_LLM_KEY=...
+# (and AGENT_REASONING_EFFORT=none for a reasoning model that should not spend its token budget thinking; the default,
+# Granite 4.2, ignores it in LM Studio and is kept brief by SEED itself, see docs/source/agent.rst).
+# The default chat model is an MLX build, which runs on Apple silicon only. Elsewhere (Linux, Windows, Intel Macs), set
+# AGENT_LLM_MODEL and AGENT_LLM_KEY to a GGUF build that `lms ls`/LM Studio's search lists, or run any OpenAI-compatible
+# server (Ollama, llama.cpp, vLLM) and point SEED_AGENT_LLM_URL at it (docs/source/agent.rst).
+LMS ?= lms
+AGENT_LLM_MODEL ?= lmstudio-community/granite-4.2-8b-MLX-4bit
+AGENT_LLM_KEY ?= granite-4.2-8b-mlx
+AGENT_EMBED_MODEL ?= nomic-ai/nomic-embed-text-v1.5-GGUF
+AGENT_EMBED_KEY ?= text-embedding-nomic-embed-text-v1.5
+AGENT_CONTEXT_LENGTH ?= 16384
+AGENT_REASONING_EFFORT ?=
+
 help: ## Show this help message.
 	@echo "Usage: make [target]"
 	@echo ""
@@ -22,8 +39,39 @@ help: ## Show this help message.
 dev: ## Launch the Django backend and Angular frontend together (run `make services-up` first).
 	./dev.sh
 
+dev-agent: ## Like `make dev`, with the SEED Agent enabled against the models that `make llm` loads.
+	SEED_AGENT_ENABLED=true SEED_AGENT_CHAT_MODEL=$(AGENT_LLM_KEY) SEED_AGENT_EMBED_MODEL=$(AGENT_EMBED_KEY) \
+		SEED_AGENT_REASONING_EFFORT=$(AGENT_REASONING_EFFORT) ./dev.sh
+
 stop: ## Stop the running Django, Angular, and Celery dev processes (Postgres and Redis keep running).
 	./stop.sh
+
+llm-models: ## Download the SEED Agent's chat and embedding models with the LM Studio CLI (skips ones already downloaded).
+	@command -v $(LMS) >/dev/null || { echo "lms not found: open LM Studio once, then run ~/.lmstudio/bin/lms bootstrap"; exit 1; }
+	@case "$(AGENT_LLM_MODEL)" in *MLX*) [ "$$(uname -s)-$$(uname -m)" = "Darwin-arm64" ] || { \
+		echo "$(AGENT_LLM_MODEL) is an MLX build for Apple silicon: set AGENT_LLM_MODEL and AGENT_LLM_KEY to a GGUF build"; exit 1; };; esac
+	@have="$$($(LMS) ls --json)" || exit 1; \
+	for m in $(AGENT_EMBED_MODEL) $(AGENT_LLM_MODEL); do \
+		if printf '%s' "$$have" | grep -qF "$$m"; then echo "already downloaded: $$m"; \
+		else $(LMS) get "$$m" -y || exit 1; fi; \
+	done
+
+llm: ## Start the LM Studio server (127.0.0.1 only) and load the SEED Agent's chat and embedding models.
+	@command -v $(LMS) >/dev/null || { echo "lms not found: open LM Studio once, then run ~/.lmstudio/bin/lms bootstrap"; exit 1; }
+	$(LMS) server start --bind 127.0.0.1
+	@loaded="$$($(LMS) ps --json)" || exit 1; \
+	if printf '%s' "$$loaded" | grep -qF '"identifier":"$(AGENT_LLM_KEY)"'; then echo "already loaded: $(AGENT_LLM_KEY)"; \
+	else $(LMS) load $(AGENT_LLM_KEY) --identifier $(AGENT_LLM_KEY) --context-length $(AGENT_CONTEXT_LENGTH) -y || exit 1; fi; \
+	if printf '%s' "$$loaded" | grep -qF '"identifier":"$(AGENT_EMBED_KEY)"'; then echo "already loaded: $(AGENT_EMBED_KEY)"; \
+	else $(LMS) load $(AGENT_EMBED_KEY) --identifier $(AGENT_EMBED_KEY) -y || exit 1; fi
+	@echo "Ready. Start SEED with the agent enabled: make dev-agent"
+
+llm-status: ## Show the models LM Studio has loaded.
+	@$(LMS) server status
+	@$(LMS) ps
+
+llm-stop: ## Unload the SEED Agent's chat model to free memory (the LM Studio server and other loaded models keep running).
+	-$(LMS) unload $(AGENT_LLM_KEY)
 
 check-tools: ## Verify uv, pnpm, and a supported Node version (24.15+ or 26+) are available.
 	@command -v uv >/dev/null || { echo "uv is required (brew install uv)"; exit 1; }

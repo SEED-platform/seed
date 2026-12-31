@@ -35,3 +35,8 @@ class Uniformat(models.Model):
 
     def __str__(self):
         return self.code
+
+    @property
+    def display_category(self) -> str:
+        """The category in sentence case, since Uniformat names its categories in capitals ("COOLING GENERATING SYSTEMS")"""
+        return self.category.capitalize() if self.category.isupper() else self.category

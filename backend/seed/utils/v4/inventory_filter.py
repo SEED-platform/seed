@@ -311,13 +311,8 @@ class InventoryFilter:
     def get_views_list(self):
         """Initial view filter, returns as queryset"""
         if self.inventory_type == "property":
-            views_list = PropertyView.objects.select_related("property", "state", "cycle").filter(
-                property__organization_id=self.org.id,
-                cycle=self.cycle,
-                # this is a m-to-1-to-1, so the joins not _that_ bad
-                # should it prove to be un-performant, I think we can make it a "through" field
-                property__access_level_instance__lft__gte=self.access_level_instance.lft,
-                property__access_level_instance__rgt__lte=self.access_level_instance.rgt,
+            views_list = PropertyView.objects.visible_to(self.org.id, self.access_level_instance, self.cycle).select_related(
+                "property", "state", "cycle"
             )
         elif self.inventory_type == "taxlot":
             views_list = TaxLotView.objects.select_related("taxlot", "state", "cycle").filter(

@@ -3,7 +3,8 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
-from django.db import IntegrityError, models
+from django.db import IntegrityError, connections, models
+from django.db.models import F
 from django.db.models.signals import pre_save
 from django.dispatch import receiver
 
@@ -37,6 +38,10 @@ class Meter(models.Model):
         (TOTAL_FROM_USERS, "Total From Users"),
         (TOTAL_TO_USERS, "Total To Users"),
     )
+    # Connections without a service
+    OUTSIDE_CONNECTIONS = (IMPORTED, EXPORTED)
+    # Connections of what a property or system sends away, which is not its use
+    OUTGOING_CONNECTIONS = (EXPORTED, RETURNING_TO_SERVICE)
 
     COAL_ANTHRACITE = 1
     COAL_BITUMINOUS = 2
@@ -109,6 +114,10 @@ class Meter(models.Model):
         (AVERAGE_TEMPERATURE, "Average Temperature"),
     )
     ENERGY_TYPE_BY_METER_TYPE = dict(ENERGY_TYPES)
+    WATER_TYPES = (POTABLE_INDOOR, POTABLE_OUTDOOR, POTABLE_MIXED)
+    # Not energy: water, cost, weather, and custom meters (whose unit is unknown)
+    NON_ENERGY_TYPES = (*WATER_TYPES, COST, HEATING_DEGREE_DAYS, COOLING_DEGREE_DAYS, AVERAGE_TEMPERATURE, CUSTOM_METER)
+    ENERGY_USE_TYPES = tuple(sorted(set(ENERGY_TYPE_BY_METER_TYPE) - set(NON_ENERGY_TYPES)))
 
     # list of header strings and their related energy types. These are used
     # when parsing ESPM files to map the columns headers to the correct meter
@@ -224,7 +233,7 @@ def presave_meter(sender, instance, **kwargs):
     if property is not None and system is not None:
         raise IntegrityError(f"Meter {instance.id} has both a property and a system. It must only have one.")
 
-    outside_connection = connection_type in [Meter.IMPORTED, Meter.EXPORTED]
+    outside_connection = connection_type in Meter.OUTSIDE_CONNECTIONS
     if outside_connection:
         # outside connections don't have services
         if instance.service is not None:
@@ -260,6 +269,90 @@ def presave_meter(sender, instance, **kwargs):
                 )
 
 
+class MeterReadingQuerySet(models.QuerySet):
+    def energy_use(self):
+        """Readings of the energy a property uses: energy meters, and not what it sends away"""
+        return self.filter(meter__type__in=Meter.ENERGY_USE_TYPES).exclude(meter__connection_type__in=Meter.OUTGOING_CONNECTIONS)
+
+    def monthly_usage(self, zone, start=None, end=None, *, per_reading=False, months=None) -> list[tuple]:
+        """
+        Each reading shared among the calendar months (in `zone`) that it covers, in proportion to the time in each, in one
+        query. Rows of (meter id, property id, first day of the month, reading, seconds covered), summed per meter and month,
+        or one per reading and month (`per_reading`) in the order of the readings. With `start` and `end`, only the months
+        that lie wholly between them, and with `months` (1-12) only those calendar months.
+        """
+        readings = self.filter(end_time__gt=F("start_time")).exclude(reading=None)
+        if start is not None:
+            readings = readings.filter(end_time__gt=start)
+        if end is not None:
+            readings = readings.filter(start_time__lt=end)
+        columns = readings.annotate(_property_id=F("meter__property_id")).values(
+            "meter_id", "_property_id", "start_time", "end_time", "reading"
+        )
+        inner, params = columns.query.sql_with_params()
+        name = str(zone)
+
+        bounds, bound_params = "", []
+        if start is not None:
+            bounds += " AND m.first >= %s"
+            bound_params.append(start)
+        if end is not None:
+            bounds += " AND m.after <= %s"
+            bound_params.append(end)
+        if months is not None:
+            bounds += " AND EXTRACT(MONTH FROM m.local_first)::int = ANY(%s::int[])"
+            bound_params.append(sorted({int(month) for month in months}))
+        # double precision, since EXTRACT returns numeric (a Decimal in Python) from PostgreSQL 14
+        overlap = "EXTRACT(EPOCH FROM LEAST(r.end_time, m.after) - GREATEST(r.start_time, m.first))::double precision"
+        share = f"r.reading * {overlap} / EXTRACT(EPOCH FROM r.end_time - r.start_time)::double precision"
+        if per_reading:
+            select, tail = f"{share}, {overlap}", "ORDER BY r.meter_id, r.start_time, m.local_first"
+        else:
+            select, tail = f"SUM({share}), SUM({overlap})", "GROUP BY 1, 2, 3 ORDER BY 1, 3"
+        sql = f"""
+            SELECT r.meter_id, r._property_id, m.local_first::date, {select}
+            FROM ({inner}) r
+            CROSS JOIN LATERAL (
+                SELECT g.local_first, g.local_first AT TIME ZONE %s AS first, (g.local_first + interval '1 month') AT TIME ZONE %s AS after
+                FROM generate_series(date_trunc('month', r.start_time AT TIME ZONE %s), r.end_time AT TIME ZONE %s, interval '1 month')
+                    AS g(local_first)
+            ) m
+            WHERE LEAST(r.end_time, m.after) > GREATEST(r.start_time, m.first){bounds}
+            {tail}
+        """  # noqa: S608 (the only text put in is SEED's own query and fixed SQL)
+        with connections[self.db].cursor() as cursor:
+            cursor.execute(sql, [*params, name, name, name, name, *bound_params])
+            return cursor.fetchall()
+
+    def covered_months(self, zone, *, months=None) -> list:
+        """
+        The first days of the calendar months (in `zone`) that a reading covers any part of, in one query; with `months` (1-12),
+        only those calendar months. A reading counts for each month it spans, not only the one it starts in.
+        """
+        readings = self.filter(end_time__gt=F("start_time")).exclude(reading=None)
+        inner, params = readings.values("start_time", "end_time").query.sql_with_params()
+        name = str(zone)
+
+        bounds, bound_params = "", []
+        if months is not None:
+            bounds += " AND EXTRACT(MONTH FROM m.local_first)::int = ANY(%s::int[])"
+            bound_params.append(sorted({int(month) for month in months}))
+        sql = f"""
+            SELECT DISTINCT m.local_first::date
+            FROM ({inner}) r
+            CROSS JOIN LATERAL (
+                SELECT g.local_first, g.local_first AT TIME ZONE %s AS first, (g.local_first + interval '1 month') AT TIME ZONE %s AS after
+                FROM generate_series(date_trunc('month', r.start_time AT TIME ZONE %s), r.end_time AT TIME ZONE %s, interval '1 month')
+                    AS g(local_first)
+            ) m
+            WHERE LEAST(r.end_time, m.after) > GREATEST(r.start_time, m.first){bounds}
+            ORDER BY 1
+        """  # noqa: S608 (the only text put in is SEED's own query and fixed SQL)
+        with connections[self.db].cursor() as cursor:
+            cursor.execute(sql, [*params, name, name, name, name, *bound_params])
+            return [row[0] for row in cursor.fetchall()]
+
+
 class MeterReading(models.Model):
     """
     A meter reading represents the actual usage entry for a given meter.
@@ -289,6 +382,8 @@ class MeterReading(models.Model):
 
     # This field is determined by the meter type and raw units upon import
     conversion_factor = models.FloatField()
+
+    objects = MeterReadingQuerySet.as_manager()
 
 
 def bulk_upsert_meter_readings(meter_readings):

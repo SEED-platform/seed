@@ -1,0 +1,15 @@
+<section
+  class="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-50"
+  *transloco="let t"
+  [attr.aria-label]="heading()"
+>
+  <mat-icon class="icon-size-6 shrink-0" aria-hidden="true" svgIcon="heroicons-solid:exclamation-triangle"></mat-icon>
+  <div class="flex min-w-0 flex-col gap-2">
+    <h2 class="text-lg font-semibold">{{ heading() }}</h2>
+    @if (message(); as text) {
+      <p class="wrap-break-word">{{ text }}</p>
+    }
+    <p>{{ t('Contact your SEED administrator and ask them to:') }}</p>
+    <ng-content></ng-content>
+  </div>
+</section>

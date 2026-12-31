@@ -17,4 +17,5 @@ class BuildingFileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BuildingFile
-        fields = "__all__"
+        # Not the SEED Agent's bookkeeping, which has its own endpoint (/api/v4/agent/.../documents/)
+        exclude = ("indexed_at", "index_requested_at", "index_error")

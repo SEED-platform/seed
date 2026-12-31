@@ -1,4 +1,5 @@
 export * from './detail'
+export * from './agent/agent.component'
 export * from './analyses/analyses.component'
 export * from './column-detail-profiles/column-detail-profiles.component'
 export * from './cross-cycles/cross-cycles.component'

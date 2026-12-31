@@ -1,0 +1,185 @@
+topic: identity-and-location
+agent: inventory
+title: Identity, type and location
+summary: >
+  Finding buildings by what they are called, what they are, and where they are. These are text columns, so the agent
+  matches words rather than numbers. Which column holds a place (city, state, postal code, address) differs a little
+  between organizations.
+
+questions:
+  - id: inv.identity-and-location.in-city
+    text: Which buildings are in Denver?
+    intent: filter
+    interest: medium
+    audience: [program-manager, policy]
+    tags: [location, city]
+    requires: ["column:city"]
+    notes: City names are examples. The agent may use equals or contains for a place name.
+    expected:
+      conditions:
+        - { field: city, op: ["=", contains], value: Denver }
+    leads_to:
+      - {
+          id: inv.identity-and-location.office-high-eui,
+          why: Add a building type and an energy cut,
+        }
+      - {
+          id: inv.access-levels.city-inconsistencies,
+          why: Check that the city is spelled one way,
+        }
+
+  - id: inv.identity-and-location.in-state
+    text: Which buildings are in Colorado?
+    intent: filter
+    interest: low
+    audience: [policy]
+    tags: [location, state]
+    requires: ["column:state"]
+    notes: States may be stored as abbreviations (CO) or names, so this checks how the agent reads a place name.
+    expected:
+      conditions:
+        - { field: state, op: ["=", contains], value: Colorado }
+    leads_to:
+      - {
+          id: inv.access-levels.state-breakdown,
+          why: Compare states across the access levels,
+        }
+
+  - id: inv.identity-and-location.postal-prefix
+    text: Which buildings have a postal code starting with 80?
+    intent: filter
+    interest: low
+    audience: [analyst]
+    tags: [location, postal-code]
+    requires: ["column:postal_code"]
+    expected:
+      conditions:
+        - { field: postal_code, op: starts_with, value: "80" }
+    leads_to:
+      - {
+          id: inv.identity-and-location.in-city,
+          why: "Use the city name instead",
+        }
+      - { id: inv.identity-and-location.in-state, why: "Widen to the state" }
+
+  - id: inv.identity-and-location.name-contains
+    text: Which buildings have a name that contains Tower?
+    intent: filter
+    interest: low
+    audience: [analyst]
+    tags: [name, text-search]
+    requires: ["column:property_name"]
+    expected:
+      conditions:
+        - { field: property_name, op: contains, value: Tower }
+    leads_to:
+      - {
+          id: inv.identity-and-location.address-contains,
+          why: "Search the address as well",
+        }
+
+  - id: inv.identity-and-location.address-contains
+    text: Which buildings have Main St in their address?
+    intent: filter
+    interest: low
+    audience: [analyst]
+    tags: [location, text-search]
+    requires: ["column:address_line_1"]
+    expected:
+      conditions:
+        - { field: address_line_1, op: contains, value: Main St }
+    leads_to:
+      - {
+          id: inv.identity-and-location.postal-prefix,
+          why: "Try the postal code instead",
+        }
+
+  - id: inv.identity-and-location.city-owned
+    text: Which buildings are owned by the City?
+    intent: filter
+    interest: medium
+    audience: [policy]
+    tags: [ownership, text-search]
+    requires: ["column:owner"]
+    notes: Municipal buildings are often the first a city looks at.
+    expected:
+      conditions:
+        - { field: owner, op: contains, value: City }
+    leads_to:
+      - {
+          id: inv.benchmarking.worst-performers,
+          why: "How do the city's buildings perform?",
+        }
+
+  - id: inv.identity-and-location.hospitals
+    text: Which buildings are hospitals?
+    intent: filter
+    interest: medium
+    audience: [program-manager]
+    tags: [property-type]
+    requires: ["column:property_type"]
+    expected:
+      conditions:
+        - { field: property_type, op: [contains, "="], value: hospital }
+    leads_to:
+      - {
+          id: inv.benchmarking.high-eui-large,
+          why: Hospitals are intense energy users,
+        }
+
+  - id: inv.identity-and-location.offices
+    text: Which buildings are offices?
+    intent: filter
+    interest: high
+    audience: [program-manager]
+    tags: [property-type]
+    requires: ["column:property_type"]
+    expected:
+      conditions:
+        - { field: property_type, op: [contains, "="], value: office }
+    leads_to:
+      - {
+          id: inv.identity-and-location.office-high-eui,
+          why: Add an energy cut to the offices,
+        }
+      - {
+          id: inv.access-levels.type-inconsistencies,
+          why: Office is written several ways in most inventories,
+        }
+
+  - id: inv.identity-and-location.office-high-eui
+    text: Which office buildings have site EUI over 100?
+    intent: filter
+    interest: high
+    audience: [program-manager, analyst]
+    tags: [property-type, eui, combination]
+    requires: ["column:property_type", "column:site_eui"]
+    expected:
+      conditions:
+        - { field: property_type, op: [contains, "="], value: office }
+        - { field: site_eui, op: ">", value: 100 }
+    leads_to:
+      - {
+          id: inv.drill-down.office-large-old-high-eui,
+          why: Narrow by size and age,
+        }
+
+  - id: inv.identity-and-location.schools
+    text: Which buildings are schools?
+    intent: filter
+    interest: low
+    audience: [policy]
+    tags: [property-type]
+    requires: ["column:property_type"]
+    expected:
+      conditions:
+        - { field: property_type, op: [contains, "="], value: school }
+    leads_to:
+      - {
+          id: inv.identity-and-location.hospitals,
+          why: "Compare with another type",
+        }
+      - {
+          id: inv.benchmarking.worst-performers,
+          why: "Which of the buildings perform worst?",
+        }

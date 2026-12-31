@@ -21,6 +21,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         cargo \
         coreutils \
         curl \
+        freetype \
         gdal \
         gdal-dev \
         geos-dev \
@@ -34,39 +35,67 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         ncurses-dev \
         nginx \
         nginx-mod-http-brotli \
+        openmp \
         openssl-dev \
         pcre \
         pcre-dev \
+        qhull \
         readline-dev \
         sqlite-dev \
         tzdata \
         xz-dev \
-        zlib-dev && \
+        zlib-dev \
+        zstd-libs && \
     corepack enable && \
     uv python install && \
     python_path="$(uv python find)" && \
     ln -sf "${python_path}" /usr/local/bin/python3 && \
     ln -sf "${python_path}" /usr/local/bin/python && \
-    mkdir -p /run/nginx /var/log/supervisord
+    mkdir -p /run/nginx /var/log/supervisord /var/cache/seed && \
+    chmod 1777 /var/cache/seed
 
 ## Note on some of the commands above:
 ##   - coreutils is required due to an issue with our wait-for-it.sh script:
 ##     https://github.com/vishnubob/wait-for-it/issues/71
 
-ENV GDAL_LIBRARY_PATH="/usr/lib/libgdal.so" \
+# The Celery worker runs as uid 1000, which can write neither to the virtual environment nor to a home directory. numba (for
+# OpenDSM's change-point models) compiles into a cache as it is imported, and eeweather keeps the weather it downloads, so
+# both caches go in a folder that every user can write to
+ENV EEWEATHER_CACHE_URL="sqlite:////var/cache/seed/eeweather.db" \
+    GDAL_LIBRARY_PATH="/usr/lib/libgdal.so" \
     GEOS_LIBRARY_PATH="/usr/lib/libgeos_c.so" \
+    NUMBA_CACHE_DIR="/var/cache/seed/numba" \
     PNPM_STORE_DIR="/pnpm/store" \
     npm_config_python="/usr/local/bin/python3" \
     UV_LINK_MODE=copy \
     UV_PYTHON_INSTALL_DIR="/opt/uv/python" \
     UV_PROJECT_ENVIRONMENT="/seed/.venv"
-ENV PATH="/seed/.venv/bin:$PATH"
+# The environment is complete when the image is built, and `uv run` would otherwise try to replace the nlopt that
+# docker/build-python-deps.sh builds from source (there is no musl wheel to sync it from)
+ENV PATH="/seed/.venv/bin:$PATH" \
+    UV_NO_SYNC=1
 
 FROM dev-base AS python-dev-deps
+# Build tools for the dependencies that have no musl wheels (see docker/build-python-deps.sh)
+RUN apk add --no-cache \
+        clang \
+        cmake \
+        compiler-rt \
+        curl-dev \
+        freetype-dev \
+        llvm22-dev \
+        llvm22-gtest \
+        llvm22-static \
+        llvm22-test-utils \
+        openmp-dev \
+        qhull-dev \
+        swig \
+        zstd-dev
 COPY ./backend/pyproject.toml /seed/pyproject.toml
 COPY ./backend/uv.lock /seed/uv.lock
+COPY ./docker/build-python-deps.sh /usr/local/bin/build-python-deps
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --managed-python --no-install-project && \
+    sh /usr/local/bin/build-python-deps && \
     uv pip install supervisor==4.3.0 remote-pdb debugpy "watchdog[watchmedo]"
 
 FROM dev-base AS node-dev-deps

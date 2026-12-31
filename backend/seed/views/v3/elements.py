@@ -13,12 +13,12 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
-from tkbl import bsync_by_uniformat_code, filter_by_uniformat_code
+from tkbl import filter_by_uniformat_code
 
 from seed.decorators import ajax_request
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance
-from seed.lib.tkbl.tkbl import EISA432_CODES
+from seed.lib.tkbl.tkbl import EISA432_CODES, bsync_measures
 from seed.lib.uniformat.uniformat import uniformat_codes
 from seed.models import Element, Property, Uniformat
 from seed.serializers.elements import (
@@ -324,14 +324,14 @@ class ElementViewSet(SEEDOrgNoPatchOrOrgCreateModelViewSet):
         Technologies Knowledge Base Library recommendations for Elements belonging to a Property with the lowest remaining service life
         """
 
-        tkbl_elements = self.get_queryset().filter(code__code__in=EISA432_CODES).order_by("remaining_service_life")[:3]
+        tkbl_elements = self.get_queryset().filter(code__code__in=EISA432_CODES).most_urgent()[:3]
 
         results = []
         for e in tkbl_elements:
             links = json.loads(filter_by_uniformat_code(e.code.code))
             sftool_links = [link for link in links if link["category"] != "ESTCP"]
             estcp_links = [link for link in links if link["category"] == "ESTCP"]
-            bsync = [x["eem_name"] for x in bsync_by_uniformat_code(e.code.code)]
+            bsync = [measure["name"] for measure in bsync_measures([e.code.code])]
             results.append(
                 {
                     "code": e.code.code,

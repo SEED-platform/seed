@@ -18,3 +18,4 @@ Notes:
 - If the upstream extraction logic changes, regenerate the CSVs from the source notebook and replace the files in this directory.
 - The API endpoint that serves these files is under `/api/v3/benchmark_data/site_eui/`.
 - That endpoint defaults to `dataset=category` and `output_format=json` when those query parameters are omitted.
+- The SEED Agent reads the same files (`seed/agent/benchmarks.py`) to place a building, or the buildings of each property type, among the distribution of their type. It maps each data type to its category in `CATEGORY_OF`, which a test checks against these files: if a regenerated file adds or renames a property type, that test fails until `CATEGORY_OF` is updated.

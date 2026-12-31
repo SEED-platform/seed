@@ -1,6 +1,7 @@
 import type { AfterViewInit, ElementRef, OnChanges, OnDestroy, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, computed, effect, inject, Input, viewChild } from '@angular/core'
-import { TranslocoDirective } from '@jsverse/transloco'
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { platformModifierKeyOnly } from 'ol/events/condition'
 import Feature from 'ol/Feature'
 import WKT from 'ol/format/WKT'
@@ -41,10 +42,20 @@ const COLORS = { property: '#185189', taxlot: '#10A0A0', footprint: 'rgb(245 158
 const FIT_MAX_ZOOM = 18
 const FIT_PADDING = [24, 24, 24, 24]
 
+// Where a map is looking, which the expanded map starts from and the small one goes back to
+export type MapViewState = { center: number[]; zoom: number; rotation: number }
+
+// What the expanded map is given; it keeps `view` up to date as the user moves it
+export type MapDialogData = { state: State; type: InventoryType; view: MapViewState }
+
 /**
  * A small map of one property or tax lot: where it is, its outline and the bounding box and centroid of its UBID when it has
  * them, on a map or satellite imagery the user can switch between, zoom and pan. It fills the element it is in. The default
  * mapping configuration (projections, base maps, zoom) is in `@seed/services/map`.
+ *
+ * It expands into a dialog that is most of the window, which is the same component opened with `MapDialogData`. There the wheel
+ * zooms without a key, and the map turns with Alt+Shift and a drag, or two fingers; collapsing it puts the small map where the
+ * large one was.
  */
 @Component({
   selector: 'seed-inventory-detail-map',
@@ -55,6 +66,10 @@ const FIT_PADDING = [24, 24, 24, 24]
 })
 export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private _baseLayers = createBaseMapLayers()
+  private _dialog = inject(MatDialog)
+  private _dialogData = inject<MapDialogData | null>(MAT_DIALOG_DATA, { optional: true })
+  private _dialogRef = inject<MatDialogRef<MapComponent> | null>(MatDialogRef, { optional: true })
+  private _transloco = inject(TranslocoService)
   private _mapService = inject(MapService)
   private _source = new VectorSource<Feature>()
   // Where the zoom is going, while a button's animation runs. It is cleared when that animation ends or is interrupted
@@ -71,9 +86,15 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
   readonly baseMap = this._mapService.baseMap
   readonly baseMaps = BASE_MAPS
   readonly attribution = computed(() => BASE_MAPS.find(({ id }) => id === this.baseMap()).attribution)
+  // Whether this is the large map of the dialog
+  readonly expanded = this._dialogData !== null && this._dialogRef !== null
   map: Map
 
   constructor() {
+    if (this._dialogData) {
+      this.state = this._dialogData.state
+      this.type = this._dialogData.type
+    }
     // The map shows the base map the user chose, and keeps the others' tiles for when they choose again
     effect(() => {
       const chosen = this.baseMap()
@@ -88,12 +109,21 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
       view: new View({ center: fromLonLat(MAP_DEFAULT_CENTER), zoom: MAP_DEFAULT_ZOOM, maxZoom: MAP_MAX_ZOOM }),
       // The controls are the component's own buttons
       controls: [],
-      // A page that scrolls would zoom the map instead when the pointer is over it, so the wheel zooms with Ctrl or Command
-      interactions: defaultInteractions({ mouseWheelZoom: false, altShiftDragRotate: false, pinchRotate: false }).extend([
-        new MouseWheelZoom({ condition: platformModifierKeyOnly }),
-      ]),
+      // A page that scrolls would zoom the map instead when the pointer is over it, so the wheel zooms with Ctrl or Command. The
+      // expanded map covers the page, so its wheel zooms, and it can turn
+      interactions: this.expanded
+        ? defaultInteractions()
+        : defaultInteractions({ mouseWheelZoom: false, altShiftDragRotate: false, pinchRotate: false }).extend([
+            new MouseWheelZoom({ condition: platformModifierKeyOnly }),
+          ]),
     })
     this.initMap()
+    if (this._dialogData) {
+      this._setView(this._dialogData.view)
+      this.map.on('moveend', () => {
+        this._dialogData.view = this._viewState()
+      })
+    }
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -117,6 +147,32 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
     this._fitView()
   }
 
+  /**
+   * Opens the map in a dialog that is most of the window, where it was; when the dialog closes, this map goes to where it was left
+   */
+  expand() {
+    if (!this.map || this.expanded) return
+
+    const data: MapDialogData = { state: this.state, type: this.type, view: this._viewState() }
+    this._dialog
+      .open<MapComponent, MapDialogData>(MapComponent, {
+        data,
+        ariaLabel: this._transloco.translate('Location map'),
+        width: '95vw',
+        maxWidth: '95vw',
+        height: '90vh',
+        panelClass: 'seed-map-dialog-panel',
+      })
+      .afterClosed()
+      .subscribe(() => {
+        this._setView(data.view)
+      })
+  }
+
+  collapse() {
+    this._dialogRef?.close()
+  }
+
   setBaseMap(id: BaseMapId) {
     this._mapService.baseMap.set(id)
   }
@@ -136,9 +192,24 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
     })
   }
 
-  // Fits the outline (or else the UBID's bounding box), or goes to where the record is and zooms to about a city block
+  private _viewState(): MapViewState {
+    const view = this.map.getView()
+    return { center: view.getCenter(), zoom: view.getZoom(), rotation: view.getRotation() }
+  }
+
+  private _setView({ center, zoom, rotation }: MapViewState) {
+    const view = this.map?.getView()
+    if (!view || !center) return
+
+    view.setCenter(center)
+    view.setZoom(zoom)
+    view.setRotation(rotation)
+  }
+
+  // Fits the outline (or else the UBID's bounding box), or goes to where the record is and zooms to about a city block, facing north
   private _fitView() {
     const view = this.map.getView()
+    view.setRotation(0)
     const shape = this._find('footprint') ?? this._find('boundingBox')
     if (shape) {
       view.fit(shape.getGeometry().getExtent(), { size: this.map.getSize(), padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM })

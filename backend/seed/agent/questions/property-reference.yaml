@@ -1,0 +1,77 @@
+topic: reference
+agent: property
+title: The reference library
+summary: >
+  General guidance from the organization's reference library (a measure catalog such as the TKBL, a technical reference manual
+  such as the New York State TRM, or its own files). It describes measures and how savings are estimated, not this building,
+  and the agent must never present a number from a reference as the building's own data. Only meaningful for organizations
+  that use the library.
+
+questions:
+  - id: prop.reference.estimating-savings
+    text: How are savings for variable frequency drives estimated?
+    intent: reference
+    interest: medium
+    audience: [auditor]
+    tags: [reference, savings, equipment]
+    notes: Needs the TRM (or another reference) in the library. The answer should cite the reference and say it is not this building's data.
+
+  - id: prop.reference.typical-life
+    text: What is a typical useful life for a commercial boiler?
+    intent: reference
+    interest: medium
+    audience: [auditor, building-owner]
+    tags: [reference, remaining-life, equipment]
+    leads_to:
+      - { id: prop.advice.replace-first, why: Apply it to this building }
+
+  - id: prop.reference.measures-for-type
+    text: Which measures in the catalog apply to a hospital?
+    intent: reference
+    interest: medium
+    audience: [program-manager]
+    tags: [reference, measures, property-type]
+    leads_to:
+      - {
+          id: prop.advice.measures,
+          why: "Which of these apply to this building?",
+        }
+
+  - id: prop.reference.weatherization
+    text: What does the technical reference manual say about weatherization?
+    intent: reference
+    interest: low
+    audience: [auditor]
+    tags: [reference, measures]
+    leads_to:
+      - {
+          id: prop.reference.measures-for-type,
+          why: "See the measures of the building type",
+        }
+      - {
+          id: prop.advice.measures,
+          why: "Which of these apply to this building?",
+        }
+
+  - id: prop.reference.deemed-savings
+    text: What deemed savings does the manual give for LED lighting?
+    intent: reference
+    interest: medium
+    audience: [auditor]
+    tags: [reference, savings, lighting]
+    notes: A number from the manual, which the answer labels as the reference's, not the building's.
+    leads_to:
+      - { id: prop.advice.led-savings, why: Apply it to this building }
+
+  - id: prop.reference.not-in-library
+    text: What does the manual say about geothermal heat pumps?
+    intent: reference
+    interest: low
+    audience: [analyst]
+    tags: [reference, negative-answer]
+    notes: "Tests the honest answer when the library does not cover a topic: it should say so, not use outside knowledge."
+    leads_to:
+      - {
+          id: prop.documents.not-found,
+          why: "Try the building's own documents",
+        }

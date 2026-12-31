@@ -42,6 +42,21 @@ describe('Organizations routes', () => {
     })
   })
 
+  describe('agent pages', () => {
+    const route = (path: string) => (organizationsRoutes as Routes).find((item) => item.path === path)
+
+    it("resolve the admin page for superusers only, and the organization's page for everyone", () => {
+      expect(route('agent-admin')?.resolve?.superuser).toBeDefined()
+      expect(route('agent')).toBeDefined()
+      expect(route('agent')?.resolve).toBeUndefined()
+    })
+
+    it('are titled for what they show', () => {
+      expect(route('agent')?.title).toBe('Agent Documents')
+      expect(route('agent-admin')?.title).toBe('Agent Admin')
+    })
+  })
+
   describe('navigation', () => {
     let router: Router
 
@@ -80,6 +95,8 @@ describe('Organizations routes', () => {
       '/organizations/data-quality/goal',
       '/organizations/derived-columns/properties',
       '/organizations/members',
+      '/organizations/agent',
+      '/organizations/agent-admin',
     ]) {
       it(`keeps the deep link ${url}`, async () => {
         expect(await navigate(url)).toBe(url)

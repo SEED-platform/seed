@@ -114,6 +114,10 @@ uv run pytest seed/tests/test_columns.py
   and optionally `TESTING_MAPQUEST_API_KEY`. Separate missing credentials from
   regressions in mocked tests. Do not refresh recordings against live services
   or skip unrelated tests just to get a green run.
+- The SEED Agent has tests that run a real language model
+  (`seed/tests/test_agent_live.py`). They skip unless `SEED_AGENT_LIVE_LLM=1`
+  and a model server (by default LM Studio on `127.0.0.1:1234`) is reachable, so
+  CI never needs one. See `docs/source/agent.rst`.
 - `uv run tox -e python` runs Django tests under coverage with explicit
   `config.settings.test` settings, followed by a Coveralls upload step.
 

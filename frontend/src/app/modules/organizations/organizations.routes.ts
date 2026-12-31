@@ -2,9 +2,12 @@ import { inject } from '@angular/core'
 import type { Routes, UrlMatchResult, UrlSegment } from '@angular/router'
 import { switchMap, take } from 'rxjs'
 import { OrganizationService, UserService } from '@seed/api'
+import { superuserResolver } from '@seed/guards/superuser.resolver'
 import type { OrganizationGenericTypeMatcher } from './organizations.types'
 import {
   AccessLevelTreeComponent,
+  AgentAdminComponent,
+  AgentConfigComponent,
   ColumnsComponent,
   CyclesComponent,
   DataQualityComponent,
@@ -55,6 +58,18 @@ export default [
         )
       },
     },
+  },
+  {
+    path: 'agent',
+    title: 'Agent Documents',
+    component: AgentConfigComponent,
+  },
+  {
+    path: 'agent-admin',
+    title: 'Agent Admin',
+    component: AgentAdminComponent,
+    // Superusers only: everyone else goes to the organization's agent page
+    resolve: { superuser: superuserResolver('/organizations/agent') },
   },
   {
     path: 'columns',

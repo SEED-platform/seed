@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import type { MatDrawer } from '@angular/material/sidenav'
 import { ActivatedRoute, RouterOutlet } from '@angular/router'
 import { combineLatest, filter, switchMap, tap } from 'rxjs'
-import { InventoryService, UbidService, UserService } from '@seed/api'
+import { agentFeatureOn, AgentService, InventoryService, UbidService, UserService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
 import { DrawerService, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
@@ -19,6 +19,7 @@ import type { InventoryType } from '../inventory/inventory.types'
 })
 export class DetailLayoutComponent implements AfterViewInit, OnInit {
   @ViewChild('drawer') drawer!: MatDrawer
+  private _agentService = inject(AgentService)
   private _drawerService = inject(DrawerService)
   private _activatedRoute = inject(ActivatedRoute)
   private _destroyRef = inject(DestroyRef)
@@ -28,10 +29,17 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
   viewId: number
   type: InventoryType
   orgId: number
+  agentEnabled = false
   displayName: string
   detailNavigationMenu: NavigationItem[] = []
 
   ngOnInit() {
+    this._agentService.status$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe((status) => {
+      // The Agent-Assisted Analysis page has property questions and efficiency advice
+      this.agentEnabled = agentFeatureOn(status, 'property_questions') || agentFeatureOn(status, 'efficiency_advice')
+      if (this.type) this._setNavigationMenu()
+    })
+
     // The router keeps this layout when going from one record to another (e.g. to a paired tax lot), so follow the
     // route's type and ID rather than reading them once
     combineLatest([this._activatedRoute.paramMap, this._userService.currentOrganizationId$])
@@ -61,12 +69,16 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
     this.type = type
     this.viewId = viewId
     this.displayName = type === 'taxlots' ? 'Tax Lot' : 'Property'
+    this._setNavigationMenu()
+  }
+
+  private _setNavigationMenu(): void {
     this.detailNavigationMenu = [
       {
-        id: `${type}/detail`,
+        id: `${this.type}/detail`,
         title: this.displayName,
         type: 'group',
-        children: this._pages(type, viewId),
+        children: this._pages(this.type, this.viewId),
       },
     ]
   }
@@ -86,6 +98,7 @@ export class DetailLayoutComponent implements AfterViewInit, OnInit {
       = type === 'taxlots'
         ? [page('column-detail-profiles', 'Column Detail Profiles'), page('cross-cycles', 'Cross Cycles'), page('notes', 'Notes'), page('ubids', 'UBIDs', true)]
         : [
+            ...(this.agentEnabled ? [page('agent', 'Agent-Assisted Analysis', true)] : []),
             page('analyses', 'Analyses', true),
             page('column-detail-profiles', 'Column Detail Profiles'),
             page('cross-cycles', 'Cross Cycles'),
