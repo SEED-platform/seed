@@ -9,6 +9,7 @@ SEED computes and describes everything; no language model is asked.
 """
 
 import calendar
+import importlib.util
 import logging
 import math
 import re
@@ -205,6 +206,11 @@ def _label(month: date) -> str:
     return month.strftime("%b %Y")
 
 
+def can_fit() -> bool:
+    """Whether OpenDSM, which fits the models, is installed (it has no build for Intel Macs)"""
+    return importlib.util.find_spec("opendsm") is not None
+
+
 def yearly_intent(question: str) -> bool:
     """Whether the question asks for a model of each year, to see how they change"""
     return bool(_YEARLY.search(question))
@@ -223,6 +229,8 @@ def meter_chart(property_view: PropertyView, *, fit: bool = True, by_year: bool 
     months = sorted(energy.usage)
     fuels = sorted({fuel for month in months for fuel in energy.usage[month]})
     notes: list[str] = []
+    no_opendsm = fit and not can_fit()
+    fit = fit and not no_opendsm
 
     found: weather.Temperatures | None = None
     temperatures: dict[date, float] = {}
@@ -287,6 +295,8 @@ def meter_chart(property_view: PropertyView, *, fit: bool = True, by_year: bool 
             )
             if not by_year:
                 lines.append(YEARLY_OFFER)
+    if no_opendsm:
+        lines.append("Change-point models are not available on this server, because OpenDSM, which fits them, is not installed.")
 
     event = {
         "type": "meter_chart",

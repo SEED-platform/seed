@@ -67,7 +67,7 @@ dependencies = [
     "shapely==2.2.0",
     "buildingid==2.3.1",
     # Energy models / weather (change-point models of meter data for the SEED Agent)
-    "opendsm",
+    "opendsm; sys_platform != 'darwin' or platform_machine == 'arm64'", # nlopt, which it needs, has no build for Intel Macs
     "eeweather",
     # Integrations
     "buildingsync-asset-extractor==0.4.0", # BuildingSync Asset Extractor (includes lxml dependency required by SEED)
