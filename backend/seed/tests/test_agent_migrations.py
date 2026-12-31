@@ -5,6 +5,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 from importlib import import_module
 
+import pytest
 from django.db import connection
 from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase
@@ -12,6 +13,8 @@ from django.test import SimpleTestCase
 INDEXES = {"element_description_trgm", "property_measure_name_trgm", "property_measure_desc_trgm"}
 
 
+# Else pytest runs a SimpleTestCase on the configured database and not on the test one
+@pytest.mark.usefixtures("django_db_setup")
 class TrigramIndexMigrationTests(SimpleTestCase):
     """Not a TestCase: PostgreSQL builds an index concurrently only outside a transaction. It leaves the database as it was."""
 
