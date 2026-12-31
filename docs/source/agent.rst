@@ -190,9 +190,9 @@ Property questions
     A row of the data needs at least 30 buildings. When its own size or age has too few, the row of
     every size, then every age, is used, and the answer says so; when its type has too few, its
     category is used. Climate zone and weekly hours are not used (every one is included). The data
-    covers 46 property types (Office, Retail Store, Restaurant, Worship Facility, College/University
-    and so on) and has none for K-12 schools, hotels, multifamily housing or hospitals, among others:
-    a building of a type it lacks is told so, and is never compared with another type.
+    covers 86 property types (Office, K-12 School, Multifamily Housing, Hotel, Retail Store and so
+    on), named as in Portfolio Manager: a building of a type it lacks is told so, and is never compared
+    with another type.
 
 Inventory questions
     The model never writes queries: it picks fields from the organization's columns (and meter
