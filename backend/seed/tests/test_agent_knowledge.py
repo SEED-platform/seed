@@ -6,8 +6,8 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import io
 import json
 import tempfile
-from pathlib import Path
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 
 import pytest
