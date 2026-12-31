@@ -98,7 +98,7 @@
       <seed-inventory-grid
         class="min-w-0"
         #grid
-        [hidden]="agentExpanded"
+        [hidden]="agentExpanded && agentPanelShown"
         [accessLevelNames]="accessLevelNames"
         [columnDefs]="columnDefs"
         [currentUser]="currentUser"
@@ -145,7 +145,7 @@
       </seed-inventory-grid>
 
       <!-- AGENT PANEL, kept (with its conversation) while closed -->
-      @if (agentEnabled && type === 'properties' && !groupId && orgId && cycleId) {
+      @if (agentPanelShown) {
         <!-- Full screen, it is laid over the row the grid is hidden from, so that the row, which the page sizes, sizes it, and its conversation scrolls inside it -->
         <aside
           class="flex flex-col"

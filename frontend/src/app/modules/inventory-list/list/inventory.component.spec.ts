@@ -1422,5 +1422,15 @@ describe('InventoryComponent agent panel', () => {
     }
 
     expect(sessionStorage.length).toBe(0)
+  it('is part of the page only while the agent answers questions there, so that it never hides the grid for nothing', () => {
+    component.toggleAgentPanel()
+    component.onAgentExpandToggled(true)
+
+    // The agent was turned off, or its status can't be known, since
+    expect(comeBack({ agentEnabled: false }).agentPanelShown).toBe(false)
+    expect(comeBack({ agentEnabled: true }).agentPanelShown).toBe(true)
+    expect(comeBack({ agentEnabled: true, cycleId: null }).agentPanelShown).toBe(false)
+  })
+
   })
 })

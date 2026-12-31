@@ -501,6 +501,11 @@ export class InventoryComponent implements OnDestroy, OnInit {
     return this._agentResult !== null
   }
 
+  // Whether the page has the panel (open or not), which the grid gives way to when it is expanded
+  get agentPanelShown(): boolean {
+    return this.agentEnabled && this.type === 'properties' && !this.groupId && !!this.orgId && !!this.cycleId
+  }
+
   // Whether the grid shows fewer records than all the cycle has, by its filters, its labels or an agent result's records
   get agentListNarrowed(): boolean {
     const { andLabels, orLabels, excludeLabels } = this.labelSelections
