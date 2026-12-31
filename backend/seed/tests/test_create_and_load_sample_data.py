@@ -12,7 +12,7 @@ from django.test import TestCase
 from seed.landing.models import SEEDUser as User
 from seed.lib.superperms.orgs.models import Organization
 from seed.management.commands.create_and_load_sample_data import update_property_views, update_taxlot_views
-from seed.models import Cycle, PropertyAuditLog, PropertyView, TaxLotAuditLog, TaxLotView
+from seed.models import Column, Cycle, PropertyAuditLog, PropertyView, TaxLotAuditLog, TaxLotView
 from seed.models.auditlog import AUDIT_IMPORT, AUDIT_USER_EDIT
 
 
@@ -33,6 +33,7 @@ class TestCreateAndLoadSampleData(TestCase):
     def test_single_year(self):
         org = self._run("2022")
 
+        self.assertTrue(Column.objects.filter(organization=org).exists())
         self.assertTrue(Cycle.objects.filter(organization=org, name="2022 Annual").exists())
         self.assertGreater(PropertyView.objects.filter(cycle__organization=org).count(), 0)
         self.assertGreater(TaxLotView.objects.filter(cycle__organization=org).count(), 0)
@@ -101,6 +102,7 @@ class TestCreateAndLoadSampleData(TestCase):
                 org.add_member(user, org.root.id)
                 self.client.force_login(user)
 
+                # the second run can reuse every record from the first, so each depth saves a different address
                 for view_model, endpoint in ((PropertyView, "properties"), (TaxLotView, "taxlots")):
                     view = view_model.objects.filter(cycle__organization=org).latest("pk")
                     history, _ = view.state.history()
@@ -108,7 +110,7 @@ class TestCreateAndLoadSampleData(TestCase):
 
                     response = self.client.put(
                         f"/api/v3/{endpoint}/{view.pk}/?organization_id={org.pk}",
-                        data=json.dumps({"state": {"address_line_1": "1 Edited St"}}),
+                        data=json.dumps({"state": {"address_line_1": f"{audit_depth + 1} Edited St"}}),
                         content_type="application/json",
                     )
                     self.assertEqual(response.status_code, 200, response.content)

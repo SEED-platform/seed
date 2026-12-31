@@ -14,6 +14,7 @@ import seed.models
 from seed.lib.superperms.orgs.models import Organization
 from seed.models.auditlog import AUDIT_USER_EDIT
 from seed.test_helpers.fake import BaseFake, FakePropertyStateFactory, FakeTaxLotStateFactory
+from seed.utils.organizations import create_organization
 
 logging.basicConfig(level=logging.DEBUG)
 _log = logging.getLogger(__name__)
@@ -754,7 +755,9 @@ def create_sample_data(years, a_ct=0, b_ct=0, c_ct=0, d_ct=0, number_records_per
     """
     year = years[0]
     extra_years = years[1:]
-    org, _ = Organization.objects.get_or_create(name="SampleDataDemo_caseALL")
+    org_name = "SampleDataDemo_caseALL"
+    # create_organization also adds the default columns, which the inventory pages and matching need
+    org = Organization.objects.filter(name=org_name).first() or create_organization(org_name=org_name)[0]
     cycle = get_cycle(org, year)
     year_ending = date(year, 1, 1)
 
