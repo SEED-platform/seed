@@ -228,7 +228,7 @@ def redacted(text: str, focus: int) -> tuple[str, int]:
     """
     masked = redact(text)
     # From `focus` on both are the same, but for a credential that began before it
-    kept = len(os.path.commonprefix([masked[::-1], redact(text[focus:])[::-1]]))
+    kept = len(os.path.commonprefix([masked[::-1], redact(text[focus:])[::-1]]))  # noqa: RUF071 (by character, not by path)
     start = len(masked) - kept
     return masked, start - len(MASK) if start and masked[:start].endswith(MASK) else start
 
