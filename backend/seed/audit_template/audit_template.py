@@ -1010,7 +1010,7 @@ def _batch_export_to_audit_template(org_id, view_ids, progress_key):
     if not token:
         progress_data.finish_with_error(message)
         return
-    views = PropertyView.objects.filter(id__in=view_ids, state__organization_id=org_id).select_related("state")
+    views = PropertyView.objects.filter(id__in=view_ids, state__organization_id=org_id).select_related("state").order_by("id")
     results = {}
 
     for view in views:
