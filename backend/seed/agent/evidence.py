@@ -185,7 +185,11 @@ def meter_passage(property_view: PropertyView) -> Passage | None:
             years.append(
                 f"{year}: {_number(sum(sum(usage[month].values()) for month in in_year))} kBtu over {len(in_year)} months"
                 + (f" (too low: some months lack readings of {', '.join(short)})" if short else "")
-                + (f" (no readings of {', '.join(absent)}, which has them in an earlier year: no longer used, or too low)" if absent else "")
+                + (
+                    f" (no readings of {', '.join(absent)}, which has them in an earlier year: no longer used, or too low)"
+                    if absent
+                    else ""
+                )
             )
         lines.append("Earlier calendar years, all fuels: " + "; ".join(years) + ".")
     return Passage(owner_id=prprty.pk, title=METERS_TITLE, page=None, text="\n".join(lines), kind="meters")
