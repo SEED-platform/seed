@@ -183,7 +183,7 @@ class AgentLLM:
         """(label, sentence for the user) of a cause the server's reply names, or two empty strings"""
         try:
             reply = error.read(4096).decode("utf-8", "replace").lower()
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError, http.client.HTTPException):
             return "", ""
         for label, wordings, hint in KNOWN_SERVER_ERRORS:
             if any(wording in reply for wording in wordings):
@@ -254,6 +254,8 @@ class AgentLLM:
             raise AgentLLMError(UNREADABLE_REPLY) from exc
         if len(rows) != len(texts):
             raise AgentLLMError(f"Embedding server returned {len(rows)} vectors for {len(texts)} inputs")
+        if vectors.ndim != 2 or not vectors.shape[1]:
+            raise AgentLLMError(UNREADABLE_REPLY)
         if self.meter is not None:
             counts = reported_tokens(reply.get("usage"))
             tokens = sum(counts) if counts else estimate_tokens(sum(len(text) for text in inputs))
@@ -311,6 +313,8 @@ class AgentLLM:
             text = choice["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
             raise AgentLLMError(UNREADABLE_REPLY) from exc
+        if not isinstance(text, str):
+            raise AgentLLMError(UNREADABLE_REPLY)
         self._meter_chat(messages, len(text), reply.get("usage"))
         return text, choice.get("finish_reason") or ""
 
@@ -359,7 +363,7 @@ class AgentLLM:
                         delta = choice.get("delta", {}).get("content")
                     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
                         continue
-                    if delta:
+                    if isinstance(delta, str) and delta:
                         reply_characters += len(delta)
                         answered = answered or bool(delta.strip())
                         yield delta

@@ -374,6 +374,23 @@ class BrokenReplyTests(SimpleTestCase):
                 self.assert_reported(lambda llm=llm: list(llm.stream(self.MESSAGES)))
                 self.assertFalse(llm.status()["reachable"])
 
+    def test_a_reply_with_values_of_the_wrong_kind(self):
+        for content in (b'["secret"]', b"5", b'{"text": "secret"}'):
+            chat = self.llm(self.ok(b'{"choices": [{"message": {"content": %s}}]}' % content))
+            stream = self.llm(self.ok(b'data: {"choices": [{"delta": {"content": %s}, "finish_reason": "stop"}]}\n\n' % content))
+            with self.subTest(content=content):
+                self.assert_reported(lambda llm=chat: llm.chat(self.MESSAGES))
+                self.assert_reported(lambda llm=stream: list(llm.stream(self.MESSAGES)))
+        for embedding in (b"null", b"5", b"[]", b"[[1.0]]"):
+            llm = self.llm(self.ok(b'{"data": [{"index": 0, "embedding": %s}]}' % embedding))
+            with self.subTest(embedding=embedding):
+                self.assert_reported(lambda llm=llm: llm.embed(["boiler"]))
+
+    def test_an_error_whose_explanation_breaks_off(self):
+        reply = b"HTTP/1.1 500 Server Error\r\nTransfer-Encoding: chunked\r\n\r\nff\r\nsecret"
+        self.assert_reported(lambda: self.llm(reply).chat(self.MESSAGES))
+        self.assertFalse(self.llm(reply).status()["reachable"])
+
     def test_a_reply_that_is_not_http(self):
         self.assert_reported(self.llm(b"secret\r\n\r\n").list_models)
 
