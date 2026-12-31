@@ -285,6 +285,13 @@ padding, borders, or headers. The look follows the Fuse admin template that `@se
   and don't repeat the title: a record's or group's start with a link back to its list, and a
   settings page's are only the section's name. On a record's pages the record's name is the title,
   its type the `subTitle`, and the page's name the last breadcrumb.
+  Titles show exactly as written, so write a page's title in title case and never add `capitalize`,
+  which would also change names of files and records.
+- **Text links:** a link in a grid cell, table, or text is `text-primary underline dark:text-primary-400`
+  (plus `cursor-pointer` when it isn't an `<a href>`), always underlined, since color alone is easy to
+  miss. Breadcrumbs and the auth pages underline on hover.
+- **External icon:** only a link or button that opens another site or a new tab gets the
+  arrow-out-of-a-box icon (`open_in_new`, `arrow-up-right-from-square`), never one that stays in the app.
 - **Page height:** `seed-page` fills the space between the header and the footer. Use that instead of
   a `calc(100vh - …)` height. For a grid or map that scrolls inside itself, add `fill`, make each
   element down to it `flex min-h-0 flex-auto flex-col`, and give the grid `min-h-60 flex-auto`, so a

@@ -84,7 +84,7 @@ export class GroupsComponent implements OnDestroy, OnInit {
   }
 
   nameRenderer = ({ value }: { data: InventoryGroup; value: string }) => {
-    return `<span class="underline text-primary dark:text-primary-500 cursor-pointer" data-action="navigate">${escapeHtml(value)}</span>`
+    return `<span class="text-primary underline dark:text-primary-400 cursor-pointer" data-action="navigate">${escapeHtml(value)}</span>`
   }
 
   actionRenderer = () => {

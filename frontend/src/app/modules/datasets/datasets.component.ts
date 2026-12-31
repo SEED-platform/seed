@@ -136,9 +136,8 @@ export class DatasetsComponent implements OnDestroy, OnInit {
 
   nameRenderer = ({ value }: { value: string }) => {
     return `
-      <button type="button" class="block w-full text-left text-primary dark:text-primary-300 cursor-pointer" title="${escapeHtml(this._transloco.translate('Dataset Detail'))}" data-action="detail">
+      <button type="button" class="block w-full text-left text-primary underline dark:text-primary-400 cursor-pointer" title="${escapeHtml(this._transloco.translate('Dataset Detail'))}" data-action="detail">
         ${escapeHtml(value)}
-        <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
       </button>
     `
   }
@@ -159,7 +158,7 @@ export class DatasetsComponent implements OnDestroy, OnInit {
         <span class="material-icons text-base" aria-hidden="true">add</span>
         <span class="text-sm">${dataFiles}</span>
       </button>
-      <button type="button" class="inline-flex items-center gap-1 cursor-pointer border rounded-full h-8 mt-1 px-3 hover:bg-gray-400" title="${addMeterDataTitle}" aria-label="${addMeterDataTitle}" data-action="addMeterData">
+      <button type="button" class="inline-flex items-center gap-1 cursor-pointer border rounded-full h-8 mt-1 px-3 hover:bg-gray-800/10 dark:hover:bg-white/12" title="${addMeterDataTitle}" aria-label="${addMeterDataTitle}" data-action="addMeterData">
         <span class="material-icons text-base" aria-hidden="true">add</span>
         <span class="text-sm">${meterData}</span>
       </button>

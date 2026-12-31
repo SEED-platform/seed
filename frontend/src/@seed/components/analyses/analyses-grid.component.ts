@@ -91,9 +91,8 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
 
   nameRenderer = ({ value }: { value: string }) => {
     return `
-      <div class="text-primary dark:text-primary-300 cursor-pointer" title="${escapeHtml(this._transloco.translate('Analysis Detail'))}" data-action="detail">
+      <div class="text-primary underline dark:text-primary-400 cursor-pointer" title="${escapeHtml(this._transloco.translate('Analysis Detail'))}" data-action="detail">
         ${escapeHtml(value)}
-        <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
       </div>
     `
   }
@@ -120,9 +119,8 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     if (!data.views.length) return ''
     return `
       <div class="flex gap-4">
-        <div class="text-primary dark:text-primary-300 cursor-pointer" title="${escapeHtml(this._transloco.translate('View Results'))}" data-action="viewResults">
+        <div class="text-primary underline dark:text-primary-400 cursor-pointer" title="${escapeHtml(this._transloco.translate('View Results'))}" data-action="viewResults">
           ${escapeHtml(this._transloco.translate('Results'))}
-          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
         </div>
       </div>
     `

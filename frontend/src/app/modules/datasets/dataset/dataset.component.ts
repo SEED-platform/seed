@@ -136,23 +136,21 @@ export class DatasetComponent implements OnDestroy, OnInit {
     const enablePairing = data.num_rows > 0 && data.mapping_done && data.matching_done && data.cycle_name !== undefined
     const dataMapping = escapeHtml(this._transloco.translate('Data Mapping'))
     const dataPairing = escapeHtml(this._transloco.translate('Data Pairing'))
-    const downloadTitle = escapeHtml(this._transloco.translate('Download Dataset'))
-    const deleteTitle = escapeHtml(this._transloco.translate('Delete Dataset'))
+    const downloadTitle = escapeHtml(this._transloco.translate('Download File'))
+    const deleteTitle = escapeHtml(this._transloco.translate('Delete File'))
 
     // Buttons (aria-disabled when the step isn't available) so assistive technology can find and activate the actions;
     // activating one dispatches a click, which reaches onCellClicked like a mouse click
-    const mappingButton = `<button type="button" class="inline-flex items-center gap-1 border rounded-full bg-primary text-white h-8 mt-1 px-3 hover:bg-primary-800 ${enableMapping ? 'cursor-pointer' : 'opacity-25'}" title="${dataMapping}" ${enableMapping ? 'data-action="dataMapping"' : 'aria-disabled="true"'}>`
-    const pairingButton = `<button type="button" class="inline-flex items-center gap-1 border rounded-full h-8 mt-1 px-3 hover:bg-primary-800 ${enablePairing ? 'cursor-pointer' : 'opacity-25'}" title="${dataPairing}" ${enablePairing ? 'data-action="dataPairing"' : 'aria-disabled="true"'}>`
+    const mappingButton = `<button type="button" class="inline-flex items-center gap-1 border rounded-full bg-primary text-white h-8 mt-1 px-3 ${enableMapping ? 'cursor-pointer hover:bg-primary-800' : 'opacity-25'}" title="${dataMapping}" ${enableMapping ? 'data-action="dataMapping"' : 'aria-disabled="true"'}>`
+    const pairingButton = `<button type="button" class="inline-flex items-center gap-1 border rounded-full h-8 mt-1 px-3 ${enablePairing ? 'cursor-pointer hover:bg-gray-800/10 dark:hover:bg-white/12' : 'opacity-25'}" title="${dataPairing}" ${enablePairing ? 'data-action="dataPairing"' : 'aria-disabled="true"'}>`
 
     return `
       <div class="flex gap-2 align-center">
         ${mappingButton}
           <span class="text-sm">${dataMapping}</span>
-          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
         </button>
         ${pairingButton}
           <span class="text-sm">${dataPairing}</span>
-          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
         </button>
         <button type="button" class="flex cursor-pointer text-secondary my-auto" title="${downloadTitle}" aria-label="${downloadTitle}" data-action="download">
           <span class="material-icons" aria-hidden="true">cloud_download</span>

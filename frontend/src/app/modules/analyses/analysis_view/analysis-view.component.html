@@ -19,16 +19,14 @@
         </div>
         <div class="flex gap-4">
           <span class="w-20 text-secondary">{{ t('Analysis') }}</span>
-          <a class="text-primary dark:text-primary-400" [routerLink]="['/analyses/', analysis.id]">
-            <span class="mr-1 text-lg">{{ analysis.name }}</span>
-            <span class="material-icons text-sm text-secondary" aria-hidden="true">open_in_new</span>
+          <a class="text-primary underline dark:text-primary-400" [routerLink]="['/analyses/', analysis.id]">
+            <span class="text-lg">{{ analysis.name }}</span>
           </a>
         </div>
         <div class="flex gap-4">
           <span class="w-20 text-secondary">{{ t('Property') }}</span>
-          <a class="text-primary dark:text-primary-400" [routerLink]="['/properties/', propertyViewId]">
-            <span class="mr-1 text-lg">{{ viewDisplayField$ | async }}</span>
-            <span class="material-icons text-sm text-secondary" aria-hidden="true">open_in_new</span>
+          <a class="text-primary underline dark:text-primary-400" [routerLink]="['/properties/', propertyViewId]">
+            <span class="text-lg">{{ viewDisplayField$ | async }}</span>
           </a>
         </div>
       </div>

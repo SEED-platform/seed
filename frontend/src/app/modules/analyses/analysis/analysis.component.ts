@@ -166,9 +166,8 @@ export class AnalysisComponent implements OnDestroy, OnInit {
     const name = value ?? this._transloco.translate('Property {{propertyId}}', { propertyId: data.property })
     const viewLabel = escapeHtml(this._transloco.translate('View Property'))
     return `
-      <div class="text-primary dark:text-primary-300 cursor-pointer" title="${viewLabel}" data-action="viewProperty">
+      <div class="text-primary underline dark:text-primary-400 cursor-pointer" title="${viewLabel}" data-action="viewProperty">
         ${escapeHtml(name)}
-        <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
       </div>
     `
   }
@@ -184,9 +183,8 @@ export class AnalysisComponent implements OnDestroy, OnInit {
 
     return `
       <div class="flex gap-4">
-        <div class="text-primary dark:text-primary-300 cursor-pointer" title="${viewLabel}" data-action="viewResults">
+        <div class="text-primary underline dark:text-primary-400 cursor-pointer" title="${viewLabel}" data-action="viewResults">
           ${resultsLabel}
-          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
         </div>
         ${downloadHTML}
       </div>

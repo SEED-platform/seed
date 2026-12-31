@@ -73,7 +73,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       flex: 1,
       cellRenderer: (params: { value: string; data: GroupMeter }) => {
         if (!params.value || !params.data?.view_id) return escapeHtml(params.value)
-        return `<a data-action="navigate-property" class="text-primary-600 hover:underline cursor-pointer dark:text-primary-400">${escapeHtml(params.value)}</a>`
+        return `<a data-action="navigate-property" class="text-primary underline dark:text-primary-400 cursor-pointer">${escapeHtml(params.value)}</a>`
       },
     },
     { headerName: this._transloco.translate('System'), field: 'system_name', width: 130 },
@@ -83,7 +83,7 @@ export class GroupMetersComponent implements OnDestroy, OnInit {
       width: 140,
       cellRenderer: (params: { value: string; data: GroupMeter }) => {
         if (!params.value || !params.data?.service_group) return escapeHtml(params.value)
-        return `<a data-action="navigate-connection" class="text-primary-600 hover:underline cursor-pointer dark:text-primary-400">${escapeHtml(params.value)}</a>`
+        return `<a data-action="navigate-connection" class="text-primary underline dark:text-primary-400 cursor-pointer">${escapeHtml(params.value)}</a>`
       },
     },
     { headerName: this._transloco.translate('Virtual'), field: 'is_virtual', width: 90 },
