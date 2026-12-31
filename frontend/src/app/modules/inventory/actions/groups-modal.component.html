@@ -1,48 +1,47 @@
 <ng-container *transloco="let t">
-  <seed-modal-header [close]="close.bind(this)" [title]="t('Add / Remove Groups')" titleIcon="fa-solid:share-nodes"></seed-modal-header>
-  @if (loading) {
-    <div class="m-10">
-      <mat-progress-bar class="w-full" mode="indeterminate"></mat-progress-bar>
-    </div>
-  } @else if (allSameAli) {
-    <!-- Group grid -->
-    <ag-grid-angular
-      [columnDefs]="columnDefs"
-      [domLayout]="'autoHeight'"
-      [pagination]="true"
-      [paginationPageSize]="10"
-      [paginationPageSizeSelector]="false"
-      [rowData]="aliGroups"
-      [theme]="gridTheme$ | async"
-      (gridReady)="onGridReady($event)"
-      (cellValueChanged)="onCellValueChanged($event)"
-    ></ag-grid-angular>
+  <seed-modal-header [title]="t('Add / Remove Groups')" titleIcon="fa-solid:share-nodes"></seed-modal-header>
 
-    <!-- Create Group -->
-    <div>
-      <mat-divider class="my-4"></mat-divider>
-      <div class="px-2 pb-4 text-secondary italic">{{ t('Not seeing the right group? Create a new one.') }}</div>
-      <form class="flex justify-between gap-4" [formGroup]="form" (ngSubmit)="onSubmit()">
-        <mat-form-field class="flex-1" appearance="outline">
+  <mat-dialog-content class="flex flex-col gap-4">
+    @if (loading) {
+      <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+    } @else if (allSameAli) {
+      <!-- Group grid -->
+      <ag-grid-angular
+        [columnDefs]="columnDefs"
+        [domLayout]="'autoHeight'"
+        [pagination]="true"
+        [paginationPageSize]="10"
+        [paginationPageSizeSelector]="false"
+        [rowData]="aliGroups"
+        [theme]="gridTheme$ | async"
+        (gridReady)="onGridReady($event)"
+        (cellValueChanged)="onCellValueChanged($event)"
+      ></ag-grid-angular>
+
+      <!-- Create Group -->
+      <p class="text-secondary">{{ t('Not seeing the right group? Create a new one.') }}</p>
+      <form class="flex items-center gap-4" [formGroup]="form" (ngSubmit)="onSubmit()">
+        <mat-form-field class="flex-1" subscriptSizing="dynamic">
           <mat-label>{{ t('Group Name') }}</mat-label>
-          <input matInput formControlName="name" tabindex="-1" />
+          <input matInput formControlName="name" />
           @if (form.controls.name?.hasError('valueExists')) {
             <mat-error>{{ t('This name already exists.') }}</mat-error>
           }
         </mat-form-field>
-        <button class="mt-1.5 w-30" [disabled]="form.invalid" mat-raised-button color="primary">{{ t('Create Group') }}</button>
+        <button [disabled]="form.invalid" mat-flat-button color="primary" type="submit">{{ t('Create Group') }}</button>
       </form>
-    </div>
-  } @else {
-    <!-- Warning -->
-    <seed-alert class="mt-4" type="warning">{{
-      t(
-        'Selection includes multiple Access Level Instances. To update or create a group, all properties must be in the same access level instance. Modify selection and try again.'
-      )
-    }}</seed-alert>
-  }
+    } @else {
+      <!-- Warning -->
+      <seed-alert type="warning" appearance="soft">{{
+        t(
+          'Selection includes multiple Access Level Instances. To update or create a group, all properties must be in the same access level instance. Modify selection and try again.'
+        )
+      }}</seed-alert>
+    }
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end gap-2">
-    <button (click)="done()" mat-raised-button color="primary">{{ t('Done') }}</button>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button (click)="done()" mat-flat-button color="primary" type="button">{{ t('Done') }}</button>
+  </mat-dialog-actions>
 </ng-container>

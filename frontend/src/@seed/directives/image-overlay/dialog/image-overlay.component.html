@@ -1,10 +1,8 @@
 <ng-container *transloco="let t">
-  <div class="-m-6 flex max-w-480 flex-auto flex-col">
-    <div class="relative w-full">
-      <img class="max-h-[80svh] w-full object-cover" [src]="data.imageSrc" [alt]="data.altText" />
-    </div>
-    <div class="m-4 flex items-center justify-end">
-      <button mat-flat-button matDialogClose>{{ t('Close') }}</button>
-    </div>
-  </div>
+  <!-- Names the dialog for screen readers; the preview has no visible header, so the image is full-bleed -->
+  <h2 class="sr-only" mat-dialog-title>{{ data.altText }}</h2>
+  <img class="max-h-[80svh] w-full max-w-480 object-cover" [src]="data.imageSrc" [alt]="data.altText" />
+  <mat-dialog-actions>
+    <button mat-stroked-button matDialogClose type="button">{{ t('Close') }}</button>
+  </mat-dialog-actions>
 </ng-container>

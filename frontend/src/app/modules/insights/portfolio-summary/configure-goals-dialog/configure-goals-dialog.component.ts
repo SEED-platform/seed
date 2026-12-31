@@ -17,7 +17,7 @@ import type {
   SalesforcePartner,
 } from '@seed/api'
 import { ColumnService, CycleService, GoalService, OrganizationService, SalesforcePortfolioService } from '@seed/api'
-import { ModalHeaderComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -27,7 +27,7 @@ import type { ConfigureGoalsData } from '../portfolio-summary.types'
   selector: 'seed-configure-goals-dialog',
   templateUrl: './configure-goals-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SharedImports],
+  imports: [AlertComponent, CommonModule, FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SharedImports],
 })
 export class ConfigureGoalsDialogComponent implements OnInit, OnDestroy {
   private readonly _unsubscribeAll$ = new Subject<void>()

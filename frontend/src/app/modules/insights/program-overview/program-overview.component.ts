@@ -10,7 +10,7 @@ import { Chart } from 'chart.js'
 import { combineLatest, filter, merge, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, CurrentUser, Cycle, FilterGroup, Organization, Program, ProgramData } from '@seed/api'
 import { ColumnService, CycleService, FilterGroupService, OrganizationService, ProgramService, UserService } from '@seed/api'
-import { NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
+import { CardComponent, MODAL_WIDTH, NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { naturalSort } from '@seed/utils'
@@ -20,7 +20,7 @@ import { ProgramConfigComponent } from '../config'
   selector: 'seed-program-overview',
   templateUrl: './program-overview.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, PageComponent, ProgressBarComponent, NotFoundComponent, TranslocoDirective],
+  imports: [CardComponent, CommonModule, MaterialImports, PageComponent, ProgressBarComponent, NotFoundComponent, TranslocoDirective],
 })
 export class ProgramOverviewComponent implements OnDestroy, OnInit {
   @ViewChild('programOverviewChart', { static: true }) canvas!: ElementRef<HTMLCanvasElement>
@@ -238,7 +238,7 @@ export class ProgramOverviewComponent implements OnDestroy, OnInit {
     if (!this.canConfigureProgram) return
 
     const dialogRef = this._dialog.open(ProgramConfigComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: {
         cycles: this.cycles,
         filterGroups: this.filterGroups,

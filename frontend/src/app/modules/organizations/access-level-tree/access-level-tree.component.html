@@ -13,10 +13,11 @@
     action2Classes: 'inline-flex md:hidden',
   }"
 >
-  <mat-drawer-container class="min-h-[calc(100svh-14rem)]">
-    <mat-drawer-content>
-      <mat-drawer-container class="min-h-[calc(100svh-14rem)]">
-        <mat-drawer class="w-72 dark:bg-gray-900" [(opened)]="drawerOpened" [mode]="drawerMode">
+  <!-- The drawers fill the page down to the footer -->
+  <mat-drawer-container class="flex-auto">
+    <mat-drawer-content class="flex flex-col">
+      <mat-drawer-container class="flex-auto">
+        <mat-drawer class="w-72" [(opened)]="drawerOpened" [mode]="drawerMode">
           <div class="mx-6 mt-10 mb-8 text-3xl leading-none font-extrabold tracking-tight">{{ t('Access Levels') }}</div>
 
           @if (currentUser.is_ali_root) {
@@ -41,7 +42,7 @@
         </mat-drawer>
 
         <mat-drawer-content class="flex flex-col overflow-hidden">
-          <div class="relative flex flex-auto flex-col overflow-y-auto sm:max-h-[calc(100svh-14rem-1px)]">
+          <div class="relative flex flex-auto flex-col overflow-y-auto">
             <div class="mx-6 mt-10 mb-8 text-3xl leading-none font-extrabold tracking-tight">{{ t('Access Level Instances') }}</div>
             <div class="max-w-4xl px-6 pb-6">
               <div class="mb-4 flex h-12 flex-auto items-center">
@@ -70,30 +71,36 @@
                 </div>
               } @else {
                 <!-- Root level header and instance -->
-                <div class="overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600">
+                <div class="overflow-hidden rounded-lg border">
                   <div
-                    class="flex items-center justify-between bg-primary-600 px-4 py-2 text-sm font-semibold text-white dark:bg-primary-500"
+                    class="flex items-center justify-between bg-primary-600 px-4 py-1 text-sm font-semibold text-on-primary-600 dark:bg-primary-500 dark:text-on-primary-500"
                   >
                     <span>{{ t('Level {{level}}: {{name}}', { level: 1, name: accessLevelNames[0] }) }}</span>
-                    <button class="ml-2 rounded-sm px-3 py-1 text-xs font-medium text-white hover:bg-white/20" (click)="toggleExpandAll()">
+                    <!-- A compact text button in the header's on-primary color (the global 40px min-height is overridden) -->
+                    <button
+                      class="ml-2 h-8! min-h-8! [--mat-button-text-label-text-color:currentColor] [--mat-button-text-state-layer-color:currentColor]"
+                      (click)="toggleExpandAll()"
+                      mat-button
+                      type="button"
+                    >
                       {{ allExpanded ? t('Collapse All') : t('Expand All') }}
                     </button>
                   </div>
                   @let rootTree = filteredAccessLevelTree ?? accessLevelTree;
                   @for (root of rootTree; track root.id) {
-                    <div
-                      class="flex items-center border-b border-gray-200 bg-gray-50 px-4 py-2 font-medium dark:border-gray-700 dark:bg-gray-800"
-                    >
+                    <div class="flex min-h-11 items-center border-b bg-card px-4 py-1.5 font-medium">
                       <span class="flex-auto">{{ root.name }}</span>
                       @if (currentUser.is_ali_root) {
                         <button
-                          class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border-none bg-transparent hover:bg-gray-300 dark:hover:bg-gray-600"
+                          class="seed-icon-button-compact"
                           [attr.aria-label]="t('Actions for {{name}}', { name: root.name })"
                           [matMenuTriggerFor]="instanceMenu"
                           [matMenuTriggerData]="{ $implicit: root, depth: 0 }"
                           (click)="$event.stopPropagation()"
+                          mat-icon-button
+                          type="button"
                         >
-                          <mat-icon class="h-4 min-h-4 w-4 min-w-4" svgIcon="fa-solid:ellipsis-vertical"></mat-icon>
+                          <mat-icon class="icon-size-4" svgIcon="fa-solid:ellipsis-vertical"></mat-icon>
                         </button>
                       }
                     </div>
@@ -121,12 +128,12 @@
   <ng-container *transloco="let t">
     <!-- Level header -->
     <div
-      class="flex items-center px-4 py-1.5 text-sm font-semibold text-white"
+      class="flex items-center px-4 py-1.5 text-sm font-semibold"
       [ngClass]="{
-        'bg-primary-500 dark:bg-primary-400': depth === 1,
-        'bg-primary-400 dark:bg-primary-300 dark:text-gray-900': depth === 2,
-        'bg-primary-300 dark:bg-primary-200 dark:text-gray-900': depth === 3,
-        'bg-primary-200 text-gray-800 dark:bg-primary-100 dark:text-gray-900': depth >= 4,
+        'bg-primary-500 text-on-primary-500 dark:bg-primary-400 dark:text-on-primary-400': depth === 1,
+        'bg-primary-400 text-on-primary-400 dark:bg-primary-300 dark:text-on-primary-300': depth === 2,
+        'bg-primary-300 text-on-primary-300 dark:bg-primary-200 dark:text-on-primary-200': depth === 3,
+        'bg-primary-200 text-on-primary-200 dark:bg-primary-100 dark:text-on-primary-100': depth >= 4,
       }"
       [style.padding-left.rem]="depth * 1.5 + 1"
     >
@@ -136,8 +143,8 @@
       @let isExpanded = expanded.has(instance.id);
       @let hasChildren = instance.children?.length > 0;
       <div
-        class="group flex items-center border-b border-gray-200 dark:border-gray-700"
-        [ngClass]="hasChildren ? 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700/50' : ''"
+        class="group flex items-center border-b"
+        [ngClass]="hasChildren ? 'cursor-pointer hover:bg-hover' : ''"
         [style.padding-left.rem]="depth * 1.5 + 1"
         [attr.role]="hasChildren ? 'button' : null"
         [attr.tabindex]="hasChildren ? 0 : null"
@@ -155,7 +162,7 @@
       >
         @if (hasChildren) {
           <mat-icon
-            class="mr-2 h-3.5 min-h-3.5 w-3.5 min-w-3.5 text-gray-500"
+            class="mr-2 h-3.5 min-h-3.5 w-3.5 min-w-3.5 text-secondary"
             [svgIcon]="isExpanded ? 'fa-solid:chevron-down' : 'fa-solid:chevron-right'"
           ></mat-icon>
         } @else {
@@ -163,14 +170,19 @@
         }
         <span class="flex-auto truncate py-2 text-sm">{{ instance.name }}</span>
         @if (currentUser.is_ali_root) {
+          <!-- Shown on row hover or focus, while its menu is open, and always on touch screens -->
           <button
-            class="m-1.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border-none bg-transparent opacity-0 group-hover:opacity-100 hover:bg-gray-300 focus:opacity-100 dark:hover:bg-gray-600 pointer-coarse:opacity-100"
+            class="seed-icon-button-compact m-1 shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
             [attr.aria-label]="t('Actions for {{name}}', { name: instance.name })"
             [matMenuTriggerFor]="instanceMenu"
             [matMenuTriggerData]="{ $implicit: instance, depth }"
             (click)="$event.stopPropagation()"
+            (keydown.enter)="$event.stopPropagation()"
+            (keydown.space)="$event.stopPropagation()"
+            mat-icon-button
+            type="button"
           >
-            <mat-icon class="h-4 min-h-4 w-4 min-w-4" svgIcon="fa-solid:ellipsis-vertical"></mat-icon>
+            <mat-icon class="icon-size-4" svgIcon="fa-solid:ellipsis-vertical"></mat-icon>
           </button>
         }
       </div>

@@ -7,7 +7,7 @@ import type { Observable } from 'rxjs'
 import { finalize, map, of, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { AuditTemplateConfig, Organization } from '@seed/api'
 import { AuditTemplateService, CycleService, OrganizationService } from '@seed/api'
-import { PageComponent, TableContainerComponent } from '@seed/components'
+import { CardComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { AuditTemplateImportModalComponent } from 'app/modules/inventory-list/list/actions/audit-template-import-modal.component'
@@ -16,7 +16,7 @@ import { AuditTemplateImportModalComponent } from 'app/modules/inventory-list/li
   selector: 'seed-organizations-settings-audit-template',
   templateUrl: './audit-template.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, TableContainerComponent, ReactiveFormsModule, SharedImports],
+  imports: [CardComponent, MaterialImports, PageComponent, ReactiveFormsModule, SharedImports],
 })
 export class AuditTemplateComponent implements OnDestroy, OnInit {
   private _organizationService = inject(OrganizationService)
@@ -132,7 +132,7 @@ export class AuditTemplateComponent implements OnDestroy, OnInit {
       )
       .subscribe((cycles) => {
         this._dialog.open(AuditTemplateImportModalComponent, {
-          width: '40rem',
+          width: MODAL_WIDTH.md,
           data: { orgId: this.organization.id, viewIds: [], org: this.organization, cycles },
         })
       })

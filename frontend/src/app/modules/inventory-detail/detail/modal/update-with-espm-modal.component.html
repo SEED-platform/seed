@@ -1,11 +1,7 @@
 <ng-container *transloco="let t">
-  <seed-modal-header
-    [close]="close.bind(this)"
-    [title]="t('Update with ESPM')"
-    titleIcon="fa-solid:arrow-up-from-bracket"
-  ></seed-modal-header>
+  <seed-modal-header [title]="t('Update with ESPM')" titleIcon="fa-solid:arrow-up-from-bracket"></seed-modal-header>
 
-  <div class="flex flex-col gap-4">
+  <mat-dialog-content class="flex flex-col gap-4">
     <mat-form-field class="w-full">
       <mat-label>{{ t('Column Mapping Profile') }}</mat-label>
       <mat-select [(ngModel)]="selectedProfileId" [disabled]="busy">
@@ -19,7 +15,7 @@
       <seed-alert type="error">{{ errorMessage }}</seed-alert>
     }
 
-    <div class="text-sm text-secondary">{{ t('ESPM_IMPORT_TEXT') }}</div>
+    <p class="text-secondary">{{ t('ESPM_IMPORT_TEXT') }}</p>
 
     <div class="flex items-center gap-3">
       <input
@@ -29,7 +25,7 @@
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         type="file"
       />
-      <button [disabled]="!xlsxFile || !selectedProfileId || busy" (click)="uploadFile()" mat-flat-button color="primary">
+      <button [disabled]="!xlsxFile || !selectedProfileId || busy" (click)="uploadFile()" mat-flat-button color="primary" type="button">
         {{ t('Upload Single ESPM Property') }}
       </button>
     </div>
@@ -70,12 +66,13 @@
       (click)="importFromEspm()"
       mat-flat-button
       color="primary"
+      type="button"
     >
       {{ t('Import directly from ESPM') }}
     </button>
-  </div>
+  </mat-dialog-content>
 
-  <div class="mt-4 flex justify-end">
-    <button [disabled]="busy" (click)="close()" mat-stroked-button>{{ t('Close') }}</button>
-  </div>
+  <mat-dialog-actions>
+    <button [disabled]="busy" (click)="close()" mat-stroked-button type="button">{{ t('Close') }}</button>
+  </mat-dialog-actions>
 </ng-container>

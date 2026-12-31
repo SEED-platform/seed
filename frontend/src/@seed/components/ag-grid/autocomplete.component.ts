@@ -25,9 +25,9 @@ export class AutocompleteCellComponent implements ICellEditorAngularComp, AfterV
     this.inputCtrl.setValue(params.value as string)
     this.filteredOptions = [...this.options]
     this.inputCtrl.valueChanges.subscribe((value) => {
-      this.filteredOptions = this.options.filter((option) => {
-        return option.toLowerCase().startsWith(value.toLowerCase())
-      })
+      // match anywhere in the option (e.g., "count" finds "Building Count")
+      const search = (value ?? '').toLowerCase()
+      this.filteredOptions = this.options.filter((option) => option.toLowerCase().includes(search))
     })
   }
 

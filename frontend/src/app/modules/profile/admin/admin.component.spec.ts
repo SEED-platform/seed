@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import { of, Subject, throwError } from 'rxjs'
-import type { AdminOrganization, ProgressResponse, ProgressStatus } from '@seed/api'
+import type { AccessLevelTree, AdminOrganization, ProgressResponse, ProgressStatus } from '@seed/api'
 import { OrganizationService, ProgressService, UserService } from '@seed/api'
 import { ConfirmationService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -109,19 +109,23 @@ describe('AdminComponent deletions', () => {
 })
 
 describe('AdminComponent create user form', () => {
-  it('limits first and last names to the 30 characters the server stores', () => {
+  function setup(organizationService: Partial<OrganizationService> = {}) {
     TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
       providers: [
         { provide: ConfirmationService, useValue: {} },
         { provide: MatDialog, useValue: {} },
-        { provide: OrganizationService, useValue: {} },
+        { provide: OrganizationService, useValue: organizationService },
         { provide: ProgressService, useValue: {} },
         { provide: SnackBarService, useValue: {} },
         { provide: UserService, useValue: {} },
       ],
     })
-    const { createUserForm } = TestBed.runInInjectionContext(() => new AdminComponent())
+    return TestBed.runInInjectionContext(() => new AdminComponent())
+  }
+
+  it('limits first and last names to the 30 characters the server stores', () => {
+    const { createUserForm } = setup()
 
     for (const name of ['firstName', 'lastName'] as const) {
       createUserForm.controls[name].setValue('x'.repeat(30))
@@ -129,5 +133,27 @@ describe('AdminComponent create user form', () => {
       createUserForm.controls[name].setValue('x'.repeat(31))
       expect(createUserForm.controls[name].valid).toBe(false)
     }
+  })
+
+  it('suggests the highest access level and keeps no instance from another level', () => {
+    const accessLevelTree = [{ id: 1, name: 'Root', children: [{ id: 2, name: 'East' }] }] as AccessLevelTree['accessLevelTree']
+    const component = setup({
+      getAccessLevelTree: () => of({ accessLevelNames: ['Root', 'Campus', 'Building'], accessLevelTree }),
+    })
+    const { accessLevel, accessLevelInstanceId, organizationId } = component.createUserForm.controls
+
+    organizationId.setValue(1)
+    component.onCreateUserOrgChange()
+    expect([accessLevel.value, accessLevelInstanceId.value]).toEqual(['Root', 1])
+    expect(accessLevelInstanceId.touched).toBe(false)
+
+    accessLevel.setValue('Building')
+    component.onCreateUserAccessLevelChange()
+    expect(accessLevelInstanceId.value).toBeNull()
+    expect(accessLevelInstanceId.invalid && accessLevelInstanceId.touched).toBe(true)
+
+    accessLevel.setValue('Campus')
+    component.onCreateUserAccessLevelChange()
+    expect(accessLevelInstanceId.value).toBe(2)
   })
 })

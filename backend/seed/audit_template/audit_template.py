@@ -321,9 +321,21 @@ class AuditTemplate:
 
         return progress_data.result(), []
 
+    def display_name(self, state):
+        """
+        The property's name as the app shows it: its display field, a column or an extra data field, or else
+        "Property <id>"
+        """
+        field = self.org.property_display_field
+        name = getattr(state, field, None) or (state.extra_data or {}).get(field)
+        if name:
+            return name
+        view = state.propertyview_set.first()
+        return f"Property {view.property_id}" if view else "Property"
+
     def export_to_audit_template(self, state, token, file_only=False):
         url = f"{self.API_URL}/building_sync/upload"
-        display_field = getattr(state, self.org.property_display_field)
+        display_field = self.display_name(state)
 
         if state.audit_template_building_id and not file_only:
             return None, ["info", f"{display_field}: Existing Audit Template Property"]

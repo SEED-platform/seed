@@ -6,6 +6,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { Subject, takeUntil } from 'rxjs'
 import type { Column, SalesforceMapping } from '@seed/api'
 import { ColumnService, SalesforceService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
 
@@ -13,7 +14,7 @@ import { naturalSort } from '@seed/utils'
   selector: 'seed-salesforce-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _columnService = inject(ColumnService)

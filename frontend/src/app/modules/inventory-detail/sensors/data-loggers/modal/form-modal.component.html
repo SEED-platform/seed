@@ -1,51 +1,48 @@
 <ng-container *transloco="let t">
-  <div class="mt-4 flex gap-4" mat-dialog-title>
-    <mat-icon class="icon-size-5 text-current" svgIcon="fa-solid:pen-to-square"></mat-icon>
-    <div class="text-2xl leading-6 font-medium">{{ create ? t('Create Data Logger') : t('Edit Data Logger') }}</div>
-  </div>
-  <mat-divider class="mb-8"></mat-divider>
+  <seed-modal-header
+    [title]="create ? t('Create Data Logger') : t('Edit Data Logger')"
+    titleIcon="fa-solid:pen-to-square"
+  ></seed-modal-header>
 
-  <form class="flex flex-col gap-4" [formGroup]="form">
-    <mat-form-field>
-      <mat-label>{{ t('Display Name') }}</mat-label>
-      <input matInput formControlName="display_name" />
-      @if (form.get('display_name')?.hasError('valueExists')) {
-        <mat-error>{{ t('Display name must be unique.') }}</mat-error>
-      }
-    </mat-form-field>
+  <mat-dialog-content>
+    <form class="flex flex-col gap-6" [formGroup]="form">
+      <mat-form-field class="w-full">
+        <mat-label>{{ t('Display Name') }}</mat-label>
+        <input matInput formControlName="display_name" />
+        @if (form.get('display_name')?.hasError('valueExists')) {
+          <mat-error>{{ t('Display name must be unique.') }}</mat-error>
+        }
+      </mat-form-field>
 
-    <mat-form-field>
-      <mat-label>{{ t('Data Logger ID') }}</mat-label>
-      <input matInput formControlName="identifier" />
-    </mat-form-field>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Data Logger ID') }}</mat-label>
+        <input matInput formControlName="identifier" />
+      </mat-form-field>
 
-    <mat-form-field>
-      <mat-label>{{ t('Location') }}</mat-label>
-      <input matInput formControlName="location_description" />
-    </mat-form-field>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Location') }}</mat-label>
+        <input matInput formControlName="location_description" />
+      </mat-form-field>
 
-    <mat-form-field>
-      <mat-label>{{ t('Manufacturer') }}</mat-label>
-      <input matInput formControlName="manufacturer_name" />
-    </mat-form-field>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Manufacturer') }}</mat-label>
+        <input matInput formControlName="manufacturer_name" />
+      </mat-form-field>
 
-    <mat-form-field>
-      <mat-label>{{ t('Model') }}</mat-label>
-      <input matInput formControlName="model_name" />
-    </mat-form-field>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Model') }}</mat-label>
+        <input matInput formControlName="model_name" />
+      </mat-form-field>
 
-    <mat-form-field>
-      <mat-label>{{ t('Serial Number') }}</mat-label>
-      <input matInput formControlName="serial_number" />
-    </mat-form-field>
-  </form>
+      <mat-form-field class="w-full" subscriptSizing="dynamic">
+        <mat-label>{{ t('Serial Number') }}</mat-label>
+        <input matInput formControlName="serial_number" />
+      </mat-form-field>
+    </form>
+  </mat-dialog-content>
 
-  <div class="flex justify-end">
-    <mat-dialog-actions>
-      <button [disabled]="form.invalid" (click)="onSubmit()" mat-raised-button color="primary">{{ t('Submit') }}</button>
-    </mat-dialog-actions>
-    <mat-dialog-actions>
-      <button (click)="close()" mat-stroked-button>{{ t('Dismiss') }}</button>
-    </mat-dialog-actions>
-  </div>
+  <mat-dialog-actions>
+    <button (click)="close()" mat-stroked-button type="button">{{ t('Cancel') }}</button>
+    <button [disabled]="form.invalid" (click)="onSubmit()" mat-flat-button color="primary" type="button">{{ t('Submit') }}</button>
+  </mat-dialog-actions>
 </ng-container>

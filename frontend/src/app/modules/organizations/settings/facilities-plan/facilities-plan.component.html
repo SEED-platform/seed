@@ -5,76 +5,68 @@
     breadcrumbs: ['Organization Settings'],
     sideNavToggle: true,
   }"
+  padded
 >
-  <div class="flex-auto p-4" *transloco="let t">
-    <div class="prose mb-4 max-w-none rounded-2xl bg-card p-5 shadow-sm dark:prose-invert prose-p:my-0">
-      <p>
-        {{ t('FACILITIES_PLAN_INTRO') }}
-      </p>
-    </div>
-    <div class="flex gap-4">
-      <!-- Left: plan list -->
-      <div class="w-56 shrink-0">
-        <div class="overflow-hidden rounded-2xl bg-card shadow-sm">
-          <div class="border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-            <p class="text-sm font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">
-              {{ t('Facilities Plan Templates') }}
-            </p>
-          </div>
-
-          @if (facilitiesPlans.length === 0) {
-            <p class="px-4 py-3 text-sm text-secondary">{{ t('No plans yet') }}</p>
-          }
-
-          <ul>
-            @for (plan of facilitiesPlans; track plan.id) {
-              <li
-                class="flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-800"
-                [class.bg-primary-50]="selectedPlan?.id === plan.id"
-                [class.dark:bg-primary-900]="selectedPlan?.id === plan.id"
-              >
-                <!-- A real button so the plan can be picked with the keyboard -->
-                <button
-                  class="min-w-0 flex-1 cursor-pointer truncate px-4 py-2 text-left text-sm font-medium"
-                  [attr.aria-current]="selectedPlan?.id === plan.id ? 'true' : null"
-                  (click)="selectPlan(plan)"
-                  type="button"
-                >
-                  {{ plan.name }}
-                </button>
-                <button
-                  class="mr-2 shrink-0 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"
-                  [attr.aria-label]="t('Delete: {{planName}}', { planName: plan.name })"
-                  [matTooltip]="t('Delete')"
-                  (click)="deletePlan(plan)"
-                  mat-icon-button
-                  type="button"
-                >
-                  <mat-icon class="icon-size-4" svgIcon="fa-solid:xmark"></mat-icon>
-                </button>
-              </li>
-            }
-          </ul>
-
-          <div class="border-t border-gray-200 p-2 dark:border-gray-700">
-            <button class="w-full" (click)="createNew()" color="primary" mat-flat-button>
-              <mat-icon class="icon-size-4" svgIcon="fa-solid:circle-plus"></mat-icon>
-              <span class="ml-2">{{ t('New Facilities Plan') }}</span>
-            </button>
-          </div>
-        </div>
+  <div class="mx-auto flex w-full max-w-(--breakpoint-xl) flex-col gap-6" *transloco="let t">
+    <seed-card>
+      <div class="prose max-w-none prose-p:my-0">
+        <p>
+          {{ t('FACILITIES_PLAN_INTRO') }}
+        </p>
       </div>
+    </seed-card>
+    <div class="flex gap-6">
+      <!-- Left: plan list -->
+      <seed-card class="w-80 shrink-0 self-start" [title]="t('Facilities Plan Templates')" flush>
+        @if (facilitiesPlans.length === 0) {
+          <p class="px-6 pb-4 text-sm text-secondary">{{ t('No plans yet') }}</p>
+        }
+
+        <ul>
+          @for (plan of facilitiesPlans; track plan.id) {
+            <li
+              class="flex items-center justify-between hover:bg-hover"
+              [class.bg-primary-50]="selectedPlan?.id === plan.id"
+              [class.dark:bg-primary-900]="selectedPlan?.id === plan.id"
+            >
+              <!-- A real button so the plan can be picked with the keyboard -->
+              <button
+                class="min-w-0 flex-1 cursor-pointer truncate py-2 pl-6 text-left text-sm font-medium"
+                [attr.aria-current]="selectedPlan?.id === plan.id ? 'true' : null"
+                (click)="selectPlan(plan)"
+                type="button"
+              >
+                {{ plan.name }}
+              </button>
+              <button
+                class="mr-3 shrink-0 text-secondary hover:text-warn-600 dark:hover:text-warn-400"
+                [attr.aria-label]="t('Delete: {{planName}}', { planName: plan.name })"
+                [matTooltip]="t('Delete')"
+                (click)="deletePlan(plan)"
+                mat-icon-button
+                type="button"
+              >
+                <mat-icon class="icon-size-4" svgIcon="fa-solid:xmark"></mat-icon>
+              </button>
+            </li>
+          }
+        </ul>
+
+        <div seedCardFooter>
+          <button class="w-full" (click)="createNew()" color="primary" mat-flat-button type="button">
+            <mat-icon class="icon-size-4" svgIcon="fa-solid:circle-plus"></mat-icon>
+            <span>{{ t('New Facilities Plan') }}</span>
+          </button>
+        </div>
+      </seed-card>
 
       <!-- Right: form -->
       @if (showForm) {
         <div class="min-w-0 flex-1">
-          <form [formGroup]="form" (ngSubmit)="save()">
+          <form class="flex flex-col gap-6" [formGroup]="form" (ngSubmit)="save()">
             <!-- General -->
-            <div class="mb-4 overflow-hidden rounded-2xl bg-card shadow-sm">
-              <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-                <h3 class="text-base font-semibold">{{ t('General Configuration') }}</h3>
-              </div>
-              <div class="flex flex-col gap-4 p-6">
+            <seed-card [title]="t('General Configuration')">
+              <div class="flex flex-col gap-4">
                 <mat-form-field>
                   <mat-label>{{ t('Name') }}</mat-label>
                   <input matInput formControlName="name" />
@@ -86,14 +78,11 @@
                   <mat-hint>{{ t('Fraction (0–1) of total energy usage that triggers plan compliance') }}</mat-hint>
                 </mat-form-field>
               </div>
-            </div>
+            </seed-card>
 
             <!-- Compliance columns -->
-            <div class="mb-4 overflow-hidden rounded-2xl bg-card shadow-sm">
-              <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-                <h3 class="text-base font-semibold">{{ t('Compliance Columns') }}</h3>
-              </div>
-              <div class="flex flex-col gap-4 p-6">
+            <seed-card [title]="t('Compliance Columns')">
+              <div class="flex flex-col gap-4">
                 <mat-form-field>
                   <mat-label>{{ t('Compliance Cycle Year Column') }}</mat-label>
                   <mat-select formControlName="compliance_cycle_year_column">
@@ -138,14 +127,11 @@
                   <mat-hint>{{ t('Boolean column to always include a property in this plan') }}</mat-hint>
                 </mat-form-field>
               </div>
-            </div>
+            </seed-card>
 
             <!-- Energy usage columns -->
-            <div class="mb-4 overflow-hidden rounded-2xl bg-card shadow-sm">
-              <div class="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-                <h3 class="text-base font-semibold">{{ t('Energy Usage Columns') }}</h3>
-              </div>
-              <div class="flex flex-col gap-4 p-6">
+            <seed-card [title]="t('Energy Usage Columns')">
+              <div class="flex flex-col gap-4">
                 <mat-form-field>
                   <mat-label>{{ t('Electric Energy Usage Column') }}</mat-label>
                   <mat-select formControlName="electric_energy_usage_column">
@@ -179,19 +165,18 @@
                   <mat-hint>{{ t('Numeric column with steam energy consumption values') }}</mat-hint>
                 </mat-form-field>
               </div>
-            </div>
-
-            <div class="flex justify-end">
-              <button [disabled]="form.invalid || isSaving" color="primary" mat-flat-button type="submit">
-                {{ isSaving ? t('Saving…') : t('Save Facilities Plan') }}
-              </button>
-            </div>
+              <div seedCardFooter>
+                <button [disabled]="form.invalid || isSaving" color="primary" mat-flat-button type="submit">
+                  {{ isSaving ? t('Saving…') : t('Save Facilities Plan') }}
+                </button>
+              </div>
+            </seed-card>
           </form>
         </div>
       } @else {
-        <div class="flex flex-1 items-center justify-center self-start rounded-2xl bg-card p-5 text-sm text-secondary shadow-sm">
-          {{ t('Select a plan to edit or create a new one') }}
-        </div>
+        <seed-card class="flex-1 self-start">
+          <p class="text-center text-sm text-secondary">{{ t('Select a plan to edit or create a new one') }}</p>
+        </seed-card>
       }
     </div>
   </div>

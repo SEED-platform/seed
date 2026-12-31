@@ -1,23 +1,18 @@
 <ng-container *transloco="let t">
   <seed-modal-header [close]="dismiss.bind(this)" [title]="t('Sync to Salesforce')" titleIcon="fa-solid:arrows-rotate" />
 
-  <mat-dialog-content>
+  <mat-dialog-content class="flex flex-col gap-6">
     @if (isLoading) {
-      <div class="flex justify-center p-10">
-        <mat-spinner diameter="40" />
-      </div>
+      <mat-progress-bar mode="indeterminate" />
     } @else if (hasError) {
-      <div class="flex flex-col items-center gap-3 p-8 text-center">
-        <mat-icon class="icon-size-10 text-warn" svgIcon="heroicons-solid:exclamation-triangle" />
-        <p class="text-secondary">
-          {{ t('Unable to retrieve Salesforce data. Ensure annual reports are linked for each cycle in the goal configuration.') }}
-        </p>
-      </div>
+      <seed-alert type="error" appearance="soft">
+        {{ t('Unable to retrieve Salesforce data. Ensure annual reports are linked for each cycle in the goal configuration.') }}
+      </seed-alert>
     } @else {
       <!-- Goal Details -->
-      <section class="mb-6">
+      <section>
         <h3 class="mb-2 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Goal Details') }}</h3>
-        <div class="border-divider rounded-sm border bg-card p-3">
+        <div class="rounded-sm border bg-card p-3">
           @for (detail of goalDetails; track detail.label) {
             <div class="flex gap-3 py-1">
               <span class="w-40 font-semibold text-secondary">{{ t(detail.label) }}</span>
@@ -29,11 +24,11 @@
 
       @if (latestEntry) {
         <!-- Baseline -->
-        <section class="mb-6">
+        <section>
           <h3 class="mb-2 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Baseline') }}</h3>
           <table class="w-full text-sm">
             <thead>
-              <tr class="border-divider border-b">
+              <tr class="border-b">
                 <th class="w-1/2 pb-1 text-left font-semibold"></th>
                 <th class="w-1/4 pb-1 text-right font-semibold">{{ t('SEED') }}</th>
                 <th class="w-1/4 pb-1 text-right font-semibold">{{ t('Salesforce') }}</th>
@@ -41,7 +36,7 @@
             </thead>
             <tbody>
               @for (row of baselineRows; track row.label) {
-                <tr class="border-divider/50 border-b">
+                <tr class="border-b">
                   <td class="py-1.5 font-medium">{{ t(row.label) }}</td>
                   <td class="py-1.5 text-right">{{ row.seed }}</td>
                   <td
@@ -60,11 +55,11 @@
         </section>
 
         <!-- Current Year Annual Report -->
-        <section class="mb-6">
+        <section>
           <h3 class="mb-2 text-sm font-semibold tracking-wide text-secondary uppercase">{{ t('Current Year Annual Report') }}</h3>
           <table class="w-full text-sm">
             <thead>
-              <tr class="border-divider border-b">
+              <tr class="border-b">
                 <th class="w-1/2 pb-1 text-left font-semibold"></th>
                 <th class="w-1/4 pb-1 text-right font-semibold">{{ t('SEED') }}</th>
                 <th class="w-1/4 pb-1 text-right font-semibold">{{ t('Salesforce') }}</th>
@@ -72,7 +67,7 @@
             </thead>
             <tbody>
               @for (row of currentYearRows; track row.label) {
-                <tr class="border-divider/50 border-b">
+                <tr class="border-b">
                   <td class="py-1.5 font-medium">{{ t(row.label) }}</td>
                   <td class="py-1.5 text-right">{{ row.seed }}</td>
                   <td
@@ -87,7 +82,7 @@
                 </tr>
               }
               <!-- Report Status -->
-              <tr class="border-divider/50 border-b">
+              <tr class="border-b">
                 <td class="py-1.5 font-medium" id="sync-salesforce-report-status-label">{{ t('Report Status') }}</td>
                 <td class="py-1.5 pr-2 text-right">
                   <mat-select class="w-full text-sm" [(ngModel)]="reportStatus" aria-labelledby="sync-salesforce-report-status-label">
@@ -100,7 +95,7 @@
                 <td class="py-1.5 text-right text-secondary">{{ reportStatus }}</td>
               </tr>
               <!-- Review Status -->
-              <tr class="border-divider/50 border-b">
+              <tr class="border-b">
                 <td class="py-1.5 font-medium" id="sync-salesforce-review-status-label">{{ t('Review Status') }}</td>
                 <td class="py-1.5 pr-2 text-right">
                   <mat-select class="w-full text-sm" [(ngModel)]="reviewStatus" aria-labelledby="sync-salesforce-review-status-label">
@@ -115,7 +110,9 @@
             </tbody>
           </table>
           <div class="mt-3 flex justify-end">
-            <button (click)="syncCurrent()" mat-flat-button color="primary">{{ t('Sync Baseline and Current Report') }}</button>
+            <button (click)="syncCurrent()" mat-flat-button color="primary" type="button">
+              {{ t('Sync Baseline and Current Report') }}
+            </button>
           </div>
         </section>
 
@@ -126,7 +123,7 @@
             <div class="overflow-x-auto">
               <table class="w-full min-w-[700px] text-sm">
                 <thead>
-                  <tr class="border-divider border-b">
+                  <tr class="border-b">
                     <th class="pb-1 text-left font-semibold">{{ t('Cycle') }}</th>
                     <th class="pb-1 text-right font-semibold">{{ t('EI Annual Imp.') }}</th>
                     <th class="pb-1 text-right font-semibold">{{ t('SF EI Annual Imp.') }}</th>
@@ -140,7 +137,7 @@
                 </thead>
                 <tbody>
                   @for (row of pastCycleRows; track row.cycleName) {
-                    <tr class="border-divider/50 border-b">
+                    <tr class="border-b">
                       <td class="py-1.5 font-medium">{{ row.cycleName }}</td>
                       <td class="py-1.5 text-right">{{ row.seedEiAnnual | number: '1.0-4' }}</td>
                       <td
@@ -188,7 +185,7 @@
               </table>
             </div>
             <div class="mt-3 flex justify-end">
-              <button (click)="syncHistorical()" mat-flat-button color="primary">{{ t('Sync Historical Reports') }}</button>
+              <button (click)="syncHistorical()" mat-flat-button color="primary" type="button">{{ t('Sync Historical Reports') }}</button>
             </div>
           </section>
         }
@@ -196,7 +193,7 @@
     }
   </mat-dialog-content>
 
-  <mat-dialog-actions align="end">
-    <button (click)="dismiss()" mat-stroked-button>{{ t('Dismiss') }}</button>
+  <mat-dialog-actions>
+    <button (click)="dismiss()" mat-stroked-button type="button">{{ t('Close') }}</button>
   </mat-dialog-actions>
 </ng-container>

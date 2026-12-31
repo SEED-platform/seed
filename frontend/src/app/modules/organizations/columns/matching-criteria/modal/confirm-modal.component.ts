@@ -5,7 +5,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { catchError, EMPTY, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, ProgressResponse } from '@seed/api'
 import { ColumnService } from '@seed/api'
-import { AlertComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { type ProgressBarObj, UploaderService } from '@seed/services/uploader'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -14,7 +14,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-columns-matching-criteria-confirm-modal',
   templateUrl: './confirm-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, MaterialImports, TranslocoDirective],
+  imports: [AlertComponent, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class ConfirmModalComponent implements OnDestroy {
   private _columnService = inject(ColumnService)

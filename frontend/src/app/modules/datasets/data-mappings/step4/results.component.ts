@@ -9,6 +9,7 @@ import type { ColDef } from 'ag-grid-community'
 import { Subject, take, takeUntil, tap } from 'rxjs'
 import type { MatchingResultsResponse } from '@seed/api'
 import { DatasetService, MappingService } from '@seed/api'
+import { MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { UploaderService } from '@seed/services/uploader'
@@ -119,7 +120,7 @@ export class ResultsComponent implements OnChanges, OnDestroy {
 
   importMeters() {
     this._dialog.open(MeterDataUploadModalComponent, {
-      width: '60rem',
+      width: MODAL_WIDTH.xl,
       data: { orgId: this.orgId, datasetId: this.datasetId, cycleId: this.cycleId, reusedImportFileId: this.importFileId },
     })
   }

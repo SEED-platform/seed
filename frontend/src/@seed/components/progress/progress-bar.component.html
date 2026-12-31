@@ -1,4 +1,5 @@
-<div [ngClass]="outline ? 'mx-auto mt-20 w-1/2 rounded-xl border bg-white p-10 dark:bg-gray-800' : 'm-10'">
+<!-- Without the outline it adds no margin, so it lines up with the dialog or page content around it -->
+<div [ngClass]="outline ? 'mx-auto mt-20 w-1/2 rounded-xl border bg-card p-10' : ''">
   <div>
     <div class="flex justify-between">
       <div class="mb-5 flex items-center space-x-2">
@@ -16,7 +17,7 @@
   </div>
 
   @if (showSubProgress && subProgress && subProgress < 100) {
-    <div class="mx-10 mt-15">
+    <div class="mt-6">
       <div class="flex justify-between">
         <div class="mb-5 flex items-center space-x-2">
           <div class="text-md leading-6 text-secondary">{{ subTitle }}</div>

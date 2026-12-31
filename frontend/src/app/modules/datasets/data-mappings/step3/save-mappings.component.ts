@@ -8,6 +8,7 @@ import type { ColDef } from 'ag-grid-community'
 import { Subject, switchMap, take, tap } from 'rxjs'
 import type { Column, Cycle, ImportFile, MappingResultsResponse, Organization } from '@seed/api'
 import { DataQualityService } from '@seed/api'
+import { MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { UploaderService } from '@seed/services/uploader'
@@ -134,7 +135,7 @@ export class SaveMappingsComponent implements OnChanges, OnDestroy {
 
   showDataQualityResults() {
     this._dialog.open(DQCResultsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { orgId: this.orgId, dqcId: this.dqcId },
     })
   }
