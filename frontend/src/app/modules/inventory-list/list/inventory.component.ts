@@ -23,6 +23,7 @@ import {
 } from 'rxjs'
 import type {
   AgentFiltersSorts,
+  AgentListLimits,
   AgentListScope,
   AgentResult,
   Column,
@@ -755,7 +756,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
     const shown = { filters: structuredClone(result.filter_model ?? {}), sorts: sorts.length ? sorts : [...this.sorts] }
     // What "Clear" restores, and what is saved meanwhile: the user's own, from before the first result
     const before = this._agentResult?.before ?? structuredClone({ filters: this.filters, sorts: this.sorts })
-    this._agentResult = { cycleId: this.cycleId, viewIds: null, shown, before, applied: structuredClone(shown.filters) }
+    const scope = this._agentResultChanged ? structuredClone({ ...this._agentListLimits(), cycleId: this.cycleId }) : this._agentResult?.scope
+    this._agentResult = { cycleId: this.cycleId, viewIds: null, shown, before, applied: structuredClone(shown.filters), scope }
     // The result is on the grid, which a full screen panel hides
     this.agentExpanded = false
     this._rememberAgentPanel()
@@ -996,14 +998,22 @@ export class InventoryComponent implements OnDestroy, OnInit {
   /*
    * The filters and records that limit the list the agent is asked about. A follow-up question repeats the conditions of the
    * result on the grid, so it is asked of the list from before that result: among the result's own records, "large" would be
-   * the top 10% of the top 10%. Once the user changes the result's filters, the list is what the grid shows.
+   * the top 10% of the top 10%. Once the user changes the result's filters, the list is what the grid shows, and it stays
+   * so for the questions after another result is applied to it.
    */
-  private _agentListLimits(): { filters: Record<string, unknown>; viewIds: number[] | null } {
+  private _agentListLimits(): AgentListLimits {
     const result = this._agentResult
-    if (result?.applied && isEqual(this.filters, result.applied)) {
-      return { filters: result.before.filters, viewIds: null }
-    }
-    return { filters: this.filters, viewIds: this.agentViewIds }
+    if (!result?.applied || this._agentResultChanged) return { filters: this.filters, viewIds: this.agentViewIds }
+
+    const { scope, before } = result
+    if (!scope) return { filters: before.filters, viewIds: null }
+    return { filters: scope.filters, viewIds: scope.cycleId === this.cycleId ? scope.viewIds : null }
+  }
+
+  // Whether the user changed the filters of the result on the grid
+  private get _agentResultChanged(): boolean {
+    const applied = this._agentResult?.applied
+    return !!applied && !isEqual(this.filters, applied)
   }
 
   // Compute include/exclude view IDs from label selections and is_applied data

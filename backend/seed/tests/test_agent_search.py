@@ -186,6 +186,12 @@ class BuildingSearchTests(AccessLevelBaseTestCase):
         text = "Controls were installed. " + "x" * 300 + " The lobby has LED fixtures."
         self.assertIn("LED fixtures", snippet(text, ["LED"]))
 
+    def test_the_words_shown_are_around_a_whole_word_before_one_that_only_begins_with_it(self):
+        text = "This boilerplate is standard. " + "x" * 300 + " Two boilers heat the building."
+        self.assertIn("Two boilers heat", snippet(text, ["boiler"]))
+        # the full-text search finds other forms of a word too
+        self.assertIn("was retrofitted", snippet("y" * 300 + " It was retrofitted.", ["retrofit"]))
+
     def test_words_that_are_too_short_are_not_searched(self):
         events, by_type, _ = self.ask({"conditions": [{"field": "search", "op": "mentions", "value": ["a", "be"]}]})
 

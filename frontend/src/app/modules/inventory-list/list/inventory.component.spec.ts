@@ -1225,6 +1225,36 @@ describe('InventoryComponent agent result', () => {
       expect(component.agentListScope()).toEqual({ filters: changed, include_view_ids: [4, 5, 6] })
     })
 
+    describe('when another answer is applied after the user changed the filters of a result', () => {
+      const changed = { city_2: { filterType: 'text', type: 'contains', filter: 'Boulder' } }
+      const anotherFilters = { state_5: { filterType: 'text', type: 'contains', filter: 'CO' } }
+
+      beforeEach(() => {
+        component.onAgentApplied(agentResult({ exact: false }))
+        component.onFilterSortChange({ filters: changed, sorts: [] })
+        component.onAgentApplied(agentResult({ filter_model: anotherFilters, exact: false, view_ids: [5] }))
+      })
+
+      it('is still the changed list, which that answer was asked of', () => {
+        const scope = { filters: changed, include_view_ids: [4, 5, 6] }
+        expect(component.agentListScope()).toEqual(scope)
+        expect(comeBack({ appliedLabels: [], labelSelections: component.labelSelections }).agentListScope()).toEqual(scope)
+
+        // And after one more, applied to the unchanged result
+        component.onAgentApplied(agentResult({ exact: false }))
+        expect(component.agentListScope()).toEqual(scope)
+      })
+
+      it('has no records of another cycle', () => {
+        expect(comeBack({ cycleId: 7, appliedLabels: [], labelSelections: component.labelSelections }).agentListScope()).toEqual({ filters: changed })
+      })
+
+      it('goes back to the list from before the results once they are cleared', () => {
+        component.onAgentCleared()
+        expect(component.agentListScope()).toEqual({ filters: previousFilters })
+      })
+    })
+
     it('is none when nothing narrows it, so that the agent asks about every record', () => {
       emptyList()
       expect(component.agentListScope()).toBeNull()

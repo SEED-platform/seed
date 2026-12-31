@@ -63,9 +63,13 @@ def any_phrase(terms: Sequence[str]) -> Q:
 
 def snippet(text: str, terms: Sequence[str]) -> str:
     """The words around the first mention, on one line, with credentials masked"""
-    # Where a word begins, as the "led" of "installed" is not what was found
-    mentions = (re.search(rf"(?<![^\W_]){re.escape(term)}", text, re.IGNORECASE) for term in terms)
-    position = min((mention.start() for mention in mentions if mention), default=0)
+    position = 0
+    # The whole word or its plural, else where a word begins with it, as the full-text search finds its other forms too
+    for end in (r"(?:s|es)?(?![^\W_])", ""):
+        mentions = [re.search(rf"(?<![^\W_]){re.escape(term)}{end}", text, re.IGNORECASE) for term in terms]
+        if any(mentions):
+            position = min(mention.start() for mention in mentions if mention)
+            break
     start, end = max(0, position - SNIPPET_CHARS), position + SNIPPET_CHARS
     excerpt = re.sub(r"\s+", " ", text[start:end]).strip()
     return redact(("…" if start else "") + excerpt + ("…" if end < len(text) else ""))
