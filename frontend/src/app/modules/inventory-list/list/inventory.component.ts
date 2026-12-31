@@ -13,15 +13,17 @@ import {
   EMPTY,
   filter,
   finalize,
+  forkJoin,
   map,
   of,
+  shareReplay,
   Subject,
   switchMap,
   take,
   takeUntil,
   tap,
 } from 'rxjs'
-import type { Column, CurrentUser, Cycle, Label, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
+import type { Column, CurrentUser, Cycle, Label, LabelSelections, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
 import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, OrganizationService, UserService } from '@seed/api'
 import { PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
@@ -36,6 +38,8 @@ import type {
   Profile,
   State,
 } from 'app/modules/inventory'
+import type { LabelChip } from '../label-filter'
+import { hasLabelSelections, NO_LABEL_SELECTIONS } from '../label-filter'
 import {
   AccessLevelsToggleComponent,
   ActionsComponent,
@@ -46,8 +50,6 @@ import {
   InventoryGridComponent,
   isSortableShortcut,
 } from './grid'
-import type { LabelSelections } from './grid/filter-group/filter-group-selector.component'
-import type { LabelChip } from './grid/filter-sort-chips.component'
 import type { ApiColumnContext } from './grid/grid.component'
 
 export function applyColumnProfile(profile: Profile, columnDefs: ColDef[]): ColDef[] {
@@ -156,6 +158,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
   @ViewChild(FilterGroupSelectorComponent) filterGroupSelector: FilterGroupSelectorComponent
   private _groupPropertyIds: number[] | null = null
   private _loadId = 0
+  private _appliedLabels$: Observable<Label[]>
   private _selectAllRequestId = 0
   accessLevelNames: string[] = []
   chunk = 100
@@ -169,8 +172,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
   gridApi: GridApi
   labelMap: Record<number, Label> = {}
   labels: Label[] = []
+  // Which of the cycle's records have each label, for the latest load filtered by labels
   appliedLabels: Label[] = []
-  labelSelections: LabelSelections = { andLabels: [], orLabels: [], excludeLabels: [] }
+  labelSelections = NO_LABEL_SELECTIONS
   inventory: Record<string, unknown>[]
   // The filters and sorts of the latest inventory request
   requestedFilterSorts: FiltersSorts
@@ -214,7 +218,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
         map((results) => this.setDependencies(results)),
         switchMap((profile_id) => this.getProfile(profile_id)),
         tap(() => {
-          this._fetchAppliedLabels()
+          this._resetAppliedLabels()
         }),
         switchMap(() => this.loadInventory()),
         // Only after the first load, since the streams last until the page is left
@@ -275,6 +279,8 @@ export class InventoryComponent implements OnDestroy, OnInit {
       return
     }
     this._invalidateSelectAllRequest()
+    // The action may have changed which records have the labels the list is filtered by
+    this._resetAppliedLabels()
     this.refreshInventory$.next()
   }
 
@@ -393,8 +399,13 @@ export class InventoryComponent implements OnDestroy, OnInit {
         )
       : of(null)
 
-    const load$ = groupIds$.pipe(
-      switchMap(() => {
+    // The request below sends the ids of the records that have the labels, so it waits for them
+    const appliedLabels$ = hasLabelSelections(this.labelSelections) ? this._appliedLabels$.pipe(catchError(() => of([]))) : of(null)
+
+    const load$ = forkJoin([groupIds$, appliedLabels$]).pipe(
+      switchMap(([, appliedLabels]) => {
+        if (appliedLabels && loadId === this._loadId) this.appliedLabels = appliedLabels
+
         const params = this._inventoryParams({ idsOnly: false })
         params.set('page', this.page.toString())
         params.set('per_page', this.chunk.toString())
@@ -526,7 +537,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycle = this.cycles.find((cycle) => cycle.id === id)
     this.page = 1
     this.userSettings.cycleId = id
-    this._fetchAppliedLabels()
+    this._resetAppliedLabels()
     this.cycleId$.next(id)
   }
 
@@ -688,7 +699,7 @@ export class InventoryComponent implements OnDestroy, OnInit {
     this.cycleId$.next(null)
     this.profileId$.next(null)
     this.page = 1
-    this.labelSelections = { andLabels: [], orLabels: [], excludeLabels: [] }
+    this.labelSelections = NO_LABEL_SELECTIONS
     this.labels = []
     this.filterGroupSelector?.reset()
     this.selectedViewIds = []
@@ -805,17 +816,11 @@ export class InventoryComponent implements OnDestroy, OnInit {
     return { includeViewIds, excludeViewIds }
   }
 
-  private _fetchAppliedLabels(): void {
-    if (!this.orgId || !this.cycleId) return
-    this._labelService
-      .getInventoryLabels(this.orgId, [], this.cycleId, this.type)
-      .pipe(
-        take(1),
-        tap((labels) => {
-          this.appliedLabels = labels
-        }),
-      )
-      .subscribe()
+  // Requested by the first load that needs them, and kept for the next ones, e.g., for another page
+  private _resetAppliedLabels(): void {
+    this._appliedLabels$ = defer(() => this._labelService.getInventoryLabels(this.orgId, [], this.cycleId, this.type)).pipe(
+      shareReplay({ bufferSize: 1, refCount: true }),
+    )
   }
 
   private _resolveType(): InventoryType {

@@ -1,12 +1,9 @@
 <seed-page
   [config]="{
     title: 'Meters',
-    breadcrumbs: [
-      { label: 'Groups', link: layout.groupsLink },
-      { label: layout.group?.name, link: layout.groupLink, translate: false },
-      'Meters',
-    ],
     titleIcon: 'fa-solid:bolt',
+    breadcrumbs: layout.breadcrumbs,
+    sideNavToggle: true,
     action: createMeter,
     actionIcon: 'fa-solid:plus',
     actionText: 'Add Meter',
@@ -36,34 +33,36 @@
       }
     </seed-card>
 
-    <!-- Meter Readings -->
-    <seed-card [title]="t('Readings')">
-      <div seedCardActions>
-        <mat-form-field class="seed-mat-dense w-40" subscriptSizing="dynamic">
-          <mat-select [aria-label]="t('Interval')" [value]="interval" (selectionChange)="changeInterval($event.value)">
-            @for (i of intervals; track i) {
-              <mat-option [value]="i">{{ t(i) }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-      </div>
+    @if (meters.length) {
+      <!-- Meter Readings -->
+      <seed-card [title]="t('Readings')">
+        <div seedCardActions>
+          <mat-form-field class="seed-mat-dense w-40" subscriptSizing="dynamic">
+            <mat-select [aria-label]="t('Interval')" [value]="interval" (selectionChange)="changeInterval($event.value)">
+              @for (i of intervals; track i) {
+                <mat-option [value]="i">{{ t(i) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
 
-      <div class="flex flex-col gap-4">
-        <p class="text-sm text-secondary">{{ t('Note: Meters are labeled with the following format: "Type - Source - Source ID".') }}</p>
+        <div class="flex flex-col gap-4">
+          <p class="text-sm text-secondary">{{ t('Note: Meters are labeled with the following format: "Type - Source - Source ID".') }}</p>
 
-        @if (loadingReadings) {
-          <div class="text-secondary" role="status">{{ t('Loading readings...') }}</div>
-        } @else if (readings.length) {
-          <ag-grid-angular
-            class="w-full"
-            [theme]="gridTheme$ | async"
-            [rowData]="readings"
-            [columnDefs]="readingColumnDefs"
-            [defaultColDef]="defaultColDef"
-            [style.height.px]="readingGridHeight"
-          ></ag-grid-angular>
-        }
-      </div>
-    </seed-card>
+          @if (loadingReadings) {
+            <div class="text-secondary" role="status">{{ t('Loading readings...') }}</div>
+          } @else if (readings.length) {
+            <ag-grid-angular
+              class="w-full"
+              [theme]="gridTheme$ | async"
+              [rowData]="readings"
+              [columnDefs]="readingColumnDefs"
+              [defaultColDef]="defaultColDef"
+              [style.height.px]="readingGridHeight"
+            ></ag-grid-angular>
+          }
+        </div>
+      </seed-card>
+    }
   </ng-container>
 </seed-page>

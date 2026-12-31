@@ -12,7 +12,7 @@ import { AnalysisService, UserService } from '@seed/api'
 import { DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { agGridHeight, escapeHtml } from '@seed/utils'
+import { escapeHtml } from '@seed/utils'
 
 @Component({
   selector: 'seed-analyses-grid',
@@ -24,7 +24,6 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   @Input() orgId: number
   @Input() analyses: Analysis[] = []
   @Input() cycles: Cycle[] = []
-  @Input() parentRef!: HTMLDivElement
   @Input() highlights = false
   private _analysisService = inject(AnalysisService)
   private _configService = inject(ConfigService)
@@ -36,7 +35,6 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
 
   gridApi: GridApi
   gridTheme$ = this._configService.gridTheme$
-  gridHeight = 0
   columnDefs: ColDef[] = []
 
   ngAfterViewInit(): void {
@@ -49,9 +47,6 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if ((changes.analyses?.currentValue as Analysis[])?.length) {
-      this.getGridHeight()
-    }
     if (changes.cycles) {
       this.setColumnDefs()
     }
@@ -176,13 +171,6 @@ export class AnalysesGridComponent implements AfterViewInit, OnChanges {
     if (!params.value?.length || !this.cycles.length) return ''
     const cycleId = params.value[0]
     return this.cycles.find((c) => c.id === cycleId)?.name ?? ''
-  }
-
-  getGridHeight() {
-    if (!this.parentRef || !this.analyses?.length) return
-
-    const divHeight = this.parentRef.getBoundingClientRect().height ?? 1
-    this.gridHeight = agGridHeight(this.analyses.length, divHeight * 0.9)
   }
 
   getRowHeight = (params: { data: Analysis }) => {

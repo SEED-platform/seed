@@ -1,8 +1,8 @@
 <ng-container *transloco="let t">
   <seed-page
     [config]="{
-      title: 'Property',
-      subTitle: viewDisplayField$ | async,
+      title: viewDisplayField$ | async,
+      subTitle: t('Property'),
       titleIcon: 'fa-solid:bolt',
       breadcrumbs: [{ label: 'Properties', link: '/properties' }, 'Meters'],
       sideNavToggle: true,

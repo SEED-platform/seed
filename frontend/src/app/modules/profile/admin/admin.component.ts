@@ -286,9 +286,8 @@ export class AdminComponent implements OnInit, OnDestroy {
     this._organizationService.getAccessLevelTree(orgId).subscribe(({ accessLevelNames, accessLevelTree }) => {
       this.createUserAccessLevelNames = accessLevelNames
       this.createUserAccessLevelInstancesByDepth = this._calculateAccessLevelsByDepth(accessLevelTree)
-      // Default to last access level name and first instance
-      const defaultLevel = accessLevelNames.at(-1)
-      this.createUserForm.get('accessLevel').setValue(defaultLevel)
+      // Default to the highest access level and its first instance
+      this.createUserForm.get('accessLevel').setValue(accessLevelNames[0])
       this.onCreateUserAccessLevelChange()
     })
   }
@@ -297,9 +296,10 @@ export class AdminComponent implements OnInit, OnDestroy {
     const accessLevel = this.createUserForm.get('accessLevel').value
     const depth = this.createUserAccessLevelNames.findIndex((name) => name === accessLevel)
     this.createUserAccessLevelInstances = this.createUserAccessLevelInstancesByDepth[depth] ?? []
-    if (this.createUserAccessLevelInstances.length) {
-      this.createUserForm.get('accessLevelInstanceId').setValue(this.createUserAccessLevelInstances[0].id)
-    }
+    const { accessLevelInstanceId } = this.createUserForm.controls
+    accessLevelInstanceId.setValue(this.createUserAccessLevelInstances[0]?.id ?? null)
+    // show the required error right away when there is nothing to choose
+    if (!this.createUserAccessLevelInstances.length) accessLevelInstanceId.markAsTouched()
   }
 
   onCreateUser(formDirective: FormGroupDirective): void {

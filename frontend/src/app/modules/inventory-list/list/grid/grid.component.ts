@@ -4,12 +4,23 @@ import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output
 import { Router } from '@angular/router'
 import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { CellClickedEvent, CellKeyDownEvent, ColDef, ColumnState, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
+import type {
+  CellClickedEvent,
+  CellKeyDownEvent,
+  ColDef,
+  ColumnState,
+  GridApi,
+  GridOptions,
+  GridReadyEvent,
+  ICellRendererParams,
+  TooltipCallbackParams,
+} from 'ag-grid-community'
 import { map } from 'rxjs'
 import type { CurrentUser, Label, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
-import { FootprintTooltipComponent } from '@seed/components'
+import { FootprintTooltipComponent, labelColor } from '@seed/components'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { AgFilter, FiltersSorts, InventoryType, Pagination, State } from '../../../inventory'
 import { CellHeaderMenuComponent } from './cell-header-menu.component'
 import { InventoryGridControlsComponent } from './grid-controls.component'
@@ -41,16 +52,6 @@ const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   taxlot_view_id: 'detail',
   notes_count: 'notes',
   meters_exist_indicator: 'meters',
-}
-
-export const LABEL_COLOR_MAP: Record<string, string> = {
-  red: '#b91c1c',
-  orange: '#fb923c',
-  gray: '#57534e',
-  green: '#15803d',
-  blue: '#1d4ed8',
-  'light blue': '#0891b2',
-  white: '#e5e7eb',
 }
 
 type ServerFilterType = 'text' | 'number' | 'date' | 'boolean'
@@ -200,7 +201,7 @@ export class InventoryGridComponent implements OnChanges {
     if (changes.columnDefs) {
       this._apiColumnDefs = this.columnDefs ?? []
     }
-    if (changes.rowData || changes.columnDefs) {
+    if (changes.rowData || changes.columnDefs || changes.accessLevelNames) {
       this.getColumnDefs()
     }
     if (changes.selectedViewIds && this.gridApi) {
@@ -255,8 +256,15 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   getColumnDefs() {
-    const stateColumns = this.addHeaderMenu()
-    this.columnDefs = [...this.getShortcutColumns(), ...this.getAccessLevelColumns(), ...stateColumns]
+    // Locked at the left, so they can't be dragged, and the columns the user pins or drags stay to their right. Lock all of
+    // them: AG Grid moves locked columns ahead of the rest. (Shift + arrow keys can reorder them without `suppressMovable`.)
+    const lockedColumns = [...this.getShortcutColumns(), ...this.getAccessLevelColumns()].map((c) => ({
+      ...c,
+      pinned: 'left' as const,
+      lockPosition: 'left' as const,
+      suppressMovable: true,
+    }))
+    this.columnDefs = [...lockedColumns, ...this.addHeaderMenu()]
   }
 
   getAccessLevelColumns(): ColDef[] {
@@ -266,15 +274,12 @@ export class InventoryGridComponent implements OnChanges {
     return names.map((name) => ({
       field: name,
       headerName: name,
-      // Pinned left so user-pinned columns appear to the right of ALI columns
-      pinned: 'left' as const,
       hide: !this.showAccessLevelInstances,
       ...serverFilterColDef('text'),
       sortable: false,
       resizable: true,
       minWidth: 100,
       headerClass: 'access-level-header',
-      cellClass: 'access-level-cell',
     }))
   }
 
@@ -307,12 +312,12 @@ export class InventoryGridComponent implements OnChanges {
         'meters',
       ),
       this.buildShortcutColumn('notes_count', SORTABLE_SHORTCUT_COLUMNS.notes_count, SHORTCUT_COLUMN_WIDTH, 'mode_comment', 'notes'),
-      this.buildShortcutColumn('groups_indicator', SORTABLE_SHORTCUT_COLUMNS.groups_indicator, SHORTCUT_COLUMN_WIDTH, 'workspaces'),
+      this.buildGroupsColumn(),
       this.buildLabelsCell(),
     ]
-    // Pin shortcuts so user-pinned columns land after them in the pinned area. Their renderers show their values, which
-    // need no type (AG Grid would otherwise infer one, deferring restored filters until the grid has rows)
-    return shortcutColumns.map((c) => ({ ...c, cellDataType: false, pinned: 'left' as const }))
+    // Their renderers show their values, which need no type (AG Grid would otherwise infer one, deferring restored filters
+    // until the grid has rows)
+    return shortcutColumns.map((c) => ({ ...c, cellDataType: false }))
   }
 
   addHeaderMenu() {
@@ -348,7 +353,6 @@ export class InventoryGridComponent implements OnChanges {
       headerStyle: SHORTCUT_COLUMN_PADDING,
       filter: false,
       sortable: false,
-      suppressMovable: true,
       cellClass: 'overflow-hidden',
       cellRenderer: ({ value }) => this.actionRenderer({ value, icon, action, label: headerName }),
     }
@@ -364,6 +368,18 @@ export class InventoryGridComponent implements OnChanges {
     return { ...column, ...this._savedSort(field) }
   }
 
+  // Also names the record's groups, when hovered and to screen readers
+  buildGroupsColumn(): ColDef {
+    const icon = 'workspaces'
+    const groupNames = (data?: { group_names?: string[] }) => data?.group_names?.join(', ') ?? ''
+    return {
+      ...this.buildShortcutColumn('groups_indicator', SORTABLE_SHORTCUT_COLUMNS.groups_indicator, SHORTCUT_COLUMN_WIDTH, icon),
+      tooltip: ({ data }: TooltipCallbackParams<{ group_names?: string[] }>) => groupNames(data),
+      cellRenderer: ({ value, data }: ICellRendererParams<{ group_names?: string[] }>) =>
+        this.actionRenderer({ value, icon, action: null, label: SORTABLE_SHORTCUT_COLUMNS.groups_indicator, details: groupNames(data) }),
+    }
+  }
+
   buildInfoCell() {
     const field = this.type === 'taxlots' ? 'taxlot_view_id' : 'property_view_id'
     const heading = this._transloco.translate('Info')
@@ -375,7 +391,6 @@ export class InventoryGridComponent implements OnChanges {
       headerComponentParams: { icon: 'info', tooltip: heading },
       filter: false,
       sortable: false,
-      suppressMovable: true,
       width: SHORTCUT_COLUMN_WIDTH,
       maxWidth: SHORTCUT_COLUMN_WIDTH,
       resizable: false,
@@ -385,13 +400,26 @@ export class InventoryGridComponent implements OnChanges {
     }
   }
 
-  actionRenderer = ({ value, icon, action, label }: { value: unknown; icon: string; action: string | null; label: string }) => {
+  actionRenderer = ({
+    value,
+    icon,
+    action,
+    label,
+    details,
+  }: {
+    value: unknown;
+    icon: string;
+    action: string | null;
+    label: string;
+    details?: string;
+  }) => {
     if (!value) return ''
 
     // Clickable icons are announced as buttons; indicator-only icons as images. Both carry a text alternative.
     const cursorClass = action ? 'cursor-pointer' : ''
     const role = action ? 'button' : 'img'
-    const ariaLabel = this._transloco.translate(label)
+    const translatedLabel = this._transloco.translate(label)
+    const ariaLabel = escapeHtml(details ? `${translatedLabel}: ${details}` : translatedLabel)
     // Same size and centering as IconHeaderComponent so row icons line up with their headers
     return `
       <div class="flex h-full items-center justify-center">
@@ -412,7 +440,6 @@ export class InventoryGridComponent implements OnChanges {
       suppressAutoSize: true,
       filter: false,
       sortable: false,
-      suppressMovable: true,
       cellStyle: SHORTCUT_COLUMN_PADDING,
       headerStyle: SHORTCUT_COLUMN_PADDING,
       headerComponent: InventoryLabelHeaderComponent,
@@ -446,7 +473,7 @@ export class InventoryGridComponent implements OnChanges {
         const inner = document.createElement('div')
         inner.style.cssText = 'display:flex;width:26px;height:14px;border-radius:3px;overflow:hidden;'
         for (const label of labels.slice(0, 4)) {
-          const bg = LABEL_COLOR_MAP[label.color] ?? LABEL_COLOR_MAP.gray
+          const bg = labelColor(label.color)
           const span = document.createElement('span')
           span.style.cssText = `flex:1;min-width:0;background-color:${bg};`
           span.title = label.name

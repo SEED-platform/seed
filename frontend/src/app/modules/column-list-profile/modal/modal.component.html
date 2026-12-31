@@ -18,7 +18,7 @@
       <form id="column-list-profile-form" [formGroup]="form" (ngSubmit)="createMode ? onCreate() : onRename()">
         <mat-form-field class="w-full">
           <mat-label>{{ t('Profile Name') }}</mat-label>
-          <input [placeholder]="t('Profile Name')" matInput formControlName="name" />
+          <input matInput formControlName="name" />
           @if (form.controls.name?.hasError('valueExists')) {
             <mat-error>{{ t('This name already exists.') }}</mat-error>
           }

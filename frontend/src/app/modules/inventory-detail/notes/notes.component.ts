@@ -44,7 +44,7 @@ export class NotesComponent implements OnDestroy, OnInit {
   notes: Note[]
   orgId: number
   pageTitle: string
-  rowData: Record<string, unknown>[] = []
+  rowData: (Record<string, unknown> & { content: string[] })[] = []
   tableName: InventoryStateType
   type: InventoryType
   viewDisplayField$: Observable<string>
@@ -189,11 +189,9 @@ export class NotesComponent implements OnDestroy, OnInit {
   }
 
   updateGridHeight() {
-    const div = document.querySelector('#content')
-    if (!div) return 0
-
-    const divHeight = div.getBoundingClientRect().height ?? 1
-    this.gridHeight = agGridHeight(this.rowData.length, divHeight)
+    // A note that logs several changes has a taller row
+    const rowsHeight = this.rowData.reduce((total, data) => total + this.getRowHeight({ data }), 0)
+    this.gridHeight = agGridHeight(0) + rowsHeight
   }
 
   createNote = () => {

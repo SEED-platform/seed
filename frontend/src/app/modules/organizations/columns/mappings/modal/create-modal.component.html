@@ -40,7 +40,7 @@
             </mat-form-field>
             <mat-form-field class="min-w-0 flex-1">
               <mat-label>{{ t('File Header {{rowNumber}}', { rowNumber: i + 1 }) }}</mat-label>
-              <input [placeholder]="t('File Header {{rowNumber}}', { rowNumber: i + 1 })" formControlName="from_field" matInput />
+              <input formControlName="from_field" matInput />
             </mat-form-field>
             <button
               class="flex-none"

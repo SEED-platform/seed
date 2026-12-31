@@ -22,12 +22,17 @@ import type { BreadcrumbItem, Config } from './page.types'
   // which puts its grid after the page) stays its own height, leaving the space to its siblings.
   host: {
     class: 'flex flex-auto has-[seed-page-table-container_.table-scroll]:min-h-0 has-[>div>div>.seed-page-content:empty]:flex-none',
+    '[class.min-h-0]': 'fill',
+    '[class.seed-page-fill]': 'fill',
   },
 })
 export class PageComponent {
   @Input() config: Config
   // Wraps the content in the shared page gutter (p-6, sm:p-10) and stacks its children with gap-6. Grid and inventory pages stay full-bleed
   @Input({ transform: booleanAttribute }) padded = false
+  // Fits the content between the header and the footer, for a grid or map that scrolls inside itself. Without it, a page grows
+  // with its content and the whole page scrolls
+  @Input({ transform: booleanAttribute }) fill = false
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
   private _drawerService = inject(DrawerService)

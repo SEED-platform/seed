@@ -38,10 +38,12 @@ export const provideSEED = (config: SEEDProviderConfig): (Provider | Environment
   // Base providers
   const providers: (Provider | EnvironmentProviders)[] = [
     {
-      // Use the 'fill' appearance on Angular Material form fields by default
+      // Use the 'fill' appearance on Angular Material form fields by default. The label is always drawn above the field,
+      // so float it always too: otherwise Material hides an empty field's placeholder until it has focus
       provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,
       useValue: {
         appearance: 'fill',
+        floatLabel: 'always',
       },
     },
     {

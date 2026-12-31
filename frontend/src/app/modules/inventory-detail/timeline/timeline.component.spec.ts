@@ -72,7 +72,7 @@ describe('TimelineComponent', () => {
         { provide: CycleService, useValue: { cycles$ } },
         { provide: HttpClient, useValue: { get: httpGet } },
         { provide: InventoryService, useValue: { getView } },
-        { provide: OrganizationService, useValue: { getOrganizationUsers } },
+        { provide: OrganizationService, useValue: { getOrganizationUsers, getViewDisplayField: () => of('Building 1') } },
         { provide: SnackBarService, useValue: { alert } },
         { provide: UserService, useValue: { currentOrganizationId$: orgId$ } },
       ],

@@ -41,7 +41,7 @@ import {
   SalesforcePortfolioService,
   UserService,
 } from '@seed/api'
-import { AlertComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
+import { AlertComponent, labelColor, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
@@ -68,15 +68,19 @@ const QUESTION_OPTIONS = [
   'Other or multiple flags; explain in Additional Notes field',
 ]
 
-const LABEL_COLOR_MAP: Record<string, string> = {
-  red: '#b91c1c',
-  orange: '#fb923c',
-  gray: '#57534e',
-  green: '#15803d',
-  blue: '#1d4ed8',
-  'light blue': '#0891b2',
-  white: '#e5e7eb',
-}
+// The settings of a goal that its chart, summaries, and properties are calculated from
+const FIGURE_SETTINGS = [
+  'access_level_instance',
+  'area_column',
+  'baseline_cycle',
+  'commitment_sqft',
+  'eui_column1',
+  'eui_column2',
+  'eui_column3',
+  'target_percentage',
+  'transactions_column',
+  'type',
+] as const satisfies (keyof Goal)[]
 
 @Component({
   selector: 'seed-portfolio-summary',
@@ -297,7 +301,14 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
       )
       .subscribe((goals) => {
         this.goals = goals
-        if (!this.currentGoal && goals.length) {
+        const updatedGoal = goals.find(({ id }) => id === this.currentGoal?.id)
+        if (updatedGoal && FIGURE_SETTINGS.some((key) => updatedGoal[key] !== this.currentGoal[key])) {
+          this._applyGoalSelection(updatedGoal.id)
+        } else if (updatedGoal) {
+          this.currentGoal = { ...updatedGoal, cycle_goals: this.currentGoal.cycle_goals }
+        } else if (!goals.length) {
+          this.currentGoal = null
+        } else {
           const savedId = this._userSettings?.insights?.portfolioSummary?.goalId
           const savedGoal = savedId ? goals.find((g) => g.id === savedId) : null
           this._applyGoalSelection((savedGoal ?? goals[0]).id)
@@ -924,7 +935,7 @@ export class PortfolioSummaryComponent implements OnInit, OnDestroy {
     const segments = labels
       .slice(0, 4)
       .map((lbl) => {
-        const bg = LABEL_COLOR_MAP[lbl.color] ?? LABEL_COLOR_MAP.gray
+        const bg = labelColor(lbl.color)
         return `<span style="flex:1;min-width:0;background-color:${bg};" title="${escapeHtml(lbl.name)}"></span>`
       })
       .join('')

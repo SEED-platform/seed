@@ -5,6 +5,7 @@
       titleIcon: 'fa-solid:map-location-dot',
       tabs: ['properties', 'taxlots'],
     }"
+    fill
   >
     <ng-container *ngTemplateOutlet="mapContent"></ng-container>
   </seed-page>
@@ -13,11 +14,11 @@
 }
 
 <ng-template #mapContent>
-  <div *transloco="let t" [class]="groupId ? 'flex h-full flex-col' : 'h-full-page-tabs flex flex-col'">
+  <div class="flex min-h-0 flex-auto flex-col" *transloco="let t">
     <!-- CONFIG -->
-    <div class="m-4 flex items-end gap-8">
+    <div class="m-4 flex items-end gap-2">
       <!-- CYCLE -->
-      <mat-form-field class="seed-mat-dense w-60" subscriptSizing="dynamic">
+      <mat-form-field class="seed-mat-dense seed-mat-compact w-60" subscriptSizing="dynamic">
         <mat-label>{{ t('Cycle') }}</mat-label>
         <mat-select
           [(value)]="cycle"
@@ -32,12 +33,15 @@
         </mat-select>
       </mat-form-field>
       <!-- LABELS -->
-      <seed-inventory-list-map-labels
-        [currentUser]="currentUser"
+      <seed-label-filter
         [labels]="labels"
-        [selectedLabels]="selectedLabels"
-        (labelChange)="onLabelChange($event)"
-      ></seed-inventory-list-map-labels>
+        [selections]="labelSelections"
+        (selectionsChange)="onLabelSelectionsChange($event)"
+      ></seed-label-filter>
+      <!-- The 32px row centers the badges on the button -->
+      <div class="flex min-h-8 min-w-0 flex-wrap items-center gap-1 text-xs">
+        <seed-label-filter-chips [labels]="labels" [selections]="labelSelections" (removed)="toggleLabel($event)"></seed-label-filter-chips>
+      </div>
     </div>
 
     <!-- PROGRESS -->
@@ -69,10 +73,10 @@
             <span class="text-sm">{{ t('Tax Lot Points') }}</span>
           </mat-checkbox>
           <mat-checkbox [checked]="layers?.taxlotBBLayer.visible" (change)="toggleLayer('taxlotBBLayer', $event.checked)">
-            <span class="text-sm">{{ t('Tax Lot Ubids') }}</span>
+            <span class="text-sm">{{ t('Tax Lot UBIDs') }}</span>
           </mat-checkbox>
           <mat-checkbox [checked]="layers?.taxlotCentroidLayer.visible" (change)="toggleLayer('taxlotCentroidLayer', $event.checked)">
-            <span class="text-sm">{{ t('Tax Lot Ubid Centroids') }}</span>
+            <span class="text-sm">{{ t('Tax Lot UBID Centroids') }}</span>
           </mat-checkbox>
         } @else {
           <!-- Property layer Toggle -->
@@ -83,10 +87,10 @@
             <span class="text-sm">{{ t('Property Points') }}</span>
           </mat-checkbox>
           <mat-checkbox [checked]="layers?.propertyBBLayer.visible" (change)="toggleLayer('propertyBBLayer', $event.checked)">
-            <span class="text-sm">{{ t('Property Ubids') }}</span>
+            <span class="text-sm">{{ t('Property UBIDs') }}</span>
           </mat-checkbox>
           <mat-checkbox [checked]="layers?.propertyCentroidLayer.visible" (change)="toggleLayer('propertyCentroidLayer', $event.checked)">
-            <span class="text-sm">{{ t('Property Ubid Centroids') }}</span>
+            <span class="text-sm">{{ t('Property UBID Centroids') }}</span>
           </mat-checkbox>
           <mat-checkbox [checked]="layers?.footprintLayer.visible" (change)="toggleLayer('footprintLayer', $event.checked)">
             <span class="text-sm">{{ t('Footprints') }}</span>

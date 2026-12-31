@@ -13,8 +13,8 @@ layout-wrapper {
     + * {
       @apply relative flex w-full flex-auto flex-col;
 
-      /* Keep a page with a table card to the content area's height, so its table scrolls inside the card */
-      &:has(seed-page-table-container .table-scroll) {
+      /* Keep a page with a table card, a grid, or a map to the content area's height, so that scrolls instead of the page */
+      &:has(seed-page-table-container .table-scroll, .seed-page-fill) {
         @apply min-h-0;
       }
     }

@@ -9,7 +9,7 @@
           <mat-label>{{ t('UBID') }}</mat-label>
           <input matInput formControlName="ubid" />
           @if (form.get('ubid')?.hasError('invalidUbid')) {
-            <mat-error>{{ t('Invalid ubid') }}</mat-error>
+            <mat-error>{{ t('Invalid UBID') }}</mat-error>
           }
           @if (form.get('ubid')?.hasError('valueExists')) {
             <mat-error>{{ t('UBID must be unique') }}</mat-error>

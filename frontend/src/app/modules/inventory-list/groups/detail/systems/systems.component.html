@@ -1,12 +1,9 @@
 <seed-page
   [config]="{
     title: 'Systems & Services',
-    breadcrumbs: [
-      { label: 'Groups', link: layout.groupsLink },
-      { label: layout.group?.name, link: layout.groupLink, translate: false },
-      'Systems & Services',
-    ],
     titleIcon: 'fa-solid:gears',
+    breadcrumbs: layout.breadcrumbs,
+    sideNavToggle: true,
     action: createSystem,
     actionIcon: 'fa-solid:plus',
     actionText: 'Add System',

@@ -342,7 +342,10 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
     const runId = this.currentRun.id
     this._facilitiesPlanRunService
       .getProperties(runId, 1, 1000, this.activeFilters, this.activeSorts)
-      .pipe(take(1))
+      .pipe(
+        take(1),
+        filter(() => this.currentRun?.id === runId),
+      )
       .subscribe({
         next: (res) => {
           this.rowData = res.properties

@@ -8,7 +8,7 @@
     <form class="flex flex-col gap-6" [formGroup]="form">
       <mat-form-field class="w-full">
         <mat-label>{{ t('Salesforce Field Name') }}</mat-label>
-        <input matInput formControlName="salesforce_fieldname" placeholder="address_c" />
+        <input [placeholder]="t('e.g. {{value}}', { value: 'Address__c' })" matInput formControlName="salesforce_fieldname" />
         @if (form.controls.salesforce_fieldname?.hasError('required')) {
           <mat-error>{{ t('Salesforce Field Name is a required field') }}</mat-error>
         }

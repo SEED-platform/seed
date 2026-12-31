@@ -5,7 +5,7 @@
     <form class="flex flex-col gap-6" [formGroup]="form">
       <mat-form-field class="w-full">
         <mat-label>{{ t('Cycle Name') }}</mat-label>
-        <input [placeholder]="t('Cycle Name')" matInput formControlName="name" />
+        <input matInput formControlName="name" />
         @if (form.controls.name?.hasError('valueExists')) {
           <mat-error>{{ t('This name already exists.') }}</mat-error>
         }

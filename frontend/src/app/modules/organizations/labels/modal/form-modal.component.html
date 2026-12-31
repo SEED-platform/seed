@@ -5,7 +5,7 @@
     <form class="flex flex-col gap-6" [formGroup]="form">
       <mat-form-field class="w-full">
         <mat-label>{{ t('Label Name') }}</mat-label>
-        <input [placeholder]="t('Label Name')" matInput formControlName="name" />
+        <input matInput formControlName="name" />
         @if (form.controls.name?.hasError('required')) {
           <mat-error>{{ t('Name is a required field') }}</mat-error>
         }

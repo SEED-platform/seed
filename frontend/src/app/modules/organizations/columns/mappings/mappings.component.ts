@@ -167,7 +167,6 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
   gridOptions: GridOptions<RenderMapping> = {
     columnDefs: this.columnDefs,
     pagination: false,
-    suppressCellFocus: true,
   }
   darkMode: boolean
   gridTheme$ = this._configService.gridTheme$

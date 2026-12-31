@@ -38,20 +38,20 @@
       @if (desType !== 'Chiller') {
         <mat-form-field class="w-full" subscriptSizing="dynamic">
           <mat-label>{{ t('Heating Capacity (MMBtu)') }}</mat-label>
-          <input [(ngModel)]="heatingCapacity" matInput type="number" placeholder="2.5" />
+          <input [(ngModel)]="heatingCapacity" [placeholder]="t('e.g. {{value}}', { value: 2.5 })" matInput type="number" />
         </mat-form-field>
       }
 
       @if (desType === 'Chiller' || desType === 'CHP') {
         <mat-form-field class="w-full" subscriptSizing="dynamic">
           <mat-label>{{ t('Cooling Capacity (Ton)') }}</mat-label>
-          <input [(ngModel)]="coolingCapacity" matInput type="number" placeholder="250" />
+          <input [(ngModel)]="coolingCapacity" [placeholder]="t('e.g. {{value}}', { value: 250 })" matInput type="number" />
         </mat-form-field>
       }
 
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Count') }}</mat-label>
-        <input [(ngModel)]="count" matInput type="number" min="1" placeholder="1" />
+        <input [(ngModel)]="count" matInput type="number" min="1" />
       </mat-form-field>
     }
 
@@ -68,17 +68,17 @@
 
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Power (kW)') }}</mat-label>
-        <input [(ngModel)]="power" matInput type="number" placeholder="6.6" />
+        <input [(ngModel)]="power" [placeholder]="t('e.g. {{value}}', { value: 6.6 })" matInput type="number" />
       </mat-form-field>
 
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Voltage (V)') }}</mat-label>
-        <input [(ngModel)]="voltage" matInput type="number" placeholder="240" />
+        <input [(ngModel)]="voltage" [placeholder]="t('e.g. {{value}}', { value: 240 })" matInput type="number" />
       </mat-form-field>
 
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Count') }}</mat-label>
-        <input [(ngModel)]="count" matInput type="number" min="1" placeholder="1" />
+        <input [(ngModel)]="count" matInput type="number" min="1" />
       </mat-form-field>
     }
 
@@ -86,22 +86,22 @@
     @if (systemType === 'Battery') {
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Efficiency (%)') }}</mat-label>
-        <input [(ngModel)]="efficiency" matInput type="number" min="0" max="100" placeholder="90" />
+        <input [(ngModel)]="efficiency" [placeholder]="t('e.g. {{value}}', { value: 90 })" matInput type="number" min="0" max="100" />
       </mat-form-field>
 
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Power Capacity (kW)') }}</mat-label>
-        <input [(ngModel)]="powerCapacity" matInput type="number" placeholder="20" />
+        <input [(ngModel)]="powerCapacity" [placeholder]="t('e.g. {{value}}', { value: 20 })" matInput type="number" />
       </mat-form-field>
 
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Energy Capacity (kWh)') }}</mat-label>
-        <input [(ngModel)]="energyCapacity" matInput type="number" placeholder="80" />
+        <input [(ngModel)]="energyCapacity" [placeholder]="t('e.g. {{value}}', { value: 80 })" matInput type="number" />
       </mat-form-field>
 
       <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label>{{ t('Voltage (V)') }}</mat-label>
-        <input [(ngModel)]="voltage" matInput type="number" placeholder="480" />
+        <input [(ngModel)]="voltage" [placeholder]="t('e.g. {{value}}', { value: 480 })" matInput type="number" />
       </mat-form-field>
     }
   </mat-dialog-content>

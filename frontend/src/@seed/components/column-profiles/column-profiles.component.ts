@@ -23,6 +23,7 @@ type ProfileColumnSettings = Pick<ProfileColumn, 'id'> & Partial<Pick<ProfileCol
   selector: 'seed-column-profiles',
   templateUrl: './column-profiles.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
+  host: { class: 'flex min-h-0 flex-auto flex-col' },
   imports: [AgGridAngular, ColumnTypeLegendComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class ColumnProfilesComponent implements OnDestroy, OnInit {

@@ -49,9 +49,9 @@ export class FormModalComponent implements OnDestroy, OnInit {
   getALITree() {
     this._organizationService.accessLevelTree$.pipe(takeUntil(this._unsubscribeAll$)).subscribe(({ accessLevelNames }) => {
       this.accessLevelNames = accessLevelNames
-      // suggest access level if null
+      // suggest the highest access level if null
       if (!this.form.get('access_level')?.value) {
-        this.form.get('access_level')?.setValue(accessLevelNames.at(-1))
+        this.form.get('access_level')?.setValue(accessLevelNames[0])
       }
     })
 
@@ -93,7 +93,9 @@ export class FormModalComponent implements OnDestroy, OnInit {
 
   getPossibleAccessLevelInstances(accessLevelName: string): void {
     const depth = this.accessLevelNames.findIndex((name) => name === accessLevelName)
-    this.accessLevelInstances = this.accessLevelInstancesByDepth[depth]
+    this.accessLevelInstances = this.accessLevelInstancesByDepth[depth] ?? []
+    // show the required error right away when there is nothing to choose
+    if (!this.accessLevelInstances.length) this.form.controls.access_level_instance_id.markAsTouched()
   }
 
   onSubmit(): void {

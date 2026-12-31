@@ -3,8 +3,9 @@
     title: 'Summary',
     titleIcon: 'fa-solid:clipboard-list',
   }"
+  fill
 >
-  <div class="h-full-page flex flex-col gap-2" *transloco="let t">
+  <div class="flex min-h-0 flex-auto flex-col gap-2" *transloco="let t">
     <div class="m-5 flex gap-4">
       <!-- CYCLE SELECT -->
       <mat-label class="mt-3 mr-2 text-sm text-secondary" id="summary-cycles-label">{{ t('Cycles') }}</mat-label>
@@ -218,7 +219,7 @@
     <!-- INDIVIDUAL STATS -->
     @if (rowData.length) {
       <ag-grid-angular
-        class="filter-border summary-grid"
+        class="filter-border summary-grid min-h-60 w-full flex-auto"
         [columnDefs]="columnDefs"
         [defaultColDef]="defaultColDef"
         [rowData]="rowData"
@@ -228,7 +229,6 @@
         (gridReady)="onGridReady($event)"
         (selectionChanged)="onSelectionChanged()"
         (contextmenu)="onGridNativeContextMenu($event)"
-        style="width: 100%; height: 100%"
       ></ag-grid-angular>
 
       @if (contextMenuVisible) {
@@ -277,7 +277,7 @@
         </div>
       }
 
-      <seed-column-type-legend class="ml-4" [derived]="false"></seed-column-type-legend>
+      <seed-column-type-legend class="mb-2 ml-4" [derived]="false"></seed-column-type-legend>
     } @else {
       <seed-not-found [message]="t('No Inventory Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     }

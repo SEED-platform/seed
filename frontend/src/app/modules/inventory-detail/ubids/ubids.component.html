@@ -1,14 +1,14 @@
 <seed-page
   *transloco="let t"
   [config]="{
-    title: 'Property',
-    subTitle: viewDisplayField$ | async,
+    title: viewDisplayField$ | async,
+    subTitle: t(type === 'taxlots' ? 'Tax Lot' : 'Property'),
     titleIcon: 'fa-solid:building',
     breadcrumbs: [{ label: type === 'taxlots' ? 'Tax Lots' : 'Properties', link: '/' + type }, 'UBIDs'],
     sideNavToggle: true,
     action: createUbid,
     actionIcon: 'fa-solid:plus',
-    actionText: 'Create Ubid',
+    actionText: 'Create UBID',
   }"
 >
   @if (enableMap) {

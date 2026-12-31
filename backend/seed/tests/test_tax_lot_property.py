@@ -328,6 +328,9 @@ class TestTaxLotProperty(DataMappingBaseTestCase):
 
         self.assertIn("Address Line 1", record_level_keys)
         self.assertIn("Gross Floor Area", record_level_keys)
+        # These are only for the inventory list
+        self.assertNotIn("groups_indicator", record_level_keys)
+        self.assertNotIn("group_names", record_level_keys)
 
         # ids 52 up to and including 102
         self.assertEqual(len(features), 51)

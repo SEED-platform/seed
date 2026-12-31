@@ -265,8 +265,9 @@ one-off.
   `mat-select`. A toolbar or filter field is
   `<mat-form-field class="seed-mat-dense" subscriptSizing="dynamic">`, with a `mat-label` or an
   `aria-label` on its control. Add `seed-mat-compact` (32px, 12px text) in a toolbar above a grid,
-  and use one size for the whole toolbar. A placeholder that stands for a value (e.g. "None") needs
-  `floatLabel="always"`, or it stays hidden until focus. Only inline table-cell selects stay bare.
+  and use one size for the whole toolbar. A placeholder is always visible (`floatLabel: 'always'`, also a
+  default there), so use it for a hint or for what an empty value means (e.g. "None"), never to repeat
+  the label. Only inline table-cell selects stay bare.
 - **Actions menus:** the inventory list's and the detail page's are one design, so change them
   together: a `seed-select-action` box that opens a `menu-compact` `mat-menu`, with a heading over each section, General first and the rest
   alphabetical, and one divider between sections.
@@ -279,9 +280,16 @@ padding, borders, or headers. The look follows the Fuse admin template that `@se
   sm:p-10) and stacks its children with `gap-6`. Grid and inventory pages stay full-bleed. The
   gutter is applied once: by the page, or by a layout that shares one header across its child routes
   (e.g. Columns). Pages add no `p-4`/`m-5`-style wrappers of their own.
+- **Page headers:** every page in a section with a left nav has a header with `sideNavToggle`, the
+  button that shows or hides that nav (grid and map pages too). Breadcrumbs say where the page is
+  and don't repeat the title: a record's or group's start with a link back to its list, and a
+  settings page's are only the section's name. On a record's pages the record's name is the title,
+  its type the `subTitle`, and the page's name the last breadcrumb.
 - **Page height:** `seed-page` fills the space between the header and the footer. Use that instead of
-  a `calc(100vh - …)` height. With no content it stays as tall as its header, so a full-bleed grid can
-  follow it.
+  a `calc(100vh - …)` height. For a grid or map that scrolls inside itself, add `fill`, make each
+  element down to it `flex min-h-0 flex-auto flex-col`, and give the grid `min-h-60 flex-auto`, so a
+  short window scrolls the page instead of squeezing out the rows. With no content `seed-page` stays as
+  tall as its header, so a full-bleed grid can follow it.
 - **Cards:** `seed-card` is the only boxed surface (`bg-card rounded-2xl shadow-sm`): `[title]`
   (bound, so the host shows no tooltip), `count` (shown as "(n)" only above 0; use it on every card
   that lists rows), `subtitle`, `titleIcon`, a `[seedCardActions]` header slot,
@@ -312,9 +320,11 @@ padding, borders, or headers. The look follows the Fuse admin template that `@se
   hand-built `bg-red-50`-style boxes. A popover closes on an outside click and on Escape, which
   returns focus to its trigger.
 - **ag-Grid:** `ConfigService.gridTheme$` gives every grid the theme's colors, borders, and row
-  striping, and scrollbars are styled once for the whole app; don't restyle grids individually. A
-  dropdown cell opens its list on the first click (`singleClickEdit` plus `openSelectOnEdit()` from `@seed/utils`). Size a grid that shows
-  all its rows with `agGridHeight(rowCount, maxHeight)` from `@seed/utils`. Mark extra data and
+  striping, and scrollbars are styled once for the whole app; don't restyle grids individually.
+  Clicking a cell doesn't outline it (`styles.scss`); keyboard focus does. Don't set
+  `suppressCellFocus`, which traps Tab in a grid without a pager. A dropdown cell opens its list on
+  the first click (`singleClickEdit` plus `openSelectOnEdit()` from `@seed/utils`). Size a grid that
+  shows all its rows with `agGridHeight(rowCount, maxHeight)` from `@seed/utils`. Mark extra data and
   derived columns with `columnNameWithIcon()` in the cell that names the column and explain them with
   `<seed-column-type-legend>` under the grid (both from `@seed/components`), which keeps the icons
   vertically centered.

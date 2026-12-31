@@ -1,7 +1,8 @@
 <seed-page
   *transloco="let t"
   [config]="{
-    title: type === 'taxlots' ? 'Tax Lot' : 'Property',
+    title: viewDisplayField$ | async,
+    subTitle: t(type === 'taxlots' ? 'Tax Lot' : 'Property'),
     titleIcon: 'fa-solid:timeline',
     breadcrumbs: [{ label: type === 'taxlots' ? 'Tax Lots' : 'Properties', link: '/' + type }, 'Timeline'],
     sideNavToggle: true,

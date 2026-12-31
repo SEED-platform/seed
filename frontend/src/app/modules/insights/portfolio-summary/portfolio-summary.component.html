@@ -279,7 +279,7 @@
           </div>
 
           <!-- Property grid -->
-          <div class="h-full-page">
+          <div class="h-[calc(100vh-235px)]">
             <ag-grid-angular
               class="h-full w-full"
               [theme]="gridTheme$ | async"
@@ -320,7 +320,7 @@
             <form [formGroup]="partnerNoteForm">
               <mat-form-field class="w-full">
                 <mat-label>{{ t('Note') }}</mat-label>
-                <textarea matInput formControlName="text" placeholder="{{ t('Partner notes…') }}" rows="4"></textarea>
+                <textarea matInput formControlName="text" rows="4"></textarea>
               </mat-form-field>
             </form>
             @if (partnerNoteForm.disabled) {

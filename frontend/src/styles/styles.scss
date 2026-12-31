@@ -32,12 +32,14 @@ $soft-snackbars: (
   user-select: text;
 }
 
-.access-level-header:not(.ag-floating-filter) {
-  @apply bg-blue-100! dark:bg-blue-900/40!;
+// Clicking a cell selects nothing, so only outline the focused cell while the keyboard is moving through the grid. (Don't
+// use ag-grid's `suppressCellFocus` for this: it also stops Tab from leaving a grid that has no pager.)
+.ag-root .ag-cell.ag-cell-focus:not(:focus-visible, :has(:focus-visible))::before {
+  border: none;
 }
 
-.access-level-cell {
-  @apply bg-blue-50! dark:bg-blue-800/20!;
+.access-level-header:not(.ag-floating-filter) {
+  @apply bg-blue-100! dark:bg-blue-900/40!;
 }
 
 .label {
@@ -133,14 +135,6 @@ $soft-snackbars: (
 
 .dark .even-row {
   @apply bg-slate-900;
-}
-
-.h-full-page {
-  height: calc(100vh - 235px);
-}
-
-.h-full-page-tabs {
-  height: calc(100vh - 265px);
 }
 
 .fp-in-plan {

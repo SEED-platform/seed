@@ -1,5 +1,5 @@
-<seed-page *transloco="let t" [config]="{ title: 'Facilities Plan', titleIcon: 'fa-solid:building-circle-check' }">
-  <div class="h-full-page flex flex-col">
+<seed-page *transloco="let t" [config]="{ title: 'Facilities Plan', titleIcon: 'fa-solid:building-circle-check' }" fill>
+  <div class="flex min-h-0 flex-auto flex-col">
     <!-- Header -->
     <div class="flex flex-wrap items-end gap-2 border-b p-4">
       @if (facilitiesPlanRuns.length > 0) {
@@ -99,7 +99,7 @@
       </div>
 
       <!-- Grid -->
-      <div class="min-h-0 flex-auto">
+      <div class="min-h-60 flex-auto">
         <ag-grid-angular
           class="h-full w-full"
           [columnDefs]="columnDefs"

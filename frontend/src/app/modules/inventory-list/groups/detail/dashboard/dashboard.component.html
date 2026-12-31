@@ -1,8 +1,9 @@
 <seed-page
   [config]="{
     title: 'Dashboard',
-    breadcrumbs: [{ label: 'Groups', link: layout.groupsLink }, { label: layout.group?.name, translate: false }, 'Dashboard'],
     titleIcon: 'fa-solid:chart-line',
+    breadcrumbs: layout.breadcrumbs,
+    sideNavToggle: true,
   }"
   padded
 >

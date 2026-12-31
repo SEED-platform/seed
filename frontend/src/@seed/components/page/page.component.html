@@ -1,4 +1,8 @@
-<div class="flex min-w-0 flex-auto flex-col has-[seed-page-table-container_.table-scroll]:min-h-0" *transloco="let t">
+<div
+  class="flex min-w-0 flex-auto flex-col has-[seed-page-table-container_.table-scroll]:min-h-0"
+  *transloco="let t"
+  [class.min-h-0]="fill"
+>
   <div
     class="flex flex-none flex-col border-b bg-card px-6 sm:flex-row sm:items-center sm:justify-between sm:px-10 dark:bg-transparent"
     [ngClass]="headerPaddingClass"

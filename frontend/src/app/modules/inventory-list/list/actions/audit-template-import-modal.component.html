@@ -31,7 +31,7 @@
 
         <!-- Default cycle -->
         <p class="text-sm text-secondary">{{ t('AT_IMPORT_DEFAULT_CYCLE_DESC') }}</p>
-        <mat-form-field class="w-full" floatLabel="always" subscriptSizing="dynamic">
+        <mat-form-field class="w-full" subscriptSizing="dynamic">
           <mat-label>{{ t('AT_OPTIONAL_DEFAULT_CYCLE') }}</mat-label>
           <mat-select [formControl]="cycleControl" [placeholder]="t('None')">
             <mat-option [value]="null">{{ t('None') }}</mat-option>

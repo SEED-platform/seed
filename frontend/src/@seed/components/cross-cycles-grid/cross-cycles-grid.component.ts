@@ -43,6 +43,7 @@ const parseDate = (value: string): Date => {
   selector: 'seed-cross-cycles-grid',
   templateUrl: './cross-cycles-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
+  host: { class: 'flex min-h-0 flex-auto flex-col' },
   imports: [AgGridAngular, CommonModule, FilterChipsComponent, MaterialImports, NotFoundComponent, TranslocoDirective],
 })
 export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
