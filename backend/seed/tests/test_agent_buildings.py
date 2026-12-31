@@ -172,6 +172,24 @@ class DocumentIsolationTests(BuildingIsolationTestCase):
         # what is shown of a source is from the page it is cited by
         self.assertTrue(source_events("record", passages)[1]["excerpt"].startswith("[page 30]"))
 
+    def test_a_credential_whose_label_is_on_the_page_before_is_masked(self):
+        echo = self.add_view("Echo Manual", "Echoville", self.org.root)
+        document = InventoryDocument.objects.create(
+            property=echo.property, filename="manual.pdf", file_type=InventoryDocument.PDF, indexed_at=timezone.now()
+        )
+        key = "-----BEGIN PRIVATE KEY-----\nabc"
+        for start, (label, value) in enumerate((("The BAS password:", "hunter2secret"), (key, "hunter2secret\n-----END PRIVATE KEY-----"))):
+            ids = [
+                InventoryDocumentChunk.objects.create(document=document, seq=start * 10 + seq, page=seq, text=text).id
+                for seq, text in enumerate((f"{'before ' * 150}{label}", f"{value} [page 1] {'after ' * 150}", "next " * 150))
+            ]
+            for budget in (1000, 100_000):
+                with self.subTest(label=label, budget=budget):
+                    passages = build_passages(property_chunks(echo.property), [ids[1]], PROPERTY_DOCUMENTS, budget)
+                    self.assertNotIn("hunter2secret", passages[0].text)
+                    excerpt = source_events("record", passages)[1]["excerpt"]
+                    self.assertTrue(excerpt.startswith("[REDACTED] [page 1] after"), excerpt[:80])
+
     def test_the_documents_of_one_building_are_not_run_together_either(self):
         delta = self.add_view("Delta Hall", "Deltaville", self.org.root)
         first = self.add_document(delta, "delta-1.idf", FILLER * 3 + "DELTA-ONE-TAIL")

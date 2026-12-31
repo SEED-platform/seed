@@ -19,6 +19,7 @@ from django.db.models import Count, F, Max
 
 from seed.agent.documents import bytes_to_vector
 from seed.agent.llm import AgentLLMError, LanguageModel
+from seed.agent.redact import MASK, redact
 from seed.lib.superperms.orgs.models import Organization
 from seed.models import AgentKnowledgeChunk, AgentKnowledgeSource, BuildingFileChunk, InventoryDocumentChunk, Property, PropertyState
 
@@ -220,6 +221,18 @@ def build_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, budget: 
     return within_budget(ranked_passages(chunks, chunk_ids, scope), budget)
 
 
+def redacted(text: str, focus: int) -> tuple[str, int]:
+    """
+    The text with credentials masked, and where its part from `focus` on now begins. Masked before anything is cut from it, as
+    what makes a value a credential ("password:") may be before the cut; a mask over the cut is part of what follows.
+    """
+    masked = redact(text)
+    # From `focus` on both are the same, but for a credential that began before it
+    kept = len(os.path.commonprefix([masked[::-1], redact(text[focus:])[::-1]]))
+    start = len(masked) - kept
+    return masked, start - len(MASK) if start and masked[:start].endswith(MASK) else start
+
+
 def ranked_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, ranks: dict[int, int] | None = None) -> list[tuple[int, Passage]]:
     """(rank, passage) of the passages with their neighbours; `ranks` gives each id's rank among other kinds' too"""
     owner = f"{scope.relation}_id"
@@ -250,6 +263,7 @@ def ranked_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, ranks: 
             rank, seq = min((found[owner_id][seq], seq) for seq in run if seq in found[owner_id])
             focus = sum(len(rows[before].text) + 1 for before in run if before < seq)
             text = "\n".join(rows[seq].text for seq in run)
+            text, focus = redacted(text, focus)
             ranked.append((rank, Passage(owner_id, scope.title(rows[seq]), rows[seq].page, text, scope.kind, focus)))
 
     return ranked
