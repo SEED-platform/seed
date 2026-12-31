@@ -256,14 +256,14 @@ def ranked_passages(chunks, chunk_ids: Sequence[int], scope: ChunkScope, ranks: 
 
 
 def within_budget(ranked: Sequence[tuple[int, Passage]], budget: int) -> list[Passage]:
-    """The best passages first, cut to the character budget; what is cut from one is what comes before the passage found, then after"""
+    """The best passages first, cut to the character budget. One too long starts at the passage that was found"""
     kept, used = [], 0
     for _, passage in sorted(ranked, key=lambda item: item[0]):
         room = budget - used
         if room < 300:
             break
-        start = max(0, min(passage.focus, len(passage.text) - room))
-        passage.text = passage.text[start : start + room]
+        if len(passage.text) > room:
+            passage.text, passage.focus = passage.text[passage.focus :][:room], 0
         kept.append(passage)
         used += len(passage.text)
     return kept

@@ -22,7 +22,7 @@ from django.utils import timezone
 
 from seed.agent.advisor import Advisor, build_profile
 from seed.agent.documents import index_document
-from seed.agent.property_agent import property_record_text
+from seed.agent.property_agent import property_record_text, source_events
 from seed.agent.retrieval import CONTEXT_CHARS, PROPERTY_DOCUMENTS, build_passages, property_chunks, retrieve
 from seed.models import Cycle, InventoryDocument, InventoryDocumentChunk, Measure, Meter, TaxLotProperty, Uniformat
 from seed.models.property_measures import PropertyMeasure
@@ -169,6 +169,8 @@ class DocumentIsolationTests(BuildingIsolationTestCase):
         passages = build_passages(chunks, [ids[30], ids[5]], PROPERTY_DOCUMENTS, 100_000)
         self.assertEqual([passage.page for passage in passages], [30, 5])
         self.assertTrue(all(texts[seq] in passages[0].text for seq in (29, 30, 31)))
+        # what is shown of a source is from the page it is cited by
+        self.assertTrue(source_events("record", passages)[1]["excerpt"].startswith("[page 30]"))
 
     def test_the_documents_of_one_building_are_not_run_together_either(self):
         delta = self.add_view("Delta Hall", "Deltaville", self.org.root)

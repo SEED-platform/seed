@@ -199,7 +199,7 @@ def source_events(record: str, passages: Sequence[Passage]) -> list[dict]:
                 "title": passage.title,
                 "document_id": passage.owner_id if passage.kind == "document" else None,
                 "page": passage.page,
-                "excerpt": redact(passage.text)[:EXCERPT_CHARS],
+                "excerpt": redact(passage.text[passage.focus :])[:EXCERPT_CHARS],  # from the page cited
             }
         )
     return sources
