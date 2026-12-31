@@ -82,6 +82,57 @@ class IndexingTests(AccessLevelBaseTestCase):
         # being read now, so not queued twice
         self.assertNotIn(self.failed.pk, self.ids(documents_to_read(ALL, organization=self.org)))
 
+    def queue(self, document, *, waited):
+        """Queue the document, as it is `waited` later with no task started"""
+        with mock.patch("seed.agent.tasks.run_in_background"):
+            queue_documents([document.pk])
+        document.refresh_from_db()
+        InventoryDocument.objects.filter(pk=document.pk).update(index_requested_at=document.index_requested_at - waited)
+        document.refresh_from_db()
+
+    def test_a_read_waiting_in_a_long_queue_is_not_lost_nor_queued_twice(self):
+        self.queue(self.unread, waited=stuck_after() + timedelta(hours=1))
+        self.assertEqual(state(self.unread), (STATUS_PENDING, ""))
+        self.assertNotIn(self.unread.pk, self.ids(documents_to_read(ALL, organization=self.org)))
+
+    def test_a_read_that_never_started_can_be_asked_for_again_in_the_end(self):
+        self.queue(self.unread, waited=timedelta(days=1))
+        self.assertEqual(state(self.unread)[0], STATUS_FAILED)
+        self.assertIn(self.unread.pk, self.ids(documents_to_read(PENDING, organization=self.org)))
+
+    def test_a_read_that_started_is_lost_after_the_time_limit_whenever_it_was_queued(self):
+        self.queue(self.unread, waited=timedelta(0))
+        with mock.patch("seed.agent.tasks.index_document") as read:
+            index_inventory_document(self.unread.pk)
+            # the worker reading it was lost, and the task delivered again meanwhile is not a second reader
+            index_inventory_document(self.unread.pk)
+        read.assert_called_once()
+        self.unread.refresh_from_db()
+        self.assertEqual(state(self.unread), (STATUS_PENDING, ""))
+
+        started = self.unread.index_requested_at
+        self.assertLessEqual(started, timezone.now())
+        InventoryDocument.objects.filter(pk=self.unread.pk).update(index_requested_at=started - stuck_after())
+        self.unread.refresh_from_db()
+        self.assertEqual(state(self.unread)[0], STATUS_FAILED)
+        self.assertIn(self.unread.pk, self.ids(documents_to_read(PENDING, organization=self.org)))
+
+    def test_a_read_that_starts_ends_its_own_mark(self):
+        self.queue(self.unread, waited=timedelta(0))
+        with mock.patch("seed.agent.documents.AgentLLM", return_value=self.embedder(lambda: None)):
+            self.assertEqual(index_inventory_document(self.unread.pk), "indexed")
+        self.unread.refresh_from_db()
+        self.assertIsNone(self.unread.index_requested_at)
+
+    def test_a_read_skipped_because_the_agent_was_switched_off_waits_no_longer(self):
+        self.queue(self.unread, waited=timedelta(0))
+        OrganizationAgent.for_organization(self.org)
+        OrganizationAgent.objects.filter(organization=self.org).update(enabled=False)
+        self.assertIsNone(index_inventory_document(self.unread.pk))
+
+        OrganizationAgent.objects.filter(organization=self.org).update(enabled=True)
+        self.assertIn(self.unread.pk, self.ids(documents_to_read(PENDING, organization=self.org)))
+
     def embedder(self, during):
         """A model server whose embeddings run `during()`, as a large manual's take minutes"""
 
@@ -102,7 +153,8 @@ class IndexingTests(AccessLevelBaseTestCase):
             seen["state"] = state(document)
             seen["to_read"] = self.ids(documents_to_read(ALL, organization=self.org))
 
-        index_document(self.unread, self.embedder(during))
+        with mock.patch("seed.agent.documents.AgentLLM", return_value=self.embedder(during)):
+            index_inventory_document(self.unread.pk)
 
         # keyword search can use the passages already, but another reindex leaves the document to the job that is embedding it
         self.assertEqual(seen["state"], (STATUS_INDEXED, ""))

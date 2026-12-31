@@ -14,7 +14,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from seed.agent import tasks
-from seed.agent.status import stuck_after
+from seed.agent.status import queued_until, stuck_after
 from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 
 logger = logging.getLogger(__name__)
@@ -129,7 +129,7 @@ def _start(model, ids: list[int], task, run: Callable | None) -> int:
     can't be started (e.g., the broker is down) is logged and its item un-marked, to be read when next asked, rather than
     failing the upload or import that asked.
     """
-    model.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
+    model.objects.filter(pk__in=ids).update(index_requested_at=queued_until(), index_error="")
     started = 0
     for pk in ids:
         try:

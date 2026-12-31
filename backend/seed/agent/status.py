@@ -5,7 +5,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 Whether the SEED Agent has read a property document or a reference file.
 """
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.utils import timezone
@@ -13,15 +13,25 @@ from django.utils import timezone
 STATUS_INDEXED = "indexed"
 STATUS_PENDING = "pending"
 STATUS_FAILED = "failed"
+# How long a read may wait in the queue; until then it can't be asked for again, even if the queue was lost
+QUEUE_ALLOWANCE = timedelta(hours=12)
 
 
 def stuck_after() -> timedelta:
-    """How long a read may stay unfinished before it counts as lost"""
+    """How long a read may stay unfinished, once it started, before it counts as lost"""
     return timedelta(seconds=2 * settings.SEED_AGENT_INDEX_TIME_LIMIT)
 
 
+def queued_until() -> datetime:
+    """
+    What `index_requested_at` is set to when a read is queued: a time ahead, by when it should have started. A long queue (a
+    bulk import's files) is then not mistaken for lost reads. The task sets it to the present when it starts.
+    """
+    return timezone.now() + QUEUE_ALLOWANCE
+
+
 def stuck_message() -> str:
-    return f"Reading did not finish within {int(stuck_after().total_seconds()) // 60} minutes. Read it again."
+    return "Reading did not finish. Read it again."
 
 
 def state(item) -> tuple[str, str]:
