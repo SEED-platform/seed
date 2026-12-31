@@ -616,6 +616,8 @@ export type AgentAdminUsage = {
     embedded_contexts: number;
   };
   embedding_model: string | null;
+  // The month's US dollars of all organizations together against the server's limit, or null without one
+  server_budget?: { budget: number; spent: number; share: number; warning: boolean; exhausted: boolean } | null;
 }
 
 // What the agent has spent in tokens, for superusers

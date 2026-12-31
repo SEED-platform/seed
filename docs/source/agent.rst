@@ -84,6 +84,12 @@ superusers; only the server's administrator can change them.
    * - ``SEED_AGENT_MAX_STREAMS_PER_ORG``
      - ``3``
      - Answers an organization can stream at once (more get 429). ``0`` for no limit.
+   * - ``SEED_AGENT_MONTHLY_BUDGET_USD``
+     - (empty)
+     - US dollars all organizations together may spend each month. Empty for no limit.
+   * - ``SEED_AGENT_INPUT_PRICE_USD``, ``SEED_AGENT_OUTPUT_PRICE_USD``
+     - (empty)
+     - The model's prices per million tokens, needed with a monthly budget.
    * - ``SEED_AGENT_MAX_UPLOAD_MB``, ``SEED_AGENT_MAX_PDF_PAGES``
      - ``100``, ``2000``
      - Largest reference upload; pages read of a PDF or Word document.
@@ -93,6 +99,16 @@ superusers; only the server's administrator can change them.
    * - ``SEED_AGENT_DEFAULT_KNOWLEDGE_DIR``
      - (empty)
      - Extra reference files that owners can add as defaults.
+
+**Spending limit.** With ``SEED_AGENT_MONTHLY_BUDGET_USD`` set, the agent refuses questions and stops
+reading documents for every organization once the month's spending reaches it, until next month (in
+the server's time zone) or until it is raised. An organization's own token budget still applies. SEED
+works out the spending from the tokens it recorded and the prices above, so it is an estimate, not
+the provider's bill. It leaves out the connection test, the ``agent_questions`` command, use of the
+model outside SEED and the usage of deleted organizations, and it counts a reply that was stopped
+early from the text shown, without any hidden thinking. Calls under way can go slightly over. Set it
+below what you can spend, and set a limit with the provider too. Set the same values for the web
+server and its Celery workers.
 
 **Where data goes.** Prompts and embeddings carry text from SEED, including any personal data in
 uploaded documents. SEED sends them only to a model server on the same computer, a private host in

@@ -8,6 +8,7 @@ import os
 from datetime import timedelta
 from urllib.parse import urlsplit
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 from kombu.serialization import register
 
@@ -483,6 +484,29 @@ SEED_AGENT_TIMEOUT_SECONDS = int(os.environ.get("SEED_AGENT_TIMEOUT_SECONDS", "3
 SEED_AGENT_STATUS_CACHE_SECONDS = int(os.environ.get("SEED_AGENT_STATUS_CACHE_SECONDS", "30"))
 # Answers an organization can stream at once; 0 for no limit
 SEED_AGENT_MAX_STREAMS_PER_ORG = int(os.environ.get("SEED_AGENT_MAX_STREAMS_PER_ORG", "3"))
+
+
+def _agent_usd(name: str) -> float | None:
+    """A dollar amount from the environment, or None when it is not set"""
+    text = os.environ.get(name, "").strip()
+    if not text:
+        return None
+    try:
+        amount = float(text)
+    except ValueError:
+        amount = -1
+    if not 0 <= amount < float("inf"):
+        raise ImproperlyConfigured(f"{name} must be a number of US dollars, 0 or more, or empty.")
+    return amount
+
+
+# US dollars all organizations together may spend on the model server each calendar month; empty for no limit. SEED works out
+# the spending from the tokens it recorded and these prices per million tokens (embeddings count at the input price)
+SEED_AGENT_MONTHLY_BUDGET_USD = _agent_usd("SEED_AGENT_MONTHLY_BUDGET_USD")
+SEED_AGENT_INPUT_PRICE_USD = _agent_usd("SEED_AGENT_INPUT_PRICE_USD")
+SEED_AGENT_OUTPUT_PRICE_USD = _agent_usd("SEED_AGENT_OUTPUT_PRICE_USD")
+if SEED_AGENT_MONTHLY_BUDGET_USD is not None and None in (SEED_AGENT_INPUT_PRICE_USD, SEED_AGENT_OUTPUT_PRICE_USD):
+    raise ImproperlyConfigured("SEED_AGENT_MONTHLY_BUDGET_USD needs SEED_AGENT_INPUT_PRICE_USD and SEED_AGENT_OUTPUT_PRICE_USD.")
 # Sent as `reasoning_effort` with chat requests when set; "none" stops reasoning models (gemma-4-e4b, ...) from spending the
 # token budget on hidden thinking. Leave empty for servers that reject the parameter (OpenAI's non-reasoning models).
 SEED_AGENT_REASONING_EFFORT = os.environ.get("SEED_AGENT_REASONING_EFFORT", "")

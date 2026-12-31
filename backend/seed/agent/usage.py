@@ -17,7 +17,7 @@ from django.utils import timezone
 from seed.agent.documents import building_file_state, document_state
 from seed.agent.indexing import building_files_in_access_level, in_access_level
 from seed.agent.knowledge import default_sources
-from seed.agent.metering import budget_status, estimate_tokens, month_start
+from seed.agent.metering import budget_status, estimate_tokens, month_start, server_budget_status
 from seed.agent.status import STATUS_FAILED, STATUS_PENDING, state
 from seed.landing.models import SEEDUser
 from seed.lib.superperms.orgs.models import AccessLevelInstance, Organization
@@ -257,7 +257,13 @@ def admin_usage() -> dict:
         totals["contexts"] += contexts
         totals["tokens"] += tokens
         totals["embedded_contexts"] += reference_usage["embedded_contexts"] + uploaded_usage["embedded_contexts"]
-    return {"organizations": organizations, "totals": totals, "embedding_model": settings.SEED_AGENT_EMBED_MODEL or None}
+    return {
+        "organizations": organizations,
+        "totals": totals,
+        "embedding_model": settings.SEED_AGENT_EMBED_MODEL or None,
+        # the month's US dollars of all organizations against SEED_AGENT_MONTHLY_BUDGET_USD, or None for no limit
+        "server_budget": server_budget_status(),
+    }
 
 
 def _spent() -> dict:

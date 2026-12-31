@@ -25,5 +25,7 @@ SILENCED_SYSTEM_CHECKS = ["axes.W001"]
 # Tests read documents in the calling thread, with their test database
 SEED_AGENT_THREAD_WHEN_EAGER = False
 SEED_AGENT_MAX_STREAMS_PER_ORG = 0
+# A developer's own limit must not stop the tests' agent
+SEED_AGENT_MONTHLY_BUDGET_USD = None
 # Each test's model server answers anew (the cache would carry one test's answer into the next)
 SEED_AGENT_STATUS_CACHE_SECONDS = 0

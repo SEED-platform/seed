@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
+import { provideNoopAnimations } from '@angular/platform-browser/animations'
 import { provideRouter } from '@angular/router'
 import { NEVER, of, Subject, throwError } from 'rxjs'
 import type { MockedObject } from 'vitest'
@@ -147,7 +148,12 @@ describe('AgentAdminComponent', () => {
             '{{estimated}} of {{requests}} requests were estimated from text length because the model server did not report tokens',
         }),
       ],
-      providers: [provideRouter([]), { provide: AgentService, useValue: agentService }],
+      providers: [
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- seed-alert still uses @angular/animations
+        provideNoopAnimations(),
+        provideRouter([]),
+        { provide: AgentService, useValue: agentService },
+      ],
     }).compileComponents()
   })
 
@@ -171,6 +177,28 @@ describe('AgentAdminComponent', () => {
 
     expect(open).toHaveBeenCalled()
     expect(agentService.setBudget).toHaveBeenCalledExactlyOnceWith({ organizationId: 3, budget: 250_000 })
+  })
+
+  it("shows the month's dollars of all organizations against the server's limit, and warns near it and at it", () => {
+    const show = (spent: number, warning: boolean, exhausted: boolean) => {
+      agentService.getAdminUsage.mockReturnValue(of({ ...usage, server_budget: { budget: 90, spent, share: spent / 90, warning, exhausted } }))
+      create()
+      return element().textContent
+    }
+
+    const under = show(12.345, false, false)
+    expect(under).toContain('$12.35 of $90.00')
+    expect(under).not.toContain('Most of the budget is spent.')
+    expect(show(75, true, false)).toContain('Most of the budget is spent.')
+    const spent = show(90, true, true)
+    expect(spent).toContain('The server limit is reached')
+    expect(spent).not.toContain('Most of the budget is spent.')
+  })
+
+  it("doesn't mention a server limit when there is none", () => {
+    agentService.getAdminUsage.mockReturnValue(of({ ...usage, server_budget: null }))
+    create()
+    expect(element().textContent).not.toContain('Spent this month, all organizations')
   })
 
   it('leaves the budget when the dialog is cancelled', () => {

@@ -3,7 +3,7 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 Counts the tokens the agent spends for each question or document, records them once per organization and user (counts
-only), and checks the organization's monthly budget.
+only), and checks the monthly budgets of the organization and of the server.
 """
 
 import logging
@@ -11,6 +11,7 @@ import time
 from datetime import datetime
 from typing import Any
 
+from django.conf import settings
 from django.db.models import F, Sum
 from django.utils import timezone
 
@@ -66,6 +67,39 @@ def budget_status(agent: OrganizationAgent) -> dict | None:
     return {"budget": budget, "spent": spent, "share": round(share, 3), "warning": share >= BUDGET_WARNING_SHARE, "exhausted": share >= 1}
 
 
+def server_cost(prompt_tokens: int, completion_tokens: int, embedding_tokens: int) -> float:
+    """
+    What tokens cost in US dollars at the prices in the settings.
+    shortcut: one price for every prompt length and model, set a higher price if the model charges more for long prompts
+    """
+    input_price, output_price = settings.SEED_AGENT_INPUT_PRICE_USD or 0, settings.SEED_AGENT_OUTPUT_PRICE_USD or 0
+    return ((prompt_tokens + embedding_tokens) * input_price + completion_tokens * output_price) / 1_000_000
+
+
+def server_spent_this_month() -> float:
+    """The US dollars every organization's agent has spent since the month began"""
+    tokens = AgentUsage.objects.filter(created__gte=month_start()).aggregate(
+        prompt=Sum("prompt_tokens"), completion=Sum("completion_tokens"), embedding=Sum("embedding_tokens")
+    )
+    return server_cost(tokens["prompt"] or 0, tokens["completion"] or 0, tokens["embedding"] or 0)
+
+
+def server_budget_status() -> dict | None:
+    """The month's spending of all organizations against the server's budget, in US dollars, or None when it has no budget"""
+    budget = settings.SEED_AGENT_MONTHLY_BUDGET_USD
+    if budget is None:
+        return None
+    spent = server_spent_this_month()
+    share = spent / budget if budget else 1.0
+    return {
+        "budget": budget,
+        "spent": round(spent, 4),
+        "share": round(share, 3),
+        "warning": share >= BUDGET_WARNING_SHARE,
+        "exhausted": share >= 1,
+    }
+
+
 class UsageMeter:
     """The tokens of the calls made for one question or one document, recorded for an organization and a user (if any)"""
 
@@ -74,6 +108,7 @@ class UsageMeter:
         self.user_id = user_id
         self.feature = feature
         self._month: tuple[float, int | None, int] | None = None  # (when read, budget, spent before this meter)
+        self._server_month: tuple[float, float] | None = None  # (when read, US dollars all organizations spent, without this meter's)
         self._reset()
 
     def _reset(self) -> None:
@@ -116,6 +151,19 @@ class UsageMeter:
         _, budget, spent = self._month
         return budget is not None and spent + self.tokens() >= budget
 
+    def _cost(self) -> float:
+        """What this meter counted and has not recorded yet, in US dollars"""
+        return server_cost(self.prompt_tokens, self.completion_tokens, self.embedding_tokens)
+
+    def server_budget_spent(self) -> bool:
+        """Whether the server's monthly budget, for all organizations together, is spent, with what this meter counted so far"""
+        budget = settings.SEED_AGENT_MONTHLY_BUDGET_USD
+        if budget is None:
+            return False
+        if self._server_month is None or time.monotonic() - self._server_month[0] > BUDGET_CHECK_SECONDS:
+            self._server_month = (time.monotonic(), server_spent_this_month())
+        return self._server_month[1] + self._cost() >= budget
+
     def record(self) -> None:
         """Save what was counted since the last record, if any call was made. Never raises: usage must not break an answer."""
         if not (self.chat_calls or self.embedding_calls):
@@ -140,4 +188,6 @@ class UsageMeter:
             # what was just recorded is part of the month's total the meter already read
             read_at, budget, spent = self._month
             self._month = (read_at, budget, spent + self.tokens())
+        if self._server_month is not None:
+            self._server_month = (self._server_month[0], self._server_month[1] + self._cost())
         self._reset()
