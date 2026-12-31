@@ -8,6 +8,7 @@ The SEED Agent on Amazon Bedrock, with a stand-in for the AWS client: no AWS acc
 import io
 import json
 import os
+from dataclasses import replace
 from unittest import mock
 
 import pytest
@@ -43,9 +44,9 @@ class BedrockTests(SimpleTestCase):
         self.meter = UsageMeter(1, None, "property_question")
         self.reply("Two boilers.")
 
-    def llm(self, **config):
-        config = {"base_url": "bedrock://us-east-1", "chat_model": HAIKU, "embed_model": TITAN, **config}
-        return AgentLLM(LLMConfig(**config), meter=self.meter)
+    def llm(self, **changes):
+        config = LLMConfig(base_url="bedrock://us-east-1", chat_model=HAIKU, embed_model=TITAN)
+        return AgentLLM(replace(config, **changes), meter=self.meter)
 
     def reply(self, *texts, stop="end_turn"):
         self.aws.converse.return_value = {
