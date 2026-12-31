@@ -515,6 +515,31 @@ class EvidenceTests(AdvisorTestCase):
         self.assertIn("2022: 15,000 kBtu over 12 months (too low: some months lack readings of Natural Gas).", text)
         self.assertIn("site EUI over these 12 months: 4.8", text)
 
+    def test_a_fuel_missing_from_a_whole_earlier_year_is_said(self):
+        for year in (2020, 2021, 2022, 2023):
+            self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, year, dict.fromkeys(range(1, 13), 1000))
+        for year in (2020, 2023):
+            self.add_meter(self.root_view, Meter.NATURAL_GAS, year, dict.fromkeys(range(1, 13), 3000))
+
+        text = self.meter_text()
+
+        missing = "12,000 kBtu over 12 months (no readings of Natural Gas, which has them in an earlier year: no longer used, or too low)"
+        self.assertIn(f"2022: {missing}; 2021: {missing}; 2020: 48,000 kBtu over 12 months.", text)
+
+    def test_a_fuel_that_came_later_is_not_missing_from_the_years_before(self):
+        for year in (2021, 2022, 2023):
+            self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, year, dict.fromkeys(range(1, 13), 1000))
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, 2023, dict.fromkeys(range(1, 13), 3000))
+
+        self.assertIn("2022: 12,000 kBtu over 12 months; 2021: 12,000 kBtu over 12 months.", self.meter_text())
+
+    def test_electricity_that_was_relabeled_is_not_missing_from_an_earlier_year(self):
+        self.add_meter(self.root_view, Meter.ELECTRICITY_UNKNOWN, 2021, dict.fromkeys(range(1, 13), 1000))
+        for year in (2022, 2023):
+            self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, year, dict.fromkeys(range(1, 13), 1000))
+
+        self.assertIn("2022: 12,000 kBtu over 12 months; 2021: 12,000 kBtu over 12 months.", self.meter_text())
+
     def test_the_year_ends_before_the_months_whose_bills_have_not_all_come(self):
         for year in (2022, 2023):
             self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, year, dict.fromkeys(range(1, 13), 1000))

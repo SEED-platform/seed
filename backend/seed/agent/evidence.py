@@ -30,7 +30,6 @@ WHOLE_MONTH = 0.9
 WINTER = (12, 1, 2)
 SUMMER = (6, 7, 8)
 LATE_MONTHS = 3  # how many of the latest months may be left out for readings that have not all come in yet
-GRID_ELECTRICITY = {str(Meter.ENERGY_TYPE_BY_METER_TYPE[meter_type]) for meter_type in Meter.GRID_ELECTRICITY_TYPES}
 
 # What BETTER's results say, where, and in which unit (as the BETTER pipeline stores them, see analysis_pipelines.better)
 BETTER_FIGURES: tuple[tuple[str, str, str, float], ...] = (
@@ -63,11 +62,7 @@ class MonthlyEnergy:
     def is_whole(self, month: date, fuels: Iterable[str]) -> bool:
         """Whether each of the fuels has readings for (nearly) all of the month"""
         coverage = self.fuel_coverage[month]
-        return all(
-            # Electricity that is relabeled, e.g., from unknown to grid, is one fuel
-            max(coverage.get(name, 0.0) for name in (GRID_ELECTRICITY if fuel in GRID_ELECTRICITY else (fuel,))) >= WHOLE_MONTH
-            for fuel in fuels
-        )
+        return all(coverage.get(fuel, 0.0) >= WHOLE_MONTH for fuel in fuels)
 
 
 def monthly_energy(prprty: Property) -> MonthlyEnergy | None:
@@ -75,6 +70,9 @@ def monthly_energy(prprty: Property) -> MonthlyEnergy | None:
     types = dict(Meter.objects.filter(property=prprty).values_list("id", "type"))
     if not types:
         return None
+    # Electricity that is relabeled, e.g., from unknown to grid, is one fuel
+    if len(set(types.values()).intersection(Meter.GRID_ELECTRICITY_TYPES)) > 1:
+        types = {pk: Meter.ELECTRICITY_GRID if kind in Meter.GRID_ELECTRICITY_TYPES else kind for pk, kind in types.items()}
     rows = MeterReading.objects.filter(meter__property=prprty).energy_use().monthly_usage(timezone.get_current_timezone())
     usage: dict[date, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     fuel_coverage: dict[date, dict[str, float]] = defaultdict(lambda: defaultdict(float))
@@ -183,9 +181,11 @@ def meter_passage(property_view: PropertyView) -> Passage | None:
             in_year = [month for month in months if month.year == year]
             in_use = sorted({fuel for month in in_year for fuel in usage[month]})
             short = [fuel for fuel in in_use if not all(energy.is_whole(month, [fuel]) for month in in_year)]
+            absent = sorted({fuel for month in months if month.year < year for fuel in usage[month]}.difference(in_use))
             years.append(
                 f"{year}: {_number(sum(sum(usage[month].values()) for month in in_year))} kBtu over {len(in_year)} months"
                 + (f" (too low: some months lack readings of {', '.join(short)})" if short else "")
+                + (f" (no readings of {', '.join(absent)}, which has them in an earlier year: no longer used, or too low)" if absent else "")
             )
         lines.append("Earlier calendar years, all fuels: " + "; ".join(years) + ".")
     return Passage(owner_id=prprty.pk, title=METERS_TITLE, page=None, text="\n".join(lines), kind="meters")
