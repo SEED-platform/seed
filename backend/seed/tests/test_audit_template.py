@@ -21,7 +21,7 @@ from seed.landing.models import SEEDUser as User
 from seed.lib.progress_data.progress_data import ProgressData
 from seed.lib.superperms.orgs.models import ROLE_VIEWER
 from seed.lib.tkbl.tkbl import EISA432_CODES
-from seed.models import Meter, MeterReading, Uniformat
+from seed.models import Meter, MeterReading, PropertyView, Uniformat
 from seed.tasks import sync_audit_template
 from seed.test_helpers.fake import (
     FakeCycleFactory,
@@ -891,6 +891,9 @@ class ExportToAuditTemplate(TestCase):
         self.assertIsNone(self.state2.audit_template_building_id)
         self.assertIsNone(self.state3.audit_template_building_id)
         self.assertEqual("4444", self.state4.audit_template_building_id)
+
+        # PostgreSQL returns rows in any order unless the query sets one, so make the wrong order certain
+        self.enterContext(mock.patch.object(PropertyView._meta, "ordering", ["-id"]))
 
         results, _ = at.batch_export_to_audit_template([self.view1.id, self.view2.id, self.view3.id, self.view4.id])
         message = results["message"]
