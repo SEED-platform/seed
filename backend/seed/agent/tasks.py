@@ -10,13 +10,12 @@ from celery import shared_task
 from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.db import connections
-from django.db.models import Q
 from django.utils import timezone
 
 from seed.agent.documents import index_building_file, index_document, mark_failed
 from seed.agent.knowledge import index_source
 from seed.agent.llm import AgentLLMError
-from seed.agent.status import stuck_after
+from seed.agent.status import being_read
 from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 
 logger = logging.getLogger(__name__)
@@ -52,14 +51,12 @@ def _begin(item, organization) -> bool:
     Mark that reading the item starts now, unless the organization's agent was switched off since it was queued (it is then
     no longer waiting) or another task is reading it
     """
-    now = timezone.now()
     row = type(item).objects.filter(pk=item.pk)
     if not OrganizationAgent.is_available(organization):
         row.update(index_requested_at=None)
         return False
-    # Queued times are ahead of now (see queued_until)
-    being_read = Q(index_requested_at__gt=now - stuck_after(), index_requested_at__lte=now, index_error="")
-    if not row.exclude(being_read).update(index_requested_at=now):
+    now = timezone.now()
+    if not row.exclude(being_read()).update(index_requested_at=now):
         return False
     item.index_requested_at = now
     return True

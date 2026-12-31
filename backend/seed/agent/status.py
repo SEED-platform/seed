@@ -8,6 +8,7 @@ Whether the SEED Agent has read a property document or a reference file.
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 STATUS_INDEXED = "indexed"
@@ -20,6 +21,12 @@ QUEUE_ALLOWANCE = timedelta(hours=12)
 def stuck_after() -> timedelta:
     """How long a read may stay unfinished, once it started, before it counts as lost"""
     return timedelta(seconds=2 * settings.SEED_AGENT_INDEX_TIME_LIMIT)
+
+
+def being_read() -> Q:
+    """Items that a task is reading now; the time of a queued one is ahead of now (see queued_until)"""
+    now = timezone.now()
+    return Q(index_requested_at__gt=now - stuck_after(), index_requested_at__lte=now, index_error="")
 
 
 def queued_until() -> datetime:

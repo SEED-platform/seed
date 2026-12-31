@@ -338,6 +338,15 @@ class MeterChartTests(AdvisorTestCase):
         self.assertIn("models are not available on this server", text)
         self.assertNotIn("a model needs", text)
 
+        # nor is a model offered after a plot
+        with (
+            mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=self.temperatures),
+            mock.patch("seed.agent.meter_model.can_fit", return_value=False),
+        ):
+            llm = FakeLLM(chat_replies=["record | What is the gross floor area?"])
+            events = list(PropertyAgent(llm).ask(view, "Plot the meter data", suggest=True))
+        self.assertEqual(events[-1], {"type": "suggestions", "questions": ["What is the gross floor area?"]})
+
     def test_without_a_location_it_charts_and_says_why_there_is_no_model(self):
         self.add_meter(self.root_view, Meter.NATURAL_GAS, heating)
         PropertyState.objects.filter(pk=self.root_view.state_id).update(latitude=None, longitude=None, long_lat=None)

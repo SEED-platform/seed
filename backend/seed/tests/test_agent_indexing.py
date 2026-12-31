@@ -124,6 +124,17 @@ class IndexingTests(AccessLevelBaseTestCase):
         self.unread.refresh_from_db()
         self.assertIsNone(self.unread.index_requested_at)
 
+    def test_a_read_asked_for_while_it_is_being_read_starts_no_second_one(self):
+        started = timezone.now()
+        InventoryDocument.objects.filter(pk=self.unread.pk).update(index_requested_at=started)
+
+        with mock.patch("seed.agent.tasks.run_in_background") as run:
+            self.assertEqual(queue_documents([self.unread.pk]), 0)
+
+        run.assert_not_called()
+        self.unread.refresh_from_db()
+        self.assertEqual(self.unread.index_requested_at, started)
+
     def test_a_read_skipped_because_the_agent_was_switched_off_waits_no_longer(self):
         self.queue(self.unread, waited=timedelta(0))
         OrganizationAgent.for_organization(self.org)

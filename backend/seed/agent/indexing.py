@@ -14,7 +14,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from seed.agent import tasks
-from seed.agent.status import queued_until, stuck_after
+from seed.agent.status import being_read, queued_until, stuck_after
 from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 
 logger = logging.getLogger(__name__)
@@ -125,10 +125,11 @@ def sources_to_read(mode: str = PENDING, *, organization=None):
 
 def _start(model, ids: list[int], task, run: Callable | None) -> int:
     """
-    Mark the items as asked for and start the task for each; returns how many started. The agent is optional, so a task that
+    Mark the items as asked for and start the task for each that is not being read now; returns how many started. The agent is optional, so a task that
     can't be started (e.g., the broker is down) is logged and its item un-marked, to be read when next asked, rather than
     failing the upload or import that asked.
     """
+    ids = list(model.objects.filter(pk__in=ids).exclude(being_read()).values_list("pk", flat=True))
     model.objects.filter(pk__in=ids).update(index_requested_at=queued_until(), index_error="")
     started = 0
     for pk in ids:
