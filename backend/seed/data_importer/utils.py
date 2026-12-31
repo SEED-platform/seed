@@ -384,6 +384,11 @@ def kbtu_thermal_conversion_factors(country):
         factors["Wood"]["Tonnes (metric)"] = 17060.71
         factors["Wood"]["Tons"] = 15477.50
 
+    # Portfolio Manager's newer label for the same unit. Added last because GreenButtonParser uses the first label that matches
+    for unit_factors in factors.values():
+        if "MBtu/MMBtu (million Btu)" in unit_factors:
+            unit_factors["MBtu/ MMBtu/ Dth (million Btu/ dekatherm)"] = 1000.00
+
     return factors
 
 

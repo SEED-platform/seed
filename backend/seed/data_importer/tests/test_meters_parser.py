@@ -41,6 +41,13 @@ class ThermalConversionTests(TestCase):
 
         self.assertEqual(us_type_units, can_type_units)
 
+    def test_every_fuel_with_the_old_million_btu_label_accepts_the_new_one(self):
+        for country in ("US", "CAN"):
+            for fuel, unit_factors in kbtu_thermal_conversion_factors(country).items():
+                with self.subTest(country=country, fuel=fuel):
+                    expected = 1000 if "MBtu/MMBtu (million Btu)" in unit_factors else None
+                    self.assertEqual(expected, unit_factors.get("MBtu/ MMBtu/ Dth (million Btu/ dekatherm)"))
+
 
 class MeterUtilTests(TestCase):
     def setUp(self):
@@ -608,6 +615,77 @@ class MeterUtilTests(TestCase):
         result = MetersParser(self.org.id, raw_meters).meter_and_reading_objs
 
         self.assertEqual([reading["reading"] for reading in result[0]["readings"]], [100])
+
+    def test_readings_skipped_for_an_unknown_type_and_unit_are_counted(self):
+        raw_meters = [
+            {
+                "Portfolio Manager ID": pm_property_id,
+                "Portfolio Manager Meter ID": "123-PMMeterID",
+                "Start Date": f"2016-0{month}-01 00:00:00",
+                "End Date": f"2016-0{month + 1}-01 00:00:00",
+                "Meter Type": meter_type,
+                "Usage Units": unit,
+                "Usage/Quantity": 100,
+            }
+            for month, pm_property_id, meter_type, unit in [
+                (1, self.pm_property_id, "Natural Gas", "furlongs"),
+                (2, self.pm_property_id, "Natural Gas", "furlongs"),
+                (3, self.pm_property_id, "Electric - Grid", "furlongs"),
+                (4, self.pm_property_id, "Natural Gas", "therms"),
+                (5, "not in SEED", "Natural Gas", "furlongs"),  # reported by unlinkable_pm_ids instead
+            ]
+        ]
+
+        meters_parser = MetersParser(self.org.id, raw_meters)
+
+        self.assertEqual(
+            meters_parser.skipped_type_units,
+            [
+                {"type": "Natural Gas", "unit": "furlongs", "count": 2},
+                {"type": "Electric - Grid", "unit": "furlongs", "count": 1},
+            ],
+        )
+        self.assertEqual(len(meters_parser.meter_and_reading_objs[0]["readings"]), 1)
+
+    def test_readings_of_a_type_with_factors_but_no_meter_type_are_skipped_and_counted(self):
+        units = ["MBtu/MMBtu (million Btu)", "MBtu/ MMBtu/ Dth (million Btu/ dekatherm)", "kGal (thousand gallons) (US)"]
+        raw_meters = [
+            {
+                "Portfolio Manager ID": self.pm_property_id,
+                "Portfolio Manager Meter ID": "123-PMMeterID",
+                "Start Date": "2016-01-01 00:00:00",
+                "End Date": "2016-02-01 00:00:00",
+                "Meter Type": "Default",
+                "Usage Units": unit,
+                "Usage/Quantity": 100,
+            }
+            for unit in units
+        ]
+
+        meters_parser = MetersParser(self.org.id, raw_meters)
+
+        self.assertCountEqual(meters_parser.skipped_type_units, [{"type": "Default", "unit": unit, "count": 1} for unit in units])
+        self.assertEqual(meters_parser.meter_and_reading_objs, [])
+
+    def test_skipped_labels_that_are_not_text_are_reported_as_text(self):
+        # Excel gives numbers for numeric cells and None for cells with an error
+        raw_meters = [
+            {
+                "Portfolio Manager ID": self.pm_property_id,
+                "Portfolio Manager Meter ID": "123-PMMeterID",
+                "Start Date": "2016-01-01 00:00:00",
+                "End Date": "2016-02-01 00:00:00",
+                "Meter Type": meter_type,
+                "Usage Units": unit,
+                "Usage/Quantity": 100,
+            }
+            for meter_type, unit in [("Natural Gas", 5), (7, None)]
+        ]
+
+        self.assertCountEqual(
+            MetersParser(self.org.id, raw_meters).skipped_type_units,
+            [{"type": "Natural Gas", "unit": "5", "count": 1}, {"type": "7", "unit": "None", "count": 1}],
+        )
 
     def test_unlinked_properties_are_identified(self):
         raw_meters = [

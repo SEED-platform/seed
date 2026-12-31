@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y'
 import { CommonModule } from '@angular/common'
 import type { AfterViewInit, OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
@@ -7,8 +8,9 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { catchError, EMPTY, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
+import type { ProgressResponse, SkippedTypeUnit } from '@seed/api'
 import { DatasetService } from '@seed/api'
-import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { UploaderService } from '@seed/services/uploader/uploader.service'
@@ -20,7 +22,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-meter-data-upload-modal',
   templateUrl: './meter-upload-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper
@@ -28,6 +30,7 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   private _datasetService = inject(DatasetService)
   private _dialogRef = inject(MatDialogRef<MeterDataUploadModalComponent>)
   private _configService = inject(ConfigService)
+  private _liveAnnouncer = inject(LiveAnnouncer)
   private _uploaderService = inject(UploaderService)
   private _snackBar = inject(SnackBarService)
   private _transloco = inject(TranslocoService)
@@ -51,6 +54,7 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   proposedImports: MeterImport[] = []
   readingHeight = 0
   importedMeters: MeterImport[] = []
+  skippedTypeUnits: SkippedTypeUnit[] = []
   step1ProgressTitle = 'Uploading file...'
   unitHeight = 0
   validatedTypeUnits: ValidatedTypeUnit[] = []
@@ -145,13 +149,20 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
     this.inProgress = true
     const { orgId, cycleId } = this.data
 
-    const successFn = () => {
+    const successFn = ({ skipped_type_units }: ProgressResponse) => {
       this.completed[3] = true
+      this.skippedTypeUnits = skipped_type_units ?? []
       this.importedMeters = this.progressBarObj.message as MeterImport[]
       this.setReadingTitle(this.importedMeters)
       setTimeout(() => {
         this._snackBar.success(this._transloco.translate('Meter Upload Complete'))
         this.stepper.next()
+        if (this.skippedTypeUnits.length) {
+          void this._liveAnnouncer.announce(
+            this._transloco.translate('Some readings were not imported because SEED does not support their meter type and unit:'),
+            'assertive',
+          )
+        }
       })
     }
 
@@ -183,7 +194,9 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   setReadingTitle(meterImports: MeterImport[]) {
     const meterCount = meterImports.length
     const propertyCount = new Set(meterImports.map((m) => m.pm_property_id)).size
-    if (meterCount > 1 && propertyCount > 1) {
+    if (meterCount === 0) {
+      this.readingGridTitle = this._transloco.translate('No Meters Found')
+    } else if (meterCount > 1 && propertyCount > 1) {
       this.readingGridTitle = this._transloco.translate('{{meterCount}} Meters from {{propertyCount}} Properties', {
         meterCount,
         propertyCount,
