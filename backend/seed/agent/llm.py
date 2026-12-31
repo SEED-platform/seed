@@ -236,8 +236,14 @@ class AgentLLM:
         return vectors / norms
 
     def _check_budget(self) -> None:
-        """Raises AgentBudgetExceededError before a call the organization's monthly budget has no room for"""
-        if self.meter is not None and self.meter.budget_spent():
+        """Raises AgentBudgetExceededError before a call the organization's or the server's monthly budget has no room for"""
+        if self.meter is None:
+            return
+        if self.meter.server_budget_spent():
+            raise AgentBudgetExceededError(
+                "The SEED Agent has reached this server's spending limit for this month. A SEED administrator can raise it."
+            )
+        if self.meter.budget_spent():
             raise AgentBudgetExceededError(
                 "The organization has used its SEED Agent token budget for this month. A SEED administrator can raise it."
             )

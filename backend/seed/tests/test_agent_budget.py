@@ -2,22 +2,28 @@
 SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other contributors.
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
-A monthly token budget per organization, set by superusers: owners are warned at 80%, and the agent refuses at 100%
+A monthly token budget per organization, set by superusers: owners are warned at 80%, and the agent refuses at 100%. And a
+monthly limit in US dollars for all organizations together, set by the server's administrator.
 """
 
 import json
+import os
+import subprocess
+import sys
 from datetime import timedelta
 
 import pytest
-from django.test import override_settings
+from django.conf import settings
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from seed.agent.llm import AgentBudgetExceededError, AgentLLM, LLMConfig
-from seed.agent.metering import UsageMeter, budget_status, month_start, spent_this_month
+from seed.agent.metering import UsageMeter, budget_status, month_start, server_budget_status, spent_this_month
 from seed.models import AgentUsage, OrganizationAgent
 from seed.tests.test_agent import read_events
 from seed.tests.test_agent_admin import AgentAdminTestCase
+from seed.utils.organizations import create_organization
 
 
 @override_settings(SEED_AGENT_ENABLED=True)
@@ -101,3 +107,132 @@ class BudgetTests(AgentAdminTestCase):
         self.client.login(**self.superuser_details)
         row = next(item for item in self.client.get(self.url("usage")).json()["organizations"] if item["id"] == self.org.id)
         self.assertEqual((row["monthly_token_budget"], row["spent_this_month"]), (1000, 300))
+
+
+# $1 per million tokens in and $5 per million out, so 1,000,000 of each cost $6
+@override_settings(
+    SEED_AGENT_ENABLED=True,
+    SEED_AGENT_MONTHLY_BUDGET_USD=10.0,
+    SEED_AGENT_INPUT_PRICE_USD=1.0,
+    SEED_AGENT_OUTPUT_PRICE_USD=5.0,
+)
+class ServerBudgetTests(AgentAdminTestCase):
+    def setUp(self):
+        super().setUp()
+        self.other_org, _, _ = create_organization(self.root_owner_user, "another organization")
+
+    def spend(self, organization, *, prompt=0, completion=0, embedding=0):
+        return AgentUsage.objects.create(
+            organization=organization,
+            feature=AgentUsage.PROPERTY_QUESTION,
+            prompt_tokens=prompt,
+            completion_tokens=completion,
+            embedding_tokens=embedding,
+            chat_calls=1,
+        )
+
+    def meter(self):
+        return UsageMeter(self.org.id, None, AgentUsage.PROPERTY_QUESTION)
+
+    def test_the_spending_of_all_organizations_this_month_counts_at_the_prices(self):
+        self.spend(self.org, prompt=1_000_000, completion=1_000_000)
+        self.spend(self.other_org, embedding=2_000_000)
+        old = self.spend(self.org, prompt=50_000_000)
+        AgentUsage.objects.filter(pk=old.pk).update(created=month_start() - timedelta(minutes=1))
+
+        self.assertEqual(server_budget_status(), {"budget": 10.0, "spent": 8.0, "share": 0.8, "warning": True, "exhausted": False})
+
+    def test_another_organizations_spending_stops_this_one_before_a_call_is_sent(self):
+        self.spend(self.other_org, completion=2_000_000)
+        llm = AgentLLM(LLMConfig(base_url="http://127.0.0.1:9/v1", embed_model="embed"), meter=self.meter())
+        with pytest.raises(AgentBudgetExceededError, match="server's spending limit"):
+            llm.chat([{"role": "user", "content": "hi"}])
+        with pytest.raises(AgentBudgetExceededError, match="server's spending limit"):
+            llm.embed(["text"])
+
+    def test_what_the_meter_counted_is_spent_before_and_after_it_is_recorded(self):
+        self.spend(self.other_org, prompt=4_000_000)
+        meter = self.meter()
+        self.assertFalse(meter.server_budget_spent())
+        meter.add_chat("model", 0, 1_000_000)
+        self.assertFalse(meter.server_budget_spent())
+        meter.record()
+        self.assertFalse(meter.server_budget_spent())
+        meter.add_chat("model", 1_000_000, 0)
+        self.assertTrue(meter.server_budget_spent())
+
+    def test_an_organizations_own_budget_still_applies(self):
+        OrganizationAgent.objects.update_or_create(organization=self.org, defaults={"monthly_token_budget": 100})
+        self.spend(self.org, prompt=100)
+        llm = AgentLLM(LLMConfig(base_url="http://127.0.0.1:9/v1", embed_model="embed"), meter=self.meter())
+        with pytest.raises(AgentBudgetExceededError, match="organization has used its SEED Agent token budget"):
+            llm.embed(["text"])
+
+    @override_settings(SEED_AGENT_MONTHLY_BUDGET_USD=None)
+    def test_there_is_no_limit_unless_one_is_set(self):
+        self.spend(self.other_org, completion=900_000_000)
+        self.assertFalse(self.meter().server_budget_spent())
+        self.assertIsNone(server_budget_status())
+
+    @override_settings(SEED_AGENT_CHAT_MODEL="test-model")
+    def test_a_question_over_the_limit_says_so(self):
+        self.spend(self.other_org, completion=2_000_000)
+        self.login_as_root_owner()
+        url = reverse("api:v4:agent-ask-property", kwargs={"property_view_id": self.root_view.id}) + f"?organization_id={self.org.id}"
+
+        events = read_events(self.client.post(url, data=json.dumps({"question": "boiler?"}), content_type="application/json"))
+
+        self.assertEqual(events[-1]["type"], "error")
+        self.assertIn("server's spending limit for this month", events[-1]["message"])
+
+    def test_only_superusers_see_the_spending(self):
+        self.spend(self.other_org, completion=2_000_000)
+        self.login_as_root_owner()
+        self.assertEqual(self.client.get(self.url("usage")).status_code, 403)
+
+        self.client.login(**self.superuser_details)
+        self.assertEqual(
+            self.client.get(self.url("usage")).json()["server_budget"],
+            {"budget": 10.0, "spent": 10.0, "share": 1.0, "warning": True, "exhausted": True},
+        )
+
+
+class ServerBudgetSettingsTests(SimpleTestCase):
+    """The settings are read once, when SEED starts, so each case starts Python again"""
+
+    def start(self, **env):
+        names = ("SEED_AGENT_MONTHLY_BUDGET_USD", "SEED_AGENT_INPUT_PRICE_USD", "SEED_AGENT_OUTPUT_PRICE_USD")
+        code = f"from config.settings import common; print([getattr(common, name) for name in {names}])"
+        return subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=settings.BASE_DIR,
+            env={**{name: value for name, value in os.environ.items() if name not in names}, **env},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_a_limit_with_prices_starts_and_so_does_none(self):
+        for env, expected in (
+            ({}, "[None, None, None]"),
+            ({"SEED_AGENT_MONTHLY_BUDGET_USD": ""}, "[None, None, None]"),
+            (
+                {"SEED_AGENT_MONTHLY_BUDGET_USD": "90", "SEED_AGENT_INPUT_PRICE_USD": "0.11", "SEED_AGENT_OUTPUT_PRICE_USD": "0.55"},
+                "[90.0, 0.11, 0.55]",
+            ),
+        ):
+            with self.subTest(env=env):
+                result = self.start(**env)
+                self.assertEqual(result.stdout.strip(), expected, result.stderr)
+
+    def test_a_limit_that_could_not_work_stops_seed_from_starting(self):
+        prices = {"SEED_AGENT_INPUT_PRICE_USD": "1", "SEED_AGENT_OUTPUT_PRICE_USD": "5"}
+        for env in (
+            {"SEED_AGENT_MONTHLY_BUDGET_USD": "90"},
+            {"SEED_AGENT_MONTHLY_BUDGET_USD": "90", "SEED_AGENT_INPUT_PRICE_USD": "1"},
+            *({"SEED_AGENT_MONTHLY_BUDGET_USD": wrong, **prices} for wrong in ("$90", "-1", "nan", "inf")),
+        ):
+            with self.subTest(env=env):
+                result = self.start(**env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("ImproperlyConfigured", result.stderr)

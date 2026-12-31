@@ -78,6 +78,9 @@ services:
       - SEED_AGENT_TIMEOUT_SECONDS
       - SEED_AGENT_THROTTLE_RATE
       - SEED_AGENT_MAX_STREAMS_PER_ORG
+      - SEED_AGENT_MONTHLY_BUDGET_USD
+      - SEED_AGENT_INPUT_PRICE_USD
+      - SEED_AGENT_OUTPUT_PRICE_USD
       - SEED_AGENT_MAX_UPLOAD_MB
       - SEED_AGENT_MAX_PDF_PAGES
       - SEED_AGENT_INDEX_TIME_LIMIT
@@ -131,6 +134,9 @@ services:
       - SEED_BETTER_ENABLED
       # The worker reads documents for the SEED Agent, so it needs the same model server settings as web
       - SEED_AGENT_ENABLED
+      - SEED_AGENT_MONTHLY_BUDGET_USD
+      - SEED_AGENT_INPUT_PRICE_USD
+      - SEED_AGENT_OUTPUT_PRICE_USD
       - SEED_AGENT_LLM_URL
       - SEED_AGENT_EMBED_MODEL
       - SEED_AGENT_API_KEY

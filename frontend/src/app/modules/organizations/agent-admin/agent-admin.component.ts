@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common'
+import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog'
@@ -8,7 +8,7 @@ import type { Observable, Subscription } from 'rxjs'
 import { catchError, EMPTY, filter, finalize, of, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { AgentAdminUsage, AgentTokenUsage } from '@seed/api'
 import { AgentService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import { AlertComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfirmationService } from '@seed/services'
 import { escapeHtml } from '@seed/utils'
@@ -38,7 +38,18 @@ import { AgentServerComponent } from './agent-server.component'
   selector: 'seed-organizations-agent-admin',
   templateUrl: './agent-admin.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgentServerComponent, DatePipe, DecimalPipe, MaterialImports, NgTemplateOutlet, PageComponent, PercentPipe, TranslocoDirective],
+  imports: [
+    AgentServerComponent,
+    AlertComponent,
+    CurrencyPipe,
+    DatePipe,
+    DecimalPipe,
+    MaterialImports,
+    NgTemplateOutlet,
+    PageComponent,
+    PercentPipe,
+    TranslocoDirective,
+  ],
 })
 export class AgentAdminComponent implements OnDestroy, OnInit {
   private _agentService = inject(AgentService)

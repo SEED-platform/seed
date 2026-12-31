@@ -132,6 +132,7 @@ ADMIN_USAGE_SCHEMA = {
         "embedded_contexts": "integer",
     },
     "embedding_model": "string",
+    "server_budget": {"budget": "number", "spent": "number", "share": "number", "warning": "boolean", "exhausted": "boolean"},
 }
 SPENT_FIELDS = {
     "requests": "integer",
