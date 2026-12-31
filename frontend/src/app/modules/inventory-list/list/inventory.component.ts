@@ -916,6 +916,9 @@ export class InventoryComponent implements OnDestroy, OnInit {
 
   // What was chosen in the previous organization's list, and the rows and labels to choose from until the new ones load
   private _clearPreviousOrganization(): void {
+    // On a group's page these are the user's own, which is what is saved while the portfolio's list keeps an agent result
+    const stored = this.groupId && this.type === 'properties' && this.orgUserId ? recallAgentResult(this.orgUserId) : null
+    if (stored) rememberAgentResult(this.orgUserId, { ...stored, before: { filters: this.filters, sorts: this.sorts } })
     this._loadId++
     // An agent result is for an organization's records
     this.agentViewIds = null

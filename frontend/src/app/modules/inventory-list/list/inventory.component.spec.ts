@@ -7,7 +7,7 @@ import type { Observable } from 'rxjs'
 import { BehaviorSubject, map, NEVER, of, Subject, throwError } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
 import type { AgentResult, CurrentUser, Cycle, FilterGroup, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
-import { ColumnService, CycleService, forgetAgentSession, GroupsService, InventoryService, LabelService, rememberAgentResult, UserService } from '@seed/api'
+import { ColumnService, CycleService, forgetAgentSession, GroupsService, InventoryService, LabelService, rememberAgentResult, UserService, withoutAgentResult } from '@seed/api'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
@@ -1060,6 +1060,33 @@ describe('InventoryComponent agent result', () => {
 
         expect(group.agentViewIds).toBeNull()
         expect(group.filters).toEqual(previousFilters)
+      })
+    })
+
+    describe("changing a group's list", () => {
+      const nextFilters = { state_5: { filterType: 'text', type: 'contains', filter: 'CO' } }
+
+      it('is saved, though the portfolio keeps a result', () => {
+        component.onAgentApplied(agentResult({ exact: false }))
+        const group = comeBack({ groupId: 9, refreshInventory$: new Subject<number | null>() })
+
+        group.onFilterSortChange({ filters: nextFilters, sorts: ['-state_5'] })
+
+        const saved = withoutAgentResult(3, group.currentUser.settings)
+        expect(saved.filters.properties).toEqual(nextFilters)
+        expect(saved.sorts.properties).toEqual(['-state_5'])
+        // The portfolio's list still has the result, and goes back to the group's change once it is cleared
+        const returned = comeBack({ refreshInventory$: new Subject<number | null>() })
+        expect([returned.filters, returned.agentViewIds]).toEqual([filterModel, [4, 5, 6]])
+        returned.onAgentCleared()
+        expect(returned.filters).toEqual(nextFilters)
+      })
+
+      it('keeps no result when there is none', () => {
+        const group = comeBack({ groupId: 9, refreshInventory$: new Subject<number | null>() })
+        group.onFilterSortChange({ filters: nextFilters, sorts: [] })
+
+        expect(comeBack().agentResultShown).toBe(false)
       })
     })
 
