@@ -10,12 +10,14 @@ from unittest import mock
 import numpy as np
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from seed.agent.documents import index_document
 from seed.agent.indexing import ALL, PENDING, documents_to_read, queue_documents, sources_to_read
-from seed.agent.status import STATUS_FAILED, STATUS_INDEXED, STATUS_PENDING, state, stuck_after
+from seed.agent.status import QUEUE_ALLOWANCE, STATUS_FAILED, STATUS_INDEXED, STATUS_PENDING, being_read, queued_mark, state, stuck_after
 from seed.agent.tasks import index_inventory_document, index_knowledge_source
 from seed.models import AgentKnowledgeSource, InventoryDocument, OrganizationAgent, User
 from seed.test_helpers.fake import FakePropertyFactory
@@ -134,6 +136,56 @@ class IndexingTests(AccessLevelBaseTestCase):
         run.assert_not_called()
         self.unread.refresh_from_db()
         self.assertEqual(self.unread.index_requested_at, started)
+
+    def claim(self, *_):
+        """Another worker starts to read the document, a moment from now"""
+        InventoryDocument.objects.filter(pk=self.unread.pk).update(index_requested_at=timezone.now())
+
+    def test_a_worker_that_claims_a_document_while_it_is_asked_for_again_keeps_it(self):
+        def claimed_meanwhile():
+            self.claim()
+            return queued_mark()
+
+        with (
+            mock.patch("seed.agent.indexing.queued_mark", side_effect=claimed_meanwhile),
+            mock.patch("seed.agent.tasks.run_in_background") as run,
+            CaptureQueriesContext(connection) as queries,
+        ):
+            self.assertEqual(queue_documents([self.unread.pk]), 0)
+
+        run.assert_not_called()
+        self.unread.refresh_from_db()
+        self.assertLessEqual(self.unread.index_requested_at, timezone.now())
+        self.assertTrue(any("FOR UPDATE" in query["sql"] for query in queries))
+
+    def test_a_queued_read_is_not_queued_twice(self):
+        self.queue(self.unread, waited=timedelta(0))
+        with mock.patch("seed.agent.tasks.run_in_background") as run:
+            self.assertEqual(queue_documents([self.unread.pk]), 0)
+        run.assert_not_called()
+
+    def test_of_two_deliveries_at_once_only_one_reads(self):
+        self.queue(self.unread, waited=timedelta(0))
+
+        def claimed_meanwhile():
+            condition = being_read()
+            self.claim()
+            return condition
+
+        with (
+            mock.patch("seed.agent.tasks.being_read", side_effect=claimed_meanwhile),
+            mock.patch("seed.agent.tasks.index_document") as read,
+        ):
+            index_inventory_document(self.unread.pk)
+        read.assert_not_called()
+
+    def test_a_read_delivered_after_it_was_given_up_is_still_read(self):
+        for late in (timedelta(minutes=5), timedelta(days=30)):
+            with self.subTest(late=late), mock.patch("seed.agent.tasks.index_document") as read:
+                InventoryDocument.objects.filter(pk=self.unread.pk).update(index_requested_at=None)
+                self.queue(self.unread, waited=QUEUE_ALLOWANCE + late)
+                index_inventory_document(self.unread.pk)
+                read.assert_called_once()
 
     def test_a_read_skipped_because_the_agent_was_switched_off_waits_no_longer(self):
         self.queue(self.unread, waited=timedelta(0))

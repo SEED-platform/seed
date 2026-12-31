@@ -56,7 +56,8 @@ def _begin(item, organization) -> bool:
         row.update(index_requested_at=None)
         return False
     now = timezone.now()
-    if not row.exclude(being_read()).update(index_requested_at=now):
+    # Only if its mark is still the one the item was fetched with, as another task may have started since
+    if not row.filter(index_requested_at=item.index_requested_at).exclude(being_read()).update(index_requested_at=now):
         return False
     item.index_requested_at = now
     return True
