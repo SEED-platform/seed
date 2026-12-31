@@ -1359,6 +1359,8 @@ def _save_pm_meter_usage_data_create_tasks(file_pk, progress_key):
     # add in the proposed_imports into the progress key to be used later. (This used to be the summary).
     progress_data.update_summary(meters_parser.proposed_imports)
     progress_data.total = len(meters_and_readings)
+    # kept apart from the summary, which only lists meters that have readings to import
+    progress_data.data["skipped_type_units"] = meters_parser.skipped_type_units
     progress_data.save()
 
     tasks = []

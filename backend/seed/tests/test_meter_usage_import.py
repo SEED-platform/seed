@@ -3,12 +3,14 @@ SEED Platform (TM), Copyright (c) Alliance for Energy Innovation, LLC, and other
 See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
+import io
 import json
 import os
 import pathlib
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import openpyxl
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -501,6 +503,36 @@ class MeterUsageImportTest(TestCase):
         ]
 
         self.assertCountEqual(result["message"], expectation)
+
+    def test_natural_gas_in_the_dekatherm_label_is_imported_and_unknown_units_are_reported(self):
+        header = ["Portfolio Manager ID", "Portfolio Manager Meter ID", "Start Date", "End Date", "Meter Type", "Usage/Quantity"]
+        january = [datetime(2016, 1, 1), datetime(2016, 2, 1)]
+        workbook = openpyxl.Workbook()
+        workbook.active.title = "Meter Entries"
+        for row in (
+            *[["made up"]] * 5,  # the headers of Portfolio Manager's file are in row 6
+            [*header, "Usage Units", "Cost ($)"],
+            [self.pm_property_id_1, "gas", *january, "Natural Gas", 2, "MBtu/ MMBtu/ Dth (million Btu/ dekatherm)", 50],
+            [self.pm_property_id_1, "bad", *january, "Natural Gas", 2, "furlongs", 50],
+        ):
+            workbook.active.append(row)
+        content = io.BytesIO()
+        workbook.save(content)
+        import_file = ImportFile.objects.create(
+            import_record=self.import_file.import_record,
+            source_type=SEED_DATA_SOURCES[PORTFOLIO_METER_USAGE][1],
+            uploaded_filename="dekatherm.xlsx",
+            file=SimpleUploadedFile(name="dekatherm.xlsx", content=content.getvalue()),
+            cycle=self.cycle,
+        )
+
+        url = reverse("api:v3:import_files-start-save-data", args=[import_file.id]) + f"?organization_id={self.org.pk}"
+        result = self.client.post(url, {"cycle_id": self.cycle.pk}).json()
+
+        readings = MeterReading.objects.filter(meter__property=self.property_1)
+        self.assertCountEqual([(r.meter.type, r.reading) for r in readings], [(Meter.NATURAL_GAS, 2000), (Meter.COST, 50)])
+        self.assertEqual([(meter["source_id"], meter["successfully_imported"]) for meter in result["message"]], [("gas", 1), ("gas", 1)])
+        self.assertEqual(result["skipped_type_units"], [{"type": "Natural Gas", "unit": "furlongs", "count": 1}])
 
     def test_the_response_contains_expected_and_actual_reading_counts_across_cycles_for_linked_properties(self):
         property_details = FakePropertyStateFactory(organization=self.org).get_details()

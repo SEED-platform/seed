@@ -7,7 +7,7 @@ import logging
 import math
 import re
 from calendar import monthrange
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
 from django.contrib.postgres.aggregates.general import ArrayAgg
@@ -85,6 +85,7 @@ class MetersParser:
         self._system_id = system_id
         self._source_type = source_type
         self._unique_meters = {}
+        self._skipped_type_units = Counter()
 
         self._source_to_property_ids = {}  # tracked to reduce the number of database queries
 
@@ -159,6 +160,13 @@ class MetersParser:
         _ = self.meter_and_reading_objs  # provided raw details need to have been parsed first
 
         return [{"portfolio_manager_id": id} for id in self._unlinkable_pm_ids]
+
+    @property
+    def skipped_type_units(self):
+        """Type and unit combinations without a conversion factor, with the number of readings skipped because of it"""
+        _ = self.meter_and_reading_objs  # provided raw details need to have been parsed first
+
+        return [{"type": type_, "unit": unit, "count": count} for (type_, unit), count in self._skipped_type_units.most_common()]
 
     @property
     def meter_and_reading_objs(self):
@@ -372,6 +380,7 @@ class MetersParser:
 
         conversion_factor = thermal_conversion_factor or water_conversion_factor or temperature_conversion_factor
         if conversion_factor is None:
+            self._skipped_type_units[type_name, unit] += 1
             return False
 
         meter_details["type"] = Meter.type_lookup[type_name]
