@@ -242,6 +242,15 @@ def list_note(total: int) -> str:
     return f"Looked at the buildings in the list only ({total:,}), not every building you can see."
 
 
+def comparison_note(total: int, *, in_list: bool) -> str:
+    """What a comparison with the benchmarks covers, as it is made without reading any conditions in the question"""
+    which = "the list" if in_list else "the cycle that you can see"
+    return (
+        f"This compares all the buildings in {which} ({total:,}). Conditions in the question, such as a type, size or place, "
+        "are not applied to a comparison: filter the list to compare only some buildings."
+    )
+
+
 def build_fields(organization: Organization, question: str, columns: list[dict] | None = None) -> dict[str, Field]:
     """The fields the model may use: columns the question most likely refers to (and the usual ones), and the meter metrics"""
     fields = {SEARCH_FIELD: Field(SEARCH_FIELD, SEARCH_LABEL, "search")}
@@ -847,6 +856,9 @@ class OrgAgent:
             "filter_model": shown_model,
             "sort": sort,
             "interpretation": resolved.interpretation,
+            # `in_list` says already that only the list was looked at
+            "assumptions": [note for note in facts["assumptions"] if note != list_note(total)],
+            "could_not_express": plan.unsupported,
             "evidence": [
                 {
                     "view_id": match["view_id"],
@@ -856,9 +868,6 @@ class OrgAgent:
                 for match in facts["top_matches"]
                 if resolved.evidence.get(by_view[match["view_id"]])
             ],
-            # `in_list` says already that only the list was looked at
-            "assumptions": [note for note in facts["assumptions"] if note != list_note(total)],
-            "could_not_express": plan.unsupported,
         }
 
         yield from self._summarize(llm, self.summary_messages(question, facts), self.fallback_summary(facts))
@@ -906,8 +915,7 @@ class OrgAgent:
         yield {"type": "status", "text": f"Placing the buildings among the {benchmarks.SOURCE} distributions of their property types…"}
         events, text = peers.compare_portfolio(scope["views"], organization, scope["columns"])
         yield from events
-        if in_list:
-            text = f"{list_note(scope['total'])}\n\n{text}"
+        text = f"{comparison_note(scope['total'], in_list=in_list is not None)}\n\n{text}"
         yield {"type": "token", "text": text}
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
         if scope["suggest"] and events:
@@ -956,6 +964,7 @@ class OrgAgent:
             "total": scope["total"],
             "interpretation": resolved.interpretation,
             "assumptions": [*resolved.assumptions, *notes],
+            "could_not_express": plan.unsupported,
         }
 
         facts = {
@@ -969,7 +978,6 @@ class OrgAgent:
         messages = [{"role": "system", "content": reports.SUMMARY_SYSTEMS[request.kind]}, {"role": "user", "content": prompt}]
         yield from self._summarize(llm, messages, reports.fallback_summary(payload, count))
         yield {"type": "done", "seconds": round(time.monotonic() - started, 1)}
-            "could_not_express": plan.unsupported,
         if scope["suggest"]:
             outcome = {
                 "kind": request.kind,

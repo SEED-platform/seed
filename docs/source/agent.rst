@@ -257,7 +257,8 @@ Inventory questions
     has, their median site EUI against the data's, and how many use more than that median. The
     buildings that are not placed are counted and said: those of a type the data has no
     distribution for (named), and those without a site EUI or a property type. It looks only at
-    the buildings the user may see (and the list, if the box above is ticked). It is a starter
+    the buildings the user may see (and the list, if the box above is ticked), and applies no
+    conditions in the question ("my offices in Denver"), which the answer says. It is a starter
     question, offered when at least three buildings, and a tenth of them, have a site EUI and a
     type the data has.
 

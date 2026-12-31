@@ -113,7 +113,7 @@ ALIASES = {"automobile dealership": "Vehicle Dealership", "other - public servic
 _INTENT = re.compile(
     r"\bbenchmark(?:s|ed|ing)?\b|\bdata explorer\b|\bnational (?:median|average|distribution|peers?)\b"
     r"|\b(?:similar|comparable|peer) (?:buildings?|properties|property types?|building types?)\b"
-    r"|\b(?:fit|fits|sit|sits|rank|ranks|stand|stands)\b.{0,40}\b(?:among|within|against|versus|vs\.?|compared|relative)\b",
+    r"|\b(?:fit|fits|sit|sits|rank|ranks|stand|stands)\b.{0,40}\b(?:among|against|versus|vs\.?|compared|relative)\b",
     re.IGNORECASE,
 )
 
