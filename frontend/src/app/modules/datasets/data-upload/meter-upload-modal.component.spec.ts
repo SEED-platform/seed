@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y'
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
@@ -15,6 +16,8 @@ import { MeterDataUploadModalComponent } from './meter-upload-modal.component'
 
 describe('MeterDataUploadModalComponent', () => {
   const importMeters = async (progress: Partial<ProgressResponse>) => {
+    const announce = vi.fn()
+    const success = vi.fn()
     const uploaderService = {
       defaultProgressBarObj: { message: [] },
       saveRawData: () => of({ progress_key: 'key' }),
@@ -30,9 +33,10 @@ describe('MeterDataUploadModalComponent', () => {
         provideNoopAnimations(),
         { provide: ConfigService, useValue: { gridTheme$: of(null) } },
         { provide: DatasetService, useValue: {} },
+        { provide: LiveAnnouncer, useValue: { announce } },
         { provide: MAT_DIALOG_DATA, useValue: { orgId: 1, cycleId: 1 } },
         { provide: MatDialogRef, useValue: { afterOpened: () => EMPTY } },
-        { provide: SnackBarService, useValue: { success: vi.fn() } },
+        { provide: SnackBarService, useValue: { success } },
         { provide: UploaderService, useValue: uploaderService },
       ],
     })
@@ -53,20 +57,24 @@ describe('MeterDataUploadModalComponent', () => {
     component.step3()
     component.stepper.selectedIndex = 3
     fixture.detectChanges()
-    return { alert: (fixture.nativeElement as HTMLElement).querySelector('seed-alert'), title: component.readingGridTitle }
+    await vi.waitFor(() => {
+      expect(success).toHaveBeenCalled()
+    }) // the review step opens in a timeout
+    return { announce, alert: (fixture.nativeElement as HTMLElement).querySelector('seed-alert'), title: component.readingGridTitle }
   }
 
   it('lists the readings that were skipped because of their unit', async () => {
-    const { alert } = await importMeters({ skipped_type_units: [{ type: 'Natural Gas', unit: 'furlongs', count: 12 }] })
+    const { alert, announce } = await importMeters({ skipped_type_units: [{ type: 'Natural Gas', unit: 'furlongs', count: 12 }] })
 
     expect(alert?.textContent).toContain('Natural Gas, furlongs: 12')
-    expect(alert?.getAttribute('role')).toBe('alert')
+    expect(announce).toHaveBeenCalledWith(expect.stringContaining('Some readings were not imported'), 'assertive')
   })
 
   it('shows no warning when nothing was skipped', async () => {
-    const { alert } = await importMeters({ skipped_type_units: [] })
+    const { alert, announce } = await importMeters({ skipped_type_units: [] })
 
     expect(alert).toBeNull()
+    expect(announce).not.toHaveBeenCalled()
   })
 
   it('does not claim a meter was imported when every reading was skipped', async () => {

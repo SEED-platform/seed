@@ -667,6 +667,26 @@ class MeterUtilTests(TestCase):
         self.assertCountEqual(meters_parser.skipped_type_units, [{"type": "Default", "unit": unit, "count": 1} for unit in units])
         self.assertEqual(meters_parser.meter_and_reading_objs, [])
 
+    def test_skipped_labels_that_are_not_text_are_reported_as_text(self):
+        # Excel gives numbers for numeric cells and None for cells with an error
+        raw_meters = [
+            {
+                "Portfolio Manager ID": self.pm_property_id,
+                "Portfolio Manager Meter ID": "123-PMMeterID",
+                "Start Date": "2016-01-01 00:00:00",
+                "End Date": "2016-02-01 00:00:00",
+                "Meter Type": meter_type,
+                "Usage Units": unit,
+                "Usage/Quantity": 100,
+            }
+            for meter_type, unit in [("Natural Gas", 5), (7, None)]
+        ]
+
+        self.assertCountEqual(
+            MetersParser(self.org.id, raw_meters).skipped_type_units,
+            [{"type": "Natural Gas", "unit": "5", "count": 1}, {"type": "7", "unit": "None", "count": 1}],
+        )
+
     def test_unlinked_properties_are_identified(self):
         raw_meters = [
             {

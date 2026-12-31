@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y'
 import { CommonModule } from '@angular/common'
 import type { AfterViewInit, OnDestroy } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
@@ -29,6 +30,7 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   private _datasetService = inject(DatasetService)
   private _dialogRef = inject(MatDialogRef<MeterDataUploadModalComponent>)
   private _configService = inject(ConfigService)
+  private _liveAnnouncer = inject(LiveAnnouncer)
   private _uploaderService = inject(UploaderService)
   private _snackBar = inject(SnackBarService)
   private _transloco = inject(TranslocoService)
@@ -155,6 +157,12 @@ export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
       setTimeout(() => {
         this._snackBar.success(this._transloco.translate('Meter Upload Complete'))
         this.stepper.next()
+        if (this.skippedTypeUnits.length) {
+          void this._liveAnnouncer.announce(
+            this._transloco.translate('Some readings were not imported because SEED does not support their meter type and unit:'),
+            'assertive',
+          )
+        }
       })
     }
 

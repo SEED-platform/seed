@@ -380,7 +380,7 @@ class MetersParser:
 
         conversion_factor = thermal_conversion_factor or water_conversion_factor or temperature_conversion_factor
         if conversion_factor is None or type_name not in Meter.type_lookup:
-            self._skipped_type_units[type_name, unit] += 1
+            self._skipped_type_units[str(type_name), str(unit)] += 1
             return False
 
         meter_details["type"] = Meter.type_lookup[type_name]
