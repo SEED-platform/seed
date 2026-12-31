@@ -6,6 +6,7 @@ The tokens the SEED Agent spends are counted per organization and user, and only
 """
 
 import json
+import socket
 import threading
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from seed.agent.knowledge import index_source
-from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, LLMConfig
+from seed.agent.llm import CUT_OFF_NOTE, AgentLLM, AgentLLMError, AgentLLMUnavailableError, LLMConfig
 from seed.agent.metering import UsageMeter, estimate_tokens, reported_tokens
 from seed.agent.usage import token_usage
 from seed.models import AgentKnowledgeSource, AgentUsage, Column, Cycle, User
@@ -265,14 +266,17 @@ class ThinkingModelTests(SimpleTestCase):
         server = ScriptedModelServer(self, thinks_up_to=10**6)
 
         self.assertEqual(server.llm(None).chat(self.messages, max_tokens=500), "")
-        self.assertEqual(list(server.llm(None).stream(self.messages, max_tokens=500)), [])
+        # a stream is an answer someone reads, so one with no text is an error, not a blank answer
+        with self.assertRaisesMessage(AgentLLMError, "sent no answer"):
+            list(server.llm(None).stream(self.messages, max_tokens=500))
 
         self.assertEqual(self.budgets(server), [500, 2000, 500, 2000])
 
-    def test_an_answer_cut_off_by_the_budget_is_not_asked_for_again_and_never_shown_twice(self):
+    def test_an_answer_cut_off_by_the_budget_says_so_and_is_not_asked_for_again_nor_shown_twice(self):
         server = ScriptedModelServer(self, answer_ends="length")
 
-        self.assertEqual(list(server.llm(None).stream(self.messages, max_tokens=500)), ["Hel", "lo ", "there"])
+        self.assertEqual(list(server.llm(None).stream(self.messages, max_tokens=500)), ["Hel", "lo ", "there", CUT_OFF_NOTE])
+        # a chat reply is read by SEED, not shown, so it carries no note
         self.assertEqual(server.llm(None).chat(self.messages, max_tokens=500), "Hello there")
 
         self.assertEqual(self.budgets(server), [500, 500])
@@ -319,6 +323,74 @@ class ModelServerErrorTests(SimpleTestCase):
             self.assertNotIn(self.SECRET, "\n".join(logged.output))
         # the second one still named its cause, in the log as well
         self.assertIn("(context)", "\n".join(logged.output))
+
+
+class BrokenReplyTests(SimpleTestCase):
+    """A reply that stops, stalls or makes no sense after the server answered 200 is an error the agent can report"""
+
+    MESSAGES = [{"role": "user", "content": "x"}]
+
+    def llm(self, reply, *, timeout=5.0):
+        """A client of a server that sends the raw `reply` to each request; it then closes the connection, or with no reply stalls"""
+        listener = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(listener.close)
+        stalled = []
+
+        def serve():
+            while True:
+                try:
+                    connection, _ = listener.accept()
+                except OSError:
+                    return
+                connection.recv(65536)
+                connection.sendall(reply)
+                if timeout < 1:
+                    stalled.append(connection)  # held open, with nothing more sent
+                else:
+                    connection.close()
+
+        threading.Thread(target=serve, daemon=True).start()
+        self.addCleanup(lambda: [connection.close() for connection in stalled])
+        url = f"http://127.0.0.1:{listener.getsockname()[1]}/v1"
+        return AgentLLM(LLMConfig(base_url=url, chat_model="chat-model", embed_model="embed-model", timeout=timeout))
+
+    @staticmethod
+    def ok(body, length=None):
+        return b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%s" % (length or len(body), body)
+
+    def assert_reported(self, call):
+        with pytest.raises(AgentLLMError) as caught:
+            call()
+        self.assertNotIn("127.0.0.1", str(caught.value))
+        self.assertNotIn("secret", str(caught.value))
+
+    def test_a_reply_that_is_not_what_was_asked_for(self):
+        for body in (b"<html>secret</html>", b'["secret"]', b'{"data": [{"name": "secret"}]}', b'{"data": "secret"}', b"\xff\xfe"):
+            llm = self.llm(self.ok(body))
+            with self.subTest(body=body):
+                self.assert_reported(llm.list_models)
+                self.assert_reported(lambda llm=llm: llm.embed(["boiler"]))
+                self.assert_reported(lambda llm=llm: llm.chat(self.MESSAGES))
+                self.assert_reported(lambda llm=llm: list(llm.stream(self.MESSAGES)))
+                self.assertFalse(llm.status()["reachable"])
+
+    def test_a_reply_that_is_not_http(self):
+        self.assert_reported(self.llm(b"secret\r\n\r\n").list_models)
+
+    def test_a_connection_that_closes_partway(self):
+        body = b'data: {"choices": [{"delta": {"content": "Hel"}}]}\n\n'
+        self.assert_reported(lambda: self.llm(self.ok(body, length=5000)).chat(self.MESSAGES))
+        chunked = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n%x\r\n%s\r\nzz" % (len(body), body)
+        self.assert_reported(lambda: list(self.llm(chunked).stream(self.MESSAGES)))
+
+    def test_a_reply_that_stalls_past_the_time_limit(self):
+        body = b'data: {"choices": [{"delta": {"content": "Hel"}}]}\n\n'
+        llm = self.llm(self.ok(body, length=5000), timeout=0.2)
+        self.assert_reported(lambda: llm.chat(self.MESSAGES))
+
+        pieces = []
+        self.assert_reported(lambda: [pieces.append(piece) for piece in llm.stream(self.MESSAGES)])
+        self.assertEqual(pieces, ["Hel"])  # what came before is still shown
 
 
 class UsageMeterTests(TestCase):

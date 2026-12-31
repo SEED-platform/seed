@@ -7,6 +7,7 @@ computer, a listed private http host, or a listed https host. Proxy settings are
 """
 
 import hashlib
+import http.client
 import ipaddress
 import json
 import logging
@@ -46,6 +47,11 @@ KNOWN_SERVER_ERRORS = (
 # A reply that spent its whole token budget thinking is asked for again with this many times the budget
 THINKING_RETRY_FACTOR = 4
 HASHED_EMBEDDING_DIMENSIONS = 512
+# Ends an answer that the token limit stopped partway, which would otherwise read as a finished one
+CUT_OFF_NOTE = "\n\n*This answer was cut off because it reached its length limit.*"
+UNREADABLE_REPLY = "The model server sent a reply SEED could not read."
+# What reading a reply can raise after the connection is made: a time-out or a dropped connection, or a broken HTTP reply
+READ_ERRORS = (OSError, ValueError, http.client.HTTPException)
 _TOKEN = re.compile(r"[a-z0-9]+")
 
 
@@ -168,7 +174,7 @@ class AgentLLM:
             label, hint = self._known_server_error(exc)
             logger.warning("SEED Agent: the model server returned HTTP %s for %s%s", exc.code, path, f" ({label})" if label else "")
             raise AgentLLMError(f"The model server returned HTTP {exc.code}. {hint}".strip()) from exc
-        except (urllib.error.URLError, OSError) as exc:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
             logger.warning("SEED Agent: cannot reach the model server (%s)", type(exc).__name__)
             raise AgentLLMUnavailableError("Cannot reach the model server.") from exc
 
@@ -186,10 +192,28 @@ class AgentLLM:
 
     def _json(self, path: str, payload: dict | None = None, *, timeout: float | None = None) -> dict:
         with self._open(path, payload, timeout=timeout) as response:
-            return json.loads(response.read())
+            try:
+                body = response.read()
+            except READ_ERRORS as exc:
+                raise self._interrupted(exc) from exc
+        try:
+            reply = json.loads(body)
+        except ValueError as exc:
+            raise AgentLLMError(UNREADABLE_REPLY) from exc
+        if not isinstance(reply, dict):
+            raise AgentLLMError(UNREADABLE_REPLY)
+        return reply
+
+    @staticmethod
+    def _interrupted(exc: Exception) -> AgentLLMError:
+        logger.warning("SEED Agent: the model server's reply was interrupted (%s)", type(exc).__name__)
+        return AgentLLMError("The model server stopped before completing its answer. Try again.")
 
     def list_models(self, *, timeout: float | None = None) -> list[str]:
-        return [model["id"] for model in self._json("/models", timeout=timeout).get("data", [])]
+        try:
+            return [str(model["id"]) for model in self._json("/models", timeout=timeout).get("data", [])]
+        except (KeyError, TypeError) as exc:
+            raise AgentLLMError(UNREADABLE_REPLY) from exc
 
     def chat_model(self) -> str:
         if self._chat_model:
@@ -223,14 +247,17 @@ class AgentLLM:
         prefix = self._prefix(query)
         inputs = [prefix + text for text in texts]
         reply = self._json("/embeddings", {"model": self.config.embed_model, "input": inputs})
-        rows = sorted(reply.get("data", []), key=lambda row: row.get("index", 0))
+        try:
+            rows = sorted(reply.get("data", []), key=lambda row: row.get("index", 0))
+            vectors = np.array([row["embedding"] for row in rows], dtype=np.float32)
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise AgentLLMError(UNREADABLE_REPLY) from exc
         if len(rows) != len(texts):
             raise AgentLLMError(f"Embedding server returned {len(rows)} vectors for {len(texts)} inputs")
         if self.meter is not None:
             counts = reported_tokens(reply.get("usage"))
             tokens = sum(counts) if counts else estimate_tokens(sum(len(text) for text in inputs))
             self.meter.add_embedding(self.config.embed_model, tokens, estimated=counts is None)
-        vectors = np.array([row["embedding"] for row in rows], dtype=np.float32)
         norms = np.linalg.norm(vectors, axis=1, keepdims=True)
         norms[norms == 0] = 1.0
         return vectors / norms
@@ -283,7 +310,7 @@ class AgentLLM:
             choice = reply["choices"][0]
             text = choice["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
-            raise AgentLLMError("The model server sent a reply SEED could not read.") from exc
+            raise AgentLLMError(UNREADABLE_REPLY) from exc
         self._meter_chat(messages, len(text), reply.get("usage"))
         return text, choice.get("finish_reason") or ""
 
@@ -295,19 +322,26 @@ class AgentLLM:
         return text
 
     def stream(self, messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 2000) -> Generator[str]:
-        """Yield the reply text piece by piece; closing the generator closes the HTTP stream."""
-        finish_reason, characters = yield from self._stream_once(messages, temperature, max_tokens)
-        if finish_reason == "length" and not characters:
+        """
+        Yield the reply text piece by piece, with a note at its end if the token limit cut it off; closing the generator closes
+        the HTTP stream. Raises AgentLLMError for a reply with no text.
+        """
+        finish_reason, answered = yield from self._stream_once(messages, temperature, max_tokens)
+        if finish_reason == "length" and not answered:
             # A thinking model used the whole budget before it began to answer (nothing has been shown yet)
-            yield from self._stream_once(messages, temperature, max_tokens * THINKING_RETRY_FACTOR)
+            finish_reason, answered = yield from self._stream_once(messages, temperature, max_tokens * THINKING_RETRY_FACTOR)
+        if not answered:
+            raise AgentLLMError("The model sent no answer. Try again.")
+        if finish_reason == "length":
+            yield CUT_OFF_NOTE
 
-    def _stream_once(self, messages: list[dict], temperature: float, max_tokens: int) -> Generator[str, None, tuple[str, int]]:
-        """Yield the reply text piece by piece, then return why the server stopped and how many characters it sent"""
+    def _stream_once(self, messages: list[dict], temperature: float, max_tokens: int) -> Generator[str, None, tuple[str, bool]]:
+        """Yield the reply text piece by piece, then return why the server stopped and whether it sent any text"""
         self._check_budget()
         payload = self._chat_payload(messages, temperature, max_tokens, True)
         if self.meter is not None:
             payload["stream_options"] = {"include_usage": True}  # the final chunk then reports the tokens used
-        usage, finish_reason, reply_characters = None, "", 0
+        usage, finish_reason, reply_characters, answered = None, "", 0, False
         with self._open("/chat/completions", payload) as response:
             try:
                 for raw in response:
@@ -323,15 +357,18 @@ class AgentLLM:
                         choice = chunk["choices"][0]
                         finish_reason = choice.get("finish_reason") or finish_reason
                         delta = choice.get("delta", {}).get("content")
-                    except (ValueError, KeyError, IndexError, AttributeError):
+                    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
                         continue
                     if delta:
                         reply_characters += len(delta)
+                        answered = answered or bool(delta.strip())
                         yield delta
                 else:
                     if not finish_reason:
                         raise AgentLLMError("The model server stopped before completing its answer. Try again.")
-                return finish_reason, reply_characters
+                return finish_reason, answered
+            except READ_ERRORS as exc:
+                raise self._interrupted(exc) from exc
             finally:
                 # Also when the reader stops early: the server has spent tokens on what it generated
                 self._meter_chat(messages, reply_characters, usage)
