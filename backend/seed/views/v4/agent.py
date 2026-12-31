@@ -326,7 +326,10 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         logger.info("SEED Agent property question: user=%s property_view=%s", request.user.pk, property_view.pk)
         meter = self._meter(request, AgentUsage.PROPERTY_QUESTION)
         suggest = body_of(request).get("suggest") is not False
-        return self._stream(request, meter, PropertyAgent(meter=meter).ask(property_view, question, history, suggest=suggest))
+        events = PropertyAgent(meter=meter).ask(
+            property_view, question, history, suggest=suggest, access_level_instance=self._access_level_instance(request)
+        )
+        return self._stream(request, meter, events)
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field(), PROPERTY_VIEW_ID],
@@ -353,7 +356,10 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
         logger.info("SEED Agent advisor: user=%s property_view=%s detail=%s", request.user.pk, property_view.pk, detail)
         meter = self._meter(request, AgentUsage.ADVICE)
         suggest = body_of(request).get("suggest") is not False
-        return self._stream(request, meter, Advisor(meter=meter).advise(property_view, detail=detail, suggest=suggest))
+        events = Advisor(meter=meter).advise(
+            property_view, detail=detail, suggest=suggest, access_level_instance=self._access_level_instance(request)
+        )
+        return self._stream(request, meter, events)
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],
@@ -494,6 +500,11 @@ class AgentViewSet(viewsets.ViewSet, OrgMixin):
     def _available(self, request) -> bool:
         """Whether the agent is on for the request's organization: on for the server, and not switched off by its owner"""
         return OrganizationAgent.is_available(self.get_organization(request, return_obj=True))
+
+    def _access_level_instance(self, request) -> AccessLevelInstance:
+        """The user's, within the request's organization"""
+        organization_id = self.get_organization(request)
+        return AccessLevelInstance.objects.get(pk=request.access_level_instance_id, organization_id=organization_id)
 
     def _property_view(self, request, property_view_id) -> PropertyView | None:
         """The property view, if it belongs to the request's organization"""
