@@ -590,7 +590,7 @@ class OrgAgent:
         data = metric_data(metric, properties, cycle)
         if data is None:
             raise PlanError(
-                f"No building has meter readings for every month of {metric.span} in any year, so I can't use {metric.short.lower()}."
+                f"No building has meter readings for every month of {metric.span}, for every fuel, in any year, so I can't use {metric.short.lower()}."
             )
         resolved.metric_data[metric.name] = data
         notes = [ENERGY_NOTE]
@@ -604,12 +604,12 @@ class OrgAgent:
             )
         if data.period.other_year:
             notes.append(
-                f"No building has meter readings for every month of {metric.span} in {cycle.name}, so I used {data.period.label}, "
+                f"No building has meter readings for every month of {metric.span}, for every fuel, in {cycle.name}, so I used {data.period.label}, "
                 "the closest year that has them."
             )
         if data.partial:
             notes.append(
-                f"{data.partial} building{'s' if data.partial != 1 else ''} with readings for only some of those months "
+                f"{data.partial} building{'s' if data.partial != 1 else ''} with readings for only some of those months or fuels "
                 f"{'were' if data.partial != 1 else 'was'} left out."
             )
         resolved.assumptions.extend(note for note in notes if note not in resolved.assumptions)
@@ -898,16 +898,19 @@ class OrgAgent:
 
     def _summarize(self, llm: LanguageModel, messages: list[dict], fallback: str) -> Iterator[dict]:
         """The model's summary as token events, or the plain `fallback` if it can't write one"""
+        started = False
         try:
             yield {"type": "status", "text": f"Summarizing with {llm.chat_model()}…"}
             stream = llm.stream(messages, max_tokens=500)
             try:
-                yield from ({"type": "token", "text": piece} for piece in stream)
+                for piece in stream:
+                    started = True
+                    yield {"type": "token", "text": piece}
             finally:
                 stream.close()
         except AgentLLMError:
             # What was found is already delivered; a plain summary still tells the user what it was
-            yield {"type": "token", "text": fallback}
+            yield {"type": "token", "text": f"\n\n{fallback}" if started else fallback}
 
     def _benchmark(self, llm: LanguageModel, scope: dict, question: str, started: float) -> Iterator[dict]:
         """Distribution events of where the buildings sit among those of their property type nationwide, and a summary of them"""

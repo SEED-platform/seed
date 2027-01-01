@@ -114,6 +114,8 @@ class Meter(models.Model):
         (AVERAGE_TEMPERATURE, "Average Temperature"),
     )
     ENERGY_TYPE_BY_METER_TYPE = dict(ENERGY_TYPES)
+    # The same supply, which one source calls grid electricity and another only electricity
+    GRID_ELECTRICITY_TYPES = (ELECTRICITY, ELECTRICITY_GRID, ELECTRICITY_UNKNOWN)
     WATER_TYPES = (POTABLE_INDOOR, POTABLE_OUTDOOR, POTABLE_MIXED)
     # Not energy: water, cost, weather, and custom meters (whose unit is unknown)
     NON_ENERGY_TYPES = (*WATER_TYPES, COST, HEATING_DEGREE_DAYS, COOLING_DEGREE_DAYS, AVERAGE_TEMPERATURE, CUSTOM_METER)
@@ -323,6 +325,17 @@ class MeterReadingQuerySet(models.QuerySet):
         with connections[self.db].cursor() as cursor:
             cursor.execute(sql, [*params, name, name, name, name, *bound_params])
             return cursor.fetchall()
+
+    def metered_between(self, start, end):
+        """(meter id, property id, meter type) of each meter with a reading that covers any time between them"""
+        return (
+            self.filter(end_time__gt=F("start_time"))
+            .exclude(reading=None)
+            .filter(end_time__gt=start, start_time__lt=end)
+            .order_by()
+            .values_list("meter_id", "meter__property_id", "meter__type")
+            .distinct()
+        )
 
     def covered_months(self, zone, *, months=None) -> list:
         """

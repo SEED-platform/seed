@@ -18,10 +18,11 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from seed.agent.advisor import Advisor, build_profile
 from seed.agent.documents import index_document
-from seed.agent.property_agent import property_record_text
+from seed.agent.property_agent import property_record_text, source_events
 from seed.agent.retrieval import CONTEXT_CHARS, PROPERTY_DOCUMENTS, build_passages, property_chunks, retrieve
 from seed.models import Cycle, InventoryDocument, InventoryDocumentChunk, Measure, Meter, TaxLotProperty, Uniformat
 from seed.models.property_measures import PropertyMeasure
@@ -141,6 +142,53 @@ class DocumentIsolationTests(BuildingIsolationTestCase):
 
         self.assertEqual({passage.owner_id for passage in passages}, {self.alpha_document.id})
         self.assert_none_of(BRAVO_WORDS, [passage.text for passage in passages])
+
+    def test_the_best_passage_comes_first_wherever_in_its_document_it_is(self):
+        echo = self.add_view("Echo Manual", "Echoville", self.org.root)
+        document = InventoryDocument.objects.create(
+            property=echo.property, filename="manual.pdf", file_type=InventoryDocument.PDF, indexed_at=timezone.now()
+        )
+        texts = {seq: f"[page {seq}] " + f"word{seq} " * 150 for seq in range(1, 41)}
+        ids = {
+            seq: InventoryDocumentChunk.objects.create(document=document, seq=seq, page=seq, text=text).id for seq, text in texts.items()
+        }
+        chunks = property_chunks(echo.property)
+
+        # the best is late in the document, and the second best early
+        passages = build_passages(chunks, [ids[30], ids[5]], PROPERTY_DOCUMENTS, 3000)
+        self.assertEqual(passages[0].page, 30)
+        self.assertIn("[page 30]", passages[0].text)
+        self.assertLessEqual(sum(len(passage.text) for passage in passages), 3000)
+
+        # the best is at the end of a long run of passages, which is cut before it and not at it
+        passages = build_passages(chunks, [ids[30], ids[28], ids[26]], PROPERTY_DOCUMENTS, 3000)
+        self.assertEqual(passages[0].page, 30)
+        self.assertIn(texts[30], passages[0].text)
+
+        # with room for all, everything is kept
+        passages = build_passages(chunks, [ids[30], ids[5]], PROPERTY_DOCUMENTS, 100_000)
+        self.assertEqual([passage.page for passage in passages], [30, 5])
+        self.assertTrue(all(texts[seq] in passages[0].text for seq in (29, 30, 31)))
+        # what is shown of a source is from the page it is cited by
+        self.assertTrue(source_events("record", passages)[1]["excerpt"].startswith("[page 30]"))
+
+    def test_a_credential_whose_label_is_on_the_page_before_is_masked(self):
+        echo = self.add_view("Echo Manual", "Echoville", self.org.root)
+        document = InventoryDocument.objects.create(
+            property=echo.property, filename="manual.pdf", file_type=InventoryDocument.PDF, indexed_at=timezone.now()
+        )
+        key = "-----BEGIN PRIVATE KEY-----\nabc"
+        for start, (label, value) in enumerate((("The BAS password:", "hunter2secret"), (key, "hunter2secret\n-----END PRIVATE KEY-----"))):
+            ids = [
+                InventoryDocumentChunk.objects.create(document=document, seq=start * 10 + seq, page=seq, text=text).id
+                for seq, text in enumerate((f"{'before ' * 150}{label}", f"{value} [page 1] {'after ' * 150}", "next " * 150))
+            ]
+            for budget in (1000, 100_000):
+                with self.subTest(label=label, budget=budget):
+                    passages = build_passages(property_chunks(echo.property), [ids[1]], PROPERTY_DOCUMENTS, budget)
+                    self.assertNotIn("hunter2secret", passages[0].text)
+                    excerpt = source_events("record", passages)[1]["excerpt"]
+                    self.assertTrue(excerpt.startswith("[REDACTED] [page 1] after"), excerpt[:80])
 
     def test_the_documents_of_one_building_are_not_run_together_either(self):
         delta = self.add_view("Delta Hall", "Deltaville", self.org.root)

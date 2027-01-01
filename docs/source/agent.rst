@@ -148,7 +148,9 @@ Property questions
     question into search queries; keyword search (an indexed PostgreSQL full-text vector) and
     semantic search (embeddings) rank the passages, fused by reciprocal rank. The best passages and
     the property's record go to the model as numbered sources it must cite. A document marked as a
-    feasibility report is cited as one, and the advisor prefers its findings.
+    feasibility report is cited as one, and the advisor prefers its findings. Pages are counted
+    from the first page of the file, so they can differ from the numbers printed on them (page 101 of the
+    New York State TRM is printed 74).
 
     A property's documents are of four kinds, which the upload dialog offers with the files each
     takes: a **Building energy model** (.idf, .osm), a **Feasibility Report** (.docx, .pdf), an
@@ -190,9 +192,9 @@ Property questions
     A row of the data needs at least 30 buildings. When its own size or age has too few, the row of
     every size, then every age, is used, and the answer says so; when its type has too few, its
     category is used. Climate zone and weekly hours are not used (every one is included). The data
-    covers 46 property types (Office, Retail Store, Restaurant, Worship Facility, College/University
-    and so on) and has none for K-12 schools, hotels, multifamily housing or hospitals, among others:
-    a building of a type it lacks is told so, and is never compared with another type.
+    covers 86 property types (Office, K-12 School, Multifamily Housing, Hotel, Retail Store and so
+    on), named as in Portfolio Manager: a building of a type it lacks is told so, and is never compared
+    with another type.
 
 Inventory questions
     The model never writes queries: it picks fields from the organization's columns (and meter
@@ -325,7 +327,8 @@ Limits
 * Inventory questions cover properties, one cycle at a time; conditions combine with AND.
 * Meter-based energy use is the total of every energy meter (all fuels, kBtu, not per square
   foot), shared among the calendar months each reading covers. A building counts only if its
-  readings cover half of each month asked about. Seasons are the northern hemisphere's; the months
+  readings cover half of each month asked about, for every fuel it has readings of in that year (a
+  fuel whose readings stop is missing, not zero, and the answer says how many were left out). Seasons are the northern hemisphere's; the months
   are those of the cycle's first year, or the closest year with readings, as the answer says. Only
   whole calendar months are measured, so a cycle that does not begin and end on the first of a month
   is read as the whole months nearest its dates, which the answer also says. A reading counts for

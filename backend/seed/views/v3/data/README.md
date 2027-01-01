@@ -19,3 +19,4 @@ Notes:
 - The API endpoint that serves these files is under `/api/v3/benchmark_data/site_eui/`.
 - That endpoint defaults to `dataset=category` and `output_format=json` when those query parameters are omitted.
 - The SEED Agent reads the same files (`seed/agent/benchmarks.py`) to place a building, or the buildings of each property type, among the distribution of their type. It maps each data type to its category in `CATEGORY_OF`, which a test checks against these files: if a regenerated file adds or renames a property type, that test fails until `CATEGORY_OF` is updated.
+- Rows with `weekly_hours` of `All` are queried without a weekly hours filter. Many property types (K-12 schools, hotels, multifamily housing and hospitals, among others) do not report weekly hours, so listing every hours range instead leaves them out of those rows and out of the totals for their category.

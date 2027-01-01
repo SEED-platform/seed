@@ -219,8 +219,8 @@ questions:
       - Show my buildings on the ENERGY STAR Data Explorer distributions
     notes: >
       Answered from the ENERGY STAR Data Explorer site EUI distributions in SEED, with no model: a curve for each property type
-      (the most common ones) and the buildings drawn against it. The data has no distribution for some types (K-12 schools,
-      hotels, multifamily housing, hospitals), which the answer lists as not compared.
+      (the most common ones) and the buildings drawn against it. A type the data has no distribution for is
+      listed in the answer as not compared.
     expected:
       benchmark: true
     leads_to:
