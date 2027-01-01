@@ -18,3 +18,4 @@ Notes:
 - If the upstream extraction logic changes, regenerate the CSVs from the source notebook and replace the files in this directory.
 - The API endpoint that serves these files is under `/api/v3/benchmark_data/site_eui/`.
 - That endpoint defaults to `dataset=category` and `output_format=json` when those query parameters are omitted.
+- Rows with `weekly_hours` of `All` are queried without a weekly hours filter. Many property types (K-12 schools, hotels, multifamily housing and hospitals, among others) do not report weekly hours, so listing every hours range instead leaves them out of those rows and out of the totals for their category.
