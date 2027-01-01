@@ -150,8 +150,9 @@ with that service's tools, or install the PostgreSQL client and run ``createdb``
     $ sudo apt-get install -y postgresql-client
     $ createdb -h <host> -p <port> -U <user> seed
 
-The migrations create the ``timescaledb`` extension, and Django creates ``postgis``, so the database user that runs
-the migrations must be allowed to create extensions (or create them beforehand).
+The migrations create the ``timescaledb`` and ``pg_trgm`` extensions, and Django creates ``postgis``, so the database user
+that runs the migrations must be allowed to create extensions (or create them beforehand). Some managed services also need
+each extension to be allowed in the server's settings first.
 
 create the database tables and migrations:
 

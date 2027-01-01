@@ -11,10 +11,9 @@ from collections.abc import Callable, Iterable
 
 from django.db import transaction
 from django.db.models import F, Q
-from django.utils import timezone
 
 from seed.agent import tasks
-from seed.agent.status import stuck_after
+from seed.agent.status import in_flight, queued_mark
 from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 
 logger = logging.getLogger(__name__)
@@ -32,11 +31,6 @@ SUPPORTED_FILE_TYPES = (
     InventoryDocument.TXT,
     InventoryDocument.MD,
 )
-
-
-def _in_flight() -> Q:
-    """Asked for and not yet over, embedding included (a read clears `index_requested_at` when it ends), unless it was lost"""
-    return Q(index_requested_at__gte=timezone.now() - stuck_after(), index_error="")
 
 
 def _unread() -> Q:
@@ -69,7 +63,7 @@ def documents_to_read(mode: str = PENDING, *, organization=None, properties=None
         documents = in_access_level(documents, organization, access_level_instance)
     if properties is not None:
         documents = documents.filter(property__in=properties)
-    documents = documents.exclude(_in_flight())
+    documents = documents.exclude(in_flight())
     return documents.filter(_unread()) if mode == PENDING else documents
 
 
@@ -97,7 +91,7 @@ def building_files_to_read(mode: str = PENDING, *, organization=None, states=Non
         files = files.filter(property_state__in=states)
     if access_level_instance is not None:
         files = building_files_in_access_level(files, organization, access_level_instance)
-    files = files.exclude(_in_flight()).distinct()
+    files = files.exclude(in_flight()).distinct()
     return files.filter(_unread()) if mode == PENDING else files
 
 
@@ -119,17 +113,22 @@ def sources_to_read(mode: str = PENDING, *, organization=None):
     sources = AgentKnowledgeSource.objects.filter(_agent_on("organization__"))
     if organization is not None:
         sources = sources.filter(organization=organization)
-    sources = sources.exclude(_in_flight())
+    sources = sources.exclude(in_flight())
     return sources.filter(_unread()) if mode == PENDING else sources
 
 
 def _start(model, ids: list[int], task, run: Callable | None) -> int:
     """
-    Mark the items as asked for and start the task for each; returns how many started. The agent is optional, so a task that
-    can't be started (e.g., the broker is down) is logged and its item un-marked, to be read when next asked, rather than
+    Mark the items as asked for and start the task for each that is not queued or being read; returns how many started. The
+    agent is optional, so a task that can't be started (e.g., the broker is down) is logged and its item un-marked, to be read when next asked, rather than
     failing the upload or import that asked.
     """
-    model.objects.filter(pk__in=ids).update(index_requested_at=timezone.now(), index_error="")
+    mark = queued_mark()
+    with transaction.atomic():
+        # Locked, so that a worker can't start to read one between the two queries and have its mark overwritten
+        rows = model.objects.select_for_update().filter(pk__in=ids).exclude(in_flight()).order_by("pk")
+        ids = list(rows.values_list("pk", flat=True))
+        model.objects.filter(pk__in=ids).update(index_requested_at=mark, index_error="")
     started = 0
     for pk in ids:
         try:

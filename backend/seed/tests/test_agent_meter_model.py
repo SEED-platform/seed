@@ -5,7 +5,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 
 import calendar
 from datetime import UTC, date, datetime
-from unittest import mock
+from unittest import mock, skipUnless
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -35,6 +35,8 @@ def heating_and_cooling(temperature):
 
 TZ = "America/Los_Angeles"
 
+needs_opendsm = skipUnless(meter_model.can_fit(), "OpenDSM has no build for Intel Macs")
+
 
 def hourly(years=(2022, 2023), tz=TZ) -> pd.Series:
     """Hourly temperatures (°F) that hold each month at its value in TEMPERATURES"""
@@ -57,6 +59,7 @@ def fit_change_point(monthly_uses, temperatures=None, **kwargs) -> ChangePointMo
     return model
 
 
+@needs_opendsm
 class ChangePointFitTests(SimpleTestCase):
     def test_a_heating_meter_gets_a_three_parameter_heating_model(self):
         model = fit_change_point(uses(heating))
@@ -250,6 +253,7 @@ class WeatherTests(SimpleTestCase):
         make.assert_not_called()
 
 
+@needs_opendsm
 class MeterChartTests(AdvisorTestCase):
     def add_meter(self, view, meter_type, per_day):
         """Two years of monthly readings, 2022 and 2023, of per_day(temperature) kBtu a day"""
@@ -318,6 +322,30 @@ class MeterChartTests(AdvisorTestCase):
         self.assertNotIn("Fitting", " ".join(event["text"] for event in events if event["type"] == "status"))
         # the models are offered first
         self.assertEqual(events[-1], {"type": "suggestions", "questions": [meter_model.MODEL_QUESTION, "What is the gross floor area?"]})
+
+    def test_without_opendsm_it_charts_and_says_why_there_is_no_model(self):
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, heating)
+        view = self.locate(self.root_view)
+
+        with (
+            mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=self.temperatures),
+            mock.patch("seed.agent.meter_model.can_fit", return_value=False),
+        ):
+            chart, text, _ = meter_model.meter_chart(view)
+
+        assert chart is not None
+        self.assertEqual((len(chart["months"]), chart["models"], chart["months"][0]["temperature"]), (24, [], 30.0))
+        self.assertIn("models are not available on this server", text)
+        self.assertNotIn("a model needs", text)
+
+        # nor is a model offered after a plot
+        with (
+            mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=self.temperatures),
+            mock.patch("seed.agent.meter_model.can_fit", return_value=False),
+        ):
+            llm = FakeLLM(chat_replies=["record | What is the gross floor area?"])
+            events = list(PropertyAgent(llm).ask(view, "Plot the meter data", suggest=True))
+        self.assertEqual(events[-1], {"type": "suggestions", "questions": ["What is the gross floor area?"]})
 
     def test_without_a_location_it_charts_and_says_why_there_is_no_model(self):
         self.add_meter(self.root_view, Meter.NATURAL_GAS, heating)

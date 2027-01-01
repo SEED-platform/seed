@@ -355,7 +355,7 @@ class PropertyAgent:
             yield {"type": "status", "text": note}
         if event:
             yield event
-            if not fit and event["weather"]:
+            if not fit and event["weather"] and meter_model.can_fit():
                 self._lead_questions = [meter_model.MODEL_QUESTION]
             elif event["models"] and not by_year:
                 self._lead_questions = [meter_model.YEARLY_QUESTION]

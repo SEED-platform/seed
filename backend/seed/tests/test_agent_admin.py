@@ -171,6 +171,7 @@ class SuperuserTests(AgentAdminTestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         shown = {row["name"]: row["value"] for row in data["settings"]}
+        self.assertIs(shown["SEED_AGENT_WEATHER_ENABLED"], True)
         self.assertEqual(shown["SEED_AGENT_LLM_URL"], "http://127.0.0.1:1234/v1")
         self.assertEqual(shown["SEED_AGENT_API_KEY"], "set")
         self.assertNotIn("secret", response.content.decode())

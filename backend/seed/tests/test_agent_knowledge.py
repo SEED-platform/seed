@@ -6,6 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 import io
 import json
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -13,6 +14,7 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from seed.agent.documents import UnreadableDocumentError
 from seed.agent.knowledge import (
@@ -507,6 +509,20 @@ class AgentKnowledgeViewTests(AccessLevelBaseTestCase):
             response = self.post("reindex-source", {}, source_id=source.id)
         self.assertEqual((response.status_code, response.json()["status"]), (202, "pending"))
         self.background.assert_called_once_with(index_knowledge_source, source.pk)
+
+    def test_reindexing_a_source_that_is_being_embedded_leaves_it_as_it_is(self):
+        source = add_source(self.org, "Manual", "Boilers need tune ups. " * 50)
+        AgentKnowledgeSource.objects.filter(pk=source.pk).update(index_requested_at=timezone.now() - timedelta(minutes=1))
+        source.refresh_from_db()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.post("reindex-source", {}, source_id=source.id)
+
+        self.assertEqual(response.status_code, 202)
+        self.background.assert_not_called()
+        read = AgentKnowledgeSource.objects.get(pk=source.pk)
+        self.assertIsNotNone(read.indexed_at)
+        self.assertEqual((read.indexed_at, read.index_requested_at), (source.indexed_at, source.index_requested_at))
 
     def test_another_organizations_sources_cannot_be_reached(self):
         theirs = add_source(self.other_org, "Theirs", "Other organization data.")

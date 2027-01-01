@@ -13,6 +13,17 @@ def trigram_index(field, name):
     )
 
 
+def add_trigram_index(model_name, field, name):
+    """
+    Drops what an interrupted run left, then builds the index: this migration has no transaction to undo a part of it, and an
+    index that exists (perhaps an invalid one, from a build that stopped partway) would fail every later `migrate`
+    """
+    return (
+        migrations.RunSQL(f"DROP INDEX CONCURRENTLY IF EXISTS {name}", migrations.RunSQL.noop),
+        AddIndexConcurrently(model_name=model_name, index=trigram_index(field, name)),
+    )
+
+
 class Migration(migrations.Migration):
     atomic = False
 
@@ -22,7 +33,7 @@ class Migration(migrations.Migration):
 
     operations = [
         TrigramExtension(),
-        AddIndexConcurrently(model_name="element", index=trigram_index("description", "element_description_trgm")),
-        AddIndexConcurrently(model_name="propertymeasure", index=trigram_index("property_measure_name", "property_measure_name_trgm")),
-        AddIndexConcurrently(model_name="propertymeasure", index=trigram_index("description", "property_measure_desc_trgm")),
+        *add_trigram_index("element", "description", "element_description_trgm"),
+        *add_trigram_index("propertymeasure", "property_measure_name", "property_measure_name_trgm"),
+        *add_trigram_index("propertymeasure", "description", "property_measure_desc_trgm"),
     ]

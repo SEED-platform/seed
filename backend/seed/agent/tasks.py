@@ -10,10 +10,12 @@ from celery import shared_task
 from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.db import connections
+from django.utils import timezone
 
 from seed.agent.documents import index_building_file, index_document, mark_failed
 from seed.agent.knowledge import index_source
 from seed.agent.llm import AgentLLMError
+from seed.agent.status import being_read
 from seed.models import AgentKnowledgeSource, BuildingFile, InventoryDocument, OrganizationAgent
 
 logger = logging.getLogger(__name__)
@@ -44,6 +46,23 @@ def _run_and_release(task, args) -> None:
         connections.close_all()
 
 
+def _begin(item, organization) -> bool:
+    """
+    Mark that reading the item starts now, unless the organization's agent was switched off since it was queued (it is then
+    no longer waiting) or another task is reading it
+    """
+    row = type(item).objects.filter(pk=item.pk)
+    if not OrganizationAgent.is_available(organization):
+        row.update(index_requested_at=None)
+        return False
+    now = timezone.now()
+    # Only if its mark is still the one the item was fetched with, as another task may have started since
+    if not row.filter(index_requested_at=item.index_requested_at).exclude(being_read()).update(index_requested_at=now):
+        return False
+    item.index_requested_at = now
+    return True
+
+
 @shared_task(**LIMITS)
 def index_inventory_document(document_id: int) -> str | None:
     """
@@ -56,7 +75,7 @@ def index_inventory_document(document_id: int) -> str | None:
         document = InventoryDocument.objects.select_related("property__organization").get(pk=document_id)
     except InventoryDocument.DoesNotExist:
         return None
-    if not OrganizationAgent.is_available(document.property.organization):
+    if not _begin(document, document.property.organization):
         return None
     try:
         return index_document(document)
@@ -78,7 +97,7 @@ def index_knowledge_source(source_id: int) -> str | None:
         source = AgentKnowledgeSource.objects.select_related("organization").get(pk=source_id)
     except AgentKnowledgeSource.DoesNotExist:
         return None
-    if not OrganizationAgent.is_available(source.organization):
+    if not _begin(source, source.organization):
         return None
     try:
         return index_source(source)
@@ -99,7 +118,7 @@ def index_agent_building_file(building_file_id: int) -> str | None:
     building_file = BuildingFile.objects.select_related("property_state__organization").filter(pk=building_file_id).first()
     if building_file is None or building_file.property_state is None:
         return None
-    if not OrganizationAgent.is_available(building_file.property_state.organization):
+    if not _begin(building_file, building_file.property_state.organization):
         return None
     try:
         return index_building_file(building_file)

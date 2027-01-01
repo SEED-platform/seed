@@ -47,6 +47,7 @@ def settings_shown() -> list[dict]:
         ("SEED_AGENT_MAX_PDF_PAGES", settings.SEED_AGENT_MAX_PDF_PAGES),
         ("SEED_AGENT_INDEX_TIME_LIMIT", settings.SEED_AGENT_INDEX_TIME_LIMIT),
         ("SEED_AGENT_DEFAULT_KNOWLEDGE_DIR", settings.SEED_AGENT_DEFAULT_KNOWLEDGE_DIR),
+        ("SEED_AGENT_WEATHER_ENABLED", settings.SEED_AGENT_WEATHER_ENABLED),
         ("SEED_AGENT_THREAD_WHEN_EAGER", settings.SEED_AGENT_THREAD_WHEN_EAGER),
     ]
     return [{"name": name, "value": value} for name, value in rows]

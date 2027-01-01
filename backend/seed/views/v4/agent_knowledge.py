@@ -332,9 +332,9 @@ class AgentKnowledgeViewSet(viewsets.ViewSet, OrgMixin):
         source = self._source(request, source_id)
         if source is None:
             return error("No such source.", status.HTTP_404_NOT_FOUND)
-        source.indexed_at = None
-        source.index_error = ""
-        source.save(update_fields=["indexed_at", "index_error"])
+        # Not while it is queued or being read, as that read would end without marking it as read
+        if sources_to_read(ALL, organization=source.organization).filter(pk=source.pk).update(indexed_at=None, index_error=""):
+            source.refresh_from_db()
         transaction.on_commit(lambda: queue_sources([source.pk]))
         return JsonResponse(source_summary(source), status=status.HTTP_202_ACCEPTED)
 
