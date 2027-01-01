@@ -30,7 +30,6 @@ export class DataTypesComponent implements OnDestroy {
   type: string
   dataTypesForm = new FormGroup({})
   dataTypes = DataTypes
-  isLoading = true
   isSaving = false
 
   ngOnDestroy(): void {

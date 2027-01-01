@@ -3,27 +3,19 @@ import type { OnChanges, SimpleChanges } from '@angular/core'
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output } from '@angular/core'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { ColDef, GridApi } from 'ag-grid-community'
-import type { Column, Label, OrganizationUserSettings } from '@seed/api'
+import type { Column, Label, LabelSelections, OrganizationUserSettings } from '@seed/api'
 import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/components/filter-chips'
 import { MaterialImports } from '@seed/materials'
 import type { FilterSortChip, FiltersSorts, InventoryType } from '../../../inventory/inventory.types'
-import type { LabelOperator, LabelSelections } from './filter-group/filter-group-selector.component'
+import type { LabelChip } from '../../label-filter'
+import { LabelFilterChipsComponent, NO_LABEL_SELECTIONS } from '../../label-filter'
 import { SORTABLE_SHORTCUT_COLUMNS } from './grid.component'
-
-export type LabelChip = {
-  id: number;
-  name: string;
-  operator: LabelOperator;
-  prefix: string;
-}
-
-const LABEL_PREFIXES: Record<LabelOperator, string> = { and: 'AND', or: 'OR', exclude: 'Exclude' }
 
 @Component({
   selector: 'seed-inventory-filter-sort-chips',
   templateUrl: './filter-sort-chips.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, FilterChipsComponent, MaterialImports, TranslocoDirective],
+  imports: [CommonModule, FilterChipsComponent, LabelFilterChipsComponent, MaterialImports, TranslocoDirective],
 })
 export class FilterSortChipsComponent implements OnChanges {
   @Input() columns: Column[]
@@ -32,23 +24,19 @@ export class FilterSortChipsComponent implements OnChanges {
   @Input() userSettings: OrganizationUserSettings
   @Input() type: InventoryType
   @Input() labels: Label[] = []
-  @Input() labelSelections: LabelSelections
+  @Input() labelSelections: LabelSelections = NO_LABEL_SELECTIONS
   @Output() labelRemoved = new EventEmitter<LabelChip>()
   // The saved filters and sorts without one the grid doesn't have (e.g., on a column outside the profile)
   @Output() savedFilterSortRemoved = new EventEmitter<FiltersSorts>()
   private _transloco = inject(TranslocoService)
   filterChips: FilterSortChip[] = []
-  labelChips: LabelChip[] = []
   sortChips: FilterSortChip[] = []
 
   ngOnChanges(changes: SimpleChanges) {
-    const { userSettings, columnDefs, labels, labelSelections } = changes
+    const { userSettings, columnDefs } = changes
     if (userSettings?.currentValue || columnDefs?.currentValue) {
       this.getFilterChips()
       this.getSortChips()
-    }
-    if (labels || labelSelections) {
-      this.getLabelChips()
     }
   }
 
@@ -67,23 +55,6 @@ export class FilterSortChipsComponent implements OnChanges {
       columns: this.columns,
       translate: (key, params) => this._transloco.translate(key, params),
     })
-  }
-
-  getLabelChips() {
-    const { andLabels = [], orLabels = [], excludeLabels = [] } = this.labelSelections ?? {}
-    const idsByOperator: [LabelOperator, number[]][] = [
-      ['and', andLabels],
-      ['or', orLabels],
-      ['exclude', excludeLabels],
-    ]
-    this.labelChips = idsByOperator.flatMap(([operator, ids]) =>
-      ids.map((id) => ({
-        id,
-        operator,
-        name: this.labels?.find((label) => label.id === id)?.name ?? `${id}`,
-        prefix: LABEL_PREFIXES[operator],
-      })),
-    )
   }
 
   getSortChips() {
@@ -127,10 +98,6 @@ export class FilterSortChipsComponent implements OnChanges {
     }
   }
 
-  removeLabel(chip: LabelChip): void {
-    this.labelRemoved.emit(chip)
-  }
-
   removeSort(sortToRemove: string): void {
     const currentState = this.gridApi.getColumnState()
     if (!currentState.some(({ colId, sort }) => colId === sortToRemove && sort)) {
@@ -138,9 +105,7 @@ export class FilterSortChipsComponent implements OnChanges {
       this.savedFilterSortRemoved.emit({ filters: this.filters, sorts })
       return
     }
-    const updatedState = currentState.map((col) => {
-      return col.colId === sortToRemove ? { ...col, sort: null } : col
-    })
-    this.gridApi.applyColumnState({ state: updatedState })
+    // Only its sort, since the grid would no longer size columns whose widths this sets
+    this.gridApi.applyColumnState({ state: [{ colId: sortToRemove, sort: null }] })
   }
 }

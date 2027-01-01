@@ -724,6 +724,20 @@ class FacilitiesPlanRunPermissionsTests(AccessLevelBaseTestCase):
         self.assertEqual(response.status_code, 204)
         self.assertFalse(FacilitiesPlanRun.objects.filter(pk=self.root_run.id).exists())
 
+    def test_run_whose_access_level_instance_was_deleted(self):
+        FacilitiesPlanRun.objects.filter(pk=self.root_run.id).update(ali=None)
+        params = "?organization_id=" + str(self.org.id)
+        self.login_as_root_member()
+
+        response = self.client.get(reverse("api:v3:facilities_plan_runs-list") + params, content_type="application/json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"], [])
+
+        for name, method in [("detail", "get"), ("properties", "get"), ("run", "post"), ("export", "post")]:
+            url = reverse(f"api:v3:facilities_plan_runs-{name}", args=[self.root_run.id]) + params
+            with self.subTest(name):
+                self.assertEqual(getattr(self.client, method)(url, content_type="application/json").status_code, 404)
+
     def test_create_and_update_reject_another_organizations_data(self):
         other_org, _, _ = create_organization(self.superuser, "other org")
         other_cycle = FakeCycleFactory(organization=other_org, user=self.superuser).get_cycle()

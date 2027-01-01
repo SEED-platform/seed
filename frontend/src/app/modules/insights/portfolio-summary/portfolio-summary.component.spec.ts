@@ -324,6 +324,36 @@ describe('PortfolioSummaryComponent', () => {
       // currentGoal was set to mockGoal (id:1) on first emit — should not be replaced
       expect(component.currentGoal?.id).toBe(1)
     })
+
+    it("should update the selected goal, but not its loaded cycles, when goals refresh, e.g., after its level's name changes", () => {
+      goalsSubject.next([mockGoal])
+      const { cycle_goals } = component.currentGoal
+      getCycleGoalsSpy.mockClear()
+      goalsSubject.next([{ ...mockGoal, level_name: 'Area', cycle_goals: [] }])
+
+      expect(component.currentGoal).toEqual({ ...mockGoal, level_name: 'Area', cycle_goals })
+      expect(getCycleGoalsSpy).not.toHaveBeenCalled()
+    })
+
+    it('should reload the figures when the settings that they are calculated from are edited', () => {
+      goalsSubject.next([mockGoal])
+      getWeightedEUIsSpy.mockClear()
+      getPortfolioSummarySpy.mockClear()
+      goalsSubject.next([{ ...mockGoal, commitment_sqft: 200000 }])
+
+      expect(component.currentGoal.commitment_sqft).toBe(200000)
+      expect(getWeightedEUIsSpy).toHaveBeenCalledTimes(1)
+      expect(getPortfolioSummarySpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('should select another goal, if any, when the selected one was deleted', () => {
+      goalsSubject.next([mockGoal, { ...mockGoal, id: 2 }])
+      goalsSubject.next([{ ...mockGoal, id: 2 }])
+      expect(component.currentGoal.id).toBe(2)
+
+      goalsSubject.next([])
+      expect(component.currentGoal).toBeNull()
+    })
   })
 
   // ─── _applyGoalSelection ─────────────────────────────────────────────────────

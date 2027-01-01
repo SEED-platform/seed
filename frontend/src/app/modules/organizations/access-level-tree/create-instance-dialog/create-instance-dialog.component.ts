@@ -1,10 +1,10 @@
-import { A11yModule } from '@angular/cdk/a11y'
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core'
 import type { ValidationErrors, ValidatorFn } from '@angular/forms'
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { finalize } from 'rxjs'
 import { OrganizationService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { CreateInstanceData } from '..'
@@ -14,7 +14,7 @@ import type { CreateInstanceData } from '..'
   templateUrl: './create-instance-dialog.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [A11yModule, FormsModule, MaterialImports, ReactiveFormsModule, SharedImports],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SharedImports],
 })
 export class CreateInstanceDialogComponent {
   private _data = inject(MAT_DIALOG_DATA) as CreateInstanceData
@@ -29,6 +29,11 @@ export class CreateInstanceDialogComponent {
   constructor() {
     this.nameValidator.markAsTouched()
     this._getBreadcrumbs()
+  }
+
+  // Bound to the header's close button (the dialog is opened with disableClose)
+  dismiss = () => {
+    if (!this.submitted) this._dialogRef.close(false)
   }
 
   isValid(name: string) {

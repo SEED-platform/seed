@@ -4,12 +4,24 @@ import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, Output
 import { Router } from '@angular/router'
 import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
-import type { CellClickedEvent, CellKeyDownEvent, ColDef, ColumnState, GridApi, GridOptions, GridReadyEvent } from 'ag-grid-community'
+import type {
+  CellClickedEvent,
+  CellKeyDownEvent,
+  ColDef,
+  ColumnState,
+  GridApi,
+  GridOptions,
+  GridReadyEvent,
+  ICellRendererParams,
+  TooltipCallbackParams,
+} from 'ag-grid-community'
+import { isEqual, sortBy, sumBy, takeWhile } from 'lodash-es'
 import { map } from 'rxjs'
 import type { CurrentUser, Label, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
-import { FootprintTooltipComponent } from '@seed/components'
+import { FootprintTooltipComponent, labelColor } from '@seed/components'
 import { ConfigService } from '@seed/services'
+import { escapeHtml } from '@seed/utils'
 import type { AgFilter, FiltersSorts, InventoryType, Pagination, State } from '../../../inventory'
 import { CellHeaderMenuComponent } from './cell-header-menu.component'
 import { InventoryGridControlsComponent } from './grid-controls.component'
@@ -17,6 +29,8 @@ import { IconHeaderComponent } from './icon-header.component'
 import { InventoryLabelHeaderComponent } from './label-header.component'
 
 const SHORTCUT_COLUMN_WIDTH = 34
+// Room for a two-digit count beside the icon
+const NOTES_COLUMN_WIDTH = 42
 const SHORTCUT_COLUMN_PADDING = { paddingLeft: '0', paddingRight: '0' }
 
 // The shortcut columns the server sorts by (as `sorts` of the inventory request), with their headings
@@ -41,16 +55,6 @@ const SHORTCUT_ACTIONS: Record<string, ShortcutAction> = {
   taxlot_view_id: 'detail',
   notes_count: 'notes',
   meters_exist_indicator: 'meters',
-}
-
-export const LABEL_COLOR_MAP: Record<string, string> = {
-  red: '#b91c1c',
-  orange: '#fb923c',
-  gray: '#57534e',
-  green: '#15803d',
-  blue: '#1d4ed8',
-  'light blue': '#0891b2',
-  white: '#e5e7eb',
 }
 
 type ServerFilterType = 'text' | 'number' | 'date' | 'boolean'
@@ -120,6 +124,8 @@ export type ApiColumnContext = { filterType?: string; derived?: boolean }
 export class InventoryGridComponent implements OnChanges {
   @Input() accessLevelNames: string[] = []
   @Input() columnDefs!: ColDef[]
+  // Whether the page saves the columns' order (see `columnOrderChange`)
+  @Input() columnsMovable = false
   @Input() currentUser: CurrentUser
   @Input() inventoryType: string
   @Input() labelMap: Record<number, Label>
@@ -130,6 +136,8 @@ export class InventoryGridComponent implements OnChanges {
   @Input() selectedViewIds: number[]
   @Input() type: InventoryType
   @Input() userSettings: OrganizationUserSettings
+  // The fields of the API's columns, in their new order
+  @Output() columnOrderChange = new EventEmitter<string[]>()
   @Output() pageChange = new EventEmitter<number>()
   @Output() filterSortChange = new EventEmitter<FiltersSorts>()
   @Output() gridReady = new EventEmitter<GridApi>()
@@ -162,21 +170,68 @@ export class InventoryGridComponent implements OnChanges {
     floatingFilter: true,
     resizable: true,
   }
+  // The columns sized to the contents of the current rows, which the grid can only measure while they're in view
+  private _sizedColumns = new Set<string>()
+
   gridOptions: GridOptions = {
+    // Size columns to their contents when rows or columns load, and the rest when they first scroll into view. Columns the
+    // user resizes keep their width.
+    autoSizeStrategy: {
+      type: 'fitCellContents',
+      continuous: true,
+      defaultMinWidth: 120,
+      defaultMaxWidth: 400,
+      shouldAutoSizeColumns: ({ api, columns }) => {
+        const shown = new Set(api.getAllDisplayedVirtualColumns())
+        return columns.some((column) => shown.has(column) && !this._sizedColumns.has(column.getColId()))
+      },
+    },
+    onColumnResized: ({ columns, source }) => {
+      if (source !== 'autosizeColumns') return
+      for (const column of columns ?? []) this._sizedColumns.add(column.getColId())
+    },
+    // Once the user moves a column with Shift and an arrow key, or drops one, even where the grid doesn't report that it
+    // finished moving, e.g., over the pinned columns
+    onColumnMoved: ({ finished, source }) => {
+      if (finished && source === 'uiColumnMoved') this.onColumnsMoved()
+    },
+    onDragStopped: () => {
+      this.onColumnsMoved()
+    },
+    // Escape ends a drag, but leaves the column where it was dragged to
+    onDragCancelled: ({ api }) => {
+      if (!api.isDestroyed()) this.restoreColumnOrder()
+    },
+    // Dragging only reorders columns: it doesn't hide one dropped outside the grid, or pin one (see `lockPinned`)
+    suppressDragLeaveHidesColumns: true,
+    // When the pinned columns don't fit (e.g., on a phone), also unpin as many of the user's as needed, which the grid
+    // doesn't since they have `lockPinned`. Like the grid, this leaves 50px for the others.
+    processUnpinnedColumns: ({ api, columns, viewportWidth }) => {
+      const pinned = [...api.getDisplayedLeftColumns(), ...api.getDisplayedRightColumns()].filter((column) => !columns.includes(column))
+      let overflow = sumBy(pinned, (column) => column.getActualWidth()) - (viewportWidth - 50)
+      const unpinned = takeWhile(
+        pinned.filter((column) => !column.getColDef().lockPosition),
+        (column) => {
+          const isNeeded = overflow > 0
+          overflow -= column.getActualWidth()
+          return isNeeded
+        },
+      )
+      return [...columns, ...unpinned]
+    },
     // The server filters each page, so show every row it returns
     alwaysPassFilter: () => true,
     // As the legacy list shows the picture of a footprint, rather than after the grid's two seconds
     tooltipShowDelay: 500,
-    // Always show a full-size horizontal scrollbar (styled in styles.scss) so it's clear the grid scrolls right,
-    // even where the OS uses hidden overlay scrollbars
+    // Always show the horizontal scrollbar so it's clear the grid scrolls right, even where the OS uses hidden overlay
+    // scrollbars (see styles.scss)
     alwaysShowHorizontalScroll: true,
-    scrollbarWidth: 14,
     rowSelection: {
       mode: 'multiRow',
       checkboxes: true,
       headerCheckbox: true,
     },
-    selectionColumnDef: { pinned: 'left', lockPinned: true, lockPosition: 'left' },
+    selectionColumnDef: { pinned: 'left', lockPinned: true, lockPosition: 'left', suppressMovable: true },
     rowClassRules: {
       'even-row': (params) => params.node.rowIndex % 2 === 0,
     },
@@ -196,12 +251,13 @@ export class InventoryGridComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.rowData) {
+      this._sizedColumns.clear()
       this._updatingRowData = true
     }
     if (changes.columnDefs) {
       this._apiColumnDefs = this.columnDefs ?? []
     }
-    if (changes.rowData || changes.columnDefs) {
+    if (changes.rowData || changes.columnDefs || changes.accessLevelNames) {
       this.getColumnDefs()
     }
     if (changes.selectedViewIds && this.gridApi) {
@@ -214,9 +270,24 @@ export class InventoryGridComponent implements OnChanges {
     this.gridReady.emit(this.gridApi)
     this._syncSelectedRows()
     this._updatingRowData = false
-    this.gridApi.autoSizeAllColumns()
     this.gridApi.addEventListener('cellClicked', this.onCellClicked.bind(this) as (event: CellClickedEvent) => void)
     this.gridApi.addEventListener('cellKeyDown', this.onCellKeyDown.bind(this) as (event: CellKeyDownEvent) => void)
+  }
+
+  // Reports the order of the API's columns if it changed
+  onColumnsMoved() {
+    const position = new Map(this.gridApi.getAllGridColumns().map((column, i) => [column.getColId(), i]))
+    const columnDefs = sortBy(this._apiColumnDefs, ({ field }) => position.get(field))
+    if (isEqual(columnDefs, this._apiColumnDefs)) return
+
+    this._apiColumnDefs = columnDefs
+    this.columnOrderChange.emit(columnDefs.map(({ field }) => field))
+  }
+
+  restoreColumnOrder() {
+    const apiFields = new Set(this._apiColumnDefs.map(({ field }) => field))
+    const locked = this.gridApi.getAllGridColumns().map((column) => column.getColId()).filter((colId) => !apiFields.has(colId))
+    this.gridApi.applyColumnState({ state: [...locked, ...apiFields].map((colId) => ({ colId })), applyOrder: true })
   }
 
   onCellClicked(event: CellClickedEvent) {
@@ -256,8 +327,15 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   getColumnDefs() {
-    const stateColumns = this.addHeaderMenu()
-    this.columnDefs = [...this.getShortcutColumns(), ...this.getAccessLevelColumns(), ...stateColumns]
+    // Locked at the left, so the columns the user pins stay to their right. Lock all of them: AG Grid moves locked columns
+    // ahead of the rest, though the keyboard could still move them among themselves.
+    const lockedColumns = [...this.getShortcutColumns(), ...this.getAccessLevelColumns()].map((c) => ({
+      ...c,
+      pinned: 'left' as const,
+      lockPosition: 'left' as const,
+      suppressMovable: true,
+    }))
+    this.columnDefs = [...lockedColumns, ...this.addHeaderMenu()]
   }
 
   getAccessLevelColumns(): ColDef[] {
@@ -267,15 +345,11 @@ export class InventoryGridComponent implements OnChanges {
     return names.map((name) => ({
       field: name,
       headerName: name,
-      // Pinned left so user-pinned columns appear to the right of ALI columns
-      pinned: 'left' as const,
       hide: !this.showAccessLevelInstances,
       ...serverFilterColDef('text'),
       sortable: false,
       resizable: true,
       minWidth: 100,
-      headerClass: 'access-level-header',
-      cellClass: 'access-level-cell',
     }))
   }
 
@@ -307,13 +381,13 @@ export class InventoryGridComponent implements OnChanges {
         'bolt',
         'meters',
       ),
-      this.buildShortcutColumn('notes_count', SORTABLE_SHORTCUT_COLUMNS.notes_count, SHORTCUT_COLUMN_WIDTH, 'mode_comment', 'notes'),
-      this.buildShortcutColumn('groups_indicator', SORTABLE_SHORTCUT_COLUMNS.groups_indicator, SHORTCUT_COLUMN_WIDTH, 'workspaces'),
+      this.buildNotesColumn(),
+      this.buildGroupsColumn(),
       this.buildLabelsCell(),
     ]
-    // Pin shortcuts so user-pinned columns land after them in the pinned area. Their renderers show their values, which
-    // need no type (AG Grid would otherwise infer one, deferring restored filters until the grid has rows)
-    return shortcutColumns.map((c) => ({ ...c, cellDataType: false, pinned: 'left' as const }))
+    // Their renderers show their values, which need no type (AG Grid would otherwise infer one, deferring restored filters
+    // until the grid has rows)
+    return shortcutColumns.map((c) => ({ ...c, cellDataType: false }))
   }
 
   addHeaderMenu() {
@@ -322,6 +396,7 @@ export class InventoryGridComponent implements OnChanges {
       // The API sends `filter: false` for columns it can't filter (e.g., geometry)
       ...(c.filter === false ? { cellDataType: 'text' } : serverFilterColDef((c.context as ApiColumnContext | undefined)?.filterType)),
       ...footprintTooltip(c.field),
+      lockPinned: true,
       headerComponent: CellHeaderMenuComponent,
       headerComponentParams: {
         currentUser: this.currentUser,
@@ -349,7 +424,6 @@ export class InventoryGridComponent implements OnChanges {
       headerStyle: SHORTCUT_COLUMN_PADDING,
       filter: false,
       sortable: false,
-      suppressMovable: true,
       cellClass: 'overflow-hidden',
       cellRenderer: ({ value }) => this.actionRenderer({ value, icon, action, label: headerName }),
     }
@@ -365,6 +439,28 @@ export class InventoryGridComponent implements OnChanges {
     return { ...column, ...this._savedSort(field) }
   }
 
+  // Also shows how many notes the record has
+  buildNotesColumn(): ColDef {
+    const [icon, action, label] = ['mode_comment', 'notes', SORTABLE_SHORTCUT_COLUMNS.notes_count]
+    return {
+      ...this.buildShortcutColumn('notes_count', label, NOTES_COLUMN_WIDTH, icon, action),
+      cellRenderer: ({ value }: ICellRendererParams<unknown, number>) =>
+        this.actionRenderer({ value, icon, action, label, details: String(value), subscript: value > 99 ? '99+' : String(value) }),
+    }
+  }
+
+  // Also names the record's groups, when hovered and to screen readers
+  buildGroupsColumn(): ColDef {
+    const icon = 'workspaces'
+    const groupNames = (data?: { group_names?: string[] }) => data?.group_names?.join(', ') ?? ''
+    return {
+      ...this.buildShortcutColumn('groups_indicator', SORTABLE_SHORTCUT_COLUMNS.groups_indicator, SHORTCUT_COLUMN_WIDTH, icon),
+      tooltip: ({ data }: TooltipCallbackParams<{ group_names?: string[] }>) => groupNames(data),
+      cellRenderer: ({ value, data }: ICellRendererParams<{ group_names?: string[] }>) =>
+        this.actionRenderer({ value, icon, action: null, label: SORTABLE_SHORTCUT_COLUMNS.groups_indicator, details: groupNames(data) }),
+    }
+  }
+
   buildInfoCell() {
     const field = this.type === 'taxlots' ? 'taxlot_view_id' : 'property_view_id'
     const heading = this._transloco.translate('Info')
@@ -376,7 +472,6 @@ export class InventoryGridComponent implements OnChanges {
       headerComponentParams: { icon: 'info', tooltip: heading },
       filter: false,
       sortable: false,
-      suppressMovable: true,
       width: SHORTCUT_COLUMN_WIDTH,
       maxWidth: SHORTCUT_COLUMN_WIDTH,
       resizable: false,
@@ -386,17 +481,33 @@ export class InventoryGridComponent implements OnChanges {
     }
   }
 
-  actionRenderer = ({ value, icon, action, label }: { value: unknown; icon: string; action: string | null; label: string }) => {
+  actionRenderer = ({
+    value,
+    icon,
+    action,
+    label,
+    details,
+    subscript = '',
+  }: {
+    value: unknown;
+    icon: string;
+    action: string | null;
+    label: string;
+    details?: string;
+    subscript?: string;
+  }) => {
     if (!value) return ''
 
     // Clickable icons are announced as buttons; indicator-only icons as images. Both carry a text alternative.
     const cursorClass = action ? 'cursor-pointer' : ''
     const role = action ? 'button' : 'img'
-    const ariaLabel = this._transloco.translate(label)
+    const translatedLabel = this._transloco.translate(label)
+    const ariaLabel = escapeHtml(details ? `${translatedLabel}: ${details}` : translatedLabel)
     // Same size and centering as IconHeaderComponent so row icons line up with their headers
     return `
-      <div class="flex h-full items-center justify-center">
+      <div class="relative flex h-full items-center justify-center">
         <span class="material-icons-outlined text-base ${cursorClass}" role="${role}" aria-label="${ariaLabel}" data-action="${action}">${icon}</span>
+        ${subscript && `<sub class="absolute right-px bottom-1.5 text-[10px] leading-none font-medium ${cursorClass}" aria-hidden="true" data-action="${action}">${subscript}</sub>`}
       </div>
     `
   }
@@ -413,7 +524,6 @@ export class InventoryGridComponent implements OnChanges {
       suppressAutoSize: true,
       filter: false,
       sortable: false,
-      suppressMovable: true,
       cellStyle: SHORTCUT_COLUMN_PADDING,
       headerStyle: SHORTCUT_COLUMN_PADDING,
       headerComponent: InventoryLabelHeaderComponent,
@@ -447,7 +557,7 @@ export class InventoryGridComponent implements OnChanges {
         const inner = document.createElement('div')
         inner.style.cssText = 'display:flex;width:26px;height:14px;border-radius:3px;overflow:hidden;'
         for (const label of labels.slice(0, 4)) {
-          const bg = LABEL_COLOR_MAP[label.color] ?? LABEL_COLOR_MAP.gray
+          const bg = labelColor(label.color)
           const span = document.createElement('span')
           span.style.cssText = `flex:1;min-width:0;background-color:${bg};`
           span.title = label.name

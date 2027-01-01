@@ -49,7 +49,6 @@ from seed.lib.progress_data.progress_data import ProgressData
 from seed.lib.superperms.orgs.decorators import has_hierarchy_access, has_perm
 from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import (
-    AUDIT_USER_CREATE,
     AUDIT_USER_EDIT,
     DATA_STATE_MAPPING,
     DATA_STATE_MATCHING,
@@ -84,7 +83,6 @@ from seed.serializers.labels import LabelSerializer
 from seed.serializers.pint import PintJSONEncoder
 from seed.serializers.properties import (
     PropertySerializer,
-    PropertyStatePromoteWritableSerializer,
     PropertyStateSerializer,
     PropertyViewAsStateSerializer,
     PropertyViewSerializer,
@@ -95,6 +93,7 @@ from seed.tasks import copy_properties_to_cycle, update_state_derived_data
 from seed.utils.api import OrgMixin, ProfileIdMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
 from seed.utils.excel import write_template_dataframe
+from seed.utils.inventory_create import create_inventory
 from seed.utils.inventory_filter import get_filtered_results
 from seed.utils.labels import get_labels
 from seed.utils.match import MergeLinkPairError, match_merge_link
@@ -1256,12 +1255,15 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
                 "cycle_id": "integer",
                 "access_level_instance_id": "integer",
                 "state": "object",
+                "related_state": "object",
             },
             required=["cycle_id", "state"],
             description="Properties:\n"
             "- cycle_id: ID of the cycle to create the property in\n"
             "- access_level_instance_id: Access level instance of the new property (defaults to the user's)\n"
-            "- state: PropertyState fields of the new property (extra_data keys must match existing columns)",
+            "- state: PropertyState fields of the new property (extra_data keys must match existing columns)\n"
+            "- related_state: TaxLotState fields of a tax lot to create with the property and pair it with (either both are created or "
+            "neither is)",
         ),
         responses={
             201: AutoSchemaHelper.schema_factory(
@@ -1270,6 +1272,7 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
                     "property_view_id": "integer",
                     "property_state_id": "integer",
                     "property_id": "integer",
+                    "related_view_id": "integer",
                     "view": "object",
                 }
             )
@@ -1284,152 +1287,9 @@ class PropertyViewSet(generics.GenericAPIView, viewsets.ViewSet, OrgMixin, Profi
     )
     def create(self, request):
         """
-        Create a propertyState and propertyView via promote for given cycle
+        Create a property in the given cycle, and optionally a tax lot paired with it
         """
-        org_id = self.get_organization(self.request)
-        data = request.data if isinstance(request.data, dict) else {}
-
-        # get state data
-        property_state_data = data.get("state", None)
-        cycle_pk = data.get("cycle_id", None)
-        access_level_instance_id = data.get("access_level_instance_id", None)
-
-        if cycle_pk is None:
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "Missing required parameter cycle_id",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if property_state_data is None:
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "Missing required parameter state",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if not isinstance(property_state_data, dict) or not isinstance(property_state_data.get("extra_data") or {}, dict):
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "Invalid state",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # set raw ali
-        user_ali = AccessLevelInstance.objects.get(pk=request.access_level_instance_id)
-        if access_level_instance_id is None:
-            state_ali = user_ali
-        else:
-            try:
-                state_ali = AccessLevelInstance.objects.filter(pk=access_level_instance_id).first()
-            except (TypeError, ValueError):
-                return JsonResponse({"status": "error", "message": "Invalid access_level_instance_id"}, status=status.HTTP_400_BAD_REQUEST)
-
-            if state_ali is None or not (user_ali == state_ali or state_ali.is_descendant_of(user_ali)):
-                return JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
-
-        property_state_data["raw_access_level_instance_id"] = state_ali.id
-
-        # ensure that state organization_id is set to org in the request
-        state_org_id = property_state_data.get("organization_id", org_id)
-        if state_org_id != org_id:
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "State organization_id does not match request organization_id",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        property_state_data["organization_id"] = state_org_id
-
-        # get cycle
-        try:
-            cycle = Cycle.objects.get(pk=cycle_pk, organization_id=org_id)
-        except (Cycle.DoesNotExist, TypeError, ValueError):
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "message": "Invalid cycle_id",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # set empty strings to None
-        for key, val in property_state_data.items():
-            if val == "":
-                property_state_data[key] = None
-
-        # extra data fields that do not match existing columns will not be imported
-        extra_data_columns = list(
-            Column.objects.filter(
-                organization_id=org_id, table_name="PropertyState", is_extra_data=True, derived_column_id=None
-            ).values_list("column_name", flat=True)
-        )
-
-        extra_data = property_state_data.get("extra_data") or {}
-        new_data = {}
-
-        for k, v in extra_data.items():
-            # keep only those that match a column
-            if k in extra_data_columns:
-                new_data[k] = v
-
-        property_state_data["extra_data"] = new_data
-
-        # this serializer is meant to be used by a `create` action
-        property_state_serializer = PropertyStatePromoteWritableSerializer(data=property_state_data)
-
-        try:
-            valid = property_state_serializer.is_valid()
-        except ValueError as e:
-            return JsonResponse({"status": "error", "message": f"Invalid state: {e!s}"}, status=status.HTTP_400_BAD_REQUEST)
-
-        if valid:
-            # create the new property state, and perform an initial save
-            new_state = property_state_serializer.save()
-            # set `merge_state` to new, rather than unknown
-            new_state.merge_state = MERGE_STATE_NEW
-
-            # Log this appropriately - "Import Creation" ?
-            PropertyAuditLog.objects.create(
-                organization_id=org_id,
-                parent1=None,
-                parent2=None,
-                parent_state1=None,
-                parent_state2=None,
-                state=new_state,
-                name="Import Creation",
-                description="Creation from API",
-                import_filename=None,
-                record_type=AUDIT_USER_CREATE,
-            )
-
-            # promote to view
-            view = new_state.promote(cycle)
-
-            return JsonResponse(
-                {
-                    "status": "success",
-                    "property_view_id": view.id,
-                    "property_state_id": new_state.id,
-                    "property_id": view.property.id,
-                    "view": PropertyViewSerializer(view).data,
-                },
-                encoder=PintJSONEncoder,
-                status=status.HTTP_201_CREATED,
-            )
-
-        else:
-            # invalid request
-            return JsonResponse(
-                {"status": "error", "message": f"Invalid state: {property_state_serializer.errors}"}, status=status.HTTP_400_BAD_REQUEST
-            )
+        return create_inventory(request, self.get_organization(request), "property")
 
     @extend_schema(
         parameters=[AutoSchemaHelper.query_org_id_field()],

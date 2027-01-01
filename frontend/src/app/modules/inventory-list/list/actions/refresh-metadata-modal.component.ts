@@ -7,6 +7,7 @@ import { InventoryService } from '@seed/api'
 import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { UploaderService } from '@seed/services'
+import { formatDateTime } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 
@@ -36,7 +37,7 @@ export class RefreshMetadataModalComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     setInterval(() => {
-      this.currentTime = new Date().toLocaleTimeString()
+      this.currentTime = formatDateTime(new Date())
     }, 1000)
   }
 

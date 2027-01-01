@@ -4,17 +4,19 @@ import { ChangeDetectionStrategy, Component, inject, Input } from '@angular/core
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef, GridApi, GridReadyEvent, TooltipCallbackParams } from 'ag-grid-community'
-import { forkJoin, map } from 'rxjs'
+import { forkJoin } from 'rxjs'
 import type { PropertyElement, UniformatLookup } from '@seed/api'
 import { PropertyElementService, UniformatService } from '@seed/api'
+import { CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
+import { agGridHeight, formatDate } from '@seed/utils'
 
 @Component({
   selector: 'seed-inventory-detail-building-elements-grid',
   templateUrl: './building-elements-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AsyncPipe, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, AsyncPipe, CardComponent, MaterialImports, TranslocoDirective],
 })
 export class BuildingElementsGridComponent implements OnChanges {
   @Input() orgId: number
@@ -28,7 +30,7 @@ export class BuildingElementsGridComponent implements OnChanges {
   elements: PropertyElement[] = []
   gridApi: GridApi
   // Extend base theme with alternating row color
-  gridTheme$ = this._configService.gridTheme$.pipe(map((t) => t.withParams({ oddRowBackgroundColor: 'rgba(0,0,0,0.04)' })))
+  gridTheme$ = this._configService.gridTheme$
   loading = true
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -66,7 +68,12 @@ export class BuildingElementsGridComponent implements OnChanges {
         tooltip: ({ data }: TooltipCallbackParams<PropertyElement>) => `${this.buildHierarchy(data?.code, uniformat)} (${data?.code})`,
       },
       { field: 'description', headerName: this._transloco.translate('Description'), flex: 2 },
-      { field: 'installation_date', headerName: this._transloco.translate('Installation Date'), flex: 1 },
+      {
+        field: 'installation_date',
+        headerName: this._transloco.translate('Installation Date'),
+        flex: 1,
+        valueFormatter: ({ value }: { value: string | null }) => formatDate(value),
+      },
       {
         field: 'condition_index',
         headerName: this._transloco.translate('Condition Index'),
@@ -100,7 +107,7 @@ export class BuildingElementsGridComponent implements OnChanges {
   }
 
   getGridHeight(): number {
-    return Math.min(this.elements.length * 42 + 52, 500)
+    return agGridHeight(this.elements.length, 500)
   }
 
   onGridReady(agGrid: GridReadyEvent): void {

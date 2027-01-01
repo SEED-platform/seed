@@ -7,7 +7,8 @@ import { AgGridAngular } from 'ag-grid-angular'
 import type { CellClickedEvent, ColDef, GridApi, GridOptions, GridReadyEvent, Theme } from 'ag-grid-community'
 import { filter, type Observable, switchMap } from 'rxjs'
 import { type DataLogger, SensorService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, CardComponent, clickedAction, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { escapeHtml } from '@seed/utils'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -18,7 +19,7 @@ import { SensorsUploadModalComponent } from './modal/sensors-upload.component'
   selector: 'seed-inventory-detail-sensors-data-loggers-grid',
   templateUrl: './data-loggers-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class DataLoggersGridComponent implements OnChanges {
   @Input() cycleId: number
@@ -47,7 +48,8 @@ export class DataLoggersGridComponent implements OnChanges {
 
   columnDefs: ColDef[] = [
     { field: 'id', hide: true },
-    { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: () => this.actionRenderer(), width: 300 },
+    { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: () => this.actionRenderer(), width: 270 },
+    { field: 'rowActions', headerName: '', width: 110, ...actionButtons(() => this.getActions()) },
     { field: 'display_name', headerName: this._transloco.translate('Display Name') },
     { field: 'identifier', headerName: this._transloco.translate('Data Logger ID'), hide: true },
     { field: 'location_description', headerName: this._transloco.translate('Location Description') },
@@ -61,7 +63,7 @@ export class DataLoggersGridComponent implements OnChanges {
       this.gridHeight = Math.min(this.dataLoggers.length * 43 + 50, 400)
 
       // hide column if all values are falsy
-      const constantCols = new Set(['id', 'display_name', 'location_description', 'actions'])
+      const constantCols = new Set(['id', 'display_name', 'location_description', 'actions', 'rowActions'])
       const showColumn = (field: string, rowData: Record<string, unknown>[]) => rowData.some((row) => !!row[field])
       this.columnDefs = this.columnDefs.filter((colDef) => constantCols.has(colDef.field) || showColumn(colDef.field, this.dataLoggers))
 
@@ -86,14 +88,15 @@ export class DataLoggersGridComponent implements OnChanges {
           <span class="material-icons text-base" aria-hidden="true">add</span>
           <span class="text-sm">${t('Readings')}</span>
         </button>
-        <button type="button" class="mt-2 flex" title="${t('Edit')}" aria-label="${t('Edit')}" data-action="edit">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">edit</span>
-        </button>
-        <button type="button" class="mt-2 flex" title="${t('Delete')}" aria-label="${t('Delete')}" data-action="delete">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
-        </button>
       </div>
     `
+  }
+
+  getActions(): GridAction[] {
+    return [
+      { action: 'edit', label: this._transloco.translate('Edit') },
+      { action: 'delete', label: this._transloco.translate('Delete') },
+    ]
   }
 
   onGridReady(agGrid: GridReadyEvent) {
@@ -102,10 +105,9 @@ export class DataLoggersGridComponent implements OnChanges {
   }
 
   onCellClicked(event: CellClickedEvent) {
-    if (event.colDef.field !== 'actions') return
+    if (!['actions', 'rowActions'].includes(event.colDef.field)) return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id } = event.data as { id: number }
     const dataLogger = this.dataLoggers.find((dl) => dl.id === id)
 
@@ -122,7 +124,7 @@ export class DataLoggersGridComponent implements OnChanges {
 
   addSensors(dataLogger: DataLogger) {
     this._dialog.open(SensorsUploadModalComponent, {
-      width: '60rem',
+      width: MODAL_WIDTH.xl,
       data: {
         dataLoggerId: dataLogger.id,
         datasetId: this.datasetId,
@@ -135,7 +137,7 @@ export class DataLoggersGridComponent implements OnChanges {
 
   addReadings(dataLogger: DataLogger) {
     this._dialog.open(SensorReadingsUploadModalComponent, {
-      width: '60rem',
+      width: MODAL_WIDTH.xl,
       data: {
         dataLoggerId: dataLogger.id,
         datasetId: this.datasetId,
@@ -149,14 +151,14 @@ export class DataLoggersGridComponent implements OnChanges {
   editDataLogger(dataLogger: DataLogger) {
     const existingDisplayNames = this.dataLoggers.filter((dl) => dl.id !== dataLogger.id).map((dl) => dl.display_name)
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, dataLogger, existingDisplayNames },
     })
   }
 
   deleteDataLogger(dataLogger: DataLogger) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Sensor'), instance: dataLogger.display_name },
     })
 

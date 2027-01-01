@@ -1,17 +1,20 @@
 import { CommonModule } from '@angular/common'
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core'
 import { MaterialImports } from '@seed/materials'
+import { CardComponent } from '../card'
 
 @Component({
   selector: 'seed-progress-bar',
   templateUrl: './progress-bar.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports],
+  imports: [CardComponent, CommonModule, MaterialImports],
+  host: { class: 'block' },
 })
 export class ProgressBarComponent {
   @Input() total: number
   @Input() progress: number
   @Input() title: string
+  // Puts it in a card, for a page; a dialog's or a card's needs none
   @Input() outline = false
   @Input() showSubProgress? = false
   @Input() subProgress?: number

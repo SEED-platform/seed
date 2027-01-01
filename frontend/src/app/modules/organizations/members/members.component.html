@@ -1,8 +1,8 @@
-<seed-page *transloco="let t" [config]="config">
+<seed-page *transloco="let t" [config]="config" padded>
   <!-- Members table -->
   <seed-page-table-container>
     <div class="table-scroll">
-      <table class="mat-elevation-z8 w-full bg-transparent" [dataSource]="membersDataSource" [trackBy]="trackByFn" mat-table matSort>
+      <table class="w-full bg-transparent" [dataSource]="membersDataSource" [trackBy]="trackByFn" mat-table matSort>
         <ng-container matColumnDef="name">
           <th *matHeaderCellDef mat-header-cell>{{ t('Member Name') }}</th>
           <td *matCellDef="let member" mat-cell>{{ member.first_name }} {{ member.last_name }}</td>
@@ -29,20 +29,12 @@
         </ng-container>
 
         <ng-container matColumnDef="actions">
-          <th class="select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
-          <td class="w-50 text-right whitespace-nowrap" *matCellDef="let member" mat-cell>
-            <button
-              class="mr-2"
-              [attr.aria-label]="t('Edit member')"
-              [matTooltip]="t('Edit member')"
-              (click)="editMember(member)"
-              mat-icon-button
-            >
-              <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-            </button>
-            <button [attr.aria-label]="t('Delete member')" [matTooltip]="t('Delete member')" (click)="deleteMember(member)" mat-icon-button>
-              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-            </button>
+          <th class="text-right select-none" *matHeaderCellDef mat-header-cell>{{ t('Actions') }}</th>
+          <td class="w-50 text-right" *matCellDef="let member" mat-cell>
+            <div class="flex items-center justify-end gap-1">
+              <seed-action-button [label]="t('Edit member')" (pressed)="editMember(member)" action="edit"></seed-action-button>
+              <seed-action-button [label]="t('Delete member')" (pressed)="deleteMember(member)" action="delete"></seed-action-button>
+            </div>
           </td>
         </ng-container>
 

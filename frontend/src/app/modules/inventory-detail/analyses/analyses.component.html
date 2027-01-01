@@ -1,8 +1,8 @@
 <ng-container *transloco="let t">
   <seed-page
     [config]="{
-      title: 'Property',
-      subTitle: viewDisplayField$ | async,
+      title: viewDisplayField$ | async,
+      subTitle: t(type === 'taxlots' ? 'Tax Lot' : 'Property'),
       titleIcon: 'fa-solid:chart-simple',
       breadcrumbs: [{ label: type === 'taxlots' ? 'Tax Lots' : 'Properties', link: '/' + type }, 'Analyses'],
       sideNavToggle: true,
@@ -10,19 +10,12 @@
       actionIcon: isViewer ? undefined : 'fa-solid:plus',
       actionText: isViewer ? undefined : 'Create Analysis',
     }"
+    padded
   >
-    <div class="h-full-page-tabs p-5" id="content" #parentDiv>
-      @if (analyses.length) {
-        <seed-analyses-grid
-          [analyses]="analyses"
-          [cycles]="cycles"
-          [parentRef]="parentDiv"
-          [orgId]="orgId"
-          [highlights]="true"
-        ></seed-analyses-grid>
-      } @else {
-        <seed-not-found [message]="t('No Analyses Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
-      }
-    </div>
+    @if (analyses.length) {
+      <seed-analyses-grid [analyses]="analyses" [cycles]="cycles" [orgId]="orgId" [highlights]="true"></seed-analyses-grid>
+    } @else {
+      <seed-not-found [message]="t('No Analyses Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+    }
   </seed-page>
 </ng-container>

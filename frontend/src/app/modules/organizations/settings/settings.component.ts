@@ -1,11 +1,10 @@
-import type { AfterViewInit, OnDestroy, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
-import type { MatDrawer } from '@angular/material/sidenav'
+import type { OnDestroy, OnInit } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { RouterOutlet } from '@angular/router'
 import { Subject, takeUntil } from 'rxjs'
 import { ConfigService, UserService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
-import { DrawerService, SeedNavigationService, VerticalNavigationComponent } from '@seed/components'
+import { SeedNavigationService, SideNavDirective, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 
@@ -13,11 +12,9 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-organizations',
   templateUrl: './settings.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, RouterOutlet, ScrollResetDirective, VerticalNavigationComponent],
+  imports: [MaterialImports, RouterOutlet, ScrollResetDirective, SideNavDirective, VerticalNavigationComponent],
 })
-export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
-  @ViewChild('drawer') drawer!: MatDrawer
-  private _drawerService = inject(DrawerService)
+export class SettingsComponent implements OnDestroy, OnInit {
   private _deploymentConfigService = inject(ConfigService)
   private _navigationService = inject(SeedNavigationService)
   private _userService = inject(UserService)
@@ -31,10 +28,16 @@ export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
       type: 'group',
       children: [
         {
+          // The overview of the organization itself, above the alphabetical settings pages
           id: 'organizations/settings/options',
-          link: '/organizations/settings/options',
-          title: 'Options',
+          link: '/organizations/settings',
+          title: 'Organization',
           type: 'basic',
+          // Its link is the settings root, so don't highlight it on every settings page
+          exactMatch: true,
+        },
+        {
+          type: 'divider',
         },
         {
           id: 'organizations/settings/api-keys',
@@ -67,9 +70,9 @@ export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
           type: 'basic',
         },
         {
-          id: 'organizations/settings/salesforce-building-integration',
-          link: '/organizations/settings/salesforce-building-integration',
-          title: 'Salesforce Integration',
+          id: 'organizations/settings/facilities-plan',
+          link: '/organizations/settings/facilities-plan',
+          title: 'Facilities Plan',
           type: 'basic',
         },
         {
@@ -79,15 +82,15 @@ export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
           type: 'basic',
         },
         {
-          id: 'organizations/settings/two-factor',
-          link: '/organizations/settings/two-factor',
-          title: 'Two-Factor Authentication',
+          id: 'organizations/settings/salesforce-building-integration',
+          link: '/organizations/settings/salesforce-building-integration',
+          title: 'Salesforce Integration',
           type: 'basic',
         },
         {
-          id: 'organizations/settings/facilities-plan',
-          link: '/organizations/settings/facilities-plan',
-          title: 'Facilities Plan',
+          id: 'organizations/settings/two-factor',
+          link: '/organizations/settings/two-factor',
+          title: 'Two-Factor Authentication',
           type: 'basic',
         },
         {
@@ -128,10 +131,6 @@ export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
       // The navigation is OnPush, so have it check `hidden` again
       this._navigationService.getComponent<VerticalNavigationComponent>('settingsNavigation')?.refresh()
     })
-  }
-
-  ngAfterViewInit() {
-    this._drawerService.setDrawer(this.drawer)
   }
 
   ngOnDestroy(): void {

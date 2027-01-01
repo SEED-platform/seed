@@ -4,16 +4,23 @@ import { TestBed } from '@angular/core/testing'
 import { ActivatedRoute } from '@angular/router'
 import type { ColDef, GridApi } from 'ag-grid-community'
 import type { Observable } from 'rxjs'
-import { BehaviorSubject, map, NEVER, of, Subject, throwError } from 'rxjs'
+import { BehaviorSubject, EMPTY, map, NEVER, of, Subject, throwError } from 'rxjs'
 import type { Mock, MockedObject } from 'vitest'
-import type { CurrentUser, Cycle, FilterGroup, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
+import type { CurrentUser, Cycle, FilterGroup, Label, OrganizationUserResponse, OrganizationUserSettings } from '@seed/api'
 import { ColumnService, CycleService, GroupsService, InventoryService, LabelService, UserService } from '@seed/api'
 import { ErrorService } from '@seed/services'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { getTranslocoTestingModule } from 'app/core/transloco/transloco-testing'
 import type { Profile } from 'app/modules/inventory'
 import { FilterGroupSelectorComponent, FilterSortChipsComponent, InventoryGridControlsComponent } from './grid'
-import { applyColumnProfile, InventoryComponent, savedFilterModel, updatePageSelection, withLoadingOverlay } from './inventory.component'
+import {
+  applyColumnProfile,
+  InventoryComponent,
+  reorderProfile,
+  savedFilterModel,
+  updatePageSelection,
+  withLoadingOverlay,
+} from './inventory.component'
 
 describe('InventoryComponent profile columns', () => {
   it('applies saved order and pins using unique API field IDs', () => {
@@ -58,6 +65,27 @@ describe('InventoryComponent profile columns', () => {
   it('keeps the API definitions unchanged when no profile is selected', () => {
     const columnDefs: ColDef[] = [{ field: 'address_line_1' }]
     expect(applyColumnProfile(null, columnDefs)).toBe(columnDefs)
+  })
+
+  it("reorders the list's columns around those it doesn't have, numbering the ones without an order", () => {
+    const columnsOf = (orders: [string, number | null][]) => orders.map(([column_name, order], i) => ({ id: i + 1, column_name, order }))
+    const columns = columnsOf([
+      ['city', 3],
+      ['state', 1],
+      ['added', 2],
+      ['populated', null],
+    ])
+    const profile = { id: 1, name: 'Test profile', columns, derived_columns: [{ id: 7 }] } as unknown as Profile
+
+    const result = reorderProfile(profile, ['populated_4', 'city_1', 'removed_9', 'state_2'])
+
+    expect(result.columns.map(({ column_name, order }) => [column_name, order])).toEqual([
+      ['populated', 1],
+      ['added', 2],
+      ['city', 3],
+      ['state', 4],
+    ])
+    expect(result).toMatchObject({ id: 1, name: 'Test profile', derived_columns: [{ id: 7 }] })
   })
 })
 
@@ -278,12 +306,18 @@ describe('InventoryComponent saved settings', () => {
   let loads: { params: URLSearchParams; data: Record<string, unknown>; load: () => void }[]
   let loadedFilters: unknown
   let applyColumnState: Mock
+  // The profiles' columns on the server, by the ID of the profile, and the saves of their order
+  let profileColumns: Record<number, string[]>
+  let orderSaves: { id: number; columns: string[]; respond: () => void; fail: () => void }[]
   // The saves' bodies, and responses as the server sends them once told to
   let saves: { url: string; settings: OrganizationUserSettings; respond: () => void; fail: () => void }[]
 
   const cyclesOf = (orgId: number) => [orgId * 10, orgId * 10 + 1].map((id) => ({ id, organization: orgId }) as Cycle)
+  // Column ids are the organization's
+  const profileColumnsOf = (id: number) =>
+    (profileColumns[id] ?? []).map((column_name, i) => ({ id: Math.floor(id / 1000), column_name, order: i + 1 }))
   const profilesOf = (orgId: number) =>
-    ['Alpha', 'Zeta'].map((name, i) => ({ id: orgId * 1000 + i, name, inventory_type: 0, columns: [] }) as unknown as Profile)
+    ['Alpha', 'Zeta'].map((name, i) => ({ id: orgId * 1000 + i, name, inventory_type: 0, columns: profileColumnsOf(orgId * 1000 + i) }) as unknown as Profile)
   const userOf = (orgId: number, settings: OrganizationUserSettings) =>
     ({
       id: 1,
@@ -311,6 +345,8 @@ describe('InventoryComponent saved settings', () => {
   beforeEach(() => {
     saves = []
     loads = []
+    profileColumns = {}
+    orderSaves = []
     loadedFilters = undefined
     applyColumnState = vi.fn().mockName('GridApi.applyColumnState')
     currentUser$ = new BehaviorSubject(userOf(1, {}))
@@ -361,6 +397,20 @@ describe('InventoryComponent saved settings', () => {
             // The previous organization's, until the service has the new organization
             getColumnListProfile: (id: number) => of(profilesOf(Math.floor(id / 1000)).find((profile) => profile.id === id)),
             getColumnListProfiles: () => of(profilesOf(currentOrganizationId$.value)),
+            updateColumnListProfile: (_orgId: number, id: number, { columns }: Profile) => {
+              const response$ = new Subject<void>()
+              const names = columns.map(({ column_name }) => column_name)
+              const respond = () => {
+                profileColumns[id] = names
+                response$.next()
+                response$.complete()
+              }
+              const fail = () => {
+                response$.error(new Error('Bad Gateway'))
+              }
+              orderSaves.push({ id, columns: names, respond, fail })
+              return response$
+            },
           },
         },
         { provide: LabelService, useValue: { labels$: of([]), getInventoryLabels: () => of([]) } },
@@ -481,6 +531,34 @@ describe('InventoryComponent saved settings', () => {
     expect(component.userSettings.profile.list.properties).toBe(1000)
   })
 
+  describe('with a profile from the actions, e.g., Only Show Populated Columns', () => {
+    it('selects it and loads its columns once', () => {
+      loads[0].load()
+      component.onRefreshInventory(1000)
+      expect(component.profileId).toBe(1000)
+
+      for (const { respond } of saves) respond()
+      expect(loads.slice(1).map(({ data }) => data.profile_id)).toEqual([1000])
+    })
+
+    it('keeps it when another change comes before its details load', () => {
+      loads[0].load()
+      const getColumnListProfile = vi.spyOn(TestBed.inject(InventoryService), 'getColumnListProfile').mockReturnValue(NEVER)
+      component.onRefreshInventory(1000)
+      component.onPageChange(2)
+
+      expect(getColumnListProfile.mock.calls).toEqual([[1000], [1000]])
+    })
+
+    it('loads it after a first load that was still loading', () => {
+      component.onRefreshInventory(1000)
+      loads[0].load()
+      for (const { respond } of saves) respond()
+
+      expect(loads.at(-1).data.profile_id).toBe(1000)
+    })
+  })
+
   it('still loads the next change after a failed save', () => {
     loads[0].load()
     component.onPageChange(2)
@@ -503,6 +581,78 @@ describe('InventoryComponent saved settings', () => {
     TestBed.tick()
     expect(applyColumnState).toHaveBeenCalledTimes(2)
     expect(applyColumnState).toHaveBeenLastCalledWith({ state: [{ colId: 'city_1', pinned: 'left' }] })
+  })
+
+  describe("with a new order of the list's columns", () => {
+    const names = () => component.profile.columns.map(({ column_name }) => column_name)
+
+    beforeEach(() => {
+      profileColumns = { 1000: ['zip', 'city'], 1001: ['city', 'state', 'zip'] }
+      currentUser$.next(userOf(1, {}))
+      loads.at(-1).load()
+    })
+
+    it('saves it in the profile as it is now, e.g., with a column someone else just added', () => {
+      profileColumns[1001] = ['city', 'added', 'state', 'zip']
+      component.onColumnOrderChange(['zip_1', 'city_1', 'state_1'])
+
+      expect(orderSaves.map(({ id, columns }) => [id, columns])).toEqual([[1001, ['zip', 'added', 'city', 'state']]])
+      // Loads show it before it's saved
+      expect(names()).toEqual(['zip', 'city', 'state'])
+    })
+
+    it('saves one at a time, and only the latest of those that wait', () => {
+      component.onColumnOrderChange(['state_1', 'city_1', 'zip_1'])
+      component.onColumnOrderChange(['state_1', 'zip_1', 'city_1'])
+      component.onColumnOrderChange(['zip_1', 'state_1', 'city_1'])
+      expect(orderSaves).toHaveLength(1)
+
+      orderSaves[0].respond()
+      expect(orderSaves.map(({ columns }) => columns)).toEqual([
+        ['state', 'city', 'zip'],
+        ['zip', 'state', 'city'],
+      ])
+    })
+
+    it('waits for the save before loading the profile again, e.g., for the next page', () => {
+      const loaded = loads.length
+      component.onColumnOrderChange(['zip_1', 'state_1', 'city_1'])
+      component.onPageChange(2)
+      expect([names(), loads.length]).toEqual([['zip', 'state', 'city'], loaded])
+
+      orderSaves[0].respond()
+      saves.at(-1).respond()
+      expect([names(), loads.length]).toEqual([['zip', 'state', 'city'], loaded + 1])
+    })
+
+    it('shows the saved order again when the save fails, and still saves the next one', () => {
+      component.onColumnOrderChange(['zip_1', 'state_1', 'city_1'])
+      orderSaves[0].fail()
+      expect(names()).toEqual(['city', 'state', 'zip'])
+
+      component.onColumnOrderChange(['state_1', 'city_1', 'zip_1'])
+      expect(orderSaves[1].columns).toEqual(['state', 'city', 'zip'])
+    })
+
+    it("saves it in the profile whose columns are shown, while another profile's load", () => {
+      component.onProfileChange(1000)
+      component.onColumnOrderChange(['zip_1', 'state_1', 'city_1'])
+
+      expect(orderSaves.map(({ id, columns }) => [id, columns])).toEqual([[1001, ['zip', 'state', 'city']]])
+    })
+
+    it('can only be changed by users who can save it, in a profile', () => {
+      const movableFor = (user: Partial<CurrentUser>) => {
+        component.currentUser = { ...component.currentUser, ...user }
+        return component.columnsMovable
+      }
+      expect(movableFor({ is_ali_root: true, org_role: 'member' })).toBe(true)
+      expect(movableFor({ is_ali_root: false, org_role: 'owner' })).toBe(false)
+      expect(movableFor({ is_ali_root: true, org_role: 'viewer' })).toBe(false)
+
+      component.shownProfileId = null
+      expect(movableFor({ is_ali_root: true, org_role: 'owner' })).toBe(false)
+    })
   })
 
   it("doesn't load a cycle or profile chosen before switching organizations during the first load", () => {
@@ -562,7 +712,7 @@ describe('InventoryComponent filter and sort changes', () => {
       page: 3,
       accessLevelNames: ['Root', 'Building'],
       columnDefs: [{ field: 'address_line_1_1' }, { field: 'site_eui_2' }],
-      refreshInventory$: new Subject<number | null>(),
+      refreshInventory$: new Subject<void>(),
       userSettings: { filters: { properties: structuredClone(filters) }, sorts: { properties: ['-site_eui_2'] } },
       requestedFilterSorts: { filters: structuredClone(filters), sorts: ['-site_eui_2'] },
     })
@@ -775,11 +925,9 @@ describe('InventoryComponent filter and sort changes', () => {
         _filterGroupService: filterGroupService,
         _snackBar: { success: () => undefined },
         _transloco: { translate: (key: string) => key },
-        andLabels: [],
-        excludeLabels: [],
         // As the template binds the page's
         filters: component.filters,
-        orLabels: [],
+        labelSelections: { andLabels: [], orLabels: [], excludeLabels: [] },
         orgId: 1,
         selectedFilterGroup: { id: 1, name: 'Saved' },
       })
@@ -843,6 +991,89 @@ describe('InventoryComponent filter and sort changes', () => {
       load()
       expect(gridApi.setFilterModel).toHaveBeenCalledWith({ Building: filters.Building })
     })
+  })
+})
+
+describe('InventoryComponent label filters', () => {
+  const labelResponses: Subject<Label[]>[] = []
+  const inventoryRequest = vi.fn().mockName('InventoryService.getAgInventory')
+  let component: InventoryComponent
+
+  const respond = (index: number, is_applied: number[]) => {
+    labelResponses[index].next([{ id: 5, is_applied }] as Label[])
+    labelResponses[index].complete()
+  }
+  const requestedViewIds = () => inventoryRequest.mock.calls.map(([, data]: [string, { include_view_ids?: number[] }]) => data.include_view_ids)
+
+  beforeEach(() => {
+    labelResponses.length = 0
+    inventoryRequest.mockReset().mockReturnValue(EMPTY)
+    // Without Angular, which loading doesn't use
+    component = Object.assign(Object.create(InventoryComponent.prototype) as InventoryComponent, {
+      _inventoryService: { getAgInventory: inventoryRequest },
+      _labelService: {
+        getInventoryLabels: () => {
+          labelResponses.push(new Subject<Label[]>())
+          return labelResponses.at(-1)
+        },
+      },
+      _loadId: 0,
+      _withLoadingOverlay: withLoadingOverlay(() => undefined),
+      appliedLabels: [],
+      chunk: 100,
+      cycle: { organization: 1 },
+      cycleId: 2,
+      cycleId$: new Subject<number>(),
+      cycles: [
+        { id: 2, organization: 1 },
+        { id: 3, organization: 1 },
+      ],
+      labelSelections: { andLabels: [5], orLabels: [], excludeLabels: [] },
+      orgId: 1,
+      page: 1,
+      refreshInventory$: new Subject<void>(),
+      type: 'properties',
+      userSettings: { filters: {}, sorts: {} },
+    })
+    component.onRefreshInventory(null)
+  })
+
+  it('waits for which records have the labels, and asks again only after an action', () => {
+    component.loadInventory().subscribe()
+    expect(inventoryRequest).not.toHaveBeenCalled()
+    respond(0, [7, 8])
+    // e.g., another page
+    component.loadInventory().subscribe()
+    expect(labelResponses).toHaveLength(1)
+    expect(requestedViewIds()).toEqual([
+      [7, 8],
+      [7, 8],
+    ])
+
+    // An action that removed the label from a record
+    component.onRefreshInventory(null)
+    component.loadInventory().subscribe()
+    expect(inventoryRequest).toHaveBeenCalledTimes(2)
+    respond(1, [8])
+    expect(requestedViewIds().at(-1)).toEqual([8])
+  })
+
+  it("filters a new cycle by its own records, even if the previous cycle's arrive later", () => {
+    component.loadInventory().subscribe()
+    component.onCycleChange(3)
+    component.loadInventory().subscribe()
+    respond(1, [30])
+    respond(0, [20])
+
+    expect(requestedViewIds()[0]).toEqual([30])
+    expect(component.appliedLabels[0].is_applied).toEqual([30])
+  })
+
+  it("doesn't ask without a label filter", () => {
+    component.labelSelections = { andLabels: [], orLabels: [], excludeLabels: [] }
+    component.loadInventory().subscribe()
+    expect(labelResponses).toHaveLength(0)
+    expect(inventoryRequest).toHaveBeenCalledTimes(1)
   })
 })
 

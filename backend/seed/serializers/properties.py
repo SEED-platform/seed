@@ -307,7 +307,7 @@ class PropertyStatePromoteWritableSerializer(serializers.ModelSerializer):
     class Meta:
         fields = "__all__"
         model = PropertyState
-        extra_kwargs = {"organization": {"read_only": True}}
+        read_only_fields = ("import_file", "organization", "raw_access_level_instance", "raw_access_level_instance_error")
 
 
 class PropertyStateWritableSerializer(serializers.ModelSerializer):

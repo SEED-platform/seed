@@ -4,6 +4,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from rest_framework import serializers
 
 from seed.lib.superperms.orgs.models import Organization
@@ -63,7 +64,12 @@ class ColumnListProfileSerializer(serializers.ModelSerializer):
         model = ColumnListProfile
         fields = ("id", "name", "profile_location", "inventory_type", "columns", "derived_columns")
 
+    # Otherwise an inventory list that loads during the update could get only some of the columns
+    @transaction.atomic
     def update(self, instance, validated_data):
+        # One update at a time, or each would add all of its columns after deleting only the ones from before both
+        ColumnListProfile.objects.select_for_update().get(pk=instance.pk)
+
         # remove the relationships -- to be added again in next step
         ColumnListProfileColumn.objects.filter(column_list_profile_id=instance.id).delete()
         for column in self.initial_data.get("columns", []):

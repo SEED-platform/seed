@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common'
-import { ChangeDetectionStrategy, Component, inject, Input, ViewEncapsulation } from '@angular/core'
+import { booleanAttribute, ChangeDetectionStrategy, Component, inject, Input, ViewEncapsulation } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop'
 import { ActivatedRoute, Router, RouterLink } from '@angular/router'
 import { takeWhile } from 'rxjs'
@@ -17,10 +17,22 @@ import type { BreadcrumbItem, Config } from './page.types'
   imports: [CommonModule, MaterialImports, InventoryTabComponent, RouterLink, SharedImports],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  styles: ':host { display: flex; flex: 1 1 auto; }',
+  // Fill the layout's content area (a host class, because :host styles don't apply without view encapsulation), so a
+  // page's content can fill the space between the header and the footer. A header-only page (e.g., the inventory list,
+  // which puts its grid after the page) stays its own height, leaving the space to its siblings.
+  host: {
+    class: 'flex flex-auto has-[seed-page-table-container_.table-scroll]:min-h-0 has-[>div>div>.seed-page-content:empty]:flex-none',
+    '[class.min-h-0]': 'fill',
+    '[class.seed-page-fill]': 'fill',
+  },
 })
 export class PageComponent {
   @Input() config: Config
+  // Wraps the content in the shared page gutter (p-6, sm:p-10) and stacks its children with gap-6. Grid and inventory pages stay full-bleed
+  @Input({ transform: booleanAttribute }) padded = false
+  // Fits the content between the header and the footer, for a grid or map that scrolls inside itself. Without it, a page grows
+  // with its content and the whole page scrolls
+  @Input({ transform: booleanAttribute }) fill = false
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
   private _drawerService = inject(DrawerService)
@@ -59,10 +71,10 @@ export class PageComponent {
     return this.config.tabs?.find((tab) => tab !== this.type)
   }
 
-  // Pulls the toggle up beside the breadcrumbs, but never above the header's top padding
+  // Pulls the toggle up beside the breadcrumbs, but never above the header's top padding or past the edge of a small screen
   get sideNavToggleClass(): string {
     if (!this.config.sideNavToggle) return ''
-    return this.dense ? '-ml-10 -mt-2.5' : '-ml-10 -mt-3'
+    return this.dense ? '-ml-6 -mt-2.5 sm:-ml-10' : '-ml-6 -mt-3 sm:-ml-10'
   }
 
   get titleClass(): string {

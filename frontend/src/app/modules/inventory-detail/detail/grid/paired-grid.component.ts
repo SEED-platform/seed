@@ -8,16 +8,18 @@ import type { Observable } from 'rxjs'
 import { of, Subject, takeUntil, tap } from 'rxjs'
 import type { Column, Organization } from '@seed/api'
 import { ColumnService, PairingService } from '@seed/api'
+import type { GridAction } from '@seed/components'
+import { actionButtons, CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { GenericRelatedInventory, InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 
 @Component({
   selector: 'seed-inventory-detail-paired-grid',
   templateUrl: './paired-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class PairedGridComponent implements OnChanges, OnDestroy {
   @Input() org: Organization
@@ -41,7 +43,6 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
     sortable: false,
     filter: false,
     resizable: true,
-    suppressMovable: true,
   }
   colDefMap = {
     taxlots: { idField: 'pm_property_id', idName: 'PM Property ID' },
@@ -92,7 +93,7 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
           `<a href="${others}/${escapeHtml(data.viewId)}/" class="underline">${escapeHtml(value)}</a>`,
       },
       { field: this.defaultColumn.column_name, headerName: this.defaultColumn.display_name },
-      { field: 'Unpair', headerName: this._transloco.translate('Unpair'), cellRenderer: this.unpairRenderer },
+      { field: 'Unpair', headerName: this._transloco.translate('Unpair'), ...actionButtons(this.getActions) },
     ]
     this.rowData = this.data.map((item: GenericRelatedInventory) => ({
       id: (item[other] as { id: string }).id,
@@ -102,13 +103,10 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
     }))
   }
 
-  unpairRenderer = () => {
-    const unpairLabel = escapeHtml(this._transloco.translate('Unpair'))
-    return `<button type="button" class="mt-2 inline-flex" aria-label="${unpairLabel}"><span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span></button>`
-  }
+  getActions = (): GridAction[] => [{ action: 'remove', label: this._transloco.translate('Unpair') }]
 
   get gridHeight() {
-    return Math.min(this.rowData.length * 42 + 50, 500)
+    return agGridHeight(this.rowData.length, 500)
   }
 
   onGridReady(agGrid: GridReadyEvent) {

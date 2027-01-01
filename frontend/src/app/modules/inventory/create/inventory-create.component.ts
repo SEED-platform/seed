@@ -1,15 +1,15 @@
 import { CommonModule } from '@angular/common'
-import type { OnDestroy, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
+import type { ElementRef, OnDestroy, OnInit } from '@angular/core'
+import { afterNextRender, ChangeDetectionStrategy, Component, inject, Injector, viewChild } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
 import { ActivatedRoute, Router } from '@angular/router'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import type { Observable } from 'rxjs'
-import { combineLatest, filter, map, of, startWith, Subject, switchMap, take, takeUntil } from 'rxjs'
+import { combineLatest, filter, startWith, Subject, switchMap, take, takeUntil } from 'rxjs'
 import type { AccessLevelsByDepth, Column, Cycle, MatchingCriteriaColumnsResponse } from '@seed/api'
 import { ColumnService, CycleService, InventoryService, OrganizationService, UserService } from '@seed/api'
-import { AlertComponent, PageComponent } from '@seed/components'
+import { ActionButtonComponent, AlertComponent, CardComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type {
@@ -40,9 +40,20 @@ type FormColumnRow = {
   selector: 'seed-inventory-create',
   templateUrl: './inventory-create.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, CommonModule, FormsModule, MaterialImports, PageComponent, ReactiveFormsModule, TranslocoDirective],
+  imports: [
+    ActionButtonComponent,
+    AlertComponent,
+    CardComponent,
+    CommonModule,
+    FormsModule,
+    MaterialImports,
+    PageComponent,
+    ReactiveFormsModule,
+    TranslocoDirective,
+  ],
 })
 export class InventoryCreateComponent implements OnInit, OnDestroy {
+  private _injector = inject(Injector)
   private _route = inject(ActivatedRoute)
   private _router = inject(Router)
   private _dialog = inject(MatDialog)
@@ -55,11 +66,11 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
   private _transloco = inject(TranslocoService)
   private readonly _unsubscribeAll$ = new Subject<void>()
   private _rowId = 0
+  private readonly _columnRows = viewChild<ElementRef<HTMLElement>>('columnRows')
 
   type = this._route.snapshot.paramMap.get('type') as InventoryType
   primary: InventoryStateType
   related: InventoryStateType
-  relatedType: InventoryType
   displayType: string
   titleKey: string
 
@@ -100,11 +111,9 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
     if (this.type === 'taxlots') {
       this.primary = 'TaxLotState'
       this.related = 'PropertyState'
-      this.relatedType = 'properties'
     } else {
       this.primary = 'PropertyState'
       this.related = 'TaxLotState'
-      this.relatedType = 'taxlots'
     }
     this.displayType = this.type === 'taxlots' ? 'Tax Lot' : 'Property'
     this.titleKey = this.type === 'taxlots' ? 'Create Tax Lot' : 'Create Property'
@@ -128,12 +137,13 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
             this._organizationService.accessLevelInstancesByDepth$,
             this._inventoryService.getColumnListProfiles('List View Profile', this.type),
             this._organizationService.getMatchingCriteriaColumns(this.orgId) as Observable<MatchingCriteriaColumnsResponse>,
+            this._userService.currentUser$,
           ])
         }),
         take(1),
         takeUntil(this._unsubscribeAll$),
       )
-      .subscribe(([cycles, columns, tree, byDepth, profiles, matching]) => {
+      .subscribe(([cycles, columns, tree, byDepth, profiles, matching, { ali_id }]) => {
         this.cycles = cycles
         this.columns = columns
         this.accessLevelNames = tree.accessLevelNames
@@ -151,10 +161,11 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
 
         this.rows = this.matchingColumns.map((c) => this._makeRow(c))
 
-        // Default selections: deepest access level, its first instance, first cycle
-        const deepestLevel = this.accessLevelNames.at(-1) ?? null
-        this.configForm.patchValue({ access_level: deepestLevel, cycle: this.cycles[0]?.id ?? null })
-        this._updateAccessLevelInstances(deepestLevel)
+        // Default selections: the highest access level the user can create records in, which is their own, its first instance, and the first cycle
+        const userLevel = this.accessLevelNames.find((_, depth) => byDepth[depth]?.some(({ id }) => id === ali_id))
+        const level = userLevel ?? this.accessLevelNames[0] ?? null
+        this.configForm.patchValue({ access_level: level, cycle: this.cycles[0]?.id ?? null })
+        this._updateAccessLevelInstances(level)
         this.configForm.patchValue({ access_level_instance: this.accessLevelInstances[0]?.id ?? null })
 
         this.loaded = true
@@ -181,6 +192,13 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
   addColumn(): void {
     this.rows.push(this._makeRow())
     this.validate()
+    // The new row is last, which may be below the visible part of the list
+    afterNextRender(
+      () => {
+        this._columnRows()?.nativeElement.querySelector<HTMLInputElement>('tbody tr:last-child input')?.focus()
+      },
+      { injector: this._injector },
+    )
   }
 
   removeColumn(index: number): void {
@@ -263,14 +281,14 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
   }
 
   save(): void {
-    const { primary, related } = this._buildData()
+    const data = this._buildData()
     const cycle = this.cycles.find((c) => c.id === this.configForm.get('cycle').value)
     const aliName = this.accessLevelInstances.find((a) => a.id === this.configForm.get('access_level_instance').value)?.name ?? ''
     const typeLabel = this._typeLabel()
 
     this._dialog
       .open(CreateConfirmModalComponent, {
-        width: '40rem',
+        width: MODAL_WIDTH.md,
         data: {
           title: this._transloco.translate('Create new {{type}}', { type: typeLabel }),
           body: this._transloco.translate('Create {{ali}} {{type}} in Cycle {{cycle}}?', {
@@ -286,7 +304,7 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
       .pipe(take(1), takeUntil(this._unsubscribeAll$))
       .subscribe((confirmed: boolean) => {
         if (!confirmed) return
-        this._create(primary, related)
+        this._create(data)
       })
   }
 
@@ -375,57 +393,39 @@ export class InventoryCreateComponent implements OnInit, OnDestroy {
     }
   }
 
-  private _buildData(): { primary: InventoryFormCreateData; related: InventoryFormCreateData | null } {
-    const data: Record<InventoryStateType, { state: InventoryFormCreateState }> = {
-      PropertyState: { state: { extra_data: {} } },
-      TaxLotState: { state: { extra_data: {} } },
+  private _buildData(): InventoryFormCreateData {
+    const states: Record<InventoryStateType, InventoryFormCreateState> = {
+      PropertyState: { extra_data: {} },
+      TaxLotState: { extra_data: {} },
     }
     for (const r of this.rows) {
       const name = r.column_name || r.display_name
       if (!name) continue
       if (r.value === '' || r.value == null) continue
-      const target = r.is_extra_data ? data[r.table_name].state.extra_data : data[r.table_name].state
+      const target = r.is_extra_data ? states[r.table_name].extra_data : states[r.table_name]
       target[name] = r.value
     }
 
-    const config = {
+    const data: InventoryFormCreateData = {
       access_level_instance_id: this.configForm.get('access_level_instance').value,
       cycle_id: this.configForm.get('cycle').value,
+      state: states[this.primary],
     }
 
-    const relatedState = data[this.related].state
+    const relatedState = states[this.related]
     const relatedEmpty = Object.keys(relatedState).length === 1 && Object.keys(relatedState.extra_data).length === 0
 
-    let related: InventoryFormCreateData | null = null
-    if (!relatedEmpty) {
-      // Properties and taxlots share a link via the property's 'lot_number' field
-      const taxId = data.TaxLotState.state.jurisdiction_tax_lot_id
-      if (taxId != null && taxId !== '') {
-        data.PropertyState.state.lot_number = taxId
-      }
-      related = { ...config, state: data[this.related].state }
-    }
-    const primary = { ...config, state: data[this.primary].state }
-    return { primary, related }
+    if (!relatedEmpty) data.related_state = relatedState
+    return data
   }
 
-  private _create(primary: InventoryFormCreateData, related: InventoryFormCreateData | null): void {
+  private _create(data: InventoryFormCreateData): void {
     this.creating = true
     this._inventoryService
-      .createInventory(primary, this.type)
-      .pipe(
-        switchMap((response) => {
-          const viewId = response.view_id
-          if (related && viewId) {
-            return this._inventoryService.createInventory(related, this.relatedType, viewId).pipe(map(() => viewId))
-          }
-          return of(viewId)
-        }),
-        take(1),
-        takeUntil(this._unsubscribeAll$),
-      )
+      .createInventory(data, this.type)
+      .pipe(take(1), takeUntil(this._unsubscribeAll$))
       .subscribe({
-        next: (viewId) => {
+        next: ({ view_id: viewId }) => {
           this.creating = false
           if (viewId) {
             this._snackBar.success(this._transloco.translate('Successfully created {{type}}', { type: this._typeLabel() }))

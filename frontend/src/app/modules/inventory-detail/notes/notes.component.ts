@@ -10,10 +10,11 @@ import type { Observable } from 'rxjs'
 import { combineLatest, filter, Subject, switchMap, tap } from 'rxjs'
 import type { Note } from '@seed/api'
 import { ColumnService, NoteService, OrganizationService, UserService } from '@seed/api'
-import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, clickedAction, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml, formatDateTime } from '@seed/utils'
 import type { InventoryStateType, InventoryType } from 'app/modules/inventory/inventory.types'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -44,7 +45,7 @@ export class NotesComponent implements OnDestroy, OnInit {
   notes: Note[]
   orgId: number
   pageTitle: string
-  rowData: Record<string, unknown>[] = []
+  rowData: (Record<string, unknown> & { content: string[] })[] = []
   tableName: InventoryStateType
   type: InventoryType
   viewDisplayField$: Observable<string>
@@ -96,7 +97,13 @@ export class NotesComponent implements OnDestroy, OnInit {
   setColumnDefs() {
     this.columnDefs = [
       { field: 'id', hide: true },
-      { field: 'created', headerName: this._transloco.translate('Created'), cellClass: 'text-secondary' },
+      {
+        field: 'created',
+        headerName: this._transloco.translate('Created'),
+        cellClass: 'text-secondary',
+        valueFormatter: ({ value }: { value: string }) => formatDateTime(value),
+        comparator: (a: string, b: string) => Date.parse(a) - Date.parse(b),
+      },
       {
         field: 'content',
         headerName: this._transloco.translate('Note'),
@@ -104,7 +111,7 @@ export class NotesComponent implements OnDestroy, OnInit {
         valueFormatter: ({ value }) => JSON.stringify(value),
       },
       { field: 'type', headerName: this._transloco.translate('Type'), cellClass: 'text-secondary' },
-      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), minWidth: 110, ...actionButtons(this.getActions) },
     ]
   }
 
@@ -113,17 +120,12 @@ export class NotesComponent implements OnDestroy, OnInit {
     for (const note of this.notes) {
       const row = {
         id: note.id,
-        created: this.formatDate(note.created),
+        created: note.created,
         type: note.name,
         content: this.formatNoteContent(note),
       }
       this.rowData.push(row)
     }
-  }
-
-  formatDate(dateString: string) {
-    const date = new Date(dateString)
-    return date.toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' })
   }
 
   formatNoteContent(note: Note) {
@@ -149,31 +151,21 @@ export class NotesComponent implements OnDestroy, OnInit {
     return `<ul>${params.value.map((log) => `<li>${log}</li>`).join('')}</ul>`
   }
 
-  actionRenderer = (params: { data: { type: 'Manually Created' } }) => {
-    const canEdit = params.data.type === 'Manually Created'
-    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
-    const editTitle = escapeHtml(this._transloco.translate('Edit'))
-    return `
-      <div class="flex gap-2 mt-2 align-center">
-      <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
-        <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
-      </button>
-      ${canEdit ? `<button type="button" class="flex" title="${editTitle}" aria-label="${editTitle}" data-action="edit"><span class="material-icons-outlined cursor-pointer text-secondary" aria-hidden="true">edit</span></button>` : ''}
-      </div>
-    `
-  }
+  // Notes that log a change can't be edited
+  getActions = ({ type }: { type: string }): GridAction[] => [
+    ...(type === 'Manually Created' ? [{ action: 'edit', label: this._transloco.translate('Edit') } as const] : []),
+    { action: 'delete', label: this._transloco.translate('Delete') },
+  ]
 
   onGridReady(event: GridReadyEvent) {
     this.gridApi = event.api
-    this.gridApi.sizeColumnsToFit()
     this.gridApi.addEventListener('cellClicked', this.onCellClicked.bind(this) as (event: CellClickedEvent) => void)
   }
 
   onCellClicked(event: CellClickedEvent) {
     if (event.colDef.field !== 'actions') return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id } = event.data as { id: number }
 
     if (action === 'edit') {
@@ -189,16 +181,14 @@ export class NotesComponent implements OnDestroy, OnInit {
   }
 
   updateGridHeight() {
-    const div = document.querySelector('#content')
-    if (!div) return 0
-
-    const divHeight = div.getBoundingClientRect().height ?? 1
-    this.gridHeight = Math.min(this.rowData.length * 42 + 50, divHeight)
+    // A note that logs several changes has a taller row
+    const rowsHeight = this.rowData.reduce((total, data) => total + this.getRowHeight({ data }), 0)
+    this.gridHeight = agGridHeight(0) + rowsHeight
   }
 
   createNote = () => {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, type: this.type, note: null },
     })
 
@@ -217,17 +207,17 @@ export class NotesComponent implements OnDestroy, OnInit {
     const note = this.notes.find((n) => n.id === id)
 
     this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { orgId: this.orgId, viewId: this.viewId, type: this.type, note },
     })
   }
 
   deleteNote(id: number) {
     const note = this.notes.find((n) => n.id === id)
-    const noteDate = this._transloco.translate('from {{date}}', { date: this.formatDate(note.created) })
+    const noteDate = this._transloco.translate('from {{date}}', { date: formatDateTime(note.created) })
 
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Note'), instance: noteDate },
     })
 

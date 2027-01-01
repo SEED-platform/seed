@@ -140,9 +140,11 @@ export class InventoryGridControlsComponent implements OnChanges, OnDestroy, OnI
       .pipe(
         take(1),
         tap(() => {
+          // Keeps the order, which is the profile's even after the user moves columns
+          const state = this.gridApi.getColumnState().map(({ colId }) => ({ colId, sort: null }))
           this.gridApi.resetColumnState()
           // Including sorts restored on column defs, which resetColumnState keeps
-          this.gridApi.applyColumnState({ defaultState: { sort: null } })
+          this.gridApi.applyColumnState({ state, applyOrder: true })
           this.columnsReset.emit()
           this.gridApi.refreshClientSideRowModel()
           this.gridApi.refreshCells({ force: true })

@@ -3,9 +3,10 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms'
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective } from '@jsverse/transloco'
-import { Subject, switchMap, takeUntil, tap } from 'rxjs'
+import { combineLatest, Subject, take, takeUntil, tap } from 'rxjs'
 import type { AccessLevelInstancesByDepth, AccessLevelsByDepth, InventoryGroup } from '@seed/api'
-import { GroupsService, OrganizationService } from '@seed/api'
+import { GroupsService, OrganizationService, UserService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
 
@@ -13,12 +14,13 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-inventory-list-groups-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [FormsModule, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnDestroy, OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)
   private _groupsService = inject(GroupsService)
   private _organizationService = inject(OrganizationService)
+  private _userService = inject(UserService)
   private readonly _unsubscribeAll$ = new Subject<void>()
 
   accessLevelNames: AccessLevelInstancesByDepth['accessLevelNames']
@@ -62,17 +64,20 @@ export class FormModalComponent implements OnDestroy, OnInit {
   }
 
   getDependencies() {
-    this._organizationService.accessLevelTree$
+    combineLatest([
+      this._organizationService.accessLevelTree$,
+      this._organizationService.accessLevelInstancesByDepth$,
+      this._userService.currentUser$,
+    ])
       .pipe(
+        take(1),
         takeUntil(this._unsubscribeAll$),
-        switchMap(({ accessLevelNames }) => {
+        tap(([{ accessLevelNames }, accessLevelsByDepth, { ali_id }]) => {
           this.accessLevelNames = accessLevelNames
-          const accessLevel = this.form.get('access_level')?.value ?? accessLevelNames.at(-1)
-          this.form.get('access_level')?.setValue(accessLevel)
-          return this._organizationService.accessLevelInstancesByDepth$
-        }),
-        tap((accessLevelsByDepth) => {
           this.accessLevelInstancesByDepth = accessLevelsByDepth
+          // suggest the highest access level the user can create groups in, which is their own
+          const userLevel = accessLevelNames.find((_, depth) => accessLevelsByDepth[depth]?.some(({ id }) => id === ali_id))
+          this.form.get('access_level')?.setValue(this.form.get('access_level')?.value ?? userLevel ?? accessLevelNames[0])
           this.getPossibleAccessLevelInstances(this.form.get('access_level')?.value)
           this.form.get('access_level_instance')?.setValue(this.accessLevelInstances[0]?.id)
         }),
@@ -82,7 +87,9 @@ export class FormModalComponent implements OnDestroy, OnInit {
 
   getPossibleAccessLevelInstances(accessLevelName: string): void {
     const depth = this.accessLevelNames.findIndex((name) => name === accessLevelName)
-    this.accessLevelInstances = this.accessLevelInstancesByDepth[depth]
+    this.accessLevelInstances = this.accessLevelInstancesByDepth[depth] ?? []
+    // show the required error right away when there is nothing to choose
+    if (!this.accessLevelInstances.length) this.form.controls.access_level_instance.markAsTouched()
   }
 
   onCreate() {

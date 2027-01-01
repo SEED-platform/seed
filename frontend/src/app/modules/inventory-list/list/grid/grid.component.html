@@ -20,6 +20,7 @@
   [gridOptions]="gridOptions"
   [paginationPageSize]="agPageSize"
   [rowData]="rowData"
+  [suppressMovableColumns]="!columnsMovable"
   [theme]="gridTheme$ | async"
   (gridReady)="onGridReady($event)"
   (filterChanged)="onFilterSortChange()"

@@ -9,7 +9,7 @@ import {
 } from '@angular/core'
 import { MatPaginator } from '@angular/material/paginator'
 import { combineLatest, takeUntil } from 'rxjs'
-import { TableContainerComponent } from '@seed/components'
+import { ActionButtonComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
@@ -20,7 +20,7 @@ import { ListComponent } from './list.component'
   templateUrl: './list.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SharedImports, MaterialImports, TableContainerComponent],
+  imports: [ActionButtonComponent, SharedImports, MaterialImports, TableContainerComponent],
 })
 export class ListPropertiesComponent extends ListComponent implements AfterViewInit, OnDestroy, OnInit {
   type = 'properties'

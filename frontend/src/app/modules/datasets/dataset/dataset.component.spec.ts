@@ -115,12 +115,22 @@ describe('DatasetComponent', () => {
     const target = document.createElement('span')
     target.setAttribute('data-action', 'download')
     fixture.componentInstance.onCellClicked({
-      colDef: { field: 'actions' },
+      colDef: { field: 'rowActions' },
       data: { id: 8 },
       event: { target },
     } as unknown as CellClickedEvent)
 
     expect(download).toHaveBeenCalledExactlyOnceWith('/seed/media/uploads/data_ab12.csv', 'data.csv')
+    fixture.destroy()
+  })
+
+  it("shows a file's download and delete buttons beside its mapping and pairing buttons", async () => {
+    const dataset = { id: 2, name: 'Dataset', importfiles: [{ id: 8, cycle: 1 }] } as Dataset
+    const fixture = await setup(vi.fn().mockReturnValue(of(dataset)))
+    const component = fixture.componentInstance
+
+    expect(component.columnDefs.slice(-2).map(({ field }) => field)).toEqual(['actions', 'rowActions'])
+    expect(component.getActions().map(({ action }) => action)).toEqual(['download', 'delete'])
     fixture.destroy()
   })
 })
