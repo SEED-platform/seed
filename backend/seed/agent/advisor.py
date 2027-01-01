@@ -28,6 +28,7 @@ from seed.agent.property_agent import (
 )
 from seed.agent.redact import redact
 from seed.agent.retrieval import Passage
+from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import Element, PropertyView
 from seed.models.property_measures import PropertyMeasure
 
@@ -61,6 +62,18 @@ IMPORTANT_FIELDS: tuple[tuple[str, str], ...] = (
     ("state", "State"),
     ("postal_code", "Postal code"),
 )
+
+# The catalog lists a system's measures in no order of merit, e.g., lighting's from CFLs to LEDs, and only a few of each are shown
+FIRST_MEASURES = {"Retrofit with light emitting diode technologies"}
+LAST_MEASURES = {
+    "Retrofit with CFLs",
+    "Retrofit with T-5",
+    "Retrofit with T-8",
+    "Retrofit with fiber optic lighting technologies",
+    "Clean and/or repair",
+    "Implement training and/or documentation",
+    "Other",
+}
 
 NO_ELEMENTS_NOTE = (
     "No building elements are recorded for this property, so the systems of a typical commercial building are assumed. "
@@ -260,7 +273,8 @@ def build_profile(property_view: PropertyView) -> Profile:
 def search_text(profile: Profile, measures: list[Measure]) -> tuple[str, list[str]]:
     """(question, queries) to find the reference sources that matter for the candidates"""
     kind = profile.property_type or "commercial"
-    names = list(dict.fromkeys(measure.name for measure in measures))
+    # In turn from each system, so that the first few are not all of the first system
+    names = list(dict.fromkeys(measure.name for measure in balanced(measures, PROMPT_MEASURES)))
     question = f"Energy efficiency measures and savings for a {kind} building: " + "; ".join(names[:15])
     queries = [f"{kind} building energy efficiency measures savings", *(f"{name} savings" for name in names[:3])]
     return question, queries
@@ -273,10 +287,15 @@ def components_block(profile: Profile) -> str:
 
 
 def balanced(measures: list[Measure], limit: int) -> list[Measure]:
-    """At most `limit` measures, taken in turn from each system so a system with many does not crowd out the others"""
+    """
+    At most `limit` measures, taken in turn from each system so a system with many does not crowd out the others, and from
+    each the catalog's order but for LED lighting first, and outdated or unspecific measures last
+    """
     queues: dict[str, list[Measure]] = {}
     for measure in measures:
         queues.setdefault(measure.uniformat_code, []).append(measure)
+    for queue in queues.values():
+        queue.sort(key=lambda measure: (measure.name not in FIRST_MEASURES, measure.name in LAST_MEASURES))
     chosen: list[Measure] = []
     while len(chosen) < limit and any(queues.values()):
         for queue in queues.values():
@@ -383,7 +402,14 @@ class Advisor:
         self.llm = llm
         self.meter = meter
 
-    def advise(self, property_view: PropertyView, *, detail: bool = False, suggest: bool = False) -> Generator[dict]:
+    def advise(
+        self,
+        property_view: PropertyView,
+        *,
+        detail: bool = False,
+        suggest: bool = False,
+        access_level_instance: AccessLevelInstance | None = None,
+    ) -> Generator[dict]:
         """
         Yield status, advisor, sources, token, and done events (or an error event) for the property view. With `suggest`, a
         suggestions event of questions to ask next follows the done event, which costs another model call.
@@ -392,7 +418,7 @@ class Advisor:
         report: list[str] = []
         done = False
         try:
-            for event in self._advise(property_view, detail, started):
+            for event in self._advise(property_view, detail, started, access_level_instance):
                 if event["type"] == "token":
                     report.append(event["text"])
                 done = event["type"] == "done"
@@ -419,7 +445,9 @@ class Advisor:
         if questions:
             yield {"type": "suggestions", "questions": questions}
 
-    def _advise(self, property_view: PropertyView, detail: bool, started: float) -> Iterator[dict]:
+    def _advise(
+        self, property_view: PropertyView, detail: bool, started: float, access_level_instance: AccessLevelInstance | None
+    ) -> Iterator[dict]:
         llm = self.llm or AgentLLM(meter=self.meter)
         yield {"type": "status", "text": "Reading the building's systems…"}
         profile = build_profile(property_view)
@@ -435,7 +463,7 @@ class Advisor:
         question, queries = search_text(profile, measures)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}
         passages, notes = gather_sources(property_view, llm, question, queries)
-        evidence = building_evidence(property_view)
+        evidence = building_evidence(property_view, access_level_instance)
         if evidence:
             yield {"type": "status", "text": "Using " + " and ".join(passage.title for passage in evidence)}
         passages = [*evidence, *passages]

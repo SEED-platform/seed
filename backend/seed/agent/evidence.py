@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from seed.agent.retrieval import Passage
 from seed.analysis_pipelines.utils import get_json_path
+from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import Analysis, AnalysisPropertyView, Meter, MeterReading, Property, PropertyView
 
 METERS_TITLE = "Meter readings in SEED"
@@ -87,9 +88,10 @@ def monthly_energy(prprty: Property) -> MonthlyEnergy | None:
     return MonthlyEnergy(usage=usage, fuel_coverage=fuel_coverage)
 
 
-def building_evidence(property_view: PropertyView) -> list[Passage]:
-    """The property's meter readings and its latest BETTER analysis, as passages, for those it has"""
-    return [passage for passage in (meter_passage(property_view), better_passage(property_view)) if passage is not None]
+def building_evidence(property_view: PropertyView, access_level_instance: AccessLevelInstance | None = None) -> list[Passage]:
+    """The property's meter readings and its latest BETTER analysis that the user may see, as passages, for those it has"""
+    passages = (meter_passage(property_view), better_passage(property_view, access_level_instance))
+    return [passage for passage in passages if passage is not None]
 
 
 def _number(value: float) -> str:
@@ -211,11 +213,21 @@ def _measure_names(measures: Any) -> list[str]:
     return [str(token).replace("_", " ").capitalize() for token in tokens if token and str(token) != "OTHER_AREAS"]
 
 
-def better_passage(property_view: PropertyView) -> Passage | None:
-    """The results of the latest completed BETTER analysis of the property: the measures it recommends, their savings, its models"""
+def better_passage(property_view: PropertyView, access_level_instance: AccessLevelInstance | None = None) -> Passage | None:
+    """
+    The results of the latest completed BETTER analysis of the property: the measures it recommends, their savings, its models.
+    As on the property's page, only an analysis within the user's access level instance is used, and not, e.g., an ancestor's
+    portfolio analysis that includes the property. Without one, only what everyone who may see the property may see is.
+    """
+    within = access_level_instance or property_view.property.access_level_instance
     found = (
         AnalysisPropertyView.objects.filter(
-            property=property_view.property, analysis__service=Analysis.BETTER, analysis__status=Analysis.COMPLETED
+            property=property_view.property,
+            analysis__service=Analysis.BETTER,
+            analysis__status=Analysis.COMPLETED,
+            analysis__organization_id=within.organization_id,
+            analysis__access_level_instance__lft__gte=within.lft,
+            analysis__access_level_instance__rgt__lte=within.rgt,
         )
         .exclude(parsed_results={})
         .select_related("analysis", "cycle")

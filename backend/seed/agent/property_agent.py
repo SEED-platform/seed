@@ -23,6 +23,7 @@ from seed.agent.llm import AgentLLM, AgentLLMError, AgentLLMUnavailableError, La
 from seed.agent.metering import UsageMeter
 from seed.agent.redact import redact
 from seed.agent.retrieval import Passage, retrieve, retrieve_reference
+from seed.lib.superperms.orgs.models import AccessLevelInstance
 from seed.models import BuildingFile, Column, InventoryDocument, OrganizationAgent, PropertyView
 
 HISTORY_MESSAGES = 6
@@ -198,7 +199,7 @@ def source_events(record: str, passages: Sequence[Passage]) -> list[dict]:
                 "title": passage.title,
                 "document_id": passage.owner_id if passage.kind == "document" else None,
                 "page": passage.page,
-                "excerpt": redact(passage.text)[:EXCERPT_CHARS],
+                "excerpt": redact(passage.text[passage.focus :])[:EXCERPT_CHARS],  # from the page cited
             }
         )
     return sources
@@ -238,11 +239,18 @@ class PropertyAgent:
         return parse_rewrite(reply, question)
 
     def ask(
-        self, property_view: PropertyView, question: str, history: Sequence[dict] | None = None, *, suggest: bool = False
+        self,
+        property_view: PropertyView,
+        question: str,
+        history: Sequence[dict] | None = None,
+        *,
+        suggest: bool = False,
+        access_level_instance: AccessLevelInstance | None = None,
     ) -> Generator[dict]:
         """
         Yield status, sources, token, and done events (or an error event) for a question about the property view. With
         `suggest`, a suggestions event of questions to ask next follows the done event, which costs another model call.
+        The analyses used are those within the access level instance, the user's.
         """
         started = time.monotonic()
         question, history = question.strip(), clean_history(history)
@@ -251,7 +259,7 @@ class PropertyAgent:
         answer: list[str] = []
         done = False
         try:
-            for event in self._ask(property_view, question, history, started):
+            for event in self._ask(property_view, question, history, started, access_level_instance):
                 if event["type"] == "token":
                     answer.append(event["text"])
                 done = event["type"] == "done"
@@ -284,7 +292,14 @@ class PropertyAgent:
         if questions:
             yield {"type": "suggestions", "questions": questions}
 
-    def _ask(self, property_view: PropertyView, question: str, history: list[dict], started: float) -> Iterator[dict]:
+    def _ask(
+        self,
+        property_view: PropertyView,
+        question: str,
+        history: list[dict],
+        started: float,
+        access_level_instance: AccessLevelInstance | None,
+    ) -> Iterator[dict]:
         if not question:
             yield {"type": "error", "message": "Ask a question."}
             return
@@ -302,7 +317,7 @@ class PropertyAgent:
         standalone, queries = self.plan(llm, question, history)
         yield {"type": "status", "text": "Searching: " + " | ".join(queries)}
         passages, notes = gather_sources(property_view, llm, standalone, queries)
-        passages = [*building_evidence(property_view), *passages]
+        passages = [*building_evidence(property_view, access_level_instance), *passages]
         if not any(passage.kind in ("document", "building_file") for passage in passages):
             notes.append(
                 NO_DOCUMENTS_NOTE
