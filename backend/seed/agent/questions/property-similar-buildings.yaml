@@ -5,9 +5,8 @@ summary: >
   The ENERGY STAR Data Explorer distributions of site EUI that SEED holds say how much energy buildings of a property type, size
   and age use. A question that asks how a building compares with similar buildings, or with benchmarks, is answered with a
   curve of that distribution, a line where this building is, and a sentence from the numbers, with no model: SEED reads the
-  building's site EUI, property type, floor area and year built. It says so when the data has no distribution for the type
-  (it has none for K-12 schools, hotels, multifamily housing or hospitals, among others), and never compares a building with
-  another type.
+  building's site EUI, property type, floor area and year built. It says so when the data has no distribution for the type,
+  and never compares a building with another type.
 
 questions:
   - id: prop.similar-buildings.where-it-fits

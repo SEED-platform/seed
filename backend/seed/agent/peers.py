@@ -27,8 +27,7 @@ GROSS_FLOOR_AREA = "gross_floor_area"
 YEAR_BUILT = "year_built"
 MAX_TYPES = 8  # the property types of an inventory that are drawn, the ones with the most buildings first
 BINS = 24  # of the histogram of an inventory's buildings
-EXAMPLE_TYPES = "Office, Retail Store, Supermarket/Grocery Store, College/University and Worship Facility"
-NOT_COVERED = "The data has no K-12 schools, hotels, multifamily housing or hospitals, among others."
+EXAMPLE_TYPES = "Office, K-12 School, Multifamily Housing, Hotel, Retail Store and Worship Facility"
 
 
 @dataclass(frozen=True)
@@ -161,7 +160,7 @@ def compare_property(property_view: PropertyView, organization, columns: Sequenc
     if kind is None:
         return None, (
             f"The {benchmarks.SOURCE} data SEED holds has no distribution for the property type “{kind_text.strip()}”, and SEED "
-            f"does not compare a building with another type. It has types such as {EXAMPLE_TYPES}. {NOT_COVERED}"
+            f"does not compare a building with another type. It has types such as {EXAMPLE_TYPES}."
         )
 
     units = units_of(organization, fields.eui)

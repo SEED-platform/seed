@@ -116,9 +116,14 @@ class BenchmarkDataTests(SimpleTestCase):
         self.assertEqual(benchmarks.resolve_type("Retail Store"), benchmarks.TypeMatch("Retail Store", "Retail"))
         self.assertEqual(benchmarks.resolve_type("Retail"), benchmarks.TypeMatch(None, "Retail"))
         self.assertEqual(benchmarks.resolve_type("Automobile Dealership"), benchmarks.TypeMatch("Vehicle Dealership", "Retail"))
-        for unknown in (None, "", "  ", "K-12 School", "Hotel", "Multifamily Housing", "Offices", "All"):
+        for unknown in (None, "", "  ", "K-12", "Hotels", "Multifamily", "Offices", "All"):
             with self.subTest(unknown=unknown):
                 self.assertIsNone(benchmarks.resolve_type(unknown))
+
+    def test_a_school_is_compared_with_schools_of_its_size(self):
+        match = found(kind_of("K-12 School"), "50,000 - 99,999")
+
+        self.assertEqual((match.row.type, match.level, match.relaxed), ("K-12 School", "subcategory", ()))
 
     def test_a_row_needs_enough_buildings(self):
         self.assertEqual([benchmarks.sample_floor(text) for text in ("≤5", "6-29", "30-49", "1,000-2,499", "")], [0, 6, 30, 1000, 0])
@@ -126,7 +131,7 @@ class BenchmarkDataTests(SimpleTestCase):
         self.assertTrue(benchmarks.usable(row(sample="30-49")))
 
     def test_the_real_data_has_a_distribution_for_the_common_types(self):
-        for name in ("Office", "Retail Store", "Worship Facility", "Supermarket/Grocery Store", "College/University"):
+        for name in ("Office", "Retail Store", "Worship Facility", "K-12 School", "Hotel", "Multifamily Housing"):
             with self.subTest(name=name):
                 match = found(kind_of(name))
                 self.assertEqual(sorted(match.row.percentiles), list(match.row.percentiles))
@@ -317,11 +322,11 @@ class PropertyBenchmarkTests(TestCase):
         self.assertRegex(text_of(events), r"site EUI is 20 kBtu/ft²/year, lower than (about \d+%|more than 99%) of ")
 
     def test_a_property_type_the_data_has_no_distribution_for_is_said_and_never_compared_with_another(self):
-        events, _ = self.ask(self.view(property_type="K-12 School"))
+        events, _ = self.ask(self.view(property_type="Lighthouse"))
 
         self.assertEqual(of_type(events, "distribution"), [])
         text = text_of(events)
-        self.assertIn("no distribution for the property type “K-12 School”", text)
+        self.assertIn("no distribution for the property type “Lighthouse”", text)
         self.assertIn("does not compare a building with another type", text)
         self.assertEqual(events[-1]["type"], "done")
 
@@ -382,8 +387,8 @@ class PortfolioBenchmarkTests(ReportBuildingsTestCase):
         events, llm = self.ask_benchmark()
 
         drawn = {event["title"]: event for event in of_type(events, "distribution")}
-        # Office, office and Office are one type; Retail is a category; Offices, the multifamily types and Hotel are not in the data
-        self.assertEqual({title: event["buildings"]["count"] for title, event in drawn.items()}, {"Office": 4, "Retail": 2})
+        # Office, office and Office are one type; Retail is a category; Offices and the multifamily spellings are not in the data
+        self.assertEqual({title: event["buildings"]["count"] for title, event in drawn.items()}, {"Office": 4, "Retail": 2, "Hotel": 1})
         self.assertEqual(llm.chat_calls, [])
         self.assertEqual(events[-1]["type"], "done")
         json.dumps(events)
@@ -409,6 +414,8 @@ class PortfolioBenchmarkTests(ReportBuildingsTestCase):
         self.assertEqual(office["buildings"]["above_median"], sum(1 for value in (40, 60, 120, 30) if value > median) / 4)
 
     def test_the_summary_says_where_the_buildings_are_and_which_were_left_out_and_why(self):
+        self.add_building("L1", "Lighthouse", self.org.root, 1_000, site_eui=50)
+
         events, _ = self.ask_benchmark()
 
         text = text_of(events)
@@ -455,7 +462,7 @@ class PortfolioBenchmarkTests(ReportBuildingsTestCase):
         self.assertIn("more property types are not drawn", text_of(events))
 
     def test_a_list_that_narrows_the_buildings_is_said_and_only_its_buildings_are_placed(self):
-        # the buildings over 100,000 sqft: A1 (Office), A3, B1 (Office), N1 (office), H1 and the multifamily/hotel ones are not typed
+        # the buildings over 100,000 sqft: A1 (Office), A3 (Offices, not a type of the data), B1 (Office), N1 (office) and H1 (Hotel)
         in_list = ListScope.parse(
             {"filters": {f"gross_floor_area_{self.gfa.id}": {"filterType": "number", "type": "greaterThan", "filter": 100_000}}}
         )
@@ -464,7 +471,7 @@ class PortfolioBenchmarkTests(ReportBuildingsTestCase):
 
         office = next(event for event in of_type(events, "distribution") if event["title"] == "Office")
         self.assertEqual(office["buildings"]["count"], 3)  # A1, B1 and N1, not A2 (50,000 sqft)
-        self.assertEqual([event["title"] for event in of_type(events, "distribution")], ["Office"])
+        self.assertEqual([event["title"] for event in of_type(events, "distribution")], ["Office", "Hotel"])
         self.assertTrue(text_of(events).startswith("Looked at the buildings in the list only (5)"), text_of(events)[:80])
 
     def test_follow_up_questions_follow_it_when_asked_for(self):
