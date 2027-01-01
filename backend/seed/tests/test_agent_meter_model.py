@@ -382,6 +382,65 @@ class MeterChartTests(AdvisorTestCase):
         self.assertIn(meter_model.YEARLY_OFFER, text)
         self.assertEqual(events[-1], {"type": "suggestions", "questions": [meter_model.YEARLY_QUESTION, "What is the gross floor area?"]})
 
+    def test_a_month_without_readings_of_a_fuel_is_missing_and_not_zero(self):
+        self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, heating_and_cooling)
+        self.add_meter(self.root_view, Meter.NATURAL_GAS, heating)
+        MeterReading.objects.filter(meter__type=Meter.NATURAL_GAS, start_time__gte=datetime(2023, 7, 1, tzinfo=UTC)).delete()
+
+        with mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=self.temperatures):
+            chart, text, _ = meter_model.meter_chart(self.locate(self.root_view), fit=False)
+
+        assert chart is not None
+        self.assertEqual(set(chart["months"][0]["values"]), {"Electric - Grid", "Natural Gas"})
+        self.assertEqual(set(chart["months"][-1]["values"]), {"Electric - Grid"})
+        self.assertIn("Natural Gas has no readings in 6 of the months", text)
+
+    def test_electricity_that_is_relabeled_is_one_series(self):
+        self.add_meter(self.root_view, Meter.ELECTRICITY_UNKNOWN, heating_and_cooling)
+        self.add_meter(self.root_view, Meter.ELECTRICITY_GRID, heating_and_cooling)
+        relabeled = datetime(2023, 7, 1, tzinfo=UTC)
+        MeterReading.objects.filter(meter__type=Meter.ELECTRICITY_UNKNOWN, start_time__gte=relabeled).delete()
+        MeterReading.objects.filter(meter__type=Meter.ELECTRICITY_GRID, start_time__lt=relabeled).delete()
+
+        with mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=self.temperatures):
+            chart, text, _ = meter_model.meter_chart(self.locate(self.root_view), fit=False)
+
+        assert chart is not None
+        self.assertEqual(chart["fuels"], ["Electric - Grid"])
+        self.assertTrue(all(set(month["values"]) == {"Electric - Grid"} for month in chart["months"]))
+        self.assertNotIn("has no readings", text)
+
+    def test_electricity_with_one_label_keeps_it(self):
+        self.add_meter(self.root_view, Meter.ELECTRICITY_UNKNOWN, heating_and_cooling)
+
+        with mock.patch("seed.agent.meter_model.weather.hourly_temperatures", side_effect=self.temperatures):
+            chart, _, _ = meter_model.meter_chart(self.locate(self.root_view), fit=False)
+
+        assert chart is not None
+        self.assertEqual(chart["fuels"], ["Electric - Unknown"])
+
+    def test_baseloads_are_compared_only_between_models_of_a_kind_that_fit(self):
+        def model(kind, intercept, r2):
+            sloped = kind == "3PH"
+            return ChangePointModel(kind, intercept, 20.0 if sloped else None, 60.0 if sloped else None, None, None, r2, 0.1, 12)
+
+        months = list(uses(heating))
+        temperatures = dict(zip(months, map(float, TEMPERATURES), strict=True))
+        usage = {month: {"Natural Gas": use} for month, use in uses(heating).items()}
+        for first, last, compared in (
+            (model("3PH", 100, 0.9), model("3PH", 80, 0.9), True),
+            (model("1P", 100, 0.0), model("1P", 80, 0.0), True),
+            (model("1P", 500, 0.0), model("3PH", 100, 0.9), False),
+            (model("3PH", 100, 0.9), model("3PH", 80, 0.2), False),
+        ):
+            with (
+                self.subTest(first=first.kind, last=last.kind, r2=last.r2),
+                mock.patch.object(meter_model, "_fit", side_effect=[first, last]),
+            ):
+                text = meter_model._yearly("Natural Gas", months, usage, hourly(), temperatures, [])
+                self.assertEqual("the baseload went from" in text, compared)
+                self.assertEqual("are not compared" in text, not compared)
+
     def test_each_year_gets_its_own_model(self):
         self.add_meter(self.root_view, Meter.NATURAL_GAS, heating)
         view = self.locate(self.root_view)

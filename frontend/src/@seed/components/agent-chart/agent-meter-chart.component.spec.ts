@@ -69,6 +69,14 @@ describe('agent meter charts', () => {
     expect(config.data.datasets[2]).toMatchObject({ yAxisID: 'temperature' })
   })
 
+  it('leaves a gap for a fuel without readings in a month', () => {
+    const months = [meterChart.months[0], { ...meterChart.months[1], values: { 'Electric - Grid': 450 } }]
+    const config = monthlyConfiguration({ chart: { ...meterChart, months }, scheme: 'light', labels })
+
+    expect(config.data.datasets[1].data).toEqual([21700, null])
+    expect(meterRows({ chart: { ...meterChart, months }, labels })[2]).toEqual(['2023-02', 'yes', '', 450, ''])
+  })
+
   it('leaves the temperature out when there is none', () => {
     const months = meterChart.months.map((month) => ({ ...month, temperature: null }))
     const config = monthlyConfiguration({ chart: { ...meterChart, months, weather: null, models: [] }, scheme: 'dark', labels })

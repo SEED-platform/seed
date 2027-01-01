@@ -811,8 +811,39 @@ class OrgAgentTests(AccessLevelBaseTestCase):
 
         self.assertEqual(by_type["result"][0]["view_ids"], [self.views["Alpha Tower"].id])
         facts = self.facts_of(llm)
-        self.assertIn("2 buildings with readings for only some of those months were left out.", facts["assumptions"])
+        self.assertIn("2 buildings with readings for only some of those months or fuels were left out.", facts["assumptions"])
         self.assertEqual(facts["meter_readings"]["Summer energy use"]["buildings_with_readings"], 1)
+
+    def test_a_building_missing_a_fuel_is_left_out_rather_than_taken_for_a_low_user(self):
+        year = dict.fromkeys(range(1, 13), 100)
+        for name in ("Alpha Tower", "Beta Plaza", "Gamma Hall"):
+            self.add_readings(name, monthly(2023, year))
+        self.add_readings("Alpha Tower", monthly(2023, year), Meter.NATURAL_GAS)
+        # gas readings that stop within the summer, and before it
+        self.add_readings("Beta Plaza", monthly(2023, dict.fromkeys(range(1, 7), 100)), Meter.NATURAL_GAS)
+        self.add_readings("Gamma Hall", monthly(2023, dict.fromkeys(range(1, 4), 100)), Meter.NATURAL_GAS)
+        # gas that ended before the year is not missing from it
+        self.add_readings("Delta Center", monthly(2023, year))
+        self.add_readings("Delta Center", monthly(2022, year), Meter.NATURAL_GAS)
+
+        for metric in ("summer_energy", "annual_energy"):
+            with self.subTest(metric=metric):
+                data = metric_data(METRICS[metric], [view.property_id for view in self.views.values()], self.cycle)
+                assert data is not None
+                self.assertEqual(set(data.values), {self.views[name].property_id for name in ("Alpha Tower", "Delta Center")})
+                self.assertEqual(data.partial, 2)
+
+    def test_electricity_that_is_relabeled_is_one_fuel(self):
+        self.add_readings("Alpha Tower", monthly(2023, dict.fromkeys(range(1, 8), 100)), Meter.ELECTRICITY_UNKNOWN)
+        self.add_readings("Alpha Tower", monthly(2023, dict.fromkeys(range(8, 13), 100)), Meter.ELECTRICITY_GRID)
+
+        self.assertEqual(self.summer_energy("Alpha Tower"), pytest.approx(300))
+
+    def test_a_meter_replaced_by_another_of_its_fuel_leaves_no_gap(self):
+        self.add_readings("Alpha Tower", monthly(2023, dict.fromkeys(range(1, 8), 100)))
+        self.add_readings("Alpha Tower", monthly(2023, dict.fromkeys(range(8, 13), 100)))
+
+        self.assertEqual(self.summer_energy("Alpha Tower"), pytest.approx(300))
 
     def test_the_closest_year_with_readings_is_used_when_the_cycle_has_none(self):
         # nothing in 2023, but two years either side; 2022 and 2024 are equally close, so the earlier one is used
@@ -904,7 +935,7 @@ class OrgAgentTests(AccessLevelBaseTestCase):
 
         self.assertEqual(
             by_type["error"][0]["message"],
-            "No building has meter readings for every month of June-August in any year, so I can't use summer energy use.",
+            "No building has meter readings for every month of June-August, for every fuel, in any year, so I can't use summer energy use.",
         )
         self.assertNotIn("result", by_type)
 
