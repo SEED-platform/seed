@@ -25,20 +25,39 @@ import Text from 'ol/style/Text'
 import View from 'ol/View'
 import HexBin from 'ol-ext/source/HexBin'
 import { filter, finalize, firstValueFrom, last, map, mergeMap, of, range, scan, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
-import type { CurrentUser, Label, LabelOperator, OrgCycle } from '@seed/api'
+import type { CurrentUser, Label, LabelSelections, OrgCycle } from '@seed/api'
 import { ColumnService, GroupsService, InventoryService, LabelService, OrganizationService, UserService } from '@seed/api'
-import { NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
+import { ActionButtonComponent, NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { MapService } from '@seed/services/map'
 import type { FilterResponse, InventoryType, InventoryTypeGoal, State } from 'app/modules/inventory/inventory.types'
-import { LabelsComponent } from './labels.component'
+import type { LabelChip } from '../label-filter'
+import {
+  hasLabelSelections,
+  LabelFilterChipsComponent,
+  LabelFilterComponent,
+  matchesLabelSelections,
+  NO_LABEL_SELECTIONS,
+  savedLabelSelections,
+  toggleLabel,
+} from '../label-filter'
 
 type Layer = VectorLayer | TileLayer
 
 @Component({
   selector: 'seed-inventory-list-map',
   templateUrl: './map.component.html',
-  imports: [NgTemplateOutlet, LabelsComponent, MaterialImports, NotFoundComponent, PageComponent, ProgressBarComponent, TranslocoDirective],
+  imports: [
+    ActionButtonComponent,
+    LabelFilterChipsComponent,
+    LabelFilterComponent,
+    MaterialImports,
+    NgTemplateOutlet,
+    NotFoundComponent,
+    PageComponent,
+    ProgressBarComponent,
+    TranslocoDirective,
+  ],
   changeDetection: ChangeDetectionStrategy.Eager,
   host: { class: 'flex flex-col flex-auto min-h-0' },
 })
@@ -85,6 +104,7 @@ export class MapComponent implements OnDestroy, OnInit {
   highlightDACs = true
   inProgress = false
   labels: Label[] = []
+  labelSelections = NO_LABEL_SELECTIONS
   layers: Record<string, { zIndex: number; visible: boolean }>
   map: Map
   orgId: number
@@ -97,7 +117,6 @@ export class MapComponent implements OnDestroy, OnInit {
   refreshMap$ = new Subject<void>()
   requestParams: URLSearchParams
   requestData = {}
-  selectedLabels: Label[] = []
   taxlotBBLayer: VectorLayer
   taxlotCentroidLayer: VectorLayer
   type = this._route.snapshot.paramMap.get('type') as InventoryTypeGoal
@@ -179,6 +198,10 @@ export class MapComponent implements OnDestroy, OnInit {
     return this._labelService.getInventoryLabels(this.orgId, null, this.cycle.cycle_id, this.type as InventoryType).pipe(
       tap((labels) => {
         this.labels = labels.filter((l) => l.is_applied.length)
+        this.labelSelections = savedLabelSelections(
+          this.currentUser.settings.labels,
+          this.labels.map(({ id }) => id),
+        )
       }),
     )
   }
@@ -208,13 +231,19 @@ export class MapComponent implements OnDestroy, OnInit {
       tap(() => {
         this.renderMap()
         this.setMapOptions()
+        // Zoomed to all the inventory, whichever labels it's filtered by
         this.zoomCenter(this.pointsSource().getSource())
+        if (hasLabelSelections(this.labelSelections)) this.filterByLabels()
       }),
     )
   }
 
   getTotalRecords() {
-    return this._inventoryService.getRecordCount(this.orgId, this.cycle.cycle_id, this.type).pipe(
+    // A group's properties, of which the cycle may only have some
+    const count$ = this._groupPropertyIds
+      ? of(this._groupPropertyIds.length)
+      : this._inventoryService.getRecordCount(this.orgId, this.cycle.cycle_id, this.type)
+    return count$.pipe(
       map((count: number) => {
         this.progress.total = count
         const totalPages = Math.ceil(count / this.chunk)
@@ -256,7 +285,8 @@ export class MapComponent implements OnDestroy, OnInit {
       mergeMap((page: number) => {
         this.requestParams.set('page', page.toString())
         return this._inventoryService.getAgInventory(this.requestParams.toString(), this.requestData).pipe(
-          map(({ results }: FilterResponse) => results),
+          // The API repeats the last page for those after it
+          map(({ pagination, results }: FilterResponse) => (pagination.page === page ? results : [])),
           tap(() => {
             this.updateProgress()
           }),
@@ -685,28 +715,20 @@ export class MapComponent implements OnDestroy, OnInit {
     return mode as ProgressBarMode
   }
 
-  onLabelChange({ selectedLabelIds, operator }: { selectedLabelIds: number[]; operator: LabelOperator }) {
-    // reset geocodedData to all data
-    this.geocodedData = this.data.filter(({ long_lat }) => long_lat)
+  onLabelSelectionsChange(selections: LabelSelections) {
+    this.labelSelections = selections
+    this.currentUser.settings.labels = selections
+    this.updateOrgUserSettings().subscribe()
+    // While the map loads, it has no layers to update; it applies the selections once it has them
+    if (this.map && !this.inProgress) this.filterByLabels()
+  }
 
-    if (!selectedLabelIds.length) {
-      this.rerenderPoints(this.geocodedData)
-      return
-    }
+  toggleLabel({ id, operator }: LabelChip) {
+    this.onLabelSelectionsChange(toggleLabel(this.labelSelections, id, operator))
+  }
 
-    if (operator === 'and') {
-      this.geocodedData = this.geocodedData.filter((record) => {
-        return selectedLabelIds.every((labelId) => record.labels.includes(labelId))
-      })
-    } else if (operator === 'or') {
-      this.geocodedData = this.geocodedData.filter((record) => {
-        return selectedLabelIds.some((labelId) => record.labels.includes(labelId))
-      })
-    } else if (operator === 'exclude') {
-      this.geocodedData = this.geocodedData.filter((record) => {
-        return !selectedLabelIds.some((labelId) => record.labels.includes(labelId))
-      })
-    }
+  filterByLabels() {
+    this.geocodedData = this.data.filter(({ long_lat, labels }) => long_lat && matchesLabelSelections(labels, this.labelSelections))
     this.rerenderPoints(this.geocodedData)
   }
 

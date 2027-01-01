@@ -17,13 +17,13 @@ import type {
   SerializedColumn,
 } from '@seed/api'
 import { ColumnService, FacilitiesPlanRunService, FacilitiesPlanService, NUMERIC_DATA_TYPES, UserService } from '@seed/api'
-import { PageComponent } from '@seed/components'
+import type { DeleteModalData } from '@seed/components'
+import { ActionButtonComponent, clickedAction, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { escapeHtml, formatDateTime } from '@seed/utils'
 import { BulkEditModalComponent } from './modal/bulk-edit-modal.component'
-import { DeleteModalComponent } from './modal/delete-modal.component'
 import { FormModalComponent } from './modal/form-modal.component'
 
 @Component({
@@ -32,9 +32,10 @@ import { FormModalComponent } from './modal/form-modal.component'
   encapsulation: ViewEncapsulation.None,
   host: { class: 'flex flex-col flex-auto min-h-0' },
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AsyncPipe, MaterialImports, PageComponent, SharedImports],
+  imports: [ActionButtonComponent, AgGridAngular, AsyncPipe, MaterialImports, NotFoundComponent, PageComponent, SharedImports],
 })
 export class FacilitiesPlanComponent implements OnInit, OnDestroy {
+  protected readonly formatDateTime = formatDateTime
   private _columnService = inject(ColumnService)
   private _configService = inject(ConfigService)
   private _dialog = inject(MatDialog)
@@ -139,8 +140,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
 
   onCellClicked(event: CellClickedEvent): void {
     if (event.colDef.field !== 'property_view_id') return
-    const target = event.event?.target as HTMLElement
-    if (target?.closest('[data-action]')?.getAttribute('data-action') !== 'detail') return
+    if (clickedAction(event) !== 'detail') return
     const viewId = (event.data as FacilitiesPlanRunProperty).property_view_id
     void this._router.navigate(['/properties', viewId])
   }
@@ -151,7 +151,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
 
   openCreateModal(): void {
     const ref = this._dialog.open(FormModalComponent, {
-      width: '600px',
+      width: MODAL_WIDTH.md,
       data: { facilitiesPlans: this.facilitiesPlans, allColumns: this.allColumns, existingRun: null },
     })
     ref.afterClosed().subscribe((created) => {
@@ -162,7 +162,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   openEditModal(): void {
     if (!this.currentRun) return
     const ref = this._dialog.open(FormModalComponent, {
-      width: '600px',
+      width: MODAL_WIDTH.md,
       data: { facilitiesPlans: this.facilitiesPlans, allColumns: this.allColumns, existingRun: this.currentRun },
     })
     ref.afterClosed().subscribe((updated) => {
@@ -171,9 +171,15 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   }
 
   openDeleteModal(): void {
-    if (!this.currentRun) return
+    const run = this.currentRun
+    if (!run) return
     const ref = this._dialog.open(DeleteModalComponent, {
-      data: { run: this.currentRun },
+      width: MODAL_WIDTH.md,
+      data: {
+        instance: run.name,
+        model: this._transloco.translate('Facilities Plan Run'),
+        action: () => this._facilitiesPlanRunService.delete(run.id),
+      } satisfies DeleteModalData,
     })
     ref.afterClosed().subscribe((deleted) => {
       if (deleted) {
@@ -186,7 +192,7 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
   openBulkEditModal(): void {
     if (!this.currentRun || !this.selectedViewIds.length) return
     const ref = this._dialog.open(BulkEditModalComponent, {
-      width: '500px',
+      width: MODAL_WIDTH.sm,
       data: { run: this.currentRun, propertyViewIds: this.selectedViewIds },
     })
     ref.afterClosed().subscribe((saved) => {
@@ -258,7 +264,6 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
         sortable: false,
         filter: false,
         floatingFilter: false,
-        suppressMovable: true,
         cellRenderer: ({ value }: { value: number }) =>
           value
             ? `<div class="flex mt-2 align-center"><button type="button" class="flex" title="${detailTitle}" aria-label="${detailTitle}" data-action="detail"><span class="material-icons-outlined cursor-pointer" aria-hidden="true">info</span></button></div>`
@@ -336,7 +341,10 @@ export class FacilitiesPlanComponent implements OnInit, OnDestroy {
     const runId = this.currentRun.id
     this._facilitiesPlanRunService
       .getProperties(runId, 1, 1000, this.activeFilters, this.activeSorts)
-      .pipe(take(1))
+      .pipe(
+        take(1),
+        filter(() => this.currentRun?.id === runId),
+      )
       .subscribe({
         next: (res) => {
           this.rowData = res.properties

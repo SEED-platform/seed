@@ -15,7 +15,7 @@ import { NotFoundComponent } from '@seed/components'
 import { buildFilterChips, FilterChipsComponent, removeGridFilter } from '@seed/components/filter-chips'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { DIFFERENCE_CELL_STYLE, DIFFERENCE_HEADER_STYLE, escapeHtml, naturalSort, valuesDiffer } from '@seed/utils'
+import { DIFFERENCE_CELL_STYLE, DIFFERENCE_HEADER_STYLE, escapeHtml, naturalSort, parseDate, valuesDiffer } from '@seed/utils'
 import type {
   CrossCyclesResponse,
   FilterSortChip,
@@ -30,22 +30,11 @@ const DECIMAL_DATA_TYPES = new Set<Column['data_type']>(['number', 'float', 'are
 // Coordinates keep full precision instead of the org's display_decimal_places
 const UNROUNDED_COLUMN_NAMES = new Set(['latitude', 'longitude'])
 
-// new Date('YYYY-MM-DD') is UTC midnight (the previous day in US time zones), so read date-only strings as local dates
-const parseDate = (value: string): Date => {
-  const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) ?? []
-  if (!y) return new Date(value)
-  const date = new Date(+y, +m - 1, +d)
-  // Reject impossible dates like 2022-02-30 instead of rolling them over to another day
-  return date.getMonth() === +m - 1 ? date : new Date(NaN)
-}
-
-// Gives each instance its own label ids, so aria-labelledby stays unique if the component renders more than once
-let nextInstanceId = 0
-
 @Component({
   selector: 'seed-cross-cycles-grid',
   templateUrl: './cross-cycles-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
+  host: { class: 'flex min-h-0 flex-auto flex-col' },
   imports: [AgGridAngular, CommonModule, FilterChipsComponent, MaterialImports, NotFoundComponent, TranslocoDirective],
 })
 export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
@@ -93,9 +82,6 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
   rowData: Record<string, unknown>[] = []
   selectedCycleIds: number[] = []
   selectedProfileId?: number
-  private readonly _instanceId = nextInstanceId++
-  readonly cycleLabelId = `cross-cycles-cycle-label-${this._instanceId}`
-  readonly profileLabelId = `cross-cycles-profile-label-${this._instanceId}`
 
   gridOptions: GridOptions<Record<string, unknown>> = {
     // Stable IDs let the grid update rows in place when a group expands, instead of rebuilding every row (which reset
@@ -319,7 +305,6 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       sortable: false,
       filter: false,
       floatingFilter: false,
-      suppressMovable: true,
       cellRenderer: ({ data, value }: { data: Record<string, unknown>; value: number }) =>
         !data._isGroup && value
           ? `<button type="button" class="mt-2 flex w-full cursor-pointer justify-center" data-action="detail" title="${detailLabel}" aria-label="${detailLabel}"><span class="material-icons-outlined" aria-hidden="true">info</span></button>`
@@ -360,7 +345,6 @@ export class CrossCyclesGridComponent implements OnChanges, OnDestroy {
       sortable: false,
       filter: false,
       floatingFilter: false,
-      suppressMovable: true,
       cellRenderer: ({ data }: { data: Record<string, unknown> }) => {
         if (!data?._isGroup) return ''
         const expanded = this._expandedLinkingIds.has(data.id as number)

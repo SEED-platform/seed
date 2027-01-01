@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common'
 import type { OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
 import { ActivatedRoute } from '@angular/router'
+import { TranslocoDirective } from '@jsverse/transloco'
 import { type Observable, tap } from 'rxjs'
 import { OrganizationService } from '@seed/api'
 import { PageComponent } from '@seed/components'
@@ -12,7 +13,7 @@ import type { InventoryDisplayType, InventoryType } from 'app/modules/inventory/
   selector: 'seed-inventory-detail-profiles',
   templateUrl: './column-detail-profiles.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [ColumnProfilesComponent, CommonModule, PageComponent],
+  imports: [ColumnProfilesComponent, CommonModule, PageComponent, TranslocoDirective],
 })
 export class ColumnDetailProfilesComponent implements OnInit {
   @ViewChild('columnProfiles') columnProfiles: ColumnProfilesComponent

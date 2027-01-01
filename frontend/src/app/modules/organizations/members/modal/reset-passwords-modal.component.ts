@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog'
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { Subject, takeUntil, tap } from 'rxjs'
 import { OrganizationService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { AuthService } from 'app/core/auth'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
@@ -12,7 +13,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-member-reset-passwords-modal',
   templateUrl: './reset-passwords-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, TranslocoDirective],
+  imports: [MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class ResetPasswordsModalComponent implements OnDestroy {
   private _organizationService = inject(OrganizationService)

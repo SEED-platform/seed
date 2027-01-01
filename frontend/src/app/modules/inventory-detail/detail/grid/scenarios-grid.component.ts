@@ -7,9 +7,10 @@ import type { ColDef, GridApi, GridReadyEvent, ICellRendererParams } from 'ag-gr
 import { Subject, switchMap, takeUntil } from 'rxjs'
 import type { Measure, Scenario } from '@seed/api'
 import { ScenarioService } from '@seed/api'
+import { CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml, formatDateTime } from '@seed/utils'
 import type { ViewResponse } from 'app/modules/inventory/inventory.types'
 
 type MeasureStatusCount = { status: string; label: string; count: number; classes: string }
@@ -39,7 +40,7 @@ const statusChipHtml = (status: string, label: string): string => {
   selector: 'seed-inventory-detail-scenarios-grid',
   templateUrl: './scenarios-grid.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, AgGridAngular, MaterialImports, TranslocoDirective],
+  imports: [AgGridAngular, CardComponent, CommonModule, MaterialImports, TranslocoDirective],
 })
 export class ScenariosGridComponent implements OnChanges, OnDestroy {
   @Input() orgId: number
@@ -54,6 +55,11 @@ export class ScenariosGridComponent implements OnChanges, OnDestroy {
   gridTheme$ = this._configService.gridTheme$
   scenarios: Scenario[]
   rowDataEntries: { date: string; rawDate: number; rowData: Scenario[] }[] = []
+
+  // The number of scenarios across every date, for the card title
+  get scenarioCount(): number {
+    return this.rowDataEntries.reduce((total, entry) => total + entry.rowData.length, 0)
+  }
 
   private _gridApis = new Map<number, GridApi>()
 
@@ -241,7 +247,7 @@ export class ScenariosGridComponent implements OnChanges, OnDestroy {
     // states, so looking at history alone hides the newest scenarios entirely.
     const states = [{ date_edited: this.view.date_edited, state: this.view.state }, ...this.view.history]
     for (const { date_edited, state } of states) {
-      const date = new Date(date_edited).toLocaleString('en-US', {})
+      const date = date_edited ? formatDateTime(new Date(date_edited)) : ''
       const entry = { date, rawDate: date_edited, rowData: this.getScenarios(state.scenarios) }
       if (entry.rowData.length) this.rowDataEntries.push(entry)
     }
@@ -255,7 +261,7 @@ export class ScenariosGridComponent implements OnChanges, OnDestroy {
 
   getMeasuresHeight(measures: Measure[]): number {
     // Extra room for the horizontal scrollbar the wider column set introduces
-    return Math.min((measures?.length ?? 0) * 42 + 52, 300) + 16
+    return agGridHeight(measures?.length ?? 0, 300) + 16
   }
 
   // ag-grid drops cell renderer output (the status chip) for cells it creates before the grid has a

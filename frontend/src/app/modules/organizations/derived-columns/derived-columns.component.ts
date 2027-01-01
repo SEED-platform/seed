@@ -3,11 +3,11 @@ import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
 import { ActivatedRoute, Router } from '@angular/router'
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco'
+import { TranslocoService } from '@jsverse/transloco'
 import { filter, map, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { DerivedColumn } from '@seed/api'
 import { DerivedColumnService, UserService } from '@seed/api'
-import { DeleteModalComponent, InventoryTabComponent, PageComponent, TableContainerComponent } from '@seed/components'
+import { ActionButtonComponent, DeleteModalComponent, InventoryTabComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
@@ -19,7 +19,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   templateUrl: './derived-columns.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, InventoryTabComponent, MaterialImports, PageComponent, SharedImports, TableContainerComponent],
+  imports: [ActionButtonComponent, InventoryTabComponent, MaterialImports, PageComponent, SharedImports, TableContainerComponent],
 })
 export class DerivedColumnsComponent implements OnDestroy, OnInit {
   private _route = inject(ActivatedRoute)
@@ -70,8 +70,7 @@ export class DerivedColumnsComponent implements OnDestroy, OnInit {
 
   createDerivedColumn = () => {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
-      maxHeight: '75vh',
+      width: MODAL_WIDTH.md,
       data: {
         derivedColumn: null,
         orgId: this._orgId,
@@ -87,8 +86,7 @@ export class DerivedColumnsComponent implements OnDestroy, OnInit {
 
   editDerivedColumn(derivedColumn: DerivedColumn) {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
-      maxHeight: '50rem',
+      width: MODAL_WIDTH.md,
       data: {
         derivedColumn,
         orgId: this._orgId,
@@ -104,7 +102,7 @@ export class DerivedColumnsComponent implements OnDestroy, OnInit {
 
   deleteDerivedColumn(derivedColumn: DerivedColumn) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Derived Column'), instance: derivedColumn.name },
     })
 

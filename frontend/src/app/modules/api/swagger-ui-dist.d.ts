@@ -9,5 +9,18 @@ declare module 'swagger-ui-dist/swagger-ui-es-bundle' {
     requestInterceptor: (request: Request) => Request | Promise<Request>;
   }
 
-  export default function SwaggerUI(options: SwaggerUIOptions): void
+  // The parts of the running UI that the page uses
+  interface SwaggerUISystem {
+    layoutActions: {
+      clearScrollToVirtualizedOperation: () => void;
+      scrollToVirtualizedOperation: (path: string[]) => void;
+      show: (path: string[], shown: boolean) => void;
+      updateFilter: (text: string | false) => void;
+    };
+    specSelectors: {
+      taggedOperations: () => { keySeq: () => { toArray: () => string[] } };
+    };
+  }
+
+  export default function SwaggerUI(options: SwaggerUIOptions): SwaggerUISystem
 }

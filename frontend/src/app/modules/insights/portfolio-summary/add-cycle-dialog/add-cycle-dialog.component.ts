@@ -6,7 +6,7 @@ import { Router } from '@angular/router'
 import { Subject, takeUntil } from 'rxjs'
 import type { AnnualReport, Cycle, CycleGoal } from '@seed/api'
 import { CycleService, GoalService, SalesforcePortfolioService } from '@seed/api'
-import { ModalHeaderComponent } from '@seed/components'
+import { AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { AddCycleData } from '../portfolio-summary.types'
@@ -15,7 +15,7 @@ import type { AddCycleData } from '../portfolio-summary.types'
   selector: 'seed-add-cycle-dialog',
   templateUrl: './add-cycle-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, MaterialImports, ModalHeaderComponent, SharedImports],
+  imports: [AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, SharedImports],
 })
 export class AddCycleDialogComponent implements OnInit, OnDestroy {
   private readonly _unsubscribeAll$ = new Subject<void>()

@@ -13,6 +13,13 @@ export type LabelColor = 'red' | 'orange' | 'white' | 'blue' | 'light blue' | 'g
 
 export type LabelOperator = 'and' | 'or' | 'exclude'
 
+/** the ids of the labels to filter by, by operator */
+export type LabelSelections = {
+  andLabels: number[];
+  orLabels: number[];
+  excludeLabels: number[];
+}
+
 export type PropertyViewLabel = {
   id: number;
   propertyview: number;

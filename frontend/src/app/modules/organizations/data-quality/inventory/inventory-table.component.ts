@@ -6,11 +6,11 @@ import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatPaginator } from '@angular/material/paginator'
 import { MatTableDataSource } from '@angular/material/table'
-import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { ColumnService, DataQualityService, LabelService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent, LabelComponent } from '@seed/components'
+import { ActionButtonComponent, DeleteModalComponent, LabelComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryTypeGoal } from 'app/modules/inventory/inventory.types'
 import { DataQualityUtils } from '../data-quality.utils'
@@ -20,7 +20,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-data-quality-inventory-table',
   templateUrl: './inventory-table.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
+  imports: [ActionButtonComponent, CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
 })
 export class DataQualityInventoryTableComponent implements AfterViewInit, OnChanges, OnDestroy, OnInit {
   @Input() currentRules: Rule[]
@@ -116,7 +116,7 @@ export class DataQualityInventoryTableComponent implements AfterViewInit, OnChan
     const columns$ = this.type === 'properties' ? this._columnService.propertyColumns$ : this._columnService.taxLotColumns$
     const tableName = this.type === 'properties' ? 'PropertyState' : 'TaxLotState'
     const dialogRef: MatDialogRef<FormModalComponent, boolean> = this._dialog.open(FormModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { rule, orgId: this._orgId, columns$, tableName, currentRules: this.currentRules },
     })
     dialogRef
@@ -133,7 +133,7 @@ export class DataQualityInventoryTableComponent implements AfterViewInit, OnChan
   deleteRule(rule: Rule) {
     const displayName = `${this.getFieldName(rule.field)} ${this.getCriteria(rule)}`
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Rule'), instance: displayName },
     })
 

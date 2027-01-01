@@ -10,7 +10,6 @@ import { take } from 'rxjs'
 import type { CurrentUser, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
 import { MaterialImports } from '@seed/materials'
-import { ConfigService } from '@seed/services'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 
 @Component({
@@ -23,7 +22,6 @@ export class CellHeaderMenuComponent implements IHeaderAngularComp, AfterViewIni
   @ViewChild('menu') menuTemplate!: TemplateRef<unknown>
   @ViewChild('trigger') trigger!: FlexibleConnectedPositionStrategyOrigin
 
-  private _configService = inject(ConfigService)
   private _organizationService = inject(OrganizationService)
   private _overlay = inject(Overlay)
   private _vcr = inject(ViewContainerRef)
@@ -36,7 +34,6 @@ export class CellHeaderMenuComponent implements IHeaderAngularComp, AfterViewIni
   overlayRef: OverlayRef
   params: IHeaderParams
   pinState: unknown
-  scheme: 'dark' | 'light'
   sortIcon = ''
   type: InventoryType
   private _getUserSettings: () => OrganizationUserSettings
@@ -64,7 +61,6 @@ export class CellHeaderMenuComponent implements IHeaderAngularComp, AfterViewIni
   }
 
   ngAfterViewInit(): void {
-    this.getScheme()
     this.setOverlay()
     this.pinState = this.column.isPinned()
     this.column.addEventListener('sortChanged', () => {
@@ -72,12 +68,6 @@ export class CellHeaderMenuComponent implements IHeaderAngularComp, AfterViewIni
     })
     this.gridApi.addEventListener('columnPinned', () => {
       this.pinState = this.column.isPinned()
-    })
-  }
-
-  getScheme() {
-    this._configService.scheme$.subscribe((scheme) => {
-      this.scheme = scheme
     })
   }
 

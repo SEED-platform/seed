@@ -1,5 +1,7 @@
+import type { DateAdapter } from '@angular/material/core'
 import type { TranslocoService } from '@jsverse/transloco'
 import type { Rule, UnitSymbols } from '@seed/api'
+import { formatDate } from '@seed/utils'
 
 export class DataQualityUtils {
   private static _unitLookup = {
@@ -46,8 +48,8 @@ export class DataQualityUtils {
 
     if (min !== null && max !== null) {
       const params = {
-        min: data_type === 2 ? this.formatDate(min) : min.toLocaleString(),
-        max: data_type === 2 ? this.formatDate(max) : max.toLocaleString(),
+        min: this._formatBound(min, data_type),
+        max: this._formatBound(max, data_type),
         units: unitText,
       }
       if (cross_cycle) {
@@ -64,7 +66,7 @@ export class DataQualityUtils {
 
     // A lone min reads "greater than" for a Valid rule and "less than" otherwise; a lone max is the reverse
     const greater = min !== null ? valid : !valid
-    const params = { value: (min ?? max).toLocaleString(), units: unitText }
+    const params = { value: this._formatBound(min ?? max, data_type), units: unitText }
     if (cross_cycle) {
       return greater
         ? transloco.translate('if % change across cycles is greater than [ {{value}} ] {{units}}', params)
@@ -75,11 +77,23 @@ export class DataQualityUtils {
       : transloco.translate('if less than [ {{value}} ] {{units}}', params)
   }
 
+  /** Rules store dates as numbers, e.g., 20261231 */
   static formatDate(dateYMD: number): string {
-    const dateString = dateYMD.toString()
-    const year = dateString.slice(0, 4)
-    const month = dateString.slice(4, 6)
-    const day = dateString.slice(6, 8)
-    return `${month}/${day}/${year}`
+    return formatDate(dateYMD.toString().replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3'))
+  }
+
+  static toDate(dateYMD: number | null, adapter: DateAdapter<Date>): Date | null {
+    if (!dateYMD) return null
+    return adapter.createDate(Math.floor(dateYMD / 10_000), (Math.floor(dateYMD / 100) % 100) - 1, dateYMD % 100)
+  }
+
+  static fromDate(date: Date | null, adapter: DateAdapter<Date>): number | null {
+    return date ? adapter.getYear(date) * 10_000 + (adapter.getMonth(date) + 1) * 100 + adapter.getDate(date) : null
+  }
+
+  private static _formatBound(value: number, data_type: Rule['data_type']): string {
+    if (data_type === 2) return this.formatDate(value)
+    // Years have no thousands separator
+    return data_type === 3 ? String(value) : value.toLocaleString()
   }
 }

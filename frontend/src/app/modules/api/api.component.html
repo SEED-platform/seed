@@ -1,3 +1,38 @@
-<seed-page [config]="{ title: 'API Documentation', titleIcon: 'fa-solid:code' }">
-  <div class="my-8 md:my-16" id="swagger-ui"></div>
-</seed-page>
+<div class="absolute inset-0 flex min-w-0 flex-col overflow-hidden">
+  <mat-drawer-container class="h-full flex-auto">
+    <mat-drawer seedSideNav>
+      <seed-vertical-navigation [inner]="true" [navigation]="resources()" [opened]="true" mode="side" name="apiNavigation">
+        <ng-container verticalNavigationContentHeader>
+          <div class="static mt-[24px] flex p-4 pl-6" *transloco="let t">
+            <h3 class="text-sm font-semibold tracking-wider text-primary-400 uppercase">{{ t('Resources') }}</h3>
+          </div>
+        </ng-container>
+      </seed-vertical-navigation>
+    </mat-drawer>
+    <mat-drawer-content class="flex flex-col">
+      <seed-page [config]="{ title: 'API Documentation', titleIcon: 'fa-solid:code', sideNavToggle: true }" fill>
+        <div class="px-6 pt-6 pb-4 sm:px-10 sm:pt-10" *transloco="let t">
+          <mat-form-field class="seed-mat-rounded seed-mat-dense w-full" subscriptSizing="dynamic">
+            <mat-icon class="icon-size-5" svgIcon="fa-solid:magnifying-glass" matPrefix></mat-icon>
+            <input
+              [formControl]="filterControl"
+              [placeholder]="t('Filter endpoints')"
+              [attr.aria-label]="t('Filter endpoints')"
+              matInput
+              autocomplete="off"
+              spellcheck="false"
+              type="search"
+            />
+          </mat-form-field>
+        </div>
+        <!-- The endpoints scroll here, under the page header, because Swagger UI measures from the top of what scrolls -->
+        <div class="relative min-h-60 flex-auto overflow-y-auto px-6 pb-6 sm:px-10 sm:pb-10" #endpoints>
+          @if (filterText() && !resources().length) {
+            <seed-not-found *transloco="let t" [message]="t('No matching endpoints')"></seed-not-found>
+          }
+          <div id="swagger-ui" [class.filtered]="filterText()" [hidden]="filterText() && !resources().length"></div>
+        </div>
+      </seed-page>
+    </mat-drawer-content>
+  </mat-drawer-container>
+</div>

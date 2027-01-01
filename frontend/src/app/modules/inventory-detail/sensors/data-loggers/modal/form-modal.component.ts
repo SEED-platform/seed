@@ -6,6 +6,7 @@ import { TranslocoDirective } from '@jsverse/transloco'
 import { tap } from 'rxjs'
 import type { DataLogger } from '@seed/api'
 import { SensorService } from '@seed/api'
+import { ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SEEDValidators } from '@seed/validators'
 
@@ -13,7 +14,7 @@ import { SEEDValidators } from '@seed/validators'
   selector: 'seed-inventory-detail-data-loggers-form-modal',
   templateUrl: './form-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, TranslocoDirective],
 })
 export class FormModalComponent implements OnInit {
   private _dialogRef = inject(MatDialogRef<FormModalComponent>)

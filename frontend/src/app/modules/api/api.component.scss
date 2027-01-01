@@ -1,18 +1,58 @@
 @use 'swagger-ui-dist/swagger-ui.css';
 @reference '#tailwind';
 
+// Swagger UI's dark theme (see `ApiComponent`), on the app's own background
+html.dark-mode {
+  @apply bg-transparent;
+
+  .swagger-ui {
+    @apply bg-transparent;
+  }
+
+  // As dark as the other methods' section headers: the theme's color is too light for the text on it
+  .swagger-ui .opblock.opblock-put .opblock-section-header {
+    background: #3a2a22;
+  }
+
+  // Read-only values: the app's color for disabled elements is too dark on the theme's fields
+  .swagger-ui :is(input, select, textarea)[disabled] {
+    @apply text-secondary!;
+  }
+
+  // The theme removes these outlines, which show where the keyboard is
+  .swagger-ui :is(.opblock-summary-control, .models-control, .model-box-control):focus-visible {
+    outline: auto !important;
+  }
+}
+
 #swagger-ui {
   * {
     @apply font-sans;
   }
 
-  pre, .model, .opblock-summary-path {
-    &, * {
+  pre,
+  .model,
+  .opblock-summary-path {
+    &,
+    * {
       @apply font-mono;
     }
   }
 
-  .information-container, .scheme-container, .authorization__btn {
+  // The page's own margins replace Swagger UI's
+  .wrapper {
+    @apply max-w-none p-0;
+  }
+
+  .filter-container,
+  .information-container,
+  .scheme-container,
+  .authorization__btn {
+    @apply hidden;
+  }
+
+  // The filter is for endpoints, so leave out the schemas under them
+  &.filtered .models {
     @apply hidden;
   }
 }

@@ -12,8 +12,9 @@
     actionLabel: 'Help',
     actionExpanded: helpOpened,
   }"
+  fill
 >
-  <div class="h-full-page-tabs" id="content" *transloco="let t">
+  <div class="min-h-0 flex-auto" id="content" *transloco="let t">
     <mat-drawer-container class="h-full">
       <mat-drawer class="w-1/2" #drawer [(opened)]="helpOpened" [attr.aria-label]="t('Help')" mode="over" position="end" role="dialog">
         <button class="float-right m-2" [attr.aria-label]="t('Close')" (click)="helpOpened = false" mat-icon-button>
@@ -37,7 +38,7 @@
 
 <!-- MAIN CONTENT -->
 <ng-template #mainTemplate>
-  <mat-stepper class="stepper-disable-hover bg-transparent p-0" #stepper *transloco="let t" [linear]="true">
+  <mat-stepper class="stepper-disable-hover bg-transparent page-gutter pt-0" #stepper *transloco="let t" [linear]="true">
     <!-- Always show a checkmark when complete  -->
     <ng-template matStepperIcon="edit"><mat-icon>check</mat-icon></ng-template>
     <ng-template matStepperIcon="number" let-index="index">
@@ -65,7 +66,12 @@
     </mat-step>
 
     <mat-step [completed]="completed[2]" [label]="t('Mapping')" editable="false">
-      <seed-progress-bar [progress]="progressBarObj.progress" [total]="progressBarObj.total" [title]="t(progressTitle)"></seed-progress-bar>
+      <seed-progress-bar
+        [outline]="true"
+        [progress]="progressBarObj.progress"
+        [total]="progressBarObj.total"
+        [title]="t(progressTitle)"
+      ></seed-progress-bar>
     </mat-step>
 
     <mat-step [completed]="completed[3]" [label]="t('Review Mappings')" editable="false">

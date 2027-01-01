@@ -2,10 +2,11 @@ import { CommonModule } from '@angular/common'
 import { ChangeDetectionStrategy, Component, HostListener, inject, type OnDestroy, type OnInit, ViewEncapsulation } from '@angular/core'
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms'
 import { MatDialog } from '@angular/material/dialog'
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco'
+import { TranslocoService } from '@jsverse/transloco'
 import { AgGridAngular } from 'ag-grid-angular'
 import type {
   CellClassParams,
+  CellClickedEvent,
   CellDoubleClickedEvent,
   ColDef,
   ColGroupDef,
@@ -18,13 +19,20 @@ import type {
 import { combineLatest, filter, type Observable, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Column, ColumnMapping, ColumnMappingProfile } from '@seed/api'
 import { ColumnMappingProfileService, MappableColumnService } from '@seed/api'
-import { DeleteModalComponent, TableContainerComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import {
+  ActionButtonComponent,
+  actionButtons,
+  clickedAction,
+  DeleteModalComponent,
+  MODAL_WIDTH,
+  TableContainerComponent,
+} from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { type ComponentCanDeactivate } from '@seed/guards/pending-changes.guard'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { naturalSort } from '@seed/utils'
-import { ActionButtonsComponent } from './action-buttons.component'
+import { AUTO_SIZE_COLUMNS, naturalSort } from '@seed/utils'
 import { CopyModalComponent } from './modal/copy-modal.component'
 import { CreateModalComponent } from './modal/create-modal.component'
 import { EditModalComponent } from './modal/edit-modal.component'
@@ -45,7 +53,7 @@ type RenderMapping = ColumnMapping & {
   templateUrl: './mappings.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, AgGridAngular, CommonModule, SharedImports, TableContainerComponent, MaterialImports, ReactiveFormsModule],
+  imports: [ActionButtonComponent, AgGridAngular, CommonModule, SharedImports, TableContainerComponent, MaterialImports, ReactiveFormsModule],
 })
 export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnInit {
   private _dialog = inject(MatDialog)
@@ -91,7 +99,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
           field: 'is_omitted',
           cellRenderer: 'agCheckboxCellRenderer',
           editable: false,
-          width: 100,
+          suppressSizeToFit: true,
         },
         {
           headerName: this._transloco.translate('Inventory Type'),
@@ -143,22 +151,8 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
         },
         {
           headerName: this._transloco.translate('Actions'),
-          cellRendererSelector: (_params) => {
-            if (this.profileReadOnly()) {
-              return undefined
-            }
-            return {
-              component: ActionButtonsComponent,
-              params: {
-                onDelete: (data: ColumnMapping, node: IRowNode<RenderMapping>) => {
-                  this.deleteMapping(data, node)
-                },
-                onEdit: (data: ColumnMapping, node: IRowNode<RenderMapping>) => {
-                  this.editMapping(data, node)
-                },
-              },
-            }
-          },
+          suppressSizeToFit: true,
+          ...actionButtons<RenderMapping>(() => this.getActions()),
         },
       ],
     },
@@ -167,7 +161,8 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
   gridOptions: GridOptions<RenderMapping> = {
     columnDefs: this.columnDefs,
     pagination: false,
-    suppressCellFocus: true,
+    // Size columns to their contents, then widen them to fill the grid
+    autoSizeStrategy: AUTO_SIZE_COLUMNS,
   }
   darkMode: boolean
   gridTheme$ = this._configService.gridTheme$
@@ -177,12 +172,10 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
   isLoaded = false
   selectedProfileForm = new FormGroup({ selectedProfile: new FormControl<number | null>(null) })
 
+  // Leaving (in the app, or reloading or closing the tab) asks for confirmation only while there are unsaved changes
   @HostListener('window:beforeunload')
   canDeactivate(): Observable<boolean> | boolean {
-    // insert logic to check if there are pending changes here;
-    // returning true will navigate without confirmation
-    // returning false will show a confirm dialog before navigating away
-    return false
+    return !this.changesToSave
   }
 
   ngOnInit(): void {
@@ -326,6 +319,24 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
     return mappings
   }
 
+  // A profile's mappings are saved together, so removing one only takes it out of the list
+  getActions(): GridAction[] {
+    if (this.profileReadOnly()) return []
+    return [
+      { action: 'edit', label: this._transloco.translate('Edit Mapping') },
+      { action: 'remove', label: this._transloco.translate('Remove mapping') },
+    ]
+  }
+
+  onCellClicked(event: CellClickedEvent<RenderMapping>): void {
+    const action = clickedAction(event)
+    if (action === 'edit') {
+      this.editMapping(event.data, event.node)
+    } else if (action === 'remove') {
+      this.removeMapping(event.node)
+    }
+  }
+
   onCellDoubleClicked(event: CellDoubleClickedEvent<RenderMapping>): void {
     if (this.profileReadOnly() || !event.data) {
       return
@@ -334,14 +345,14 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
     this.editMapping(event.data, event.node)
   }
 
-  deleteMapping(_mapping: ColumnMapping, node: IRowNode<RenderMapping>): void {
+  removeMapping(node: IRowNode<RenderMapping>): void {
     this._gridApi.applyTransaction({ remove: [node.data] })
     this.changesToSave = true
   }
 
   editMapping(mapping: ColumnMapping, node: IRowNode<RenderMapping>): void {
     const dialogRef = this._dialog.open(EditModalComponent, {
-      width: '80rem',
+      width: MODAL_WIDTH.md,
       data: {
         profile: this.selectedProfile,
         mapping,
@@ -366,8 +377,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
 
   create_profile = () => {
     const dialogRef = this._dialog.open(CreateModalComponent, {
-      width: '80rem',
-      maxHeight: '75vh',
+      width: MODAL_WIDTH.full,
       data: { org_id: this.orgId, columns: [].concat(this.mappablePropertyColumns, this.mappableTaxlotColumns) },
     })
 
@@ -390,7 +400,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
 
   copy_profile() {
     const dialogRef = this._dialog.open(CopyModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         profile_type: this.selectedProfile.profile_type === 'BuildingSync Default' ? 'BuildingSync Custom' : 'Normal',
         selectedProfileName: this.selectedProfile.name,
@@ -421,7 +431,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
       return
     }
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Column Mapping Profile'), instance: this.selectedProfile.name },
     })
 
@@ -444,7 +454,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
     const profileToUpdate = this.selectedProfile
 
     const dialogRef = this._dialog.open(RenameModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { profile: profileToUpdate, org_id: this.orgId },
     })
 
@@ -506,6 +516,7 @@ export class MappingsComponent implements ComponentCanDeactivate, OnDestroy, OnI
         this.profiles[i] = updatedProfile
         this.selectedProfileForm.get('selectedProfile').enable()
         this.populateGrid(this.profiles[i])
+        this.changesToSave = false
       })
   }
 

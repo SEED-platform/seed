@@ -3,9 +3,11 @@
     title: 'Column List Profiles',
     titleIcon: 'fa-solid:sliders',
     action: onSave,
+    actionIcon: 'fa-solid:floppy-disk',
     actionText: 'Save Profile',
     tabs: ['properties', 'taxlots'],
   }"
+  fill
 >
   <seed-column-profiles #columnProfiles [profileType]="'list'" [type]="type"></seed-column-profiles>
 </seed-page>

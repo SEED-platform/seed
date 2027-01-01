@@ -8,7 +8,7 @@ import { AgGridAngular } from 'ag-grid-angular'
 import type { ColDef } from 'ag-grid-community'
 import { catchError, EMPTY, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import { DatasetService } from '@seed/api'
-import { ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
+import { ActionButtonComponent, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { UploaderService } from '@seed/services/uploader/uploader.service'
@@ -20,7 +20,7 @@ import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
   selector: 'seed-meter-data-upload-modal',
   templateUrl: './meter-upload-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
+  imports: [ActionButtonComponent, AgGridAngular, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
 })
 export class MeterDataUploadModalComponent implements AfterViewInit, OnDestroy {
   @ViewChild('stepper') stepper!: MatStepper

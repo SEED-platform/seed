@@ -12,6 +12,7 @@ import { CycleService, InventoryService, OrganizationService, UserService } from
 import { NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ErrorService } from '@seed/services'
+import { formatDate, formatDateTime } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './timeline.types'
 
@@ -22,6 +23,8 @@ import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './tim
   imports: [CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class TimelineComponent implements OnDestroy, OnInit {
+  protected readonly formatDate = formatDate
+  protected readonly formatDateTime = formatDateTime
   private _cycleService = inject(CycleService)
   private _errorService = inject(ErrorService)
   private _httpClient = inject(HttpClient)
@@ -39,6 +42,7 @@ export class TimelineComponent implements OnDestroy, OnInit {
   sortDesc = false
   timeline: TimelineCycle[] = []
   type: InventoryType
+  viewDisplayField$: Observable<string>
   viewId: number
 
   readonly eventLabel: Record<string, string> = {
@@ -57,6 +61,7 @@ export class TimelineComponent implements OnDestroy, OnInit {
     const params = this._route.parent?.snapshot.paramMap
     this.viewId = parseInt(params?.get('id') ?? '0')
     this.type = (params?.get('type') as InventoryType) ?? 'properties'
+    this.viewDisplayField$ = this._organizationService.getViewDisplayField(this.viewId, this.type)
 
     // On a direct page load the cycles can arrive after the events, so keep listening for them
     this._cycleService.cycles$.pipe(takeUntil(this._unsubscribeAll$)).subscribe((cycles) => {

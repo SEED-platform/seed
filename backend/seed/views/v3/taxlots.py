@@ -43,6 +43,7 @@ from seed.serializers.taxlots import TaxLotSerializer, TaxLotStateSerializer, Ta
 from seed.tasks import update_state_derived_data
 from seed.utils.api import OrgMixin, ProfileIdMixin, api_endpoint
 from seed.utils.api_schema import AutoSchemaHelper
+from seed.utils.inventory_create import create_inventory
 from seed.utils.inventory_filter import get_filtered_results
 from seed.utils.labels import get_labels
 from seed.utils.match import MergeLinkPairError, match_merge_link
@@ -266,6 +267,51 @@ class TaxlotViewSet(viewsets.ViewSet, OrgMixin, ProfileIdMixin):
             profile_id = request.data["profile_id"]
 
         return get_filtered_results(request, "taxlot", profile_id=profile_id)
+
+    @extend_schema(
+        parameters=[
+            AutoSchemaHelper.query_org_id_field(),
+        ],
+        request=AutoSchemaHelper.json_body(
+            {
+                "cycle_id": "integer",
+                "access_level_instance_id": "integer",
+                "state": "object",
+                "related_state": "object",
+            },
+            required=["cycle_id", "state"],
+            description="Properties:\n"
+            "- cycle_id: ID of the cycle to create the tax lot in\n"
+            "- access_level_instance_id: Access level instance of the new tax lot (defaults to the user's)\n"
+            "- state: TaxLotState fields of the new tax lot (extra_data keys must match existing columns)\n"
+            "- related_state: PropertyState fields of a property to create with the tax lot and pair it with (either both are created or "
+            "neither is)",
+        ),
+        responses={
+            201: AutoSchemaHelper.schema_factory(
+                {
+                    "status": "string",
+                    "taxlot_view_id": "integer",
+                    "taxlot_state_id": "integer",
+                    "taxlot_id": "integer",
+                    "related_view_id": "integer",
+                    "view": "object",
+                }
+            )
+        },
+    )
+    @method_decorator(
+        [
+            api_endpoint,
+            ajax_request,
+            has_perm("can_modify_data"),
+        ]
+    )
+    def create(self, request):
+        """
+        Create a tax lot in the given cycle, and optionally a property paired with it
+        """
+        return create_inventory(request, self.get_organization(request), "taxlot")
 
     @extend_schema(
         parameters=[

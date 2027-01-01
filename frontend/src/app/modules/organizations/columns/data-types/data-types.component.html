@@ -1,8 +1,12 @@
-@if (columns && columns.length === 0) {
-  <div class="my-4 text-lg" *transloco="let t">{{ t('No extra data columns have been created yet.') }}</div>
+@if (columns?.length === 0) {
+  <seed-not-found
+    *transloco="let t"
+    [message]="t('No extra data columns have been created yet.')"
+    icon="fa-solid:triangle-exclamation"
+  ></seed-not-found>
 }
-<div *transloco="let t" [hidden]="isLoading">
-  <seed-page-table-container [flushTop]="true">
+<div *transloco="let t" [hidden]="!columns?.length">
+  <seed-page-table-container>
     <mat-form-field class="w-full">
       <mat-label>{{ t('Filter') }}</mat-label>
       <input #input [placeholder]="t('Ex. ium')" (keyup)="applyFilter($event)" matInput />

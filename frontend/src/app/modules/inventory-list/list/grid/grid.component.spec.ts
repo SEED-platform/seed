@@ -3,7 +3,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatIconTestingModule } from '@angular/material/icon/testing'
 import { provideRouter } from '@angular/router'
-import type { ColDef, FilterModel } from 'ag-grid-community'
+import type { ColDef, DragCancelledEvent, DragStoppedEvent, FilterModel } from 'ag-grid-community'
 import { themeQuartz } from 'ag-grid-community'
 import { of } from 'rxjs'
 import type { CurrentUser } from '@seed/api'
@@ -90,9 +90,10 @@ describe('InventoryGridComponent server-side filtering', () => {
 
     fixture = TestBed.createComponent(InventoryGridComponent)
     component = fixture.componentInstance
-    // Wide enough to render every column's floating filter
-    const host = fixture.nativeElement as HTMLElement
-    host.style.width = '2500px'
+    // jsdom has no layout, so make the grid wide enough to size its columns and render every floating filter
+    const style = document.createElement('style')
+    style.textContent = '.inventory-grid, .inventory-grid .ag-root, .inventory-grid .ag-grid-viewport { width: 2500px }'
+    ;(fixture.nativeElement as HTMLElement).append(style)
     const inputs = {
       accessLevelNames: ['Root', 'Building'],
       columnDefs: apiColumnDefs,
@@ -114,6 +115,10 @@ describe('InventoryGridComponent server-side filtering', () => {
 
   beforeEach(async () => {
     await createGrid(rowData)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('only offers the filters the server supports', () => {
@@ -296,6 +301,23 @@ describe('InventoryGridComponent server-side filtering', () => {
     expect(values).toEqual(['1000', '2,500', '4000'])
   })
 
+  it("names a record's groups in the tooltip and to screen readers", async () => {
+    TestBed.resetTestingModule()
+    await createGrid([
+      { ...rowData[0], groups_indicator: true, group_names: ['Campus', 'R&D "East"'] },
+      { ...rowData[1], groups_indicator: false, group_names: [] },
+    ])
+    const { tooltip } = component.gridApi.getColumnDef('groups_indicator')
+    const tooltips: unknown[] = []
+    component.gridApi.forEachNode(({ data }) => {
+      tooltips.push((tooltip as (params: { data: unknown }) => unknown)({ data }))
+    })
+    expect(tooltips).toEqual(['Campus, R&D "East"', ''])
+
+    const icons = (fixture.nativeElement as HTMLElement).querySelectorAll('.ag-row [col-id="groups_indicator"] [role="img"]')
+    expect([...icons].map((icon) => icon.getAttribute('aria-label'))).toEqual(['Groups: Campus, R&D "East"'])
+  })
+
   it('restores filters before it has rows', async () => {
     // e.g., saved filters that the cycle's inventory doesn't match
     TestBed.resetTestingModule()
@@ -304,6 +326,170 @@ describe('InventoryGridComponent server-side filtering', () => {
     await fixture.whenStable()
 
     expect(component.gridApi.getFilterModel()).toEqual(excludingFilters)
+  })
+
+  it('sizes columns to their contents once rows load, and keeps the width of one that the user resizes', async () => {
+    const width = (colId: string) => component.gridApi.getColumn(colId).getActualWidth()
+    // jsdom has no layout, so give the form that ag-grid measures cloned cells in a width
+    const contentWidth = vi.spyOn(HTMLFormElement.prototype, 'offsetWidth', 'get').mockReturnValue(300)
+    TestBed.resetTestingModule()
+    await createGrid(rowData)
+    await vi.waitFor(() => {
+      expect(width('address_line_1_1')).toBeGreaterThanOrEqual(300)
+    })
+
+    component.gridApi.setColumnWidths([{ key: 'address_line_1_1', newWidth: 150 }], true, 'uiColumnResized')
+    contentWidth.mockReturnValue(350)
+    fixture.componentRef.setInput('rowData', [...rowData])
+    fixture.detectChanges()
+    await vi.waitFor(() => {
+      expect(width('gross_floor_area_2')).toBeGreaterThanOrEqual(350)
+    })
+    expect(width('address_line_1_1')).toBe(150)
+  })
+
+  it('keeps the shortcut and access level columns in place, ahead of any column the user moves', () => {
+    const locked = [
+      'ag-Grid-SelectionColumn',
+      'property_view_id',
+      'merged_indicator',
+      'meters_exist_indicator',
+      'notes_count',
+      'groups_indicator',
+      'labels',
+      'Building',
+    ]
+    const { gridApi } = component
+    const order = () => gridApi.getAllGridColumns().map((column) => column.getColId())
+    const initialOrder = order()
+    expect(initialOrder.slice(0, locked.length)).toEqual(locked)
+
+    // Moved elsewhere
+    gridApi.moveColumns(['Building'], initialOrder.length - 1)
+    gridApi.moveColumns(['labels'], initialOrder.length - 1)
+    expect(order()).toEqual(initialOrder)
+
+    // Another pinned column moved before or among them
+    gridApi.setColumnsPinned(['year_ending_3'], 'left')
+    gridApi.moveColumns(['year_ending_3'], 1)
+    gridApi.moveColumns(['year_ending_3'], locked.length - 1)
+    expect(order()).toEqual(initialOrder)
+
+    // The other columns still move
+    gridApi.moveColumns(['year_ending_3'], locked.length)
+    expect(order().slice(0, locked.length + 1)).toEqual([...locked, 'year_ending_3'])
+  })
+
+  describe('moving columns', () => {
+    let orders: string[][]
+    const order = () => component.gridApi.getAllGridColumns().map((column) => column.getColId())
+    const apiOrder = () => order().filter((colId) => apiColumnDefs.some(({ field }) => field === colId))
+    const move = async (colId: string, key: 'ArrowLeft' | 'ArrowRight') => {
+      const header = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`.ag-header-cell[col-id="${colId}"]`)
+      // jsdom has no layout, so place it in its section (pinned or not), where ag-grid moves it from
+      const column = component.gridApi.getColumn(colId)
+      const left = column.getLeft()
+      header.getBoundingClientRect = () => new DOMRect(left, 0, column.getActualWidth(), 40)
+      header.focus()
+      header.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true }))
+      // ag-grid reports moves asynchronously
+      await fixture.whenStable()
+      await new Promise((resolve) => setTimeout(resolve))
+    }
+
+    beforeEach(() => {
+      orders = []
+      component.columnOrderChange.subscribe((fields) => orders.push(fields))
+      fixture.componentRef.setInput('columnsMovable', true)
+      fixture.detectChanges()
+    })
+
+    it("reports the new order of the API's columns", async () => {
+      await move('gross_floor_area_2', 'ArrowLeft')
+
+      const moved = ['gross_floor_area_2', 'address_line_1_1', 'year_ending_3', 'long_lat_4', 'has_solar_5']
+      expect(orders).toEqual([moved])
+      expect(apiOrder()).toEqual(moved)
+    })
+
+    it("doesn't move the shortcut and access level columns", async () => {
+      const initialOrder = order()
+      await move('property_view_id', 'ArrowLeft')
+      await move('notes_count', 'ArrowRight')
+      await move('Building', 'ArrowLeft')
+
+      expect(order()).toEqual(initialOrder)
+      expect(orders).toEqual([])
+    })
+
+    it('reports a drop once, wherever it ends, and puts a canceled drag back', () => {
+      const initialOrder = apiOrder()
+      // As the grid moves a column while it's dragged
+      const dragToFront = (colId: string) => {
+        component.gridApi.moveColumns([colId], order().indexOf(apiOrder()[0]))
+        expect(apiOrder()[0]).toBe(colId)
+        expect(orders).toEqual([])
+      }
+      dragToFront('has_solar_5')
+      component.gridOptions.onDragCancelled({ api: component.gridApi } as DragCancelledEvent)
+      expect(apiOrder()).toEqual(initialOrder)
+
+      dragToFront('has_solar_5')
+      component.gridOptions.onDragStopped({} as DragStoppedEvent)
+      component.gridOptions.onDragStopped({} as DragStoppedEvent)
+      expect(orders).toEqual([['has_solar_5', ...initialOrder.slice(0, -1)]])
+    })
+
+    it("doesn't move any when the page can't save their order", async () => {
+      fixture.componentRef.setInput('columnsMovable', false)
+      fixture.detectChanges()
+      const initialOrder = order()
+      await move('gross_floor_area_2', 'ArrowLeft')
+
+      expect(order()).toEqual(initialOrder)
+      expect(orders).toEqual([])
+    })
+
+    it('keeps the new order when access levels load, or the grid is reset', async () => {
+      await move('gross_floor_area_2', 'ArrowLeft')
+      const moved = apiOrder()
+
+      fixture.componentRef.setInput('accessLevelNames', ['Root', 'Building', 'Floor'])
+      fixture.detectChanges()
+      await fixture.whenStable()
+      expect(apiOrder()).toEqual(moved)
+
+      component.gridApi.applyColumnState({ state: [{ colId: 'year_ending_3', sort: 'asc' }] })
+      ;(fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label="Reset Grid"]').click()
+      fixture.detectChanges()
+      await fixture.whenStable()
+      expect(apiOrder()).toEqual(moved)
+      expect(component.getSorts()).toEqual([])
+    })
+  })
+
+  it('shows how many notes a record has', async () => {
+    TestBed.resetTestingModule()
+    await createGrid([3, 99, 100, 0].map((notes_count, i) => ({ property_view_id: i + 1, notes_count })))
+
+    const cells = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.ag-row [col-id="notes_count"]')]
+    expect(cells.map((cell) => cell.querySelector('sub')?.textContent)).toEqual(['3', '99', '99+', undefined])
+    expect(cells.map((cell) => cell.querySelector('[role="button"]')?.getAttribute('aria-label'))).toEqual([
+      'Notes: 3',
+      'Notes: 99',
+      'Notes: 100',
+      undefined,
+    ])
+  })
+
+  it('shows new access levels that load after the rows', async () => {
+    fixture.componentRef.setInput('accessLevelNames', ['Root', 'Region', 'Site'])
+    fixture.detectChanges()
+    await fixture.whenStable()
+
+    expect(component.gridApi.getColumn('Building')).toBeNull()
+    expect(component.gridApi.getColumn('Region')).not.toBeNull()
+    expect(component.gridApi.getColumn('Site')).not.toBeNull()
   })
 
   describe('sorting by a shortcut column', () => {
@@ -465,12 +651,12 @@ describe('InventoryGridComponent server-side filtering', () => {
       { field: 'taxlot_footprint_7', headerName: 'Tax Lot Footprint', filter: false },
     ]
 
-    it('show the picture of the footprint as a tooltip, and no other column has a tooltip', async () => {
+    it('show the picture of the footprint as a tooltip, and no other API column has a tooltip', async () => {
       fixture.componentRef.setInput('columnDefs', [...apiColumnDefs, ...footprints])
       fixture.detectChanges()
       await fixture.whenStable()
 
-      const tooltips = component.columnDefs.filter(({ tooltip }) => tooltip)
+      const tooltips = component.columnDefs.filter(({ field, tooltip }) => tooltip && field !== 'groups_indicator')
       expect(tooltips.map(({ field }) => field)).toEqual(['property_footprint_6', 'taxlot_footprint_7'])
       expect(tooltips.every(({ tooltipComponent }) => tooltipComponent === FootprintTooltipComponent)).toBe(true)
     })
@@ -481,7 +667,7 @@ describe('InventoryGridComponent server-side filtering', () => {
       fixture.detectChanges()
       await fixture.whenStable()
 
-      expect(component.columnDefs.some(({ tooltip }) => tooltip)).toBe(false)
+      expect(component.columnDefs.some(({ field, tooltip }) => tooltip && field !== 'groups_indicator')).toBe(false)
     })
 
     it('show it after half a second, as the legacy list does', () => {

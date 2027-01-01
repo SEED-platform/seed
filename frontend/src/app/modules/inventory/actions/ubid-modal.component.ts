@@ -8,17 +8,18 @@ import type { CellClickedEvent, CellValueChangedEvent, ColDef, GridApi, GridRead
 import { filter, finalize, forkJoin, map, of, Subject, switchMap, take, tap } from 'rxjs'
 import type { Ubid } from '@seed/api'
 import { InventoryService, UbidService } from '@seed/api'
-import { AlertComponent, ModalHeaderComponent, ProgressBarComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, AlertComponent, ModalHeaderComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryType, InventoryTypeSingular, ViewResponse } from '../inventory.types'
 
 @Component({
   selector: 'seed-ubid-modal',
   templateUrl: './ubid-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, ProgressBarComponent, TranslocoDirective],
+  imports: [AgGridAngular, AlertComponent, CommonModule, MaterialImports, ModalHeaderComponent, TranslocoDirective],
 })
 export class UbidModalComponent implements OnInit, OnDestroy {
   private _configService = inject(ConfigService)
@@ -96,17 +97,17 @@ export class UbidModalComponent implements OnInit, OnDestroy {
         onCellValueChanged: this.onPreferredChange,
       },
       {
-        field: 'delete',
-        headerName: this._transloco.translate('Delete'),
+        field: 'remove',
+        headerName: this._transloco.translate('Remove'),
         flex: 0.5,
-        cellRenderer: this.deleteRenderer,
+        ...actionButtons(this.getActions),
       },
     ]
   }
 
   getGridHeight() {
     const rowLength = this.ubids.length || 1
-    this.gridHeight = Math.min(rowLength * 42 + 50, 400)
+    this.gridHeight = agGridHeight(rowLength, 400)
   }
 
   onGridReady(agGrid: GridReadyEvent) {
@@ -115,7 +116,7 @@ export class UbidModalComponent implements OnInit, OnDestroy {
   }
 
   onCellClicked(event: CellClickedEvent) {
-    if (event.colDef.field !== 'delete') return
+    if (event.colDef.field !== 'remove') return
     const { id } = event.data as { id: number }
     const index = event.rowIndex
 
@@ -132,16 +133,7 @@ export class UbidModalComponent implements OnInit, OnDestroy {
     `
   }
 
-  deleteRenderer = () => {
-    const title = escapeHtml(this._transloco.translate('Delete'))
-    return `
-      <div class="mt-2">
-        <button type="button" class="inline-flex" title="${title}" aria-label="${title}" data-action="delete">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
-        </button>
-      </div>
-    `
-  }
+  getActions = (): GridAction[] => [{ action: 'remove', label: this._transloco.translate('Remove') }]
 
   onPreferredChange = (params: CellValueChangedEvent<{ preferred: boolean }>) => {
     if (params.newValue) {

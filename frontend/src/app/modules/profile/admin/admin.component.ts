@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common'
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import {
@@ -25,11 +25,11 @@ import type {
   UserRole,
 } from '@seed/api'
 import { OrganizationService, ProgressService, UserService } from '@seed/api'
-import { DeleteModalComponent } from '@seed/components'
+import { CardComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfirmationService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { escapeHtml, formatDate } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { AdminOrganizationRow, OrgTableRow } from './admin.utils'
 import { buildOrgTableRows, isCycleTableRow, orgNameExists, toAdminOrganizationRow } from './admin.utils'
@@ -40,9 +40,10 @@ type CreateUserOrgMode = 'existing' | 'new'
   selector: 'seed-admin',
   templateUrl: './admin.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [DatePipe, DecimalPipe, MaterialImports, NgTemplateOutlet, ReactiveFormsModule, SharedImports],
+  imports: [CardComponent, DecimalPipe, MaterialImports, NgTemplateOutlet, ReactiveFormsModule, SharedImports],
 })
 export class AdminComponent implements OnInit, OnDestroy {
+  protected readonly formatDate = formatDate
   private _organizationService = inject(OrganizationService)
   private _userService = inject(UserService)
   private _progressService = inject(ProgressService)
@@ -224,7 +225,7 @@ export class AdminComponent implements OnInit, OnDestroy {
     if (this.deletions.has(org.id)) return
 
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '400px',
+      width: MODAL_WIDTH.sm,
       data: { instance: org.name, model: this._transloco.translate('Organization') },
     })
 
@@ -286,9 +287,8 @@ export class AdminComponent implements OnInit, OnDestroy {
     this._organizationService.getAccessLevelTree(orgId).subscribe(({ accessLevelNames, accessLevelTree }) => {
       this.createUserAccessLevelNames = accessLevelNames
       this.createUserAccessLevelInstancesByDepth = this._calculateAccessLevelsByDepth(accessLevelTree)
-      // Default to last access level name and first instance
-      const defaultLevel = accessLevelNames.at(-1)
-      this.createUserForm.get('accessLevel').setValue(defaultLevel)
+      // Default to the highest access level and its first instance
+      this.createUserForm.get('accessLevel').setValue(accessLevelNames[0])
       this.onCreateUserAccessLevelChange()
     })
   }
@@ -297,9 +297,10 @@ export class AdminComponent implements OnInit, OnDestroy {
     const accessLevel = this.createUserForm.get('accessLevel').value
     const depth = this.createUserAccessLevelNames.findIndex((name) => name === accessLevel)
     this.createUserAccessLevelInstances = this.createUserAccessLevelInstancesByDepth[depth] ?? []
-    if (this.createUserAccessLevelInstances.length) {
-      this.createUserForm.get('accessLevelInstanceId').setValue(this.createUserAccessLevelInstances[0].id)
-    }
+    const { accessLevelInstanceId } = this.createUserForm.controls
+    accessLevelInstanceId.setValue(this.createUserAccessLevelInstances[0]?.id ?? null)
+    // show the required error right away when there is nothing to choose
+    if (!this.createUserAccessLevelInstances.length) accessLevelInstanceId.markAsTouched()
   }
 
   onCreateUser(formDirective: FormGroupDirective): void {
@@ -371,7 +372,7 @@ export class AdminComponent implements OnInit, OnDestroy {
   removeUserFromOrg(user: OrganizationUser): void {
     const orgId = this.selectedRemoveOrgId
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '400px',
+      width: MODAL_WIDTH.sm,
       data: { instance: user.email, model: this._transloco.translate('User') },
     })
 

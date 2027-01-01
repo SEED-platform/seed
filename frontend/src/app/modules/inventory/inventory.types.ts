@@ -266,6 +266,8 @@ export type InventoryFormCreateData = {
   access_level_instance_id: number;
   cycle_id: number;
   state: InventoryFormCreateState;
+  // a record of the other type to create and pair with this one: either both are created or neither is
+  related_state?: InventoryFormCreateState;
 }
 
 export type FormCreateResponse = {

@@ -10,10 +10,11 @@ import type { Observable } from 'rxjs'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Ubid } from '@seed/api'
 import { InventoryService, OrganizationService, UbidService, UserService } from '@seed/api'
-import { DeleteModalComponent, NotFoundComponent, PageComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, clickedAction, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryType, ViewResponse } from 'app/modules/inventory/inventory.types'
 import { MapComponent } from '../detail'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -62,8 +63,8 @@ export class UbidsComponent implements OnDestroy, OnInit {
     return this._route.parent.paramMap.pipe(
       tap((params) => {
         this.viewId = parseInt(params.get('id'))
-        this.viewDisplayField$ = this._organizationService.getViewDisplayField(this.viewId, 'properties')
         this.type = params.get('type') as InventoryType
+        this.viewDisplayField$ = this._organizationService.getViewDisplayField(this.viewId, this.type)
       }),
     )
   }
@@ -109,7 +110,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
       { field: 'taxlot', hide: true },
       { field: 'ubid', headerName: 'UBID' },
       { field: 'preferred', headerName: this._transloco.translate('Preferred'), cellRenderer: this.preferredRenderer },
-      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), minWidth: 110, ...actionButtons(this.getActions) },
     ]
   }
 
@@ -119,29 +120,19 @@ export class UbidsComponent implements OnDestroy, OnInit {
     const preferredLabel = escapeHtml(this._transloco.translate('Preferred'))
     return `
       <div class="flex gap-2 mt-2 align-center">
-        <span class="material-icons cursor-pointer text-secondary" role="img" aria-label="${preferredLabel}">check_circle</span>
+        <span class="material-icons cursor-pointer" role="img" aria-label="${preferredLabel}">check_circle</span>
       </div>
     `
   }
 
-  actionRenderer = () => {
-    const editLabel = escapeHtml(this._transloco.translate('Edit'))
-    const deleteLabel = escapeHtml(this._transloco.translate('Delete'))
-    return `
-      <div class="flex gap-2 mt-2 align-center">
-        <button type="button" class="flex" aria-label="${editLabel}" data-action="edit">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">edit</span>
-        </button>
-        <button type="button" class="flex" aria-label="${deleteLabel}" data-action="delete">
-          <span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span>
-        </button>
-      </div>
-    `
-  }
+  getActions = (): GridAction[] => [
+    { action: 'edit', label: this._transloco.translate('Edit') },
+    { action: 'delete', label: this._transloco.translate('Delete') },
+  ]
 
   setRowData() {
     this.rowData = this.ubids
-    this.gridHeight = this.rowData.length * 42 + 50
+    this.gridHeight = agGridHeight(this.rowData.length)
   }
 
   onGridReady(agGrid: GridReadyEvent) {
@@ -153,8 +144,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
   onCellClicked(event: CellClickedEvent) {
     if (event.colDef.field !== 'actions') return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
 
     if (action === 'edit') {
       this.editUbid(event.data as Ubid)
@@ -164,12 +154,13 @@ export class UbidsComponent implements OnDestroy, OnInit {
   }
 
   getRowClass = ({ data }: { data: Ubid }) => {
-    return data.preferred ? 'bg-primary text-white' : ''
+    // White icons too, since the actions' own colors don't show on the solid blue row
+    return data.preferred ? 'bg-primary text-white [&_mat-icon]:fill-white' : ''
   }
 
   createUbid = () => {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         orgId: this.orgId,
         viewId: this.viewId,
@@ -191,7 +182,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
 
   editUbid(ubid: Ubid) {
     const dialogRef = this._dialog.open(FormModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         orgId: this.orgId,
         viewId: this.viewId,
@@ -213,7 +204,7 @@ export class UbidsComponent implements OnDestroy, OnInit {
 
   deleteUbid(ubid: Ubid) {
     const dialogRef = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: 'UBID', instance: ubid.ubid },
     })
 

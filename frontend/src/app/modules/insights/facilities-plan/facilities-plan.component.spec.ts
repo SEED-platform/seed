@@ -4,7 +4,7 @@ import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed } from '@angular/core/testing'
 import { MatDialog } from '@angular/material/dialog'
 import type { RowClassParams } from 'ag-grid-community'
-import { BehaviorSubject, of, ReplaySubject } from 'rxjs'
+import { BehaviorSubject, of, ReplaySubject, Subject } from 'rxjs'
 import type { Mock } from 'vitest'
 import type { Column, FacilitiesPlan, FacilitiesPlanRun, FacilitiesPlanRunProperty, SerializedColumn } from '@seed/api'
 import { ColumnService, FacilitiesPlanRunService, FacilitiesPlanService, UserService } from '@seed/api'
@@ -189,7 +189,7 @@ describe('FacilitiesPlanComponent', () => {
         set: {
           // Minimal template: no Transloco, no Material — tests conditional rendering logic only
           template: `
-            <div class="h-full-page flex flex-col">
+            <div>
               @if (currentRun) {
                 <ag-grid-angular [rowData]="rowData"></ag-grid-angular>
               } @else if (facilitiesPlanRuns.length === 0) {
@@ -218,7 +218,7 @@ describe('FacilitiesPlanComponent', () => {
     expect(component).toBeTruthy()
   })
 
-  // ─── Grid rendering (regression for the h-full-page height fix) ─────────────
+  // ─── Grid rendering ─────────────────────────────────────────────────────────
 
   describe('grid rendering', () => {
     it('should not render ag-grid when no run is selected', () => {
@@ -235,15 +235,6 @@ describe('FacilitiesPlanComponent', () => {
       expect(component.currentRun).toEqual(mockRun)
       const grid = (fixture.nativeElement as HTMLElement).querySelector('ag-grid-angular')
       expect(grid).not.toBeNull()
-    })
-
-    it('should give the content wrapper the h-full-page class so the grid has a defined height', () => {
-      facilitiesPlanRuns$.next([mockRun])
-      fixture.detectChanges()
-
-      // This class is the fix for the "blank grid" bug — regression guard
-      const wrapper = (fixture.nativeElement as HTMLElement).querySelector('.h-full-page')
-      expect(wrapper).not.toBeNull()
     })
 
     it('should show empty state message when no runs exist', () => {
@@ -274,6 +265,19 @@ describe('FacilitiesPlanComponent', () => {
 
     it('should populate rowData from the API response', () => {
       expect(component.rowData).toEqual(mockProperties)
+    })
+
+    it("should ignore a previous run's properties that arrive late, e.g., after switching organizations", () => {
+      const lateResponse$ = new Subject<typeof mockPropertiesResponse>()
+      getPropertiesSpy.mockReturnValueOnce(lateResponse$)
+      facilitiesPlanRuns$.next([{ ...mockRun }])
+      const newResponse = { ...mockPropertiesResponse, properties: [mockProperties[0]] }
+      getPropertiesSpy.mockReturnValueOnce(of(newResponse))
+      facilitiesPlanRuns$.next([{ ...mockRun, id: 99 }])
+
+      lateResponse$.next(mockPropertiesResponse)
+
+      expect(component.rowData).toEqual(newResponse.properties)
     })
 
     it('should set totalCount from the pagination response', () => {

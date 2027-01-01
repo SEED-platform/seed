@@ -8,14 +8,11 @@
       <div class="flex w-2/3 text-lg">{{ column.display_name }}</div>
       <div class="flex w-1/3">
         @if (canRemove(column)) {
-          <button
-            [attr.aria-label]="t('Remove Column From Matching Criteria')"
-            [matTooltip]="t('Remove Column From Matching Criteria')"
-            (click)="removeColumn(column)"
-            mat-icon-button
-          >
-            <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-          </button>
+          <seed-action-button
+            [label]="t('Remove Column From Matching Criteria')"
+            (pressed)="removeColumn(column)"
+            action="remove"
+          ></seed-action-button>
         } @else {
           {{ t('Locked') }}
         }

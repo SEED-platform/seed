@@ -20,7 +20,7 @@ import type {
   MappingSuggestionsResponse,
 } from '@seed/api'
 import { ColumnMappingProfileService } from '@seed/api'
-import { AlertComponent } from '@seed/components'
+import { ActionButtonComponent, AlertComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import type { ProgressBarObj } from '@seed/services/uploader'
@@ -33,7 +33,7 @@ import { CreateProfileComponent } from './modal/create-profile.component'
   selector: 'seed-map-data',
   templateUrl: './map-data.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AgGridAngular, AlertComponent, CommonModule, FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
+  imports: [ActionButtonComponent, AgGridAngular, AlertComponent, CommonModule, FormsModule, MaterialImports, ReactiveFormsModule, TranslocoDirective],
 })
 export class MapDataComponent implements OnChanges, OnDestroy {
   @Input() orgId: number
@@ -76,7 +76,8 @@ export class MapDataComponent implements OnChanges, OnDestroy {
 
   gridOptions = {
     singleClickEdit: true,
-    suppressMovableColumns: true,
+    // end editing (keeping the value) when focus leaves the grid, e.g., on a click outside it
+    stopEditingWhenCellsLoseFocus: true,
     getRowClass: (params: RowClassParams<DataMappingRow>) => (params.data?.hasDuplicate ? 'bg-red-700/50' : ''),
   }
 
@@ -269,7 +270,7 @@ export class MapDataComponent implements OnChanges, OnDestroy {
     const profileTypes: ColumnMappingProfileType[]
       = profileType === 'BuildingSync Custom' ? ['BuildingSync Default', 'BuildingSync Custom'] : ['Normal']
     const dialogRef = this._dialog.open(CreateProfileComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: {
         existingNames: this.columnMappingProfiles.map((p) => p.name),
         orgId: this.orgId,

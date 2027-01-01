@@ -30,7 +30,7 @@ import type {
   SimpleCartesianScale,
 } from '@seed/api'
 import { ColumnService, CycleService, FilterGroupService, OrganizationService, ProgramService, UserService } from '@seed/api'
-import { NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
+import { ActionButtonComponent, CardComponent, MODAL_WIDTH, NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { naturalSort } from '@seed/utils'
@@ -43,7 +43,9 @@ import { ProgramConfigComponent } from '../config'
   templateUrl: './property-insights.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    ActionButtonComponent,
     AgGridAngular,
+    CardComponent,
     CommonModule,
     FormsModule,
     PageComponent,
@@ -779,7 +781,7 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
 
     const ids = visibleData.flatMap((d: PropertyInsightPoint[]) => d).map((d) => d.id)
     this._dialog.open(LabelsModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: {
         orgId: this.org.id,
         type: 'properties',
@@ -792,7 +794,7 @@ export class PropertyInsightsComponent implements OnDestroy, OnInit {
     if (!this.canConfigureProgram) return
 
     const dialogRef = this._dialog.open(ProgramConfigComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: {
         filterGroups: this.filterGroups,
         cycles: this.cycles,

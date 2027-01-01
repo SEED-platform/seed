@@ -4,12 +4,13 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 """
 
 import json
+from unittest.mock import patch
 
 from django.urls import reverse, reverse_lazy
 from rest_framework import status
 
 from seed.landing.models import SEEDUser as User
-from seed.models import VIEW_LIST_TAXLOT, Column
+from seed.models import VIEW_LIST_TAXLOT, Column, ColumnListProfileColumn
 from seed.models.derived_columns import DerivedColumn
 from seed.test_helpers.fake import (
     FakeColumnListProfileFactory,
@@ -167,6 +168,27 @@ class ColumnListProfilesView(DeleteModelsTestCase):
         data = json.loads(response.content)
         self.assertEqual(len(data["data"]), 1)
         self.assertNotEqual(data["data"][0]["id"], id_to_delete)
+
+    def test_failed_update_keeps_columns(self):
+        """An update replaces the profile's columns together, so one that fails partway changes none of them"""
+        url = reverse("api:v3:column_list_profiles-list") + f"?organization_id={self.org.id}"
+        profile = self.client.post(url, data=json.dumps(self.payload_data), content_type="application/json").json()["data"]
+        detail_url = reverse("api:v3:column_list_profiles-detail", args=[profile["id"]]) + f"?organization_id={self.org.id}"
+
+        self.client.raise_request_exception = False
+        save = ColumnListProfileColumn.save
+
+        def fail_on_second(column, *args, **kwargs):
+            if column.order == 2:
+                raise RuntimeError("connection lost")
+            save(column, *args, **kwargs)
+
+        with patch.object(ColumnListProfileColumn, "save", autospec=True, side_effect=fail_on_second):
+            response = self.client.put(detail_url, data=json.dumps(self.payload_data), content_type="application/json")
+        self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        columns = self.client.get(detail_url).json()["data"]["columns"]
+        self.assertEqual({c["id"] for c in columns}, {self.column_1.id, self.column_2.id, self.column_3.id})
 
     def test_update_column_profile(self):
         cls = self.client.post(

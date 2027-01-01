@@ -5,11 +5,11 @@ import { FormsModule } from '@angular/forms'
 import type { MatDialogRef } from '@angular/material/dialog'
 import { MatDialog } from '@angular/material/dialog'
 import { MatTableDataSource } from '@angular/material/table'
-import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco'
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Rule } from '@seed/api'
 import { DataQualityService, LabelService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent, LabelComponent } from '@seed/components'
+import { ActionButtonComponent, DeleteModalComponent, LabelComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { DataQualityUtils } from '../data-quality.utils'
 import { FormModalComponent } from './modal/form-modal.component'
@@ -18,7 +18,7 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-data-quality-goal-table',
   templateUrl: './goal-table.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [TranslocoPipe, CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
+  imports: [ActionButtonComponent, CommonModule, FormsModule, LabelComponent, MaterialImports, TranslocoDirective],
 })
 export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnInit {
   @Input() currentRules: Rule[]
@@ -67,7 +67,7 @@ export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnIn
   editRule(rule: Rule) {
     const tableName = 'Goal'
     const dialogRef: MatDialogRef<FormModalComponent, boolean> = this._dialog.open(FormModalComponent, {
-      width: '50rem',
+      width: MODAL_WIDTH.lg,
       data: { rule, orgId: this._orgId, tableName, currentRules: this.currentRules },
     })
     dialogRef
@@ -84,7 +84,7 @@ export class DataQualityGoalTableComponent implements OnChanges, OnDestroy, OnIn
   deleteRule(rule: Rule) {
     const displayName = `${this._transloco.translate(this.dataTypeLookup[rule.data_type])} ${this.getCriteria(rule)}`
     const dialogRef: MatDialogRef<DeleteModalComponent, boolean> = this._dialog.open(DeleteModalComponent, {
-      width: '40rem',
+      width: MODAL_WIDTH.md,
       data: { model: this._transloco.translate('Rule'), instance: displayName },
     })
 

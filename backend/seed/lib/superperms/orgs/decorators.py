@@ -355,7 +355,8 @@ def assert_hierarchy_access(
 
     user_ali = AccessLevelInstance.objects.get(pk=request.access_level_instance_id)
     for ali in [requests_ali, *other_requests_alis]:
-        if not (user_ali == ali or ali.is_descendant_of(user_ali)):
+        # A resource can outlive its access level instance (e.g., a facilities plan run)
+        if ali is None or not (user_ali == ali or ali.is_descendant_of(user_ali)):
             return JsonResponse({"status": "error", "message": "No such resource."}, status=status.HTTP_404_NOT_FOUND)
 
 

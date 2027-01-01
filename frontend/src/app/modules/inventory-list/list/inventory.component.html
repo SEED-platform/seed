@@ -15,7 +15,7 @@
   <!-- Main -->
   <div class="z-1 -mt-px flex min-h-0 flex-auto flex-col border-t">
     <!-- GRID CONFIG -->
-    <div class="relative mx-2 mt-1 mb-1 flex items-start">
+    <div class="relative flex flex-wrap items-end gap-2 page-toolbar max-sm:grid max-sm:grid-cols-2">
       <!-- Actions -->
       <seed-inventory-grid-actions
         [cycleId]="cycleId"
@@ -56,6 +56,7 @@
       <!-- Filter Groups -->
       @if (gridApi && currentUser) {
         <seed-filter-group-selector
+          class="max-sm:col-span-2"
           [currentUser]="currentUser"
           [filters]="userSettings?.filters?.[type]"
           [inventoryType]="filterGroupInventoryType"
@@ -72,6 +73,7 @@
       #grid
       [accessLevelNames]="accessLevelNames"
       [columnDefs]="columnDefs"
+      [columnsMovable]="columnsMovable"
       [currentUser]="currentUser"
       [inventoryType]="type"
       [labelMap]="labelMap"
@@ -82,6 +84,7 @@
       [selectedViewIds]="selectedViewIds"
       [type]="type"
       [userSettings]="userSettings"
+      (columnOrderChange)="onColumnOrderChange($event)"
       (pageChange)="onPageChange($event)"
       (filterSortChange)="onGridFilterSortChange($event)"
       (gridReady)="onGridReady($event)"

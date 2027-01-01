@@ -31,6 +31,13 @@ describe('ErrorService', () => {
     expect(await shownMessage('Bad request, try again')).toBe('Bad request, try again')
   })
 
+  it('shows the message of a JSON body that was requested as text', async () => {
+    const body = JSON.stringify({ success: false, message: 'Validation Error. Property 1 must have property_name' })
+    expect(await shownMessage(body)).toBe('Validation Error. Property 1 must have property_name')
+    alert.mockClear()
+    expect(await shownMessage('[not JSON')).toBe('[not JSON')
+  })
+
   it('shows each field with its messages', async () => {
     const errors = { name: ['This field is required.'], email: ['Enter a valid email address.', 'Too long.'] }
     expect(await shownMessage({ status: 'error', errors })).toBe('name: This field is required. email: Enter a valid email address. Too long.')
