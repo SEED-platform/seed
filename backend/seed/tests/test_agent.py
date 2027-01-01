@@ -718,6 +718,18 @@ class OrgAgentTests(AccessLevelBaseTestCase):
         self.assertIn("2 of 4 buildings", "".join(event["text"] for event in by_type["token"]))
         self.assertEqual(events[-1]["type"], "done")
 
+    def test_a_summary_that_breaks_off_is_followed_by_the_plain_one(self):
+        class BreaksOff(FakeLLM):
+            def stream(self, messages, *, temperature=0.2, max_tokens=2000):
+                yield "Two buildi"
+                raise AgentLLMError("The model server stopped before completing its answer. Try again.")
+
+        llm = BreaksOff(chat_replies=[json.dumps({"conditions": [{"field": self.eui_id, "op": ">", "value": 100}]})])
+        events, by_type = self.ask(None, llm=llm)
+        self.assertTrue(by_type["token"][1]["text"].startswith("\n\n"), by_type["token"])
+        self.assertIn("2 of 4 buildings", by_type["token"][1]["text"])
+        self.assertEqual(events[-1]["type"], "done")
+
     def add_readings(self, name, readings, meter_type=Meter.ELECTRICITY, **meter_fields):
         meter = Meter.objects.create(property=self.views[name].property, type=meter_type, source=Meter.GREENBUTTON, **meter_fields)
         for start, end, kbtu in readings:
