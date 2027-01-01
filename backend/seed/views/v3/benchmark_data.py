@@ -57,7 +57,7 @@ def _cached_csv_content(file_path_str: str, version: int) -> str:
     return Path(file_path_str).read_text(encoding="utf-8")
 
 
-@lru_cache(maxsize=len(_SITE_EUI_DATASETS))
+@lru_cache(maxsize=len(SITE_EUI_YEARS) * len(_SITE_EUI_DATASETS))
 def _cached_json_content(file_path_str: str, dataset: str, year_reported: int, version: int) -> str:
     del version
     with Path(file_path_str).open(newline="", encoding="utf-8") as csv_file:
