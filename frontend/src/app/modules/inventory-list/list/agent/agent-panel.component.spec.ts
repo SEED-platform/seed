@@ -196,6 +196,19 @@ describe('AgentPanelComponent', () => {
     })
   })
 
+  it('says what was assumed, and what of the question was not applied', () => {
+    askAndAnswer({ assumptions: ['“large” was read as the top 10%'], could_not_express: 'the East region' })
+
+    expect(element().textContent).toContain('“large” was read as the top 10%')
+    expect(element().textContent).toContain('Not applied from your question: the East region')
+  })
+
+  it('says nothing about it when all of the question was applied', () => {
+    askAndAnswer({ assumptions: [], could_not_express: '' })
+
+    expect(element().textContent).not.toContain('Not applied')
+  })
+
   describe('evidence', () => {
     const searchResult: Partial<AgentResult> = {
       count: 2,
@@ -338,6 +351,12 @@ describe('AgentPanelComponent', () => {
     }
     const cells = (row: Element) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent.trim())
     const text = () => element().textContent.replace(/\s+/g, ' ')
+
+    it('says what of the question it did not apply', () => {
+      askForReport({ ...breakdown, could_not_express: 'the East region' })
+
+      expect(element().textContent).toContain('Not applied from your question: the East region')
+    })
 
     it('shows a breakdown as a table of the instances of each level, with the values across and the totals', () => {
       askForReport(breakdown)

@@ -58,6 +58,9 @@ type ServerFilterType = 'text' | 'number' | 'date' | 'boolean'
 
 type ServerFilterColDef = Pick<ColDef, 'cellDataType' | 'filter' | 'filterParams'>
 
+// The most the agent filters a column by (its 8 conditions, each a range), as AG Grid drops those past its default of 2
+const MAX_FILTER_CONDITIONS = 16
+
 /*
  * Columns have the server's types, rather than ones AG Grid infers from some rows' values, which would format others
  * as that type (e.g., "Invalid Number" for "12", or times in date-only floating filters) and, until the grid has rows,
@@ -65,10 +68,10 @@ type ServerFilterColDef = Pick<ColDef, 'cellDataType' | 'filter' | 'filterParams
  * checkboxes with true/false filter options.
  */
 const SERVER_FILTERS: Record<ServerFilterType, ServerFilterColDef> = {
-  text: { cellDataType: 'text', filter: 'agTextColumnFilter' },
-  number: { cellDataType: false, filter: 'agNumberColumnFilter' },
+  text: { cellDataType: 'text', filter: 'agTextColumnFilter', filterParams: { maxNumConditions: MAX_FILTER_CONDITIONS } },
+  number: { cellDataType: false, filter: 'agNumberColumnFilter', filterParams: { maxNumConditions: MAX_FILTER_CONDITIONS } },
   // The server compares dates by day, and date-time columns would otherwise get a time picker
-  date: { cellDataType: false, filter: 'agDateColumnFilter', filterParams: { includeTime: false } },
+  date: { cellDataType: false, filter: 'agDateColumnFilter', filterParams: { includeTime: false, maxNumConditions: MAX_FILTER_CONDITIONS } },
   boolean: { cellDataType: 'boolean', filter: 'agTextColumnFilter' },
 }
 

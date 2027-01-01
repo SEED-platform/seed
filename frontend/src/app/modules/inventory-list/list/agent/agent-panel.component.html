@@ -62,6 +62,18 @@
               }
             </ul>
           }
+          @if (result.could_not_express) {
+            <p class="font-medium wrap-break-word">
+              {{ t('Not applied from your question: {{conditions}}', { conditions: result.could_not_express }) }}
+            </p>
+          }
+          @if (result.assumptions?.length) {
+            <ul class="flex list-disc flex-col gap-1 pl-4 text-xs text-secondary">
+              @for (note of result.assumptions; track $index) {
+                <li class="wrap-break-word">{{ note }}</li>
+              }
+            </ul>
+          }
           @if (result.evidence?.length) {
             <mat-accordion class="block">
               <mat-expansion-panel class="bg-card">
@@ -246,6 +258,11 @@
             @if (report.blank) {
               <p class="text-xs text-secondary">{{ t('{{count}} properties have no value', { count: report.blank }) }}</p>
             }
+          }
+          @if (report.could_not_express) {
+            <p class="font-medium wrap-break-word">
+              {{ t('Not applied from your question: {{conditions}}', { conditions: report.could_not_express }) }}
+            </p>
           }
           @if (report.assumptions.length) {
             <ul class="flex list-disc flex-col gap-1 pl-4 text-xs text-secondary">

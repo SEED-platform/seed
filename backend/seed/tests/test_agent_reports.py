@@ -230,6 +230,11 @@ class ReportBuildingsTestCase(AccessLevelBaseTestCase):
 
 
 class ReportQuestionTests(ReportBuildingsTestCase):
+    def test_what_a_report_did_not_apply_is_said(self):
+        events, llm = self.ask(self.breakdown(unsupported="the East region"))
+        self.assertEqual(self.report(events)["could_not_express"], "the East region")
+        self.assertIn('"could_not_express": "the East region"', llm.stream_calls[0][1]["content"])
+
     def test_the_model_is_told_the_access_levels_and_how_to_ask_for_a_report(self):
         _, llm = self.ask(self.breakdown())
         system = llm.chat_calls[0][0]["content"]

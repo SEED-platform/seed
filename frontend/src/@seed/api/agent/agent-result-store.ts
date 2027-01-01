@@ -6,12 +6,18 @@ import type { OrganizationUserSettings } from '../organization/organization.type
  */
 export type AgentFiltersSorts = { filters: Record<string, unknown>; sorts: string[] }
 
+export type AgentListLimits = { filters: Record<string, unknown>; viewIds: number[] | null }
+
 export type StoredAgentResult = {
   // The records it limits the inventory to (null when its filters find them), in this cycle only
   cycleId: number;
   viewIds: number[] | null;
   shown: AgentFiltersSorts;
   before: AgentFiltersSorts;
+  // Its filters as it was applied, which `shown` no longer has once the user changes them
+  applied?: Record<string, unknown>;
+  // The list it was applied to, when that was an earlier result the user had changed, and not the one from before the results
+  scope?: AgentListLimits & { cycleId: number };
 }
 
 // An org user is one user in one organization

@@ -16,10 +16,22 @@ import { canShowFilter, InventoryGridComponent, serverFilterColDef } from './gri
 
 describe('serverFilterColDef', () => {
   it('maps each server filter type to its filter', () => {
-    expect(serverFilterColDef('text')).toEqual({ cellDataType: 'text', filter: 'agTextColumnFilter' })
+    expect(serverFilterColDef('text')).toEqual({
+      cellDataType: 'text',
+      filter: 'agTextColumnFilter',
+      filterParams: { maxNumConditions: 16 },
+    })
     expect(serverFilterColDef('boolean')).toEqual({ cellDataType: 'boolean', filter: 'agTextColumnFilter' })
-    expect(serverFilterColDef('number')).toEqual({ cellDataType: false, filter: 'agNumberColumnFilter' })
-    expect(serverFilterColDef('date')).toEqual({ cellDataType: false, filter: 'agDateColumnFilter', filterParams: { includeTime: false } })
+    expect(serverFilterColDef('number')).toEqual({
+      cellDataType: false,
+      filter: 'agNumberColumnFilter',
+      filterParams: { maxNumConditions: 16 },
+    })
+    expect(serverFilterColDef('date')).toEqual({
+      cellDataType: false,
+      filter: 'agDateColumnFilter',
+      filterParams: { includeTime: false, maxNumConditions: 16 },
+    })
   })
 
   it('falls back to a text filter for a missing or unknown filter type', () => {
@@ -31,7 +43,7 @@ describe('serverFilterColDef', () => {
   it('returns new filter params for each column', () => {
     const { filterParams } = serverFilterColDef('date') as { filterParams: Record<string, unknown> }
     filterParams.includeTime = true
-    expect(serverFilterColDef('date').filterParams).toEqual({ includeTime: false })
+    expect(serverFilterColDef('date').filterParams).toEqual({ includeTime: false, maxNumConditions: 16 })
   })
 })
 
@@ -286,6 +298,37 @@ describe('InventoryGridComponent server-side filtering', () => {
         expect([type, condition, canShowFilter(model, type)]).toEqual([type, condition, kept])
       }
     }
+  })
+
+  it("keeps all of a column's conditions, of which AG Grid would otherwise drop those past the second", async () => {
+    const model = {
+      address_line_1_1: {
+        filterType: 'text',
+        operator: 'OR',
+        conditions: ['Main', 'Oak', 'Elm'].map((filter) => ({ filterType: 'text', type: 'contains', filter })),
+      },
+      gross_floor_area_2: {
+        filterType: 'number',
+        operator: 'AND',
+        conditions: Array.from({ length: 16 }, (_, i) => ({ filterType: 'number', type: 'greaterThan', filter: i })),
+      },
+      year_ending_3: {
+        filterType: 'date',
+        operator: 'AND',
+        conditions: ['2020', '2021', '2022'].map((year) => ({
+          filterType: 'date',
+          type: 'greaterThan',
+          dateFrom: `${year}-01-01 00:00:00`,
+        })),
+      },
+    }
+    component.gridApi.setFilterModel(structuredClone(model))
+    // As when the user opens the column's filter, which is when AG Grid drops them
+    for (const colId of Object.keys(model)) {
+      await component.gridApi.getColumnFilterInstance(colId)
+    }
+
+    expect(component.gridApi.getFilterModel()).toEqual(model)
   })
 
   it('shows the values the server filters on', () => {
@@ -555,7 +598,11 @@ describe('InventoryGridComponent server-side filtering', () => {
     })
 
     it('leave alone a column whose name only resembles that of a footprint column', async () => {
-      const lookalikes: ColDef[] = [{ field: 'property_footprint_notes_8' }, { field: 'my_property_footprint_9' }, { field: 'property_footprint' }]
+      const lookalikes: ColDef[] = [
+        { field: 'property_footprint_notes_8' },
+        { field: 'my_property_footprint_9' },
+        { field: 'property_footprint' },
+      ]
       fixture.componentRef.setInput('columnDefs', [...apiColumnDefs, ...lookalikes])
       fixture.detectChanges()
       await fixture.whenStable()

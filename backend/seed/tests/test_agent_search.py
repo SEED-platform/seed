@@ -12,7 +12,7 @@ from django.test import SimpleTestCase
 
 from seed.agent.documents import index_document
 from seed.agent.org_agent import NO_MENTION_NOTE, OrgAgent, build_fields
-from seed.agent.search import clean_terms
+from seed.agent.search import clean_terms, snippet
 from seed.models import Column, Cycle, InventoryDocument, Measure, Uniformat, User
 from seed.models.property_measures import PropertyMeasure
 from seed.test_helpers.fake import FakeElementFactory, FakePropertyFactory, FakePropertyStateFactory, FakePropertyViewFactory
@@ -163,6 +163,34 @@ class BuildingSearchTests(AccessLevelBaseTestCase):
 
         _, by_type, _ = self.ask({"conditions": [{"field": "search", "op": "not_mentions", "value": ["boiler"]}]})
         self.assertEqual(by_type["result"][0]["view_ids"], [self.beta.id])
+
+    def test_a_word_inside_another_word_is_not_a_mention(self):
+        self.add_element(self.beta, "D3030", "Controlled valve, installed with oiled boilerplate", date(2004, 6, 1))
+        self.add_element(self.echo, "D502001", "Lobby: led_fixtures and LEDs", date(2020, 1, 1))
+        self.add_measure(self.delta, "Upgrade to LED lighting", PropertyMeasure.MEASURE_PROPOSED)
+        for words, found in ((["LED"], [self.delta, self.echo]), (["oil"], []), (["boiler"], [self.alpha, self.gamma, self.delta])):
+            with self.subTest(words=words):
+                _, by_type, _ = self.ask({"conditions": [{"field": "search", "op": "mentions", "value": words}]})
+                result = by_type["result"][0]
+                self.assertEqual(sorted(result["view_ids"]), sorted(view.id for view in found))
+                self.assertEqual({entry["view_id"] for entry in result["evidence"]}, {view.id for view in found})
+
+    def test_a_word_with_symbols_is_searched_as_it_is_written(self):
+        self.add_element(self.beta, "D3030", "Burner (No. 2 oil)", date(2004, 6, 1))
+        for words, found in ((["No. 2 oil"], [self.beta]), (["(No. 2"], [self.beta]), (["No+"], [])):
+            with self.subTest(words=words):
+                _, by_type, _ = self.ask({"conditions": [{"field": "search", "op": "mentions", "value": words}]})
+                self.assertEqual(by_type["result"][0]["view_ids"], [view.id for view in found])
+
+    def test_the_words_shown_of_a_document_are_around_the_word_not_inside_another(self):
+        text = "Controls were installed. " + "x" * 300 + " The lobby has LED fixtures."
+        self.assertIn("LED fixtures", snippet(text, ["LED"]))
+
+    def test_the_words_shown_are_around_a_whole_word_before_one_that_only_begins_with_it(self):
+        text = "This boilerplate is standard. " + "x" * 300 + " Two boilers heat the building."
+        self.assertIn("Two boilers heat", snippet(text, ["boiler"]))
+        # the full-text search finds other forms of a word too
+        self.assertIn("was retrofitted", snippet("y" * 300 + " It was retrofitted.", ["retrofit"]))
 
     def test_words_that_are_too_short_are_not_searched(self):
         events, by_type, _ = self.ask({"conditions": [{"field": "search", "op": "mentions", "value": ["a", "be"]}]})

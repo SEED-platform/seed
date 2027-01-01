@@ -227,14 +227,14 @@ Inventory questions
     anyway is dropped. The slow part of this (the meter readings and the records) is kept for five
     minutes.
 
-    When the grid is filtered (by its filters, its labels, or an earlier answer's buildings), the
-    panel offers **Only the buildings in the current list**, on by default, and the question is
-    asked of only those buildings: the request's ``list`` option holds what the grid sends to
+    When the grid is filtered (by its filters or its labels), the panel offers **Only the buildings
+    in the current list**, on by default, and the question is asked of only those buildings: the request's ``list`` option holds what the grid sends to
     filter its rows (``filters``, ``include_view_ids`` and ``exclude_view_ids``). SEED applies it
     to the buildings the user's access level may see, with the grid's own filtering, so the list
     can narrow what is looked at but never widen it. The counts, a report's tables and its export,
-    and the follow-ups' data checks are all for the list, and the answer says so. Applying the
-    answer to the grid keeps the list's filters and adds the answer's; where the grid cannot show
+    and the follow-ups' data checks are all for the list, and the answer says so. While an
+    answer is on the grid as it was applied, the list is the one from before it, since a follow-up
+    question repeats the answer's conditions. Applying the answer to the grid keeps the list's filters and adds the answer's; where the grid cannot show
     both (a column filtered twice already, or buildings kept or left out by labels), the answer is
     also limited to its buildings, as for a search. The questions offered before the first one is
     asked are not narrowed by the list.
@@ -259,7 +259,8 @@ Inventory questions
     has, their median site EUI against the data's, and how many use more than that median. The
     buildings that are not placed are counted and said: those of a type the data has no
     distribution for (named), and those without a site EUI or a property type. It looks only at
-    the buildings the user may see (and the list, if the box above is ticked). It is a starter
+    the buildings the user may see (and the list, if the box above is ticked), and applies no
+    conditions in the question ("my offices in Denver"), which the answer says. It is a starter
     question, offered when at least three buildings, and a tenth of them, have a site EUI and a
     type the data has.
 

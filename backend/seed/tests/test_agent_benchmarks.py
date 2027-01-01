@@ -239,6 +239,8 @@ class IntentTests(SimpleTestCase):
             "How do my buildings compare with ENERGY STAR benchmarks for their property types?",
             "Show my buildings on the ENERGY STAR Data Explorer distributions",
             "where do my buildings sit among similar buildings of each property type",
+            "How do my buildings rank within their property type?",
+            "Where do my offices stand within their peer group?",
         ):
             with self.subTest(question=question):
                 self.assertTrue(benchmarks.benchmark_intent(question))
@@ -252,6 +254,7 @@ class IntentTests(SimpleTestCase):
             "Give me a breakdown of property types at each access level",
             "What heating and cooling systems does this building have?",
             "Which buildings are larger than 1,000,000 sqft?",
+            "Which buildings rank highest within Denver by site EUI?",
         ):
             with self.subTest(question=question):
                 self.assertFalse(benchmarks.benchmark_intent(question))
@@ -442,6 +445,14 @@ class PortfolioBenchmarkTests(ReportBuildingsTestCase):
         self.assertEqual(next(event for event in of_type(events, "distribution") if event["title"] == "Office")["buildings"]["count"], 3)
         self.assertIn("1 have no site EUI", text_of(events))
 
+    def test_it_says_that_it_covers_all_the_buildings_whatever_the_question_asks(self):
+        question = "Which offices over 100,000 sqft are above the national median?"
+        events = list(OrgAgent(FakeLLM()).ask(self.org, self.org.root, self.cycle, question, []))
+
+        text = text_of(events)
+        self.assertIn("compares all the buildings in the cycle that you can see (12)", text)
+        self.assertIn("Conditions in the question or in an earlier answer, such as a type, size or place, are not applied", text)
+
     def test_nothing_to_place_is_said(self):
         PropertyState.objects.filter(organization=self.org).update(site_eui=None)
 
@@ -472,7 +483,7 @@ class PortfolioBenchmarkTests(ReportBuildingsTestCase):
         office = next(event for event in of_type(events, "distribution") if event["title"] == "Office")
         self.assertEqual(office["buildings"]["count"], 3)  # A1, B1 and N1, not A2 (50,000 sqft)
         self.assertEqual([event["title"] for event in of_type(events, "distribution")], ["Office", "Hotel"])
-        self.assertTrue(text_of(events).startswith("Looked at the buildings in the list only (5)"), text_of(events)[:80])
+        self.assertTrue(text_of(events).startswith("This compares all the buildings in the list (5)"), text_of(events)[:80])
 
     def test_follow_up_questions_follow_it_when_asked_for(self):
         reply = "filter | | Which buildings have site EUI > 100 and a year built < 1980?"
