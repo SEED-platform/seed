@@ -6,6 +6,7 @@ See also https://github.com/SEED-platform/seed/blob/main/LICENSE.md
 from django.urls import reverse_lazy
 
 from seed.tests.util import AccessLevelBaseTestCase
+from seed.utils.benchmark_data import SITE_EUI_YEARS
 
 
 class TestBenchmarkDataViews(AccessLevelBaseTestCase):
@@ -74,6 +75,41 @@ class TestBenchmarkDataViews(AccessLevelBaseTestCase):
         body = response.json()
         assert body["status"] == "error"
         assert "Invalid dataset" in body["message"]
+
+    def site_eui(self, **params):
+        return self.client.get(reverse_lazy("api:v3:benchmark_data-site-eui"), {"organization_id": self.org.id, **params})
+
+    def test_site_eui_benchmark_data_of_each_year(self):
+        for dataset, field in (("category", "building_type"), ("subcategory", "building_subtype")):
+            for year in SITE_EUI_YEARS:
+                with self.subTest(dataset=dataset, year=year):
+                    body = self.site_eui(dataset=dataset, year_reported=year).json()
+
+                    assert body["year_reported"] == year
+                    assert body["available_years"] == [2022, 2023, 2024]
+                    assert {row["year_reported"] for row in body["data"]} == {year}
+                    assert all(row[field] for row in body["data"])
+
+    def test_site_eui_benchmark_data_defaults_to_the_most_recent_year(self):
+        assert self.site_eui().json()["year_reported"] == 2024
+
+        response = self.site_eui(output_format="csv")
+        assert "energystar_site_eui_by_category_2024.csv" in response["Content-Disposition"]
+
+    def test_site_eui_benchmark_data_csv_of_a_year(self):
+        response = self.site_eui(output_format="csv", year_reported=2022)
+
+        assert response.status_code == 200
+        assert "energystar_site_eui_by_category_2022.csv" in response["Content-Disposition"]
+        assert ",2022," in response.content.decode("utf-8").splitlines()[1]
+
+    def test_site_eui_benchmark_data_rejects_a_year_it_does_not_have(self):
+        for year in ("2021", "latest", "", "2023.0"):
+            with self.subTest(year=year):
+                response = self.site_eui(year_reported=year)
+
+                assert response.status_code == 400
+                assert response.json()["message"] == "Invalid year_reported. Expected one of: 2022, 2023, 2024"
 
     def test_site_eui_benchmark_data_has_the_types_without_weekly_hours(self):
         # Portfolio Manager does not ask every type for weekly operating hours, so the rows for all hours must not be filtered by them
