@@ -8,7 +8,8 @@ import type { Observable } from 'rxjs'
 import { of, Subject, takeUntil, tap } from 'rxjs'
 import type { Column, Organization } from '@seed/api'
 import { ColumnService, PairingService } from '@seed/api'
-import { CardComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, CardComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 import { agGridHeight, escapeHtml } from '@seed/utils'
@@ -42,7 +43,6 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
     sortable: false,
     filter: false,
     resizable: true,
-    suppressMovable: true,
   }
   colDefMap = {
     taxlots: { idField: 'pm_property_id', idName: 'PM Property ID' },
@@ -93,7 +93,7 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
           `<a href="${others}/${escapeHtml(data.viewId)}/" class="underline">${escapeHtml(value)}</a>`,
       },
       { field: this.defaultColumn.column_name, headerName: this.defaultColumn.display_name },
-      { field: 'Unpair', headerName: this._transloco.translate('Unpair'), cellRenderer: this.unpairRenderer },
+      { field: 'Unpair', headerName: this._transloco.translate('Unpair'), ...actionButtons(this.getActions) },
     ]
     this.rowData = this.data.map((item: GenericRelatedInventory) => ({
       id: (item[other] as { id: string }).id,
@@ -103,10 +103,7 @@ export class PairedGridComponent implements OnChanges, OnDestroy {
     }))
   }
 
-  unpairRenderer = () => {
-    const unpairLabel = escapeHtml(this._transloco.translate('Unpair'))
-    return `<button type="button" class="mt-2 inline-flex" aria-label="${unpairLabel}"><span class="material-icons cursor-pointer text-secondary" aria-hidden="true">clear</span></button>`
-  }
+  getActions = (): GridAction[] => [{ action: 'remove', label: this._transloco.translate('Unpair') }]
 
   get gridHeight() {
     return agGridHeight(this.rowData.length, 500)

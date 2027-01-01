@@ -25,7 +25,7 @@
         <ul>
           @for (plan of facilitiesPlans; track plan.id) {
             <li
-              class="flex items-center justify-between hover:bg-hover"
+              class="flex items-center justify-between pr-3 hover:bg-hover"
               [class.bg-primary-50]="selectedPlan?.id === plan.id"
               [class.dark:bg-primary-900]="selectedPlan?.id === plan.id"
             >
@@ -38,23 +38,18 @@
               >
                 {{ plan.name }}
               </button>
-              <button
-                class="mr-3 shrink-0 text-secondary hover:text-warn-600 dark:hover:text-warn-400"
-                [attr.aria-label]="t('Delete: {{planName}}', { planName: plan.name })"
-                [matTooltip]="t('Delete')"
-                (click)="deletePlan(plan)"
-                mat-icon-button
-                type="button"
-              >
-                <mat-icon class="icon-size-4" svgIcon="fa-solid:xmark"></mat-icon>
-              </button>
+              <seed-action-button
+                [label]="t('Delete: {{planName}}', { planName: plan.name })"
+                (pressed)="deletePlan(plan)"
+                action="delete"
+              ></seed-action-button>
             </li>
           }
         </ul>
 
         <div seedCardFooter>
           <button class="w-full" (click)="createNew()" color="primary" mat-flat-button type="button">
-            <mat-icon class="icon-size-4" svgIcon="fa-solid:circle-plus"></mat-icon>
+            <mat-icon class="icon-size-4" svgIcon="fa-solid:plus"></mat-icon>
             <span>{{ t('New Facilities Plan') }}</span>
           </button>
         </div>

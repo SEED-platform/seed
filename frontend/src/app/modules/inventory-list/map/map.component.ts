@@ -27,7 +27,7 @@ import HexBin from 'ol-ext/source/HexBin'
 import { filter, finalize, firstValueFrom, last, map, mergeMap, of, range, scan, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { CurrentUser, Label, LabelSelections, OrgCycle } from '@seed/api'
 import { ColumnService, GroupsService, InventoryService, LabelService, OrganizationService, UserService } from '@seed/api'
-import { NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
+import { ActionButtonComponent, NotFoundComponent, PageComponent, ProgressBarComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { MapService } from '@seed/services/map'
 import type { FilterResponse, InventoryType, InventoryTypeGoal, State } from 'app/modules/inventory/inventory.types'
@@ -48,6 +48,7 @@ type Layer = VectorLayer | TileLayer
   selector: 'seed-inventory-list-map',
   templateUrl: './map.component.html',
   imports: [
+    ActionButtonComponent,
     LabelFilterChipsComponent,
     LabelFilterComponent,
     MaterialImports,

@@ -30,8 +30,9 @@ export type DataQualityFormGroup = FormGroup<{
   enabled: FormControl<boolean>;
   field: FormControl<string>;
   for_derived_column: FormControl<boolean>;
-  min: FormControl<number | null>;
-  max: FormControl<number | null>;
+  /** A date rule's limits are dates in the form, but numbers in the API, e.g., 20261231 */
+  min: FormControl<Date | number | null>;
+  max: FormControl<Date | number | null>;
   not_null: FormControl<boolean>;
   required: FormControl<boolean>;
   rule_type: FormControl<number | null>;

@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, ViewEncapsulation } from '@angular/core'
 import { type Column } from '@seed/api'
+import { ActionButtonComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
-import { MaterialImports } from '@seed/materials'
 
 @Component({
   selector: 'seed-matching-criteria-list',
   templateUrl: './criteria-list.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SharedImports, MaterialImports],
+  imports: [ActionButtonComponent, SharedImports],
 })
 export class CriteriaListComponent {
   @Input() columns: Column[]

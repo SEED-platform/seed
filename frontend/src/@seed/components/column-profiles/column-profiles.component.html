@@ -1,5 +1,5 @@
-<div class="flex min-h-0 flex-auto flex-col gap-2" *transloco="let t">
-  <div class="m-5 flex flex-wrap items-end gap-2">
+<div class="flex min-h-0 flex-auto flex-col" *transloco="let t">
+  <div class="flex flex-wrap items-end gap-2 page-toolbar">
     <mat-form-field class="seed-mat-dense seed-mat-compact w-60" subscriptSizing="dynamic">
       <mat-label>{{ t('Column List Profile') }}</mat-label>
       <mat-select [placeholder]="t('(no profiles)')" [value]="currentProfile?.id" (selectionChange)="selectProfile($event)">
@@ -8,45 +8,35 @@
         }
       </mat-select>
     </mat-form-field>
-    <button
-      class="seed-icon-button-compact"
-      [attr.aria-label]="t('Create New Profile')"
-      [matTooltip]="t('Create New Profile')"
-      (click)="openProfileModal('create')"
-      mat-icon-button
-    >
-      <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:plus"></mat-icon>
-    </button>
-    <button
-      class="seed-icon-button-compact"
-      [attr.aria-label]="t('Rename this Profile')"
-      [disabled]="!currentProfile"
-      [matTooltip]="t('Rename this Profile')"
-      (click)="openProfileModal('rename')"
-      mat-icon-button
-    >
-      <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-    </button>
-    <button
-      class="seed-icon-button-compact"
-      [attr.aria-label]="t('Delete This Profile')"
-      [disabled]="!currentProfile"
-      [matTooltip]="t('Delete This Profile')"
-      (click)="openDeleteModal()"
-      mat-icon-button
-    >
-      <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-    </button>
-    <button
-      class="seed-icon-button-compact"
-      [attr.aria-label]="t('Copy This Profile')"
-      [disabled]="!currentProfile"
-      [matTooltip]="t('Copy This Profile')"
-      (click)="openProfileModal('create', currentProfile.columns)"
-      mat-icon-button
-    >
-      <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:copy"></mat-icon>
-    </button>
+    <div class="flex items-center gap-1">
+      <seed-action-button
+        [compact]="true"
+        [disabled]="!currentProfile"
+        [label]="t('Rename this Profile')"
+        (pressed)="openProfileModal('rename')"
+        action="rename"
+      ></seed-action-button>
+      <seed-action-button
+        [compact]="true"
+        [disabled]="!currentProfile"
+        [label]="t('Copy This Profile')"
+        (pressed)="openProfileModal('create', currentProfile.columns)"
+        action="duplicate"
+      ></seed-action-button>
+      <seed-action-button
+        [compact]="true"
+        [disabled]="!currentProfile"
+        [label]="t('Delete This Profile')"
+        (pressed)="openDeleteModal()"
+        action="delete"
+      ></seed-action-button>
+      <seed-action-button
+        [compact]="true"
+        [label]="t('Create New Profile')"
+        (pressed)="openProfileModal('create')"
+        action="new"
+      ></seed-action-button>
+    </div>
   </div>
 
   @if (rowData.length) {
@@ -61,5 +51,5 @@
     ></ag-grid-angular>
   }
 
-  <seed-column-type-legend class="mb-2 ml-4"></seed-column-type-legend>
+  <seed-column-type-legend class="mx-4 my-2"></seed-column-type-legend>
 </div>

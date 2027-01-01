@@ -2,7 +2,7 @@ import { type AfterViewInit, ChangeDetectionStrategy, Component, type OnInit, Vi
 import { ReactiveFormsModule } from '@angular/forms'
 import { MatPaginator } from '@angular/material/paginator'
 import { map, takeUntil } from 'rxjs'
-import { TableContainerComponent } from '@seed/components'
+import { NotFoundComponent, TableContainerComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { naturalSort } from '@seed/utils'
@@ -13,7 +13,7 @@ import { DataTypesComponent } from './data-types.component'
   templateUrl: './data-types.component.html',
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [SharedImports, TableContainerComponent, MaterialImports, MatPaginator, ReactiveFormsModule],
+  imports: [SharedImports, TableContainerComponent, MaterialImports, MatPaginator, NotFoundComponent, ReactiveFormsModule],
 })
 export class DataTypesPropertiesComponent extends DataTypesComponent implements AfterViewInit, OnInit {
   type = 'PropertyState'
@@ -27,9 +27,6 @@ export class DataTypesPropertiesComponent extends DataTypesComponent implements 
         map((columns) => {
           this.columns = columns.sort((a, b) => naturalSort(a.display_name, b.display_name))
           this.initializeFormControls()
-          if (this.columns.length > 0) {
-            this.isLoading = false
-          }
           this.columnTableDataSource.data = this.columns
         }),
       )

@@ -41,7 +41,6 @@ export class AnalysesComponent implements OnInit, OnDestroy {
     sortable: false,
     filter: false,
     resizable: true,
-    suppressMovable: true,
   }
 
   ngOnInit(): void {

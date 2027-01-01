@@ -10,11 +10,12 @@ import type { CellClickedEvent, ColDef, GridApi, GridReadyEvent } from 'ag-grid-
 import { combineLatest, filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { AnalysesMessage, Analysis, AnalysisOutputFile, CurrentUser, Cycle, View } from '@seed/api'
 import { AnalysisService, CycleService, MediaService, OrganizationService, UserService } from '@seed/api'
-import { CardComponent, PageComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, CardComponent, clickedAction, PageComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials/material.module'
 import { ConfigService } from '@seed/services'
-import { agGridHeight, escapeHtml } from '@seed/utils'
+import { agGridHeight, escapeHtml, formatDate, formatDateTime } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 
 @Component({
@@ -126,7 +127,7 @@ export class AnalysisComponent implements OnDestroy, OnInit {
         {
           field: 'created_at',
           headerName: this._transloco.translate('Created At'),
-          valueFormatter: ({ value }: { value: string }) => new Date(value).toLocaleDateString(),
+          valueFormatter: ({ value }: { value: string }) => formatDateTime(value),
         },
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         { field: 'cycles', headerName: this._transloco.translate('Cycle'), valueFormatter: this.getCycle.bind(this) },
@@ -135,6 +136,7 @@ export class AnalysisComponent implements OnDestroy, OnInit {
       views: [
         { field: 'display_name', headerName: this._transloco.translate('Property'), cellRenderer: this.propertyRenderer },
         { field: 'results', headerName: this._transloco.translate('Results'), cellRenderer: this.resultsRenderer },
+        { field: 'rowActions', headerName: '', width: 70, minWidth: 70, maxWidth: 70, ...actionButtons(this.getActions) },
         {
           field: 'messages',
           headerName: this._transloco.translate('Messages'),
@@ -166,32 +168,25 @@ export class AnalysisComponent implements OnDestroy, OnInit {
     const name = value ?? this._transloco.translate('Property {{propertyId}}', { propertyId: data.property })
     const viewLabel = escapeHtml(this._transloco.translate('View Property'))
     return `
-      <div class="text-primary dark:text-primary-300 cursor-pointer" title="${viewLabel}" data-action="viewProperty">
+      <div class="text-primary underline dark:text-primary-400 cursor-pointer" title="${viewLabel}" data-action="viewProperty">
         ${escapeHtml(name)}
-        <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
       </div>
     `
   }
 
-  resultsRenderer = ({ data }: { data: View }) => {
-    const downloadLabel = escapeHtml(this._transloco.translate('Download'))
-    const downloadHTML = data.output_files.length
-      ? `<button type="button" class="mt-1 flex" aria-label="${downloadLabel}" data-action="download"><span class="material-icons cursor-pointer text-secondary" aria-hidden="true">cloud_download</span></button>`
-      : ''
-
+  resultsRenderer = () => {
     const viewLabel = escapeHtml(this._transloco.translate('View Results'))
     const resultsLabel = escapeHtml(this._transloco.translate('Results'))
 
     return `
-      <div class="flex gap-4">
-        <div class="text-primary dark:text-primary-300 cursor-pointer" title="${viewLabel}" data-action="viewResults">
-          ${resultsLabel}
-          <span class="material-icons text-secondary text-sm" aria-hidden="true">open_in_new</span>
-        </div>
-        ${downloadHTML}
+      <div class="text-primary underline dark:text-primary-400 cursor-pointer" title="${viewLabel}" data-action="viewResults">
+        ${resultsLabel}
       </div>
     `
   }
+
+  getActions = ({ output_files }: View): GridAction[] =>
+    output_files.length ? [{ action: 'download', label: this._transloco.translate('Download') }] : []
 
   messagesRenderer({ value }: { value: string[] }) {
     if (!value) return ''
@@ -236,8 +231,7 @@ export class AnalysisComponent implements OnDestroy, OnInit {
   onCellClicked(event: CellClickedEvent) {
     if (event.colDef.field === 'messages') return
 
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id, output_files } = event.data as View
 
     if (action === 'viewProperty') {
@@ -261,14 +255,12 @@ export class AnalysisComponent implements OnDestroy, OnInit {
     const isObj = typeof value === 'object' && value !== null
     if (!isObj) return null
 
-    const formatDate = (dateStr: string) => {
-      return new Date(dateStr).toLocaleDateString()
-    }
-
+    // Only their days, which are midnight in different time zones
+    const formatDay = (day: string) => escapeHtml(formatDate(day?.slice(0, 10)))
     const obj = value as Record<string, unknown>
     return `
-    ${'start_date' in obj ? `<li>start_date: ${formatDate(obj.start_date as string)}</li>` : ''}
-    ${'end_date' in obj ? `<li>end_date: ${formatDate(obj.end_date as string)}</li>` : ''}
+    ${'start_date' in obj ? `<li>start_date: ${formatDay(obj.start_date as string)}</li>` : ''}
+    ${'end_date' in obj ? `<li>end_date: ${formatDay(obj.end_date as string)}</li>` : ''}
     `
   }
 

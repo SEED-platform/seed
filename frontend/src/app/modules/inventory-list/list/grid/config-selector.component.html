@@ -1,5 +1,5 @@
 @if (items) {
-  <mat-form-field class="seed-mat-dense seed-mat-compact w-50" subscriptSizing="dynamic">
+  <mat-form-field class="seed-mat-dense seed-mat-compact w-50 max-sm:w-full" subscriptSizing="dynamic">
     <mat-label>{{ label }}</mat-label>
     <mat-select [(value)]="selectedId" (selectionChange)="onSelectionChange($event.value)">
       @for (item of items; track item.id) {

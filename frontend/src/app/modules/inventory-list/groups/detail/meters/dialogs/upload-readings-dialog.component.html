@@ -2,7 +2,7 @@
   <seed-modal-header
     [close]="dismiss"
     [title]="t('Add Meter Readings to {{meterName}}', { meterName: meterName })"
-    titleIcon="fa-solid:upload"
+    titleIcon="fa-solid:cloud-arrow-up"
   ></seed-modal-header>
 
   <mat-dialog-content class="flex flex-col gap-4">
@@ -13,13 +13,13 @@
 
       <div>
         <button (click)="fileInput.click()" mat-stroked-button type="button">
-          <mat-icon svgIcon="fa-solid:upload"></mat-icon>
-          {{ t('Choose File') }}
+          <mat-icon class="icon-size-4" svgIcon="fa-solid:file"></mat-icon>
+          {{ t('Choose file') }}
         </button>
         <input
           class="hidden"
           #fileInput
-          [attr.aria-label]="t('Choose File')"
+          [attr.aria-label]="t('Choose file')"
           (change)="onFileSelected($event)"
           type="file"
           accept=".csv,.xlsx"

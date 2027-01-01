@@ -44,13 +44,9 @@
           <span class="text-sm">{{ t('Distance from Target') }}</span>
         </mat-button-toggle>
       </mat-button-toggle-group>
-      <div class="flex">
-        <button [attr.aria-label]="t('Refresh Chart')" [matTooltip]="t('Refresh Chart')" (click)="refreshChart()" mat-icon-button>
-          <mat-icon class="icon-size-5" aria-hidden="true" svgIcon="fa-solid:arrows-rotate"></mat-icon>
-        </button>
-        <button [attr.aria-label]="t('Download Chart')" [matTooltip]="t('Download Chart')" (click)="downloadChart()" mat-icon-button>
-          <mat-icon class="icon-size-5" aria-hidden="true" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
-        </button>
+      <div class="flex items-center gap-1">
+        <seed-action-button [label]="t('Refresh Chart')" (pressed)="refreshChart()" action="refresh"></seed-action-button>
+        <seed-action-button [label]="t('Download Chart')" (pressed)="downloadChart()" action="download"></seed-action-button>
       </div>
     }
   </div>
@@ -118,10 +114,15 @@
         </div>
       }
       <!-- Chart -->
-      <div class="flex min-w-0 flex-1 justify-center">
+      <div class="relative flex min-w-0 flex-1 justify-center">
         <div class="w-[90%]">
           <canvas #propertyInsightsChart [attr.aria-label]="chartLabel" role="img"></canvas>
         </div>
+        @if (loading) {
+          <div class="absolute inset-0 flex items-center justify-center" *transloco="let t">
+            <seed-progress-bar class="w-1/2" [outline]="true" [title]="t('Loading Program...')"></seed-progress-bar>
+          </div>
+        }
       </div>
     </div>
   </seed-card>
@@ -184,15 +185,7 @@
     </seed-card>
   }
 
-  @if (loading && program) {
-    <div class="absolute inset-x-0 top-20" *transloco="let t">
-      <seed-progress-bar [outline]="true" [title]="t('Loading Program...')"></seed-progress-bar>
-    </div>
-  }
-
   @if (!program) {
-    <div class="absolute inset-x-0 top-20" *transloco="let t">
-      <seed-not-found [message]="t('No Programs Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
-    </div>
+    <seed-not-found *transloco="let t" [message]="t('No Programs Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
   }
 </seed-page>

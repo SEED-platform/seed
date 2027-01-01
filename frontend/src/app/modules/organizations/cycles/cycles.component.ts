@@ -7,9 +7,10 @@ import { filter, last, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Cycle } from '@seed/api'
 import { CycleService } from '@seed/api'
 import type { DeleteModalData } from '@seed/components'
-import { DeleteModalComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
+import { ActionButtonComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { UploaderService } from '@seed/services'
+import { formatDate } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { FormModalComponent } from './modal/form-modal.component'
 
@@ -17,9 +18,10 @@ import { FormModalComponent } from './modal/form-modal.component'
   selector: 'seed-organizations-cycles',
   templateUrl: './cycles.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, PageComponent, TableContainerComponent, TranslocoDirective],
+  imports: [ActionButtonComponent, MaterialImports, PageComponent, TableContainerComponent, TranslocoDirective],
 })
 export class CyclesComponent implements OnDestroy, OnInit {
+  protected readonly formatDate = formatDate
   private _cycleService = inject(CycleService)
   private _dialog = inject(MatDialog)
   private _snackBar = inject(SnackBarService)

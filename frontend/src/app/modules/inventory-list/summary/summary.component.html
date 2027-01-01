@@ -5,8 +5,8 @@
   }"
   fill
 >
-  <div class="flex min-h-0 flex-auto flex-col gap-2" *transloco="let t">
-    <div class="m-5 flex gap-4">
+  <div class="flex min-h-0 flex-auto flex-col" *transloco="let t">
+    <div class="flex gap-4 page-toolbar">
       <!-- CYCLE SELECT -->
       <mat-label class="mt-3 mr-2 text-sm text-secondary" id="summary-cycles-label">{{ t('Cycles') }}</mat-label>
       <div class="relative w-60">
@@ -209,7 +209,7 @@
     </div>
     <mat-divider></mat-divider>
 
-    <div class="mx-5 mt-3 flex items-center gap-2 text-sm">
+    <div class="flex items-center gap-2 page-toolbar text-sm">
       <button [title]="t('Export the current grid view to CSV')" (click)="exportSummaryCsv()" type="button" mat-stroked-button>
         {{ t('Export CSV') }}
       </button>
@@ -277,9 +277,9 @@
         </div>
       }
 
-      <seed-column-type-legend class="mb-2 ml-4" [derived]="false"></seed-column-type-legend>
+      <seed-column-type-legend class="mx-4 my-2" [derived]="false"></seed-column-type-legend>
     } @else {
-      <seed-not-found [message]="t('No Inventory Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+      <seed-not-found class="page-gutter" [message]="t('No Inventory Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     }
   </div>
 </seed-page>

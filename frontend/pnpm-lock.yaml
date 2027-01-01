@@ -210,9 +210,6 @@ importers:
       '@angular/material':
         specifier: ^22.3.3
         version: 22.3.3(d1d242d08c3ae41958b3fec5e152abe4)
-      '@angular/material-luxon-adapter':
-        specifier: ^22.3.3
-        version: 22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@angular/material@22.3.3(d1d242d08c3ae41958b3fec5e152abe4))(luxon@3.7.2)
       '@angular/platform-browser':
         specifier: ^22.3.3
         version: 22.3.3(@angular/animations@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4)))(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))
@@ -255,9 +252,6 @@ importers:
       lodash-es:
         specifier: ^4.18.1
         version: 4.18.1
-      luxon:
-        specifier: ^3.7.2
-        version: 3.7.2
       material-icons:
         specifier: ^1.13.14
         version: 1.13.14
@@ -322,9 +316,6 @@ importers:
       '@types/lodash-es':
         specifier: ^4.17.12
         version: 4.17.12
-      '@types/luxon':
-        specifier: ^3.7.5
-        version: 3.7.6
       '@types/node':
         specifier: ^24.13.6
         version: 24.19.4
@@ -595,13 +586,6 @@ packages:
       '@angular/core': 22.3.3
       '@angular/platform-browser': 22.3.3
       rxjs: ^6.5.3 || ^7.4.0
-
-  '@angular/material-luxon-adapter@22.3.3':
-    resolution: {integrity: sha512-YKJK1DS4+7JDtHzC7dr9Sv0f4vkZAIYjqYq3algb1zB36We8qluUNLGot9hzSvKis03Mr18dVwVJIAU9OlYpHA==}
-    peerDependencies:
-      '@angular/core': ^22.0.0 || ^23.0.0
-      '@angular/material': 22.3.3
-      luxon: ^3.7.2
 
   '@angular/material@22.3.3':
     resolution: {integrity: sha512-wdNnpMPqFynC0RROYLEZQCnrplUbqCfHWFb8JkrKKqsH+U34nb0bFBX2ZCa3Ii+WKHldUzCziXhrEipyg+4WRA==}
@@ -2244,9 +2228,6 @@ packages:
   '@types/lodash@4.17.28':
     resolution: {integrity: sha512-2iP9dTMtHQOGZq086o7CyIVz5h3hCS7xqG1dZg3hfbxqcB5/ZaFD+vOp9ebR8YlbCQr84OQjBiv/qgITjHSrYA==}
 
-  '@types/luxon@3.7.6':
-    resolution: {integrity: sha512-6KSjliQAXK8ZLgFQO4B7iE4Rpf/B3rItzCFuXezBY/XIAGxOdLd7vRNK9/StRPwiS/yJsVbB7HKpW46B8tcEuQ==}
-
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
 
@@ -3445,10 +3426,6 @@ packages:
   lru-cache@11.6.0:
     resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
     engines: {node: 20 || >=22}
-
-  luxon@3.7.2:
-    resolution: {integrity: sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew==}
-    engines: {node: '>=12'}
 
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
@@ -4679,13 +4656,6 @@ snapshots:
       rxjs: 7.8.2
       tslib: 2.9.1
       zod: 4.6.7
-
-  '@angular/material-luxon-adapter@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4))(@angular/material@22.3.3(d1d242d08c3ae41958b3fec5e152abe4))(luxon@3.7.2)':
-    dependencies:
-      '@angular/core': 22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)(zone.js@0.16.4)
-      '@angular/material': 22.3.3(d1d242d08c3ae41958b3fec5e152abe4)
-      luxon: 3.7.2
-      tslib: 2.9.1
 
   '@angular/material@22.3.3(d1d242d08c3ae41958b3fec5e152abe4)':
     dependencies:
@@ -5940,8 +5910,6 @@ snapshots:
 
   '@types/lodash@4.17.28': {}
 
-  '@types/luxon@3.7.6': {}
-
   '@types/node@24.19.4':
     dependencies:
       undici-types: 7.24.6
@@ -7124,8 +7092,6 @@ snapshots:
       wrap-ansi: 10.0.2
 
   lru-cache@11.6.0: {}
-
-  luxon@3.7.2: {}
 
   magic-string@1.4.5:
     dependencies:

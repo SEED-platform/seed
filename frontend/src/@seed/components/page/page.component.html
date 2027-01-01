@@ -41,7 +41,7 @@
 
       <div [ngClass]="{ 'mt-2': breadcrumbs.length > 0 }">
         <div class="flex items-center">
-          <h2 class="truncate font-bold tracking-tight capitalize" [ngClass]="titleClass">
+          <h2 class="truncate font-bold tracking-tight" [ngClass]="titleClass">
             @if (config.titleIcon) {
               <mat-icon class="icon-size-6 align-[-0.125em] text-primary-900 dark:text-primary-300" [svgIcon]="config.titleIcon"></mat-icon>
             }
@@ -51,7 +51,7 @@
             }
           </h2>
           @if (config.switchLink && otherInventoryType) {
-            <button class="-my-1 ml-4 self-center capitalize" (click)="toggleInventoryType(otherInventoryType)" mat-button>
+            <button class="-my-1 ml-4 self-center" (click)="toggleInventoryType(otherInventoryType)" mat-button>
               <mat-icon class="icon-size-4" svgIcon="heroicons-outline:arrows-right-left"></mat-icon>
               <span>{{ t('Switch to {{type}}', { type: t(otherInventoryType) }) }}</span>
             </button>
@@ -115,14 +115,7 @@
     </div>
   </div>
   @if (config.tabs && !config.switchLink) {
-    <div class="bg-card">
-      <div class="flex w-full max-w-(--breakpoint-xl) flex-col px-6 sm:px-8">
-        <!-- Tabs -->
-        <seed-page-inventory-tab
-          [config]="{ tabs: config.tabs, action: toggleInventoryType.bind(this), dense: dense }"
-        ></seed-page-inventory-tab>
-      </div>
-    </div>
+    <seed-page-inventory-tab [config]="{ tabs: config.tabs, action: toggleInventoryType.bind(this) }"></seed-page-inventory-tab>
   }
 
   <!-- Loading or content -->

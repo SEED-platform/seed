@@ -18,7 +18,7 @@ import type {
   UserAuth,
 } from '@seed/api'
 import { ColumnService, CustomReportService, CycleService, FilterGroupService, UserService } from '@seed/api'
-import { AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
+import { ActionButtonComponent, AlertComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ConfigService } from '@seed/services'
 
@@ -56,7 +56,7 @@ const COLORS = [
   templateUrl: './custom-reports.component.html',
   styleUrl: './custom-reports.component.scss',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [AlertComponent, CardComponent, CommonModule, FormsModule, MaterialImports, PageComponent, RouterLink, TranslocoDirective],
+  imports: [ActionButtonComponent, AlertComponent, CardComponent, CommonModule, FormsModule, MaterialImports, PageComponent, RouterLink, TranslocoDirective],
 })
 export class CustomReportsComponent implements OnDestroy, OnInit {
   @ViewChild('chartCanvas', { static: false }) canvas!: ElementRef<HTMLCanvasElement>

@@ -58,7 +58,7 @@
                     <td class="w-8 px-1 py-2 text-center">
                       @if (system.services?.length) {
                         <button
-                          class="scale-75"
+                          class="seed-icon-button-compact"
                           [attr.aria-label]="t('Toggle Services')"
                           [attr.aria-expanded]="expandedSystems.has(system.id)"
                           [matTooltip]="t('Toggle Services')"
@@ -66,7 +66,7 @@
                           mat-icon-button
                         >
                           <mat-icon
-                            class="text-secondary transition-transform"
+                            class="icon-size-4 text-secondary transition-transform"
                             [class.rotate-180]="expandedSystems.has(system.id)"
                             svgIcon="fa-solid:chevron-down"
                           ></mat-icon>
@@ -105,33 +105,24 @@
                             {{ t('{{count}} services', { count: system.services?.length ?? 0 }) }}
                           }
                         </span>
-                        <button
-                          class="scale-75"
-                          [attr.aria-label]="t('Add Service')"
-                          [matTooltip]="t('Add Service')"
-                          (click)="createService(system)"
-                          mat-icon-button
-                        >
-                          <mat-icon class="fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:plus"></mat-icon>
-                        </button>
-                        <button
-                          class="scale-75"
-                          [attr.aria-label]="t('Edit System')"
-                          [matTooltip]="t('Edit System')"
-                          (click)="editSystem(system)"
-                          mat-icon-button
-                        >
-                          <mat-icon class="fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-                        </button>
-                        <button
-                          class="scale-75"
-                          [attr.aria-label]="t('Delete System')"
-                          [matTooltip]="t('Delete System')"
-                          (click)="deleteSystem(system)"
-                          mat-icon-button
-                        >
-                          <mat-icon class="fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-                        </button>
+                        <seed-action-button
+                          [compact]="true"
+                          [label]="t('Add Service')"
+                          (pressed)="createService(system)"
+                          action="addTo"
+                        ></seed-action-button>
+                        <seed-action-button
+                          [compact]="true"
+                          [label]="t('Edit System')"
+                          (pressed)="editSystem(system)"
+                          action="edit"
+                        ></seed-action-button>
+                        <seed-action-button
+                          [compact]="true"
+                          [label]="t('Delete System')"
+                          (pressed)="deleteSystem(system)"
+                          action="delete"
+                        ></seed-action-button>
                       </div>
                     </td>
                   </tr>
@@ -153,27 +144,23 @@
                                 <td class="px-3 py-2">{{ service.name }}</td>
                                 <td class="px-3 py-2">{{ service.emission_factor ?? '—' }}</td>
                                 <td class="px-3 py-2 text-right">
-                                  <button class="h-7 text-xs" (click)="viewServiceDetail(system, service)" mat-stroked-button>
-                                    {{ t('View Details') }}
-                                  </button>
-                                  <button
-                                    class="scale-75"
-                                    [attr.aria-label]="t('Edit Service')"
-                                    [matTooltip]="t('Edit Service')"
-                                    (click)="editService(system, service)"
-                                    mat-icon-button
-                                  >
-                                    <mat-icon class="fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-                                  </button>
-                                  <button
-                                    class="scale-75"
-                                    [attr.aria-label]="t('Delete Service')"
-                                    [matTooltip]="t('Delete Service')"
-                                    (click)="deleteService(system, service)"
-                                    mat-icon-button
-                                  >
-                                    <mat-icon class="fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-                                  </button>
+                                  <div class="flex items-center justify-end gap-1">
+                                    <button class="h-7 text-xs" (click)="viewServiceDetail(system, service)" mat-stroked-button>
+                                      {{ t('View Details') }}
+                                    </button>
+                                    <seed-action-button
+                                      [compact]="true"
+                                      [label]="t('Edit Service')"
+                                      (pressed)="editService(system, service)"
+                                      action="edit"
+                                    ></seed-action-button>
+                                    <seed-action-button
+                                      [compact]="true"
+                                      [label]="t('Delete Service')"
+                                      (pressed)="deleteService(system, service)"
+                                      action="delete"
+                                    ></seed-action-button>
+                                  </div>
                                 </td>
                               </tr>
                             }

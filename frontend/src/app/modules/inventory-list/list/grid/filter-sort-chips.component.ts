@@ -105,9 +105,7 @@ export class FilterSortChipsComponent implements OnChanges {
       this.savedFilterSortRemoved.emit({ filters: this.filters, sorts })
       return
     }
-    const updatedState = currentState.map((col) => {
-      return col.colId === sortToRemove ? { ...col, sort: null } : col
-    })
-    this.gridApi.applyColumnState({ state: updatedState })
+    // Only its sort, since the grid would no longer size columns whose widths this sets
+    this.gridApi.applyColumnState({ state: [{ colId: sortToRemove, sort: null }] })
   }
 }

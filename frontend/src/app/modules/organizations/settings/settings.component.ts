@@ -1,11 +1,10 @@
-import type { AfterViewInit, OnDestroy, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
-import type { MatDrawer } from '@angular/material/sidenav'
+import type { OnDestroy, OnInit } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { RouterOutlet } from '@angular/router'
 import { Subject, takeUntil } from 'rxjs'
 import { ConfigService, UserService } from '@seed/api'
 import type { NavigationItem } from '@seed/components'
-import { DrawerService, SeedNavigationService, VerticalNavigationComponent } from '@seed/components'
+import { SeedNavigationService, SideNavDirective, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 
@@ -13,11 +12,9 @@ import { MaterialImports } from '@seed/materials'
   selector: 'seed-organizations',
   templateUrl: './settings.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, RouterOutlet, ScrollResetDirective, VerticalNavigationComponent],
+  imports: [MaterialImports, RouterOutlet, ScrollResetDirective, SideNavDirective, VerticalNavigationComponent],
 })
-export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
-  @ViewChild('drawer') drawer!: MatDrawer
-  private _drawerService = inject(DrawerService)
+export class SettingsComponent implements OnDestroy, OnInit {
   private _deploymentConfigService = inject(ConfigService)
   private _navigationService = inject(SeedNavigationService)
   private _userService = inject(UserService)
@@ -134,10 +131,6 @@ export class SettingsComponent implements AfterViewInit, OnDestroy, OnInit {
       // The navigation is OnPush, so have it check `hidden` again
       this._navigationService.getComponent<VerticalNavigationComponent>('settingsNavigation')?.refresh()
     })
-  }
-
-  ngAfterViewInit() {
-    this._drawerService.setDrawer(this.drawer)
   }
 
   ngOnDestroy(): void {

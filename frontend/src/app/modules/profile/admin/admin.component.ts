@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common'
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common'
 import type { OnDestroy, OnInit } from '@angular/core'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import {
@@ -29,7 +29,7 @@ import { CardComponent, DeleteModalComponent, MODAL_WIDTH } from '@seed/componen
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { ConfirmationService } from '@seed/services'
-import { escapeHtml } from '@seed/utils'
+import { escapeHtml, formatDate } from '@seed/utils'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import type { AdminOrganizationRow, OrgTableRow } from './admin.utils'
 import { buildOrgTableRows, isCycleTableRow, orgNameExists, toAdminOrganizationRow } from './admin.utils'
@@ -40,9 +40,10 @@ type CreateUserOrgMode = 'existing' | 'new'
   selector: 'seed-admin',
   templateUrl: './admin.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CardComponent, DatePipe, DecimalPipe, MaterialImports, NgTemplateOutlet, ReactiveFormsModule, SharedImports],
+  imports: [CardComponent, DecimalPipe, MaterialImports, NgTemplateOutlet, ReactiveFormsModule, SharedImports],
 })
 export class AdminComponent implements OnInit, OnDestroy {
+  protected readonly formatDate = formatDate
   private _organizationService = inject(OrganizationService)
   private _userService = inject(UserService)
   private _progressService = inject(ProgressService)

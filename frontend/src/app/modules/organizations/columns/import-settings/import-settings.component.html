@@ -11,17 +11,13 @@
       @for (c of excludedColumns; track c.id) {
         <li class="flex w-full items-center border-b py-2 sm:w-1/2">
           <div>{{ c.display_name }}</div>
-          <div class="ml-auto">
-            <button
-              [attr.aria-label]="t('Remove {{columnName}}', { columnName: c.display_name })"
-              [matTooltip]="t('Remove column')"
-              [disabled]="isSaving"
-              (click)="removeExcluded(c)"
-              mat-icon-button
-            >
-              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
-            </button>
-          </div>
+          <seed-action-button
+            class="ml-auto"
+            [disabled]="isSaving"
+            [label]="t('Remove {{columnName}}', { columnName: c.display_name })"
+            (pressed)="removeExcluded(c)"
+            action="remove"
+          ></seed-action-button>
         </li>
       }
     </ul>
@@ -61,17 +57,13 @@
       @for (c of emptyColumns; track c.id) {
         <li class="flex w-full items-center border-b py-2 sm:w-1/2">
           <div>{{ c.display_name }}</div>
-          <div class="ml-auto">
-            <button
-              [attr.aria-label]="t('Remove {{columnName}}', { columnName: c.display_name })"
-              [matTooltip]="t('Remove column')"
-              [disabled]="isSaving"
-              (click)="removeEmpty(c)"
-              mat-icon-button
-            >
-              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
-            </button>
-          </div>
+          <seed-action-button
+            class="ml-auto"
+            [disabled]="isSaving"
+            [label]="t('Remove {{columnName}}', { columnName: c.display_name })"
+            (pressed)="removeEmpty(c)"
+            action="remove"
+          ></seed-action-button>
         </li>
       }
     </ul>
@@ -105,17 +97,13 @@
       @for (c of mergeProtectedColumns; track c.id) {
         <li class="flex w-full items-center border-b py-2 sm:w-1/2">
           <div>{{ c.display_name }}</div>
-          <div class="ml-auto">
-            <button
-              [attr.aria-label]="t('Remove {{columnName}}', { columnName: c.display_name })"
-              [matTooltip]="t('Remove column')"
-              [disabled]="isSaving"
-              (click)="removeMergeProtected(c)"
-              mat-icon-button
-            >
-              <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash" aria-hidden="true"></mat-icon>
-            </button>
-          </div>
+          <seed-action-button
+            class="ml-auto"
+            [disabled]="isSaving"
+            [label]="t('Remove {{columnName}}', { columnName: c.display_name })"
+            (pressed)="removeMergeProtected(c)"
+            action="remove"
+          ></seed-action-button>
         </li>
       }
     </ul>

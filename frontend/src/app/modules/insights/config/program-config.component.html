@@ -13,13 +13,13 @@
       </mat-form-field>
       @if (program) {
         <button [disabled]="!program" [title]="t('Delete Program')" (click)="removeProgram()" mat-stroked-button>
-          <mat-icon class="scale-50" svgIcon="fa-solid:xmark"></mat-icon>
+          <mat-icon class="icon-size-4" svgIcon="fa-solid:trash"></mat-icon>
           {{ t('Delete') }}
         </button>
 
         <div class="vertical-divider h-10"></div>
         <button (click)="newProgram()" mat-stroked-button>
-          <mat-icon class="scale-50" svgIcon="fa-solid:plus"></mat-icon>
+          <mat-icon class="icon-size-4" svgIcon="fa-solid:plus"></mat-icon>
           {{ t('Create Program') }}
         </button>
       }

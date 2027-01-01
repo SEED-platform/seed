@@ -3,21 +3,22 @@
     title: 'Groups',
     titleIcon: 'fa-solid:sitemap',
     action: createGroup,
+    actionIcon: 'fa-solid:plus',
     actionText: 'Create Group',
   }"
+  padded
 >
+  <ng-container *transloco="let t">
+    @if (rowData.length) {
+      <ag-grid-angular
+        [columnDefs]="columnDefs"
+        [rowData]="rowData"
+        [theme]="gridTheme$ | async"
+        [style.height.px]="gridHeight"
+        (gridReady)="onGridReady($event)"
+      ></ag-grid-angular>
+    } @else {
+      <seed-not-found [message]="t('No Groups Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+    }
+  </ng-container>
 </seed-page>
-
-<div class="m-5" *transloco="let t">
-  @if (rowData.length) {
-    <ag-grid-angular
-      [columnDefs]="columnDefs"
-      [rowData]="rowData"
-      [theme]="gridTheme$ | async"
-      [style.height.px]="gridHeight"
-      (gridReady)="onGridReady($event)"
-    ></ag-grid-angular>
-  } @else {
-    <seed-not-found [message]="t('No Groups Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
-  }
-</div>

@@ -16,7 +16,7 @@
 <ng-template #mapContent>
   <div class="flex min-h-0 flex-auto flex-col" *transloco="let t">
     <!-- CONFIG -->
-    <div class="m-4 flex items-end gap-2">
+    <div class="flex items-end gap-2 page-toolbar">
       <!-- CYCLE -->
       <mat-form-field class="seed-mat-dense seed-mat-compact w-60" subscriptSizing="dynamic">
         <mat-label>{{ t('Cycle') }}</mat-label>
@@ -47,25 +47,24 @@
     <!-- PROGRESS -->
     @if (inProgress) {
       <seed-progress-bar
+        class="page-gutter"
         [progress]="progress.current"
         [total]="progress.total"
         [outline]="true"
         [title]="t('Loading Inventory...')"
       ></seed-progress-bar>
     } @else if (data.length === 0) {
-      <seed-not-found [message]="t('No Inventory Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+      <seed-not-found class="page-gutter" [message]="t('No Inventory Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
     } @else {
-      <div class="flex gap-3 bg-card px-2">
+      <div class="flex gap-3 bg-card px-4">
         <!-- Refresh Map -->
-        <button
-          class="my-auto flex shrink-0 items-center rounded-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary focus-visible:outline-solid dark:focus-visible:outline-primary-400"
-          [attr.aria-label]="t('Reset map')"
-          [matTooltip]="t('Reset map')"
-          (click)="refreshMap$.next()"
-          type="button"
-        >
-          <mat-icon class="scale-75" aria-hidden="true" svgIcon="fa-solid:arrows-rotate"></mat-icon>
-        </button>
+        <seed-action-button
+          class="my-auto"
+          [compact]="true"
+          [label]="t('Reset map')"
+          (pressed)="refreshMap$.next()"
+          action="refresh"
+        ></seed-action-button>
 
         @if (type === 'taxlots') {
           <!-- Taxlot Layer Toggle -->

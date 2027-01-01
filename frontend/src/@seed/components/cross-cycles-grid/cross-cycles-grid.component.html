@@ -1,5 +1,5 @@
-<div class="flex min-h-0 flex-auto flex-col gap-2" *transloco="let t">
-  <div class="m-5 mb-2 flex flex-wrap items-start justify-between gap-4">
+<div class="flex min-h-0 flex-auto flex-col" *transloco="let t">
+  <div class="flex flex-wrap items-start justify-between gap-4 page-toolbar">
     <div class="flex flex-wrap items-end gap-4">
       @if (mode === 'list') {
         <mat-form-field class="seed-mat-dense seed-mat-compact w-60" subscriptSizing="dynamic">
@@ -37,20 +37,32 @@
   </div>
 
   @if (loading) {
-    <mat-progress-bar class="mx-5" mode="indeterminate"></mat-progress-bar>
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
   }
 
-  <div class="mx-5 mb-5 flex min-h-0 flex-auto flex-col">
+  <div class="flex min-h-0 flex-auto flex-col">
     @if (!cycles.length) {
-      <seed-not-found [message]="t('No cycles found for this organization')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+      <seed-not-found
+        class="page-gutter"
+        [message]="t('No cycles found for this organization')"
+        icon="fa-solid:triangle-exclamation"
+      ></seed-not-found>
     } @else if (error) {
-      <seed-not-found [message]="t('There was a problem loading cross cycle data')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+      <seed-not-found
+        class="page-gutter"
+        [message]="t('There was a problem loading cross cycle data')"
+        icon="fa-solid:triangle-exclamation"
+      ></seed-not-found>
     } @else if (!loading && !rowData.length) {
-      <seed-not-found [message]="t('No data found for the selected cycles')" icon="fa-solid:triangle-exclamation"></seed-not-found>
+      <seed-not-found
+        class="page-gutter"
+        [message]="t('No data found for the selected cycles')"
+        icon="fa-solid:triangle-exclamation"
+      ></seed-not-found>
     } @else {
       @if (filterChips.length) {
         <!-- Active filter badges; each X clears only that filter -->
-        <div class="mb-2 flex min-w-0 flex-wrap items-center gap-1 text-xs">
+        <div class="flex min-w-0 flex-wrap items-center gap-1 px-4 pb-2 text-xs">
           <seed-filter-chips [chips]="filterChips" (removed)="onRemoveFilter($event)"></seed-filter-chips>
         </div>
       }
@@ -68,7 +80,7 @@
         (newColumnsLoaded)="setFilterChips()"
       ></ag-grid-angular>
       @if (changedColumnNames.length) {
-        <div class="mt-2 flex items-start gap-2 text-sm text-secondary">
+        <div class="mx-4 my-2 flex items-start gap-2 text-sm text-secondary">
           <span class="mt-0.5 inline-block size-4 shrink-0 rounded-sm border border-yellow-500 bg-yellow-500/15" aria-hidden="true"></span>
           <span>{{ t('Values differ between records: {{columns}}', { columns: changedColumnNames.join(', ') }) }}</span>
         </div>

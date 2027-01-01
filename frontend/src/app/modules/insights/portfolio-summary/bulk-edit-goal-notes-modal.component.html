@@ -1,9 +1,5 @@
 <ng-container *transloco="let t">
-  <seed-modal-header
-    [close]="close.bind(this)"
-    [title]="t('Edit Fields for Selected')"
-    titleIcon="fa-solid:pen-to-square"
-  ></seed-modal-header>
+  <seed-modal-header [close]="close.bind(this)" [title]="t('Edit Fields for Selected')" titleIcon="fa-solid:pencil"></seed-modal-header>
 
   <mat-dialog-content>
     <form class="flex flex-col gap-4" [formGroup]="form">

@@ -6,7 +6,7 @@ import { TranslocoService } from '@jsverse/transloco'
 import { map } from 'rxjs'
 import type { Column, ColumnMapping, ColumnMappingProfile } from '@seed/api'
 import { ColumnMappingProfileService } from '@seed/api'
-import { ModalHeaderComponent } from '@seed/components'
+import { ActionButtonComponent, ModalHeaderComponent } from '@seed/components'
 import { SharedImports } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import { SeedHeaderAutocompleteComponent } from './seed-header-autocomplete.component'
@@ -15,7 +15,7 @@ import { SeedHeaderAutocompleteComponent } from './seed-header-autocomplete.comp
   selector: 'seed-column-mappings-create-modal',
   templateUrl: './create-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SeedHeaderAutocompleteComponent, SharedImports],
+  imports: [ActionButtonComponent, MaterialImports, ModalHeaderComponent, ReactiveFormsModule, SeedHeaderAutocompleteComponent, SharedImports],
 })
 export class CreateModalComponent implements OnInit {
   private _columnMappingProfileService = inject(ColumnMappingProfileService)

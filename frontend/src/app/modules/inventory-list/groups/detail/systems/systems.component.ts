@@ -8,7 +8,7 @@ import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { GroupService, GroupSystem } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
 import type { DeleteModalData } from '@seed/components'
-import { CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
+import { ActionButtonComponent, CardComponent, DeleteModalComponent, MODAL_WIDTH, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { GroupDetailLayoutComponent } from '../group-detail-layout.component'
 import type { ServiceDialogData, SystemDialogData } from './dialog-types'
@@ -19,7 +19,7 @@ import { SystemDialogComponent } from './system-dialog/system-dialog.component'
   selector: 'seed-group-systems',
   templateUrl: './systems.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CardComponent, MaterialImports, MatTooltipModule, PageComponent, TranslocoDirective],
+  imports: [ActionButtonComponent, CardComponent, MaterialImports, MatTooltipModule, PageComponent, TranslocoDirective],
 })
 export class GroupSystemsComponent implements OnDestroy, OnInit {
   private _groupsService = inject(GroupsService)

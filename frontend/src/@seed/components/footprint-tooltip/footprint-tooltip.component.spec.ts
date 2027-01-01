@@ -7,6 +7,12 @@ import { FootprintTooltipComponent } from './footprint-tooltip.component'
 describe('FootprintTooltipComponent', () => {
   let fixture: ComponentFixture<FootprintTooltipComponent>
 
+  // The tooltip loads OpenLayers when it is first shown. Load it here, where there is more time than `waitFor` allows (1
+  // second), since a busy computer can take longer than that
+  beforeAll(async () => {
+    await import('./footprint')
+  })
+
   const element = () => fixture.nativeElement as HTMLElement
 
   // Shows the tooltip of a cell, once the footprint has been read

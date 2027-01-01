@@ -11,7 +11,8 @@ import type { Observable } from 'rxjs'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { InventoryGroup } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
+import type { GridAction } from '@seed/components'
+import { actionButtons, clickedAction, DeleteModalComponent, MODAL_WIDTH, NotFoundComponent, PageComponent } from '@seed/components'
 import { ConfigService } from '@seed/services'
 import { agGridHeight, escapeHtml } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
@@ -79,28 +80,18 @@ export class GroupsComponent implements OnDestroy, OnInit {
       { field: 'name', headerName: this._transloco.translate('Name'), cellRenderer: this.nameRenderer },
       { field: 'access_level_instance', headerName: this._transloco.translate('Access Level Instance') },
       { field: 'inventory_count', headerName: this._transloco.translate('Inventory Count') },
-      { field: 'actions', headerName: this._transloco.translate('Actions'), cellRenderer: this.actionRenderer },
+      { field: 'actions', headerName: this._transloco.translate('Actions'), minWidth: 110, ...actionButtons(this.getActions) },
     ]
   }
 
   nameRenderer = ({ value }: { data: InventoryGroup; value: string }) => {
-    return `<span class="underline text-primary dark:text-primary-500 cursor-pointer" data-action="navigate">${escapeHtml(value)}</span>`
+    return `<span class="text-primary underline dark:text-primary-400 cursor-pointer" data-action="navigate">${escapeHtml(value)}</span>`
   }
 
-  actionRenderer = () => {
-    const editTitle = escapeHtml(this._transloco.translate('Edit'))
-    const deleteTitle = escapeHtml(this._transloco.translate('Delete'))
-    return `
-      <div class="flex gap-2 mt-2 align-center">
-        <button type="button" class="flex" title="${editTitle}" aria-label="${editTitle}" data-action="edit">
-          <span class="material-icons cursor-pointer text-cyan-600" aria-hidden="true">edit</span>
-        </button>
-        <button type="button" class="flex" title="${deleteTitle}" aria-label="${deleteTitle}" data-action="delete">
-          <span class="material-icons cursor-pointer text-red-700" aria-hidden="true">delete</span>
-        </button>
-      </div>
-    `
-  }
+  getActions = (): GridAction[] => [
+    { action: 'rename', label: this._transloco.translate('Rename Group') },
+    { action: 'delete', label: this._transloco.translate('Delete Group') },
+  ]
 
   setRowData() {
     this.rowData = []
@@ -126,13 +117,12 @@ export class GroupsComponent implements OnDestroy, OnInit {
   }
 
   onCellClicked(event: CellClickedEvent) {
-    const target = event.event.target as HTMLElement
-    const action = target.closest('[data-action]')?.getAttribute('data-action')
+    const action = clickedAction(event)
     const { id, name } = event.data as { id: number; name: string }
 
     if (action === 'navigate') {
       void this._router.navigate([`/${this.type}/groups`, id])
-    } else if (action === 'edit') {
+    } else if (action === 'rename') {
       this.editGroup(id)
     } else if (action === 'delete') {
       this.openDeleteModal(id, name)

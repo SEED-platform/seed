@@ -48,8 +48,8 @@ export class FormModalComponent implements OnDestroy, OnInit {
       field: new FormControl<string | null>(null),
       for_derived_column: new FormControl(false), // unused
       id: new FormControl<number | null>(null), // hidden
-      max: new FormControl<number | null>(null),
-      min: new FormControl<number | null>(null),
+      max: new FormControl<Date | number | null>(null),
+      min: new FormControl<Date | number | null>(null),
       not_null: new FormControl(false),
       required: new FormControl(false),
       rule_type: new FormControl<number | null>(null),

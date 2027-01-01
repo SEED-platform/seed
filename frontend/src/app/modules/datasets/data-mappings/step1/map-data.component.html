@@ -19,27 +19,16 @@
         </mat-select>
       </mat-form-field>
       <!-- Profile Controls -->
-      <button
-        [attr.aria-label]="t('Apply Profile')"
-        [disabled]="!profile"
-        [matTooltip]="t('Apply Profile')"
-        (click)="applyProfile()"
-        mat-icon-button
-      >
-        <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:check"></mat-icon>
-      </button>
-      <button
-        [attr.aria-label]="t('Save Profile')"
-        [disabled]="!profile"
-        [matTooltip]="t('Save Profile')"
-        (click)="saveProfile()"
-        mat-icon-button
-      >
-        <mat-icon class="scale-75 fill-green-700 dark:fill-green-500" svgIcon="fa-solid:floppy-disk"></mat-icon>
-      </button>
-      <button [attr.aria-label]="t('Create Profile')" [matTooltip]="t('Create Profile')" (click)="createProfile()" mat-icon-button>
-        <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:plus"></mat-icon>
-      </button>
+      <div class="flex items-center gap-1">
+        <seed-action-button
+          [disabled]="!profile"
+          [label]="t('Apply Profile')"
+          (pressed)="applyProfile()"
+          action="apply"
+        ></seed-action-button>
+        <seed-action-button [disabled]="!profile" [label]="t('Save Profile')" (pressed)="saveProfile()" action="save"></seed-action-button>
+        <seed-action-button [label]="t('Create Profile')" (pressed)="createProfile()" action="new"></seed-action-button>
+      </div>
     </div>
   </div>
 
@@ -64,7 +53,7 @@
   <!-- GRID HEADER -->
   <mat-divider class="my-5"></mat-divider>
   <div class="flex items-center justify-between">
-    <div class="mx-3 my-2 flex gap-4">
+    <div class="my-2 flex gap-4">
       <div class="h-5 w-10 rounded-sm border bg-primary/25"></div>
       <div class="text-secondary italic">{{ t('Editable Cell') }}</div>
     </div>

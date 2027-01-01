@@ -6,7 +6,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, Subject, switchMap, takeUntil, tap } from 'rxjs'
 import type { Label, Organization } from '@seed/api'
 import { LabelService, OrganizationService } from '@seed/api'
-import { DeleteModalComponent, LabelComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
+import { ActionButtonComponent, DeleteModalComponent, LabelComponent, MODAL_WIDTH, PageComponent, TableContainerComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { FormModalComponent } from './modal'
 
@@ -14,7 +14,7 @@ import { FormModalComponent } from './modal'
   selector: 'seed-organizations-labels',
   templateUrl: './labels.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [LabelComponent, MaterialImports, PageComponent, TableContainerComponent, TranslocoDirective],
+  imports: [ActionButtonComponent, LabelComponent, MaterialImports, PageComponent, TableContainerComponent, TranslocoDirective],
 })
 export class LabelsComponent implements OnInit, OnDestroy {
   private readonly _unsubscribeAll$ = new Subject<void>()

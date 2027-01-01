@@ -97,7 +97,7 @@ describe('AnalysisComponent', () => {
     target.setAttribute('data-action', 'download')
     const file = '/api/v3/media/analysis_output_files/report.html'
     const data = { id: 7, output_files: [{ id: 11, analysis_property_view: 7, content_type: 'html', file }] } as View
-    component.onCellClicked({ colDef: { field: 'results' }, data, event: { target } } as unknown as CellClickedEvent)
+    component.onCellClicked({ colDef: { field: 'rowActions' }, data, event: { target } } as unknown as CellClickedEvent)
 
     expect(download).toHaveBeenCalledExactlyOnceWith(file)
   })

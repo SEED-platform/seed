@@ -52,14 +52,11 @@
               <span>{{ readingGridTitle }}</span>
             </div>
 
-            <button
-              [attr.aria-label]="t('Download meters as CSV')"
-              (click)="csvDownload('proposed_meter_imports')"
-              mat-icon-button
-              type="button"
-            >
-              <mat-icon class="text-secondary" aria-hidden="true" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
-            </button>
+            <seed-action-button
+              [label]="t('Download meters as CSV')"
+              (pressed)="csvDownload('proposed_meter_imports')"
+              action="download"
+            ></seed-action-button>
           </div>
           <ag-grid-angular
             [columnDefs]="readingDefs"
@@ -76,14 +73,11 @@
               <span>{{ t('Parsed Energy Types and Units') }}</span>
             </div>
 
-            <button
-              [attr.aria-label]="t('Download energy types and units as CSV')"
-              (click)="csvDownload('validated_type_units')"
-              mat-icon-button
-              type="button"
-            >
-              <mat-icon class="text-secondary" aria-hidden="true" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
-            </button>
+            <seed-action-button
+              [label]="t('Download energy types and units as CSV')"
+              (pressed)="csvDownload('validated_type_units')"
+              action="download"
+            ></seed-action-button>
           </div>
           <ag-grid-angular
             [columnDefs]="unitDefs"
@@ -114,9 +108,11 @@
               <span>{{ readingGridTitle }}</span>
             </div>
 
-            <button [attr.aria-label]="t('Download meters as CSV')" (click)="csvDownload('imported_meters')" mat-icon-button type="button">
-              <mat-icon class="text-secondary" aria-hidden="true" svgIcon="fa-solid:cloud-arrow-down"></mat-icon>
-            </button>
+            <seed-action-button
+              [label]="t('Download meters as CSV')"
+              (pressed)="csvDownload('imported_meters')"
+              action="download"
+            ></seed-action-button>
           </div>
           <ag-grid-angular
             [columnDefs]="importedDefs"

@@ -15,6 +15,7 @@ import type {
   ICellRendererParams,
   TooltipCallbackParams,
 } from 'ag-grid-community'
+import { isEqual, sortBy, sumBy, takeWhile } from 'lodash-es'
 import { map } from 'rxjs'
 import type { CurrentUser, Label, OrganizationUserSettings } from '@seed/api'
 import { OrganizationService } from '@seed/api'
@@ -28,6 +29,8 @@ import { IconHeaderComponent } from './icon-header.component'
 import { InventoryLabelHeaderComponent } from './label-header.component'
 
 const SHORTCUT_COLUMN_WIDTH = 34
+// Room for a two-digit count beside the icon
+const NOTES_COLUMN_WIDTH = 42
 const SHORTCUT_COLUMN_PADDING = { paddingLeft: '0', paddingRight: '0' }
 
 // The shortcut columns the server sorts by (as `sorts` of the inventory request), with their headings
@@ -121,6 +124,8 @@ export type ApiColumnContext = { filterType?: string; derived?: boolean }
 export class InventoryGridComponent implements OnChanges {
   @Input() accessLevelNames: string[] = []
   @Input() columnDefs!: ColDef[]
+  // Whether the page saves the columns' order (see `columnOrderChange`)
+  @Input() columnsMovable = false
   @Input() currentUser: CurrentUser
   @Input() inventoryType: string
   @Input() labelMap: Record<number, Label>
@@ -131,6 +136,8 @@ export class InventoryGridComponent implements OnChanges {
   @Input() selectedViewIds: number[]
   @Input() type: InventoryType
   @Input() userSettings: OrganizationUserSettings
+  // The fields of the API's columns, in their new order
+  @Output() columnOrderChange = new EventEmitter<string[]>()
   @Output() pageChange = new EventEmitter<number>()
   @Output() filterSortChange = new EventEmitter<FiltersSorts>()
   @Output() gridReady = new EventEmitter<GridApi>()
@@ -163,7 +170,55 @@ export class InventoryGridComponent implements OnChanges {
     floatingFilter: true,
     resizable: true,
   }
+  // The columns sized to the contents of the current rows, which the grid can only measure while they're in view
+  private _sizedColumns = new Set<string>()
+
   gridOptions: GridOptions = {
+    // Size columns to their contents when rows or columns load, and the rest when they first scroll into view. Columns the
+    // user resizes keep their width.
+    autoSizeStrategy: {
+      type: 'fitCellContents',
+      continuous: true,
+      defaultMinWidth: 120,
+      defaultMaxWidth: 400,
+      shouldAutoSizeColumns: ({ api, columns }) => {
+        const shown = new Set(api.getAllDisplayedVirtualColumns())
+        return columns.some((column) => shown.has(column) && !this._sizedColumns.has(column.getColId()))
+      },
+    },
+    onColumnResized: ({ columns, source }) => {
+      if (source !== 'autosizeColumns') return
+      for (const column of columns ?? []) this._sizedColumns.add(column.getColId())
+    },
+    // Once the user moves a column with Shift and an arrow key, or drops one, even where the grid doesn't report that it
+    // finished moving, e.g., over the pinned columns
+    onColumnMoved: ({ finished, source }) => {
+      if (finished && source === 'uiColumnMoved') this.onColumnsMoved()
+    },
+    onDragStopped: () => {
+      this.onColumnsMoved()
+    },
+    // Escape ends a drag, but leaves the column where it was dragged to
+    onDragCancelled: ({ api }) => {
+      if (!api.isDestroyed()) this.restoreColumnOrder()
+    },
+    // Dragging only reorders columns: it doesn't hide one dropped outside the grid, or pin one (see `lockPinned`)
+    suppressDragLeaveHidesColumns: true,
+    // When the pinned columns don't fit (e.g., on a phone), also unpin as many of the user's as needed, which the grid
+    // doesn't since they have `lockPinned`. Like the grid, this leaves 50px for the others.
+    processUnpinnedColumns: ({ api, columns, viewportWidth }) => {
+      const pinned = [...api.getDisplayedLeftColumns(), ...api.getDisplayedRightColumns()].filter((column) => !columns.includes(column))
+      let overflow = sumBy(pinned, (column) => column.getActualWidth()) - (viewportWidth - 50)
+      const unpinned = takeWhile(
+        pinned.filter((column) => !column.getColDef().lockPosition),
+        (column) => {
+          const isNeeded = overflow > 0
+          overflow -= column.getActualWidth()
+          return isNeeded
+        },
+      )
+      return [...columns, ...unpinned]
+    },
     // The server filters each page, so show every row it returns
     alwaysPassFilter: () => true,
     // As the legacy list shows the picture of a footprint, rather than after the grid's two seconds
@@ -176,7 +231,7 @@ export class InventoryGridComponent implements OnChanges {
       checkboxes: true,
       headerCheckbox: true,
     },
-    selectionColumnDef: { pinned: 'left', lockPinned: true, lockPosition: 'left' },
+    selectionColumnDef: { pinned: 'left', lockPinned: true, lockPosition: 'left', suppressMovable: true },
     rowClassRules: {
       'even-row': (params) => params.node.rowIndex % 2 === 0,
     },
@@ -196,6 +251,7 @@ export class InventoryGridComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.rowData) {
+      this._sizedColumns.clear()
       this._updatingRowData = true
     }
     if (changes.columnDefs) {
@@ -214,9 +270,24 @@ export class InventoryGridComponent implements OnChanges {
     this.gridReady.emit(this.gridApi)
     this._syncSelectedRows()
     this._updatingRowData = false
-    this.gridApi.autoSizeAllColumns()
     this.gridApi.addEventListener('cellClicked', this.onCellClicked.bind(this) as (event: CellClickedEvent) => void)
     this.gridApi.addEventListener('cellKeyDown', this.onCellKeyDown.bind(this) as (event: CellKeyDownEvent) => void)
+  }
+
+  // Reports the order of the API's columns if it changed
+  onColumnsMoved() {
+    const position = new Map(this.gridApi.getAllGridColumns().map((column, i) => [column.getColId(), i]))
+    const columnDefs = sortBy(this._apiColumnDefs, ({ field }) => position.get(field))
+    if (isEqual(columnDefs, this._apiColumnDefs)) return
+
+    this._apiColumnDefs = columnDefs
+    this.columnOrderChange.emit(columnDefs.map(({ field }) => field))
+  }
+
+  restoreColumnOrder() {
+    const apiFields = new Set(this._apiColumnDefs.map(({ field }) => field))
+    const locked = this.gridApi.getAllGridColumns().map((column) => column.getColId()).filter((colId) => !apiFields.has(colId))
+    this.gridApi.applyColumnState({ state: [...locked, ...apiFields].map((colId) => ({ colId })), applyOrder: true })
   }
 
   onCellClicked(event: CellClickedEvent) {
@@ -256,8 +327,8 @@ export class InventoryGridComponent implements OnChanges {
   }
 
   getColumnDefs() {
-    // Locked at the left, so they can't be dragged, and the columns the user pins or drags stay to their right. Lock all of
-    // them: AG Grid moves locked columns ahead of the rest. (Shift + arrow keys can reorder them without `suppressMovable`.)
+    // Locked at the left, so the columns the user pins stay to their right. Lock all of them: AG Grid moves locked columns
+    // ahead of the rest, though the keyboard could still move them among themselves.
     const lockedColumns = [...this.getShortcutColumns(), ...this.getAccessLevelColumns()].map((c) => ({
       ...c,
       pinned: 'left' as const,
@@ -279,7 +350,6 @@ export class InventoryGridComponent implements OnChanges {
       sortable: false,
       resizable: true,
       minWidth: 100,
-      headerClass: 'access-level-header',
     }))
   }
 
@@ -311,7 +381,7 @@ export class InventoryGridComponent implements OnChanges {
         'bolt',
         'meters',
       ),
-      this.buildShortcutColumn('notes_count', SORTABLE_SHORTCUT_COLUMNS.notes_count, SHORTCUT_COLUMN_WIDTH, 'mode_comment', 'notes'),
+      this.buildNotesColumn(),
       this.buildGroupsColumn(),
       this.buildLabelsCell(),
     ]
@@ -326,6 +396,7 @@ export class InventoryGridComponent implements OnChanges {
       // The API sends `filter: false` for columns it can't filter (e.g., geometry)
       ...(c.filter === false ? { cellDataType: 'text' } : serverFilterColDef((c.context as ApiColumnContext | undefined)?.filterType)),
       ...footprintTooltip(c.field),
+      lockPinned: true,
       headerComponent: CellHeaderMenuComponent,
       headerComponentParams: {
         currentUser: this.currentUser,
@@ -368,6 +439,16 @@ export class InventoryGridComponent implements OnChanges {
     return { ...column, ...this._savedSort(field) }
   }
 
+  // Also shows how many notes the record has
+  buildNotesColumn(): ColDef {
+    const [icon, action, label] = ['mode_comment', 'notes', SORTABLE_SHORTCUT_COLUMNS.notes_count]
+    return {
+      ...this.buildShortcutColumn('notes_count', label, NOTES_COLUMN_WIDTH, icon, action),
+      cellRenderer: ({ value }: ICellRendererParams<unknown, number>) =>
+        this.actionRenderer({ value, icon, action, label, details: String(value), subscript: value > 99 ? '99+' : String(value) }),
+    }
+  }
+
   // Also names the record's groups, when hovered and to screen readers
   buildGroupsColumn(): ColDef {
     const icon = 'workspaces'
@@ -406,12 +487,14 @@ export class InventoryGridComponent implements OnChanges {
     action,
     label,
     details,
+    subscript = '',
   }: {
     value: unknown;
     icon: string;
     action: string | null;
     label: string;
     details?: string;
+    subscript?: string;
   }) => {
     if (!value) return ''
 
@@ -422,8 +505,9 @@ export class InventoryGridComponent implements OnChanges {
     const ariaLabel = escapeHtml(details ? `${translatedLabel}: ${details}` : translatedLabel)
     // Same size and centering as IconHeaderComponent so row icons line up with their headers
     return `
-      <div class="flex h-full items-center justify-center">
+      <div class="relative flex h-full items-center justify-center">
         <span class="material-icons-outlined text-base ${cursorClass}" role="${role}" aria-label="${ariaLabel}" data-action="${action}">${icon}</span>
+        ${subscript && `<sub class="absolute right-px bottom-1.5 text-[10px] leading-none font-medium ${cursorClass}" aria-hidden="true" data-action="${action}">${subscript}</sub>`}
       </div>
     `
   }

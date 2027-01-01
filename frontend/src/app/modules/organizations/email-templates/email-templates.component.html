@@ -53,26 +53,26 @@
         </mat-form-field>
       </form>
       <!-- template actions -->
-      <button [disabled]="!selectedTemplate" [attr.aria-label]="t('Rename')" [matTooltip]="t('Rename')" (click)="rename()" mat-icon-button>
-        <mat-icon class="scale-75 fill-cyan-600 dark:fill-cyan-400" svgIcon="fa-solid:pencil"></mat-icon>
-      </button>
-      <button [disabled]="!selectedTemplate" [attr.aria-label]="t('Delete')" [matTooltip]="t('Delete')" (click)="delete()" mat-icon-button>
-        <mat-icon class="scale-75 fill-red-700 dark:fill-red-400" svgIcon="fa-solid:trash"></mat-icon>
-      </button>
-      <button [attr.aria-label]="t('Create New')" [matTooltip]="t('Create New')" (click)="create()" mat-icon-button>
-        <mat-icon class="scale-75 fill-primary-700 dark:fill-primary-400" svgIcon="fa-solid:plus"></mat-icon>
-      </button>
+      <div class="flex items-center gap-1">
+        <seed-action-button
+          [disabled]="!selectedTemplate"
+          [label]="t('Rename Email Template')"
+          (pressed)="rename()"
+          action="rename"
+        ></seed-action-button>
+        <seed-action-button [disabled]="!selectedTemplate" [label]="t('Delete')" (pressed)="delete()" action="delete"></seed-action-button>
+        <seed-action-button [label]="t('Create New Template')" (pressed)="create()" action="new"></seed-action-button>
+      </div>
     </div>
 
     <!-- email template -->
     @if (!selectedTemplate) {
-      <seed-not-found [message]="t('No Email Templates Found')" icon="fa-solid:triangle-exclamation"> </seed-not-found>
-      <div class="mt-4 mb-5 flex w-full justify-center">
+      <seed-not-found [message]="t('No Email Templates Found')" icon="fa-solid:triangle-exclamation">
         <button (click)="create()" mat-flat-button color="primary">
           <mat-icon class="icon-size-4" svgIcon="fa-solid:plus"></mat-icon>
           <span>{{ t('Create New Template') }}</span>
         </button>
-      </div>
+      </seed-not-found>
     } @else {
       <div class="ml-8 w-2/3">
         <form class="flex flex-col" [formGroup]="templateForm">

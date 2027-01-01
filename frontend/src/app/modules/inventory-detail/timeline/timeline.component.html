@@ -50,12 +50,12 @@
                 <mat-panel-title class="flex items-center gap-3 text-sm">
                   <mat-icon class="icon-size-4 shrink-0" [svgIcon]="eventIcon[event.event_type]"></mat-icon>
                   <span class="font-medium">{{ t(eventLabel[event.event_type]) }}</span>
-                  <span class="text-secondary">{{ event.modified | date: 'yyyy-MM-dd HH:mm' }}</span>
+                  <span class="text-secondary">{{ formatDateTime(event.modified) }}</span>
                   @if (userName(event.user_id)) {
                     <span class="text-secondary">{{ userName(event.user_id) }}</span>
                   }
                   @if (event.audit_date) {
-                    <span class="text-secondary">{{ t('Audit: {{auditDate}}', { auditDate: event.audit_date }) }}</span>
+                    <span class="text-secondary">{{ t('Audit: {{auditDate}}', { auditDate: formatDate(event.audit_date) }) }}</span>
                   }
                   @if (event.analysis) {
                     <span class="text-secondary">{{ event.analysis.service }}</span>
@@ -66,7 +66,7 @@
               <!-- NoteEvent detail -->
               @if (event.event_type === 'NoteEvent' && event.note) {
                 <div class="rounded-sm bg-default p-3 text-sm">
-                  <div class="mb-1 text-xs text-secondary">{{ event.note.updated | date: 'yyyy-MM-dd HH:mm' }}</div>
+                  <div class="mb-1 text-xs text-secondary">{{ formatDateTime(event.note.updated) }}</div>
                   <p class="whitespace-pre-wrap">{{ event.note.text }}</p>
                 </div>
               }
@@ -80,7 +80,7 @@
                     <dt class="text-secondary">{{ t('Service') }}</dt>
                     <dd>{{ event.analysis.service }}</dd>
                     <dt class="text-secondary">{{ t('Created') }}</dt>
-                    <dd>{{ event.analysis.created_at | date: 'yyyy-MM-dd' }}</dd>
+                    <dd>{{ formatDateTime(event.analysis.created_at) }}</dd>
                     @if (formatDuration(event.analysis.start_time, event.analysis.end_time)) {
                       <dt class="text-secondary">{{ t('Duration') }}</dt>
                       <dd>{{ formatDuration(event.analysis.start_time, event.analysis.end_time) }}</dd>

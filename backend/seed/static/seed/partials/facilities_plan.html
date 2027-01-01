@@ -111,7 +111,9 @@
         </div>
         <!-- Plan run info  -->
         <div class="col-md-4">
-          <span ng-show="current_facilities_plan_run.run_at"><span style="color: #808080"> {$:: 'Last Run' | translate $}:</span> {$ current_facilities_plan_run.run_at $}</span>
+          <span ng-show="current_facilities_plan_run.run_at"
+            ><span style="color: #808080"> {$:: 'Last Run' | translate $}:</span> {$ current_facilities_plan_run.run_at | date:'yyyy-MM-dd HH:mm:ss' $}</span
+          >
           <span ng-show="current_facilities_plan_run.run_at == null" translate>This plan has not yet been run</span>
         </div>
         <div class="col-md-2" style="display: flex; gap: 10px">

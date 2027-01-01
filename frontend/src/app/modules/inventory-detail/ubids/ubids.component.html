@@ -10,24 +10,23 @@
     actionIcon: 'fa-solid:plus',
     actionText: 'Create UBID',
   }"
+  padded
 >
   @if (enableMap) {
-    <div class="my-5 mr-5 h-80">
+    <div class="h-80">
       <seed-inventory-detail-map [state]="view.state" [type]="type"></seed-inventory-detail-map>
     </div>
   }
 
   @if (rowData.length) {
-    <div class="mr-5 ml-6">
-      <ag-grid-angular
-        [columnDefs]="columnDefs"
-        [getRowClass]="getRowClass"
-        [rowData]="rowData"
-        [style.height.px]="gridHeight"
-        [theme]="gridTheme$ | async"
-        (gridReady)="onGridReady($event)"
-      ></ag-grid-angular>
-    </div>
+    <ag-grid-angular
+      [columnDefs]="columnDefs"
+      [getRowClass]="getRowClass"
+      [rowData]="rowData"
+      [style.height.px]="gridHeight"
+      [theme]="gridTheme$ | async"
+      (gridReady)="onGridReady($event)"
+    ></ag-grid-angular>
   } @else {
     <seed-not-found [message]="t('No UBIDs Found')" icon="fa-solid:triangle-exclamation"></seed-not-found>
   }

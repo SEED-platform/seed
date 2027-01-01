@@ -34,7 +34,7 @@
 
   <!-- Pending Changes -->
   @if (rowDataPending.length || pendingRemovals.length) {
-    <seed-card [title]="t('Pending Changes')" titleIcon="fa-solid:pen-to-square">
+    <seed-card [title]="t('Pending Changes')" titleIcon="fa-solid:pencil">
       <div seedCardActions>
         <button (click)="save()" mat-flat-button color="primary">{{ t('Save Changes') }}</button>
       </div>
@@ -60,9 +60,7 @@
             <div class="flex items-center gap-2 py-1">
               <mat-icon class="scale-75 text-red-600 dark:text-red-400">remove_circle</mat-icon>
               <span>{{ col.display_name }}</span>
-              <button [attr.aria-label]="t('Undo removal')" [matTooltip]="t('Undo removal')" (click)="undoRemoval(col)" mat-icon-button>
-                <mat-icon class="scale-75" aria-hidden="true">undo</mat-icon>
-              </button>
+              <seed-action-button [label]="t('Undo removal')" (pressed)="undoRemoval(col)" action="undo"></seed-action-button>
             </div>
           }
         </div>

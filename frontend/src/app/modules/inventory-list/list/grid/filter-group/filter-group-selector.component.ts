@@ -6,7 +6,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco'
 import { filter, Subject, take, takeUntil, tap } from 'rxjs'
 import type { CurrentUser, FilterGroup, FilterGroupInventoryType, Label, LabelOperator, LabelSelections } from '@seed/api'
 import { FilterGroupService } from '@seed/api'
-import { MODAL_WIDTH } from '@seed/components'
+import { ActionButtonComponent, MODAL_WIDTH } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { SnackBarService } from 'app/core/snack-bar/snack-bar.service'
 import { LabelFilterComponent, NO_LABEL_SELECTIONS, toggleLabel } from '../../../label-filter'
@@ -17,7 +17,7 @@ import { FilterGroupModalComponent } from './filter-group-modal.component'
   selector: 'seed-filter-group-selector',
   templateUrl: './filter-group-selector.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, LabelFilterComponent, MaterialImports, TranslocoDirective],
+  imports: [ActionButtonComponent, FormsModule, LabelFilterComponent, MaterialImports, TranslocoDirective],
 })
 export class FilterGroupSelectorComponent implements OnDestroy, OnInit {
   private _dialog = inject(MatDialog)

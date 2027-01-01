@@ -1,12 +1,11 @@
-import type { AfterViewInit, OnDestroy, OnInit } from '@angular/core'
-import { ChangeDetectionStrategy, Component, inject, ViewChild } from '@angular/core'
-import type { MatDrawer } from '@angular/material/sidenav'
+import type { OnDestroy, OnInit } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { ActivatedRoute, RouterOutlet } from '@angular/router'
 import { filter, Subject, switchMap, take, takeUntil, tap } from 'rxjs'
 import type { InventoryGroup } from '@seed/api'
 import { GroupsService, OrganizationService } from '@seed/api'
 import type { Breadcrumb, NavigationItem } from '@seed/components'
-import { DrawerService, VerticalNavigationComponent } from '@seed/components'
+import { SideNavDirective, VerticalNavigationComponent } from '@seed/components'
 import { ScrollResetDirective } from '@seed/directives'
 import { MaterialImports } from '@seed/materials'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
@@ -15,11 +14,9 @@ import type { InventoryType } from 'app/modules/inventory/inventory.types'
   selector: 'seed-group-detail-layout',
   templateUrl: './group-detail-layout.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [MaterialImports, RouterOutlet, ScrollResetDirective, VerticalNavigationComponent],
+  imports: [MaterialImports, RouterOutlet, ScrollResetDirective, SideNavDirective, VerticalNavigationComponent],
 })
-export class GroupDetailLayoutComponent implements AfterViewInit, OnDestroy, OnInit {
-  @ViewChild('drawer') drawer!: MatDrawer
-  private _drawerService = inject(DrawerService)
+export class GroupDetailLayoutComponent implements OnDestroy, OnInit {
   private _activatedRoute = inject(ActivatedRoute)
   private _groupsService = inject(GroupsService)
   private _organizationService = inject(OrganizationService)
@@ -82,10 +79,6 @@ export class GroupDetailLayoutComponent implements AfterViewInit, OnDestroy, OnI
         ],
       },
     ]
-  }
-
-  ngAfterViewInit() {
-    this._drawerService.setDrawer(this.drawer)
   }
 
   ngOnDestroy() {

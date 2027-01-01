@@ -12,6 +12,7 @@ import { CycleService, InventoryService, OrganizationService, UserService } from
 import { NotFoundComponent, PageComponent } from '@seed/components'
 import { MaterialImports } from '@seed/materials'
 import { ErrorService } from '@seed/services'
+import { formatDate, formatDateTime } from '@seed/utils'
 import type { InventoryType } from 'app/modules/inventory/inventory.types'
 import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './timeline.types'
 
@@ -22,6 +23,8 @@ import type { TimelineCycle, TimelineEvent, TimelineEventsResponse } from './tim
   imports: [CommonModule, MaterialImports, NotFoundComponent, PageComponent, TranslocoDirective],
 })
 export class TimelineComponent implements OnDestroy, OnInit {
+  protected readonly formatDate = formatDate
+  protected readonly formatDateTime = formatDateTime
   private _cycleService = inject(CycleService)
   private _errorService = inject(ErrorService)
   private _httpClient = inject(HttpClient)

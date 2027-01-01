@@ -2,8 +2,6 @@ import { DOCUMENT } from '@angular/common'
 import { provideHttpClient, withXhr } from '@angular/common/http'
 import type { ApplicationConfig } from '@angular/core'
 import { inject, Injectable, isDevMode, provideAppInitializer } from '@angular/core'
-import { DateAdapter, MAT_DATE_FORMATS } from '@angular/material/core'
-import { LuxonDateAdapter } from '@angular/material-luxon-adapter'
 import { Title } from '@angular/platform-browser'
 import { provideAnimations } from '@angular/platform-browser/animations'
 import type { RouterStateSnapshot } from '@angular/router'
@@ -41,21 +39,6 @@ export const appConfig: ApplicationConfig = {
     ),
     { provide: UrlSerializer, useClass: LowerCaseUrlSerializer },
     { provide: TitleStrategy, useClass: TemplatePageTitleStrategy },
-    { provide: DateAdapter, useClass: LuxonDateAdapter },
-    {
-      provide: MAT_DATE_FORMATS,
-      useValue: {
-        parse: {
-          dateInput: 'D',
-        },
-        display: {
-          dateInput: 'DDD',
-          monthYearLabel: 'LLL yyyy',
-          dateA11yLabel: 'DD',
-          monthYearA11yLabel: 'LLLL yyyy',
-        },
-      },
-    },
     provideTransloco({
       config: {
         availableLangs: [
@@ -81,6 +64,11 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAppInitializer(() => {
       const translocoService = inject(TranslocoService)
+      const html = inject(DOCUMENT).documentElement
+      // For screen readers, and for the dates from @seed/utils
+      translocoService.langChanges$.subscribe((lang) => {
+        html.lang = lang.replace('_', '-')
+      })
       const defaultLang = translocoService.getDefaultLang()
       translocoService.setActiveLang(defaultLang)
 

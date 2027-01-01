@@ -209,7 +209,6 @@ export class HeaderComponent implements OnInit, OnChanges {
         sortable: false,
         filter: false,
         resizable: true,
-        suppressMovable: true,
         width: 100,
       })
     }

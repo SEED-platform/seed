@@ -5,7 +5,7 @@
     [close]="dismiss"
     [title]="t('Edit Access Levels')"
     [iconColor]="instancesRemoved > 0 ? 'warn' : 'primary'"
-    titleIcon="fa-solid:pen-to-square"
+    titleIcon="fa-solid:pencil"
   ></seed-modal-header>
 
   <mat-dialog-content class="flex flex-col gap-4">
@@ -31,15 +31,7 @@
               }
             </mat-form-field>
             @if (levels.length > 1 && !submitted) {
-              <button
-                [attr.aria-label]="t('Remove level')"
-                [matTooltip]="t('Remove level')"
-                (click)="removeLevel($index)"
-                type="button"
-                mat-icon-button
-              >
-                <mat-icon class="icon-size-4" svgIcon="fa-solid:xmark"></mat-icon>
-              </button>
+              <seed-action-button [label]="t('Remove level')" (pressed)="removeLevel($index)" action="remove"></seed-action-button>
             }
           </div>
         }
